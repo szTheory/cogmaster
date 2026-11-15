@@ -79,34 +79,34 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STATE-03 | TBD | Pending |
-| STATE-04 | TBD | Pending |
-| STATE-05 | TBD | Pending |
-| STATE-06 | TBD | Pending |
-| STATE-07 | TBD | Pending |
-| STATE-08 | TBD | Pending |
-| STATE-09 | TBD | Pending |
-| STATE-10 | TBD | Pending |
-| STATE-11 | TBD | Pending |
-| STATE-12 | TBD | Pending |
-| STATE-13 | TBD | Pending |
-| STATE-14 | TBD | Pending |
-| STATE-15 | TBD | Pending |
-| HOST-01 | TBD | Pending |
-| HOST-02 | TBD | Pending |
-| HOST-03 | TBD | Pending |
-| HOST-04 | TBD | Pending |
-| HOST-05 | TBD | Pending |
-| HOST-06 | TBD | Pending |
-| TUNE-18 | TBD | Pending |
-| TUNE-19 | TBD | Pending |
-| TUNE-20 | TBD | Pending |
+| STATE-03 | Phase 18 | Pending |
+| STATE-04 | Phase 18 | Pending |
+| STATE-05 | Phase 18 | Pending |
+| STATE-06 | Phase 18 | Pending |
+| STATE-07 | Phase 18 | Pending |
+| STATE-08 | Phase 18 | Pending |
+| STATE-09 | Phase 18 | Pending |
+| STATE-10 | Phase 18 | Pending |
+| STATE-11 | Phase 18 | Pending |
+| STATE-12 | Phase 18 | Pending |
+| STATE-13 | Phase 18 | Pending |
+| STATE-14 | Phase 18 | Pending |
+| STATE-15 | Phase 18 | Pending |
+| HOST-01 | Phase 19 | Pending |
+| HOST-02 | Phase 19 | Pending |
+| HOST-03 | Phase 19 | Pending |
+| HOST-04 | Phase 19 | Pending |
+| HOST-05 | Phase 20 | Pending |
+| HOST-06 | Phase 20 | Pending |
+| TUNE-18 | Phase 18 | Pending |
+| TUNE-19 | Phase 18 | Pending |
+| TUNE-20 | Phase 18 | Pending |
 
 **Coverage:**
 - v3.0 requirements: 22 total
-- Mapped to phases: 0
-- Unmapped: 22 ⚠️
+- Mapped to phases: 22 (Phase 18: 16, Phase 19: 4, Phase 20: 2)
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-15*
-*Last updated: 2026-11-15 after initial definition*
+*Last updated: 2026-11-15 after roadmap creation (phases 18 to 20)*

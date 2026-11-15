@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-11-15T14:11:33.687Z"
 last_activity: 2026-11-15
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Defining requirements for v3.0 States and rewind (v2.2 shipped as v0.15.0 and v0.15.1)
+**Current focus:** Phase 18, the state format is frozen and public (v3.0 States and rewind, phases 18 to 20)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 18 of 18-20 (The state format is frozen and public) — not started
 Plan: —
-Status: Defining requirements
-Last activity: 2026-11-15 — Milestone v3.0 started
+Status: Ready to plan (roadmap created; next /gsd-discuss-phase 18)
+Last activity: 2026-11-15 — v3.0 roadmap created (3 phases, 22 of 22 requirements mapped)
 Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 
 
