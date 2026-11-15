@@ -1,50 +1,36 @@
 {
   "version": "1.0",
-  "timestamp": "2026-10-21T00:06:43.221Z",
-  "phase": "03",
-  "phase_name": "Games play in RetroArch",
-  "phase_dir": ".planning/phases/03-games-play-in-retroarch",
-  "plan": 18,
-  "task": 3,
-  "total_tasks": 3,
+  "timestamp": "2026-11-15T14:57:31.674Z",
+  "phase": "18",
+  "phase_name": "The state format is frozen and public",
+  "phase_dir": null,
+  "plan": 0,
+  "task": 0,
+  "total_tasks": 0,
   "status": "paused",
   "completed_tasks": [
-    {
-      "id": 1,
-      "name": "Ship phase 03: PR #8 merged",
-      "status": "done",
-      "commit": "cb13189"
-    },
-    {
-      "id": 2,
-      "name": "Release v0.3.0: PR #9 merged, 19 assets, release workflow green",
-      "status": "done"
-    },
-    {
-      "id": 3,
-      "name": "Repair WASI nightly file paths: PR #10 merged, full nightly green",
-      "status": "done",
-      "commit": "dc3bf1e"
-    }
+    {"id": 1, "name": "Branch milestone/v3.0-states-and-rewind off origin/main", "status": "done"},
+    {"id": 2, "name": "Milestone v3.0 start: PROJECT.md and STATE.md reset", "status": "done", "commit": "e901dcd"},
+    {"id": 3, "name": "Four-lens research (stack, features, architecture, pitfalls) and synthesis in .planning/research/v3.0-states/", "status": "done", "commit": "502fadb"},
+    {"id": 4, "name": "22 requirements defined (STATE-03..15, HOST-01..06, TUNE-18..20)", "status": "done", "commit": "393e097"},
+    {"id": 5, "name": "Roadmap phases 18 to 20 approved by the owner", "status": "done", "commit": "6daed42"},
+    {"id": 6, "name": "Rolling PRODUCT-ROADMAP.md moved v3.0 into Immediate", "status": "done", "commit": "06a165b"}
   ],
   "remaining_tasks": [
-    {
-      "id": 4,
-      "name": "Discuss phase 04; not started",
-      "status": "not_started"
-    }
+    {"id": 7, "name": "/gsd-ship the milestone-start branch (PR with Conventional Commit title, gh pr merge --auto --squash, confirm CI on head)", "status": "not_started"},
+    {"id": 8, "name": "/gsd-discuss-phase 18 on phase/18-<slug> branched off origin/main", "status": "not_started"}
   ],
   "blockers": [],
   "async_jobs": [],
   "human_actions_pending": [],
   "decisions": [
-    {
-      "decision": "Use absolute guest paths for ROM and input under the existing WASI preopen.",
-      "rationale": "The relative paths failed to load; corrected 300,000-frame benchmark passed.",
-      "phase": "03"
-    }
+    {"decision": "Scope is v3.0 States and rewind (recommended option); SG-1000 stays v3.1", "rationale": "Owner approved the prepared recommendation at /gsd-new-milestone", "phase": "18"},
+    {"decision": "Runner state flags and movies deferred", "rationale": "Owner chose Defer: no named consumer; flags add no format change", "phase": "18"},
+    {"decision": "Debt riders in phase 18: false saved-offset comment, legacy overflow record, download timeout, firmware_scan false positive", "rationale": "Owner chose all three; the first touches state.c", "phase": "18"},
+    {"decision": "Pixel layout is chosen by a recorded matrix in phase 18, not by estimate", "rationale": "Research spike reports disagree: dropping all pixel buffers (25,778 B) fails 224/240-line mid-picture and frozen Game Gear LCD; smallest candidate that passes is about 170 KB (derived, unmeasured)", "phase": "18"},
+    {"decision": "All blob-affecting changes land in phase 18; phases 19 and 20 never touch src/state.c or the format revision", "rationale": "API 15 ships cogmaster_state_save, so any later blob change orphans user states", "phase": "18"}
   ],
   "uncommitted_files": [],
-  "next_action": "Run $gsd-discuss-phase 04 in a new session; stop after that one GSD step.",
-  "context_notes": "Paused at a completed phase boundary. Phase 03 and its release are finished. Handoff is committed on phase/03-handoff, not main. No phase 04 design or implementation has started."
+  "next_action": "Run /gsd-ship for branch milestone/v3.0-states-and-rewind (docs-only, no release); then gh pr merge --auto --squash in a shell and confirm CI. After it merges, run /gsd-discuss-phase 18 on a new branch phase/18-<slug> off origin/main. One GSD step per session (CLAUDE.md rule 9).",
+  "context_notes": "Paused right after /gsd-new-milestone finished. Nothing is pushed: five commits on milestone/v3.0-states-and-rewind (e901dcd to 06a165b), working tree clean. This file replaces a stale phase 03 handoff from October. Open decisions for the phase 18 discuss step are listed in .planning/research/v3.0-states/SUMMARY.md (decisions 1 to 12 are the agent's to settle by named tests; the layout gate tests T1 to T3 come first)."
 }
