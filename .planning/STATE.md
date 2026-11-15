@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.2
-milestone_name: Legacy video modes
-status: Awaiting next milestone
-stopped_at: Milestone v2.2 complete and archived; next /gsd-ship for milestone/v2.2-close, then /gsd-new-milestone
-last_updated: "2026-11-15T13:40:58.626Z"
+milestone: v3.0
+milestone_name: States and rewind
+status: planning
+last_updated: "2026-11-15T14:11:33.687Z"
 last_activity: 2026-11-15
-last_activity_desc: Milestone v2.2 completed and archived
-state_head: 2582035592d988587c9e24d78e00883124c5ad25
 progress:
-  total_phases: 2
-  completed_phases: 2
-  total_plans: 13
-  completed_plans: 13
-  percent: 100
-current_phase: 17
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,14 +20,15 @@ current_phase: 17
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Planning next milestone (v2.2 shipped as v0.15.0 and v0.15.1; recommended next: v3.0 States and rewind)
+**Current focus:** Defining requirements for v3.0 States and rewind (v2.2 shipped as v0.15.0 and v0.15.1)
 
 ## Current Position
 
-Phase: Milestone v2.2 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-15 — Milestone v2.2 completed and archived
+Status: Defining requirements
+Last activity: 2026-11-15 — Milestone v3.0 started
+Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 
 
 ## Performance Metrics
