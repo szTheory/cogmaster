@@ -5,6 +5,10 @@ planted: 2026-12-09
 planted_during: owner-supplied cross-project advice (2026-12-09)
 trigger_when: the next ledger or compatibility milestone
 scope: medium
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-018: stronger compatibility predicates than `boots`

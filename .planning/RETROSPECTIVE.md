@@ -208,6 +208,56 @@ From `.planning/milestones/v2.2-MILESTONE-AUDIT.md` (status tech_debt, no gaps):
 
 ---
 
+## Milestone: v3.0 — States and rewind
+
+**Shipped:** 2026-12-10 (releases v0.16.0, v0.17.0 and v0.18.0; phase PRs #55, #57 and #59, release PRs #56, #58 and #60, audit and close on `milestone/v3.0-close`)
+**Phases:** 3 | **Plans:** 16 | **Sessions:** 11 Runtime Log rows in STATE.md since the v3.0 start, this close included
+
+### What Was Built
+- Phase 18: the saved state frozen as format 18 and published through API 15 — layout G chosen by a recorded 600-frame matrix (293,510 bytes), one chained CRC over the whole state, distinct size/version/corrupt refusals, a stable writable 8 KiB system-RAM pointer, a 600-frame fork sweep, a byte-coverage proof with six omission controls, `fuzz.state`, and a 16-state rewind ring plus a run-ahead loop in process; the tune-up debt (offset comment, bounded downloads, the firmware-scan `ar` magic skip) rode in plan 1 (v0.16.0).
+- Phase 19: libretro serialize and unserialize at a size cached at load and constant from load to unload, `RETRO_MEMORY_SYSTEM_RAM` exported from the accessor with a host-write round trip, the presentation caches left alone by a load, and `.info` `savestate`/`savestate_features` claims each tied to a registered test (v0.17.0).
+- Phase 20: the adapter's serialize/speculative/restore/shown order proved in process for one and two instances, `libretro.state.runahead` registered, an agent-run RetroArch 1.22.2 session exercising save, load, rewind, run-ahead and the level matrix, and `savestate_features = "deterministic"` claimed with netplay not claimed (v0.18.0).
+- 22 of 22 requirements, 764 tests in the `ci` workflow (743 at the v2.2 close); API 14 to 15, behaviour revision 19 unchanged, state format 17 to 18.
+
+### What Worked
+- Freeze first: the format was frozen in Phase 18 before any host could make a state, and every later phase asserted `git diff 048ac2e HEAD -- src/ include/` empty, so "no later phase touches the format" was a check, not a promise.
+- A recorded matrix, not an estimate, chose the layout and showed the two smaller candidates failing; the exact size and the per-save/load instruction cost were pinned from a hosted read.
+- The audit's independent re-run (30/30) and the integration checker's WIRED verdict made the stale verification flags on Phases 18 and 19 bookkeeping, not doubt, so the close could accept them as in v2.1 and v2.2.
+- The resealing patch mode in `fuzz.state` reaches the validator instead of bouncing off the CRC, which is the right shape for a state fuzzer.
+- Each phase ran as an autonomous discuss→plan→execute chain and ended in a release; one GSD step per session held for the rest.
+
+### What Was Inefficient
+- SUMMARY one-liners were empty for 18-02, 19-05, 20-01 and 20-02, so the milestone tool's auto-extraction stopped at Phase 19 and the Phase 20 achievements had to be written by hand at the close; two SUMMARY frontmatter lines also omitted requirement IDs (STATE-06).
+- 19-05-SUMMARY kept pre-refresh figures (762 / a036c80) in its prose after its headline was refreshed to d8e0de2 / 763, a second inconsistency in one file.
+- Two REQUIREMENTS statements were superseded by later work and needed reconciliation at close: HOST-03's `serialized` (shipped `deterministic`) and HOST-05's "audio equal to the straight run" (single-instance PCM is two frames ahead).
+- A stale Phase 18 `hygiene.format` deferred note stayed in the scanner even though the phase shipped green; it was acknowledged at this close.
+
+### Patterns Established
+- Freeze a public format in the first phase and assert the freeze with an empty `git diff <freeze-commit> HEAD -- src/ include/` on every later phase.
+- Choose a layout or size by a recorded matrix, pin the exact byte size, and keep a re-save-equal proof beside the fork sweep.
+- Fuzz a state loader through a resealing patch mode plus an exact-length raw mode, so mutations reach the validator.
+- Back an ordinal feature claim (`serialized` → `deterministic`) with both an in-process test and a real-host run, and state explicitly what is not claimed (netplay).
+
+### Key Lessons
+1. A SUMMARY one-liner is a field the milestone tool reads; an empty one silently drops an accomplishment, so write it or the close fills the gap by hand.
+2. State a freeze invariant as a command and run it every phase; prose cannot show that no later phase touched the format.
+3. Real-host behaviour that is not byte-identical must be documented as observed and the requirement text reconciled, not rounded up to "equal".
+4. A deferred note that its own phase resolved should be acknowledged at close; the scanner cannot tell a fixed item from an open one.
+
+### Cost Observations
+- Model mix by Runtime Log row: `preset/ivs-flash-sail` and `preset/ivs-flash-sticky` for the phase and close steps, with claude-sonnet-5-5 and claude-haiku-5-5 advisor and verifier subagents on the discuss and audit steps.
+- Sessions: 11 Runtime Log rows, one GSD step per row (three autonomous phase chains plus this close).
+- Notable: token and dollar cost were not measured; no number is claimed.
+
+### Tech Debt Carried Forward
+From `.planning/milestones/v3.0-MILESTONE-AUDIT.md` (status tech_debt, no gaps):
+- 18-05 and 18-06 do not list STATE-06 in `requirements-completed`, though its substance is verified.
+- 19-05-SUMMARY prose still narrates the pre-refresh 762 / a036c80 figures.
+- HOST-03 says `savestate_features = "serialized"` while the shipped `.info` claims `deterministic` (an intentional ordinal superset); HOST-05 says run-ahead audio equals the straight run while real-host single-instance PCM is two frames ahead (documented in `docs/hosted.md`).
+- The `libretro.state.*` timeout comments name the hosted run ID, not its URL (info only).
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -218,6 +268,7 @@ From `.planning/milestones/v2.2-MILESTONE-AUDIT.md` (status tech_debt, no gaps):
 | v2.0 | 84 | 8 | Fan-out discuss with an adversarial pass; draft pull request early for CI changes; owner hand-offs batched as seeds and kept out of the gates |
 | v2.1 | 22 | 3 | Measure first: a counts-only diagnostic grouped the failures, a sourced decision table and count gates decided each fix, and the ratchet judged the re-run |
 | v2.2 | 20 | 2 | Oracle first: pinned images, closed-form oracles and base hashes were committed before the renderer, and the ledger stamp was carried from a detached worktree so it stays an ancestor of `main` |
+| v3.0 | 11 | 3 | Freeze first: the state format was frozen in Phase 18 and asserted by an empty `git diff` on every later phase; each phase ran as an autonomous chain and ended in a release |
 
 ### Cumulative Quality
 
@@ -227,9 +278,11 @@ From `.planning/milestones/v2.2-MILESTONE-AUDIT.md` (status tech_debt, no gaps):
 | v2.0 | 671 | 9,403 in `src` | 8 hosted lanes, byte-identical; no earlier pin moved |
 | v2.1 | 681 | 9,386 in `src` | no hash pin moved (behaviour revision 18) |
 | v2.2 | 743 | 9,738 in `src` | no shipped hash pin moved (behaviour revision 19, state format 17); 13 legacy rows added to the cross-lane hashes file |
+| v3.0 | 764 | 10,239 (src and include) | no shipped hash pin moved (behaviour revision 19, state format 18); eight hash lanes equal and the frozen-format `git diff` empty |
 
 ### Top Lessons (Verified Across Milestones)
 
 1. Timeouts set before the code runs need a measurement afterwards, and the check must see the number, not only its comment (v1.0 lesson 1, v2.0 lesson 1, the v2.1 phase 15 re-derivation of seven drifted timeouts and the v2.2 phase 17 re-derivation of three more: seen four times).
 2. Triage review findings inside the phase that produced them (v1.0 lesson 2; v2.0 held it with one fix round per phase and no open untriaged finding; v2.1 skipped the Phase 14 code review, recorded as advisory).
 3. Not yet repeated across milestones: budgets raised in the plan that reaches them, the README moving with the scope, and a frozen digest of the original before a port.
+4. Freeze a public format in the first phase and assert it with a command every later phase (the empty `git diff 048ac2e HEAD -- src/ include/` at v3.0); a promise in prose is not a check.

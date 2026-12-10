@@ -2,38 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
-current_phase: 20
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 20 complete — all phases complete
-last_updated: "2026-12-10T12:44:41.336Z"
+last_updated: "2026-12-10T15:51:41.333Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 20 complete
-state_head: 71af8a7a584a87dfdf32e4955229dfed27191d15
+last_activity_desc: Milestone v3.0 completed and archived
+state_head: 22ceb522ca35a00e86bcada922314a181c5598b7
 progress:
   total_phases: 3
   completed_phases: 3
   total_plans: 16
   completed_plans: 16
   percent: 100
+current_phase: 20
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-15)
+See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 20 — Run-ahead and the deterministic claim
+**Current focus:** Planning the next milestone (`/gsd-new-milestone`)
 
 ## Current Position
 
-Phase: 20
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-10 — Phase 20 complete
-Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
-
+Phase: Milestone v3.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-10 — Milestone v3.0 completed and archived
 
 ## Performance Metrics
 
@@ -565,13 +563,20 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Ship phase 19 (gsd-ship 19); PR #57 `feat(libretro): save states, system RAM and the serialized claim` squash-merged, release PR #58 merged, v0.17.0 tagged; verifier 21/21, hosted run 48511202080 green | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Discuss phase 20 (gsd-autonomous); three advisor agents (RetroArch run-ahead harness, deterministic claim and docs, evidence and budget), adversarial reconciliation; 14 decisions, no owner prompts; `savestate_features="deterministic"` as an ordinal level, a new in-process `libretro.state.runahead` backing it, one-off RetroArch checks with no new CI code, netplay not claimed; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 20 plan 20-02 (gsd-execute-phase 20); deterministic claim and the pair-to-runahead map, both negative controls on unclaimed, README/states/hosted prose with the 293510/293510 length and netplay limit, clang-format fix for plan 20-01 files, run-ahead timeout settled from run 48529907274, final hosted run 48531963391 green on every job; 3 tasks, 4 commits | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Audit milestone v3.0 (gsd-audit-milestone); 22 of 22 requirements satisfied, all three phases passed, integration checker WIRED with no blocker (5/5 links, 6/6 flows), status tech_debt (two requirement-text reconciliations, one missing SUMMARY frontmatter line, stale prose), report in .planning/v3.0-MILESTONE-AUDIT.md, 30/30 state/claims/ABI/fuzz tests green on main at 22ceb52 | Claude Code | preset/ivs-flash-sticky (integration checker claude-haiku-5-5) |
+| 2026-12-10 | Complete milestone v3.0 (gsd-complete-milestone v3.0; branch milestone/v3.0-close); 5 audit items acknowledged (SEED-017..020 and one stale Phase 18 hygiene.format note), closeout override_closeout (Phases 18 and 19 verification stale because later phases changed covered files on purpose, accepted as in v2.1 and v2.2), 22 of 22 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, retrospective updated, no tag (release-please owns tags) | Claude Code | preset/ivs-flash-sticky |
 
 ## Deferred Items
 
-Items acknowledged and deferred, most recent first (v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
+Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..020, dormant libfuturo advice seeds, and one stale Phase 18 `hygiene.format` note resolved in substance by the shipped phase; v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
+| seeds | SEED-017: a human-visible play report | dormant | 2026-12-10 | v3.0 |
+| seeds | SEED-018: stronger compatibility predicates than `boots` | dormant | 2026-12-10 | v3.0 |
+| seeds | SEED-019: a libfuturo adapter after API 15 | dormant | 2026-12-10 | v3.0 |
+| seeds | SEED-020: a mechanical saved-layout comment check | dormant | 2026-12-10 | v3.0 |
+| deferred_items | 18/deferred-items.md: Pre-existing `hygiene.format` failure (out of scope for plan 18-02) | acknowledged (resolved in substance: Phase 18 shipped with green CI) | 2026-12-10 | v3.0 |
 | deferred_items | 16/deferred-items.md: 16-01 `hygiene.tree` exceeds its 60 s limit when the hygiene lane runs in parallel | acknowledged (limit re-derived to 75 s in Phase 17) | 2026-11-15 | v2.2 |
 | deferred_items | 16/deferred-items.md: 16-03 `hygiene.tree` took 58.1 s of its 60 s limit | acknowledged (same item as 16-01) | 2026-11-15 | v2.2 |
 | deferred_items | 16/deferred-items.md: 16-04 `release.firmware_scan` reads a static library of exactly 262656 bytes as a firmware image | acknowledged (fix belongs to the scan: skip a file that starts with the `ar` magic) | 2026-11-15 | v2.2 |
@@ -597,13 +602,12 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:17:44.806Z
-Stopped at: Phase 20 complete — all phases complete
+Last session: 2026-12-10
+Stopped at: Milestone v3.0 complete and archived — awaiting the next milestone
 Resume file: None
-v3.0: phases 18 (v0.16.0) and 19 (v0.17.0) shipped. Phase 20 branch phase/20-run-ahead-and-the-deterministic-claim off origin/main.
+v3.0: phases 18 (v0.16.0), 19 (v0.17.0) and 20 (v0.18.0) shipped; milestone audit status tech_debt (no gaps) and the milestone archived to `.planning/milestones/`. Closeout override_closeout: 5 audit items acknowledged, Phases 18/19 verification accepted as stale. Next: `/gsd-new-milestone`.
 
 ## Operator Next Steps
 
-- Phase 19: plan, execute, review, verify and ship; it ends in a release
-- Then phase 20: the real RetroArch run and the `deterministic` claim
-- The owner-supplied advice seeds SEED-017..020 wait for the milestone close or the owner's scope decision (libfuturo)
+
+- Start the next milestone with /gsd-new-milestone
