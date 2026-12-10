@@ -57,7 +57,7 @@ static const uint8_t state_magic[8] = {0x8Au, 0x43u, 0x47u, 0x4Du, 0x0Du, 0x0Au,
 
 /* Tripwires: a field added to one of these structs fails the build until
    its visitor visits it. */
-_Static_assert(sizeof(struct cogmaster__counters) == 40u, "counters changed: update counters_io");
+_Static_assert(sizeof(struct cogmaster__counters) == 12u, "counters changed: update counters_io");
 _Static_assert(sizeof(struct cogmaster__z80) == 38u, "z80 changed: update z80_io");
 _Static_assert(sizeof(struct cogmaster__bus) == 32u, "bus changed: update bus_io");
 _Static_assert(sizeof(struct cogmaster__vdp) == 16520u, "vdp changed: update vdp_io");
@@ -158,15 +158,8 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
 static void counters_io(struct cogmaster__sio *io, struct cogmaster__counters *c)
 {
     cogmaster__sio_u32(io, "lag_frames", &c->lag_frames, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "frame_ints", &c->frame_ints, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "line_ints", &c->line_ints, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "nmis", &c->nmis, 0u, UINT32_MAX);
     cogmaster__sio_u32(io, "open_bus_reads", &c->open_bus_reads, 0u, UINT32_MAX);
     cogmaster__sio_u32(io, "audio_dropped", &c->audio_dropped, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "vdp_writes_active", &c->vdp_writes_active, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "vdp_fast_accesses", &c->vdp_fast_accesses, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "sprite_overflow_lines", &c->sprite_overflow_lines, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "collision_frames", &c->collision_frames, 0u, UINT32_MAX);
 }
 
 /* A line is at most 313 long (PAL) and 342 dots wide (ARCHITECTURE

@@ -39,15 +39,8 @@ cogmaster__rect cogmaster__crop(uint32_t machine, uint32_t height);
    runs no CPU and therefore counts as a lag frame. */
 struct cogmaster__counters {
     uint32_t lag_frames;
-    uint32_t frame_ints;
-    uint32_t line_ints;
-    uint32_t nmis;
     uint32_t open_bus_reads;
     uint32_t audio_dropped;
-    uint32_t vdp_writes_active;
-    uint32_t vdp_fast_accesses;
-    uint32_t sprite_overflow_lines;
-    uint32_t collision_frames;
 };
 
 /* The first fault since load or reset, as cogmaster_fault reports it. */
