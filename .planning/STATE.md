@@ -3,19 +3,18 @@ gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
 current_phase: 20
-current_phase_name: Run-ahead and the deterministic claim
-status: verifying
-stopped_at: Completed 20-02-PLAN.md
-last_updated: "2026-12-10T11:17:44.876Z"
+status: completed
+stopped_at: Phase 20 complete — all phases complete
+last_updated: "2026-12-10T12:44:41.336Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 20 execution started
-state_head: 55f2984a02668284bccb9129257875298c86d51a
+last_activity_desc: Phase 20 complete
+state_head: 71af8a7a584a87dfdf32e4955229dfed27191d15
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 16
   completed_plans: 16
-  percent: 67
+  percent: 100
 ---
 
 # Project State
@@ -29,17 +28,17 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 20 (Run-ahead and the deterministic claim) — EXECUTING
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 20 execution started
+Phase: 20
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-12-10 — Phase 20 complete
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 198
+- Total plans completed: 200
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -66,6 +65,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | 17 | 4 | - | - |
 | 18 | 9 | - | - |
 | 19 | 5 | - | - |
+| 20 | 2 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -598,7 +598,7 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 ## Session Continuity
 
 Last session: 2026-12-10T11:17:44.806Z
-Stopped at: Completed 20-02-PLAN.md
+Stopped at: Phase 20 complete — all phases complete
 Resume file: None
 v3.0: phases 18 (v0.16.0) and 19 (v0.17.0) shipped. Phase 20 branch phase/20-run-ahead-and-the-deterministic-claim off origin/main.
 
