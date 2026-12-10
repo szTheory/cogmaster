@@ -12,7 +12,7 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 
 ### State format and public API
 
-- [ ] **STATE-03**: The saved pixel layout is chosen by a recorded matrix, not by estimate: for each candidate layout, a state saved at every frame for 600 frames and loaded into a fresh instance gives frame and audio hashes equal to the straight run on 192-line pictures, on 224- and 240-line pictures saved mid-picture, on native Game Gear with the LCD frozen after a 240-line frame (with the display on and turned off after the load), with the Light Phaser aim moving, and for `get_frame` straight after a load; the layouts that must fail (all pixel buffers dropped, rows rebuilt without the LCD) are shown failing, and the chosen layout's size and per-state cost are recorded
+- [x] **STATE-03**: The saved pixel layout is chosen by a recorded matrix, not by estimate: for each candidate layout, a state saved at every frame for 600 frames and loaded into a fresh instance gives frame and audio hashes equal to the straight run on 192-line pictures, on 224- and 240-line pictures saved mid-picture, on native Game Gear with the LCD frozen after a 240-line frame (with the display on and turned off after the load), with the Light Phaser aim moving, and for `get_frame` straight after a load; the layouts that must fail (all pixel buffers dropped, rows rebuilt without the LCD) are shown failing, and the chosen layout's size and per-state cost are recorded
 - [ ] **STATE-04**: The state checksum covers the header with the checksum field read as zero, so a changed `frame` or `ticks` is refused, and a saved fault frame later than the saved frame is refused while equal is accepted; each tamper has a negative control
 - [ ] **STATE-05**: The saved `bus.vdp_at` is removed because nothing reads it, and a saved fault record is validated in full against the table of fault pairs the core records; a test proves every fault the core can record passes the validator and every other pair is refused
 - [ ] **STATE-06**: A state load clears the pending and dropped trace records, so the per-source monotonic rule in `docs/audio.md` holds after a load; the documentation states that a host drains PCM and trace before saving and after loading, and a fork test with a draining host equals the straight run
@@ -79,7 +79,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STATE-03 | Phase 18 | Pending |
+| STATE-03 | Phase 18 | Complete |
 | STATE-04 | Phase 18 | Pending |
 | STATE-05 | Phase 18 | Pending |
 | STATE-06 | Phase 18 | Pending |
