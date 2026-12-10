@@ -141,7 +141,9 @@ comes from. With the Light Gun device, the pointer's screen position and off-scr
 rectangle of the last completed frame, and the trigger is the gun's trigger. With a joypad (the guaranteed path) a
 per-port cursor starts at the centre and moves by the mouse delta, the left stick past a 20 percent dead zone (4
 counts a frame at full deflection, rounded to the nearest count so it is 4 either way) and the D-pad (2 a frame), clamped to the picture and never off screen; the trigger
-is RetroPad B or A or the mouse's left button. The cursor resets at load, at reset and at unload. When port 0 is a
+is RetroPad B or A or the mouse's left button. The cursor resets at load, at reset and at unload. An unserialize
+leaves the cursor where it was, and run-ahead advances the cursor and crosshair once per speculative frame, so N
+speculative frames move it N+1 times per shown frame. When port 0 is a
 gun, Pause and Reset read that port's Start and Select. A mode change from 192 to 224 lines moves the rectangle one
 frame late. The crosshair (`cogmaster_crosshair`, on by default, and `cogmaster_crosshair_colour`: white, red, green
 or yellow) is up to 17 points around the aim, drawn into the presented picture only while a phaser port has an aim.

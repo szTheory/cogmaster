@@ -57,6 +57,11 @@ fresh FF storage; hosts must discard prior pointers even if the address is reuse
 Other memory IDs, known nonbattery, unknown persistence and unsupported geometry
 return NULL/0. The adapter performs no filesystem I/O.
 
+`RETRO_MEMORY_SAVE_RAM` is the persistent battery bytes above. `RETRO_MEMORY_SYSTEM_RAM` is the writable
+8 KiB of work RAM the frontend exports for achievements and cheats: it is NULL with length 0 before a load and
+after an unload, a stable non-NULL pointer after a load, and a write through it is carried by a save-state
+round trip. Neither is a save file; the frontend decides whether and where to write either one.
+
 The `.info` declares `libretro_saves`, and `libretro.span.battery`, `.eeprom` and `.plain`
 guard the claim: for the 32 KiB battery fixture, the 128-byte EEPROM fixture and a plain
 cartridge, the span the module exports equals the library's battery length (32768, 128 and
