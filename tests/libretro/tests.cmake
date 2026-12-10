@@ -349,6 +349,13 @@ if(TARGET cogmaster_libretro)
       LABELS libretro portable TIMEOUT 60)
   endforeach()
 
+  # Fault prevented: an unserialize that resets the 3-D hysteresis or the Light
+  # Phaser cursor, so run-ahead teleports the picture.
+  # Timeout: 60 s provisional; settles from the first hosted run.
+  cogmaster_add_test(NAME libretro.state.presentation
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state presentation xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
 
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)

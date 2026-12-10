@@ -388,6 +388,7 @@ libretro.span.battery	libretro,portable
 libretro.span.eeprom	libretro,portable
 libretro.span.plain	libretro,portable
 libretro.span.self_test	libretro,portable
+libretro.state.presentation	libretro,portable
 libretro.state.roundtrip	libretro,portable
 libretro.state.roundtrip.gg	libretro,portable
 libretro.state.roundtrip.rgb565	libretro,portable

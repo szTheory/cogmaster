@@ -1,6 +1,8 @@
-/* The state proof: the adapter's size, save and load over the public API.
+/* The state proof: the adapter's size, save and load over the public API, and
+ * its presentation caches left alone by a load.
  *
  *   cogmaster-test-libretro-host <module> state roundtrip xrgb8888|rgb565
+ *   cogmaster-test-libretro-host <module> state presentation xrgb8888
  *
  * The adapter caches the size from `cogmaster_state_size` after a load, saves
  * exactly that many bytes with a zeroed tail and loads exactly that many from a
@@ -9,7 +11,13 @@
  * session B starts from a different history, loads the saved state and must
  * deliver the same 30 pictures and PCM. The size must stay equal after 60
  * frames, an unserialize and both frontend reset kinds. Never compares raw
- * state bytes. */
+ * state bytes.
+ *
+ * The presentation case saves inside one session after the 3-D hysteresis and
+ * the Light Phaser cursor have advanced, then loads in place: the delivered
+ * picture and PCM must be the straight continuation's. A load that reset
+ * `stereo`, `last_eye`, `phaser_cursor`, `phaser_aim` or `aim_rect` changes the
+ * delivered picture, which the fresh-session negative control proves. */
 #define STATE_FRAMES 30u
 #define STATE_TAIL 64u
 
@@ -233,10 +241,167 @@ static int state_roundtrip(void)
     return check_failures != 0 ? 1 : 0;
 }
 
+/* ---- state.presentation: a load leaves the presentation caches alone ---- */
+
+#define STATE_PRESENT_FRAMES 16u
+#define STATE_CURSOR_STEPS 6u
+#define STATE_CURSOR_UP 4u
+
+static char st_off[STATE_PRESENT_FRAMES][65];
+static char st_ref[STATE_PRESENT_FRAMES][65];
+static uint8_t st_stereo_image[32768];
+
+/* One frame's delivered picture and PCM, hashed. */
+static void state_frame_hash(char pic[65], char pcm[65])
+{
+    st_pcm_begin();
+    (void)run_one();
+    hash_frame(pic);
+    st_pcm_hex(pcm);
+}
+
+/* A fresh session of the alternating shutter-eye image in one 3-D view. */
+static void state_load_stereo(const char *view)
+{
+    struct retro_game_info game = {0};
+    dev_stereo_image(st_stereo_image, 1);
+    option_machine = "sms2";
+    option_mode = "auto";
+    option_region = "ntsc-u";
+    option_view = "native";
+    option_aspect = "6:5";
+    option_fm = NULL;
+    option_3d = view;
+    option_port1 = NULL;
+    option_port2 = NULL;
+    option_crosshair = NULL;
+    option_colour = NULL;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    state_audio();
+    game.data = st_stereo_image;
+    game.size = sizeof st_stereo_image;
+    CHECK(p_load_game(&game));
+}
+
+static int state_presentation(void)
+{
+    unsigned char *saved = NULL;
+    size_t size = 0u, i;
+    unsigned f;
+    char frame_a[65], frame_b[65], pcm_a[65], pcm_b[65];
+
+    /* The straight delivery: the same fresh run with the view off, then the
+       chosen right eye. The first frame where they differ is f; this fixture
+       makes its chosen-eye picture the one from f - 1. */
+    state_load_stereo("off");
+    for (i = 0u; i < STATE_PRESENT_FRAMES; i++) {
+        (void)run_one();
+        hash_frame(st_off[i]);
+    }
+    p_unload_game();
+    p_deinit();
+
+    state_load_stereo("right");
+    for (i = 0u; i < STATE_PRESENT_FRAMES; i++) {
+        (void)run_one();
+        hash_frame(st_ref[i]);
+    }
+    p_unload_game();
+    p_deinit();
+
+    f = 0u;
+    for (i = 0u; i < STATE_PRESENT_FRAMES; i++) {
+        if (strcmp(st_ref[i], st_off[i]) != 0) {
+            f = (unsigned)i + 1u;
+            break;
+        }
+    }
+    CHECK(f >= 2u);
+    CHECK(f + 3u <= STATE_PRESENT_FRAMES);
+
+    /* A third fresh session saves the chosen-eye state at f - 1, delivers the
+       first opposite-eye frame, loads in place and must deliver it again and
+       the next three frames exactly as the straight run did. */
+    state_load_stereo("right");
+    for (i = 0u; i + 1u < f; i++) {
+        (void)run_one();
+    }
+    size = p_serialize_size();
+    CHECK(size != 0u);
+    saved = (unsigned char *)malloc(size);
+    CHECK(saved != NULL);
+    CHECK(p_serialize(saved, size));
+    CHECK_EQ_U64(p_serialize_size(), size);
+    state_frame_hash(frame_a, pcm_a);
+    CHECK(strcmp(frame_a, st_ref[f - 1u]) == 0);
+    CHECK(p_unserialize(saved, size));
+    CHECK_EQ_U64(p_serialize_size(), size);
+    state_frame_hash(frame_b, pcm_b);
+    CHECK(strcmp(frame_b, st_ref[f - 1u]) == 0);
+    CHECK(strcmp(pcm_b, pcm_a) == 0);
+    for (i = f + 1u; i <= f + 3u; i++) {
+        state_frame_hash(frame_a, pcm_a);
+        CHECK(strcmp(frame_a, st_ref[i - 1u]) == 0);
+    }
+    p_unload_game();
+    p_deinit();
+
+    /* Negative control: a fresh load zeroes the caches as an unload does;
+       restoring the saved state there delivers the raw opposite-eye frame,
+       so the assertion above would fail if the load reset a cache. */
+    state_load_stereo("right");
+    CHECK(p_unserialize(saved, size));
+    state_frame_hash(frame_b, pcm_b);
+    CHECK(strcmp(frame_b, st_ref[f - 1u]) != 0);
+    p_unload_game();
+    p_deinit();
+    free(saved);
+    saved = NULL;
+
+    /* Light Phaser: move the cursor from the pad, release every source, then
+       save and load in place. The crosshair must stay where it was, and the
+       guest's picture and PCM are the same frame twice. */
+    gun_load("lphaser", "pad", "on", "red", RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD);
+    state_audio();
+    for (i = 0u; i < STATE_CURSOR_STEPS; i++) {
+        gun_in.pad[0] = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+        (void)run_one();
+    }
+    for (i = 0u; i < STATE_CURSOR_UP; i++) {
+        gun_in.pad[0] = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        (void)run_one();
+    }
+    gun_in.pad[0] = 0u;
+    gun_in.mouse[0][0] = gun_in.mouse[0][1] = 0;
+    gun_in.stick[0][0] = gun_in.stick[0][1] = 0;
+    size = p_serialize_size();
+    CHECK(size != 0u);
+    saved = (unsigned char *)malloc(size);
+    CHECK(saved != NULL);
+    CHECK(p_serialize(saved, size));
+    state_frame_hash(frame_a, pcm_a);
+    CHECK(p_unserialize(saved, size));
+    state_frame_hash(frame_b, pcm_b);
+    CHECK(strcmp(frame_a, frame_b) == 0);
+    CHECK(strcmp(pcm_a, pcm_b) == 0);
+    p_unload_game();
+    p_deinit();
+    free(saved);
+
+    return check_failures != 0 ? 1 : 0;
+}
+
 static int state_test(const char *mode)
 {
     if (strcmp(mode, "roundtrip") == 0) {
         return state_roundtrip();
+    }
+    if (strcmp(mode, "presentation") == 0) {
+        return state_presentation();
     }
     fprintf(stderr, "unknown state mode %s\n", mode);
     return 2;
