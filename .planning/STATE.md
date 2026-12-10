@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
-status: planning
-stopped_at: Phase 18 discuss complete, proceeding to plan
-last_updated: "2026-12-10T02:24:23.302Z"
+status: executing
+stopped_at: Completed 18-01-PLAN.md; next /gsd-execute-phase 18 (plan 18-02)
+last_updated: "2026-12-10T02:38:27.947Z"
 last_activity: 2026-12-09
-last_activity_desc: Phase 18 smart discuss (CONTEXT and DISCUSSION-LOG written)
-state_head: bf9240688ed9bc99541cd1251255d10827220c59
+last_activity_desc: Phase 18 execution started
+state_head: 1b688b2f3b85e96586ad59eabe9fff625a5c9594
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,15 +25,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 18, the state format is frozen and public (v3.0 States and rewind, phases 18 to 20)
+**Current focus:** Phase 18 — The state format is frozen and public
 
 ## Current Position
 
-Phase: 18 (The state format is frozen and public) — READY TO EXECUTE
-Plan: —
-Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 18)
-Last activity: 2026-12-09 -- Phase 18 smart discuss under /gsd-autonomous (owner amended rule 9)
-Runtime and model: Claude Code, preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5)
+Phase: 18 (The state format is frozen and public) — EXECUTING
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-12-09 — Phase 18 execution started
+Runtime and model: Claude Code, preset/ivs-flash-sail
 
 
 ## Performance Metrics
@@ -258,6 +258,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sticky (advisors claude-sonnet-
 | Phase 17 P02 | 10 min | 3 tasks | 6 files |
 | Phase 17 P03 | 70min | 4 tasks | 6 files |
 | Phase 17 P04 | 29min | 2 tasks | 6 files |
+| Phase 18-the-state-format-is-frozen-and-public P01 | 8min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -309,6 +310,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 17]: Plan 17-03: the judge ran once at the phase base in a detached worktree, so the ledger stamp 0a97075 is an ancestor of origin/main; the ledger and page were carried by git apply and compared with cmp, never edited
 - [Phase 17]: Plan 17-03: scripts/library.sh falls back to the main checkout's dotenv through the common git directory when run from a linked worktree (d2b8605), with a test case
 - [Phase 17]: Plan 17-04: the rehearsal job rose from 13 to 14 minutes, library.diagnose from 206 to 289 s and hygiene.tree from 60 to 75 s from a fresh 40-run read (sample: dispatched run 43664171483 on the ledger head); runner.diagnose holds at 633 s because limits are compared with unscaled lane seconds (largest 179.23 s on macos-x64, the 450.48 s reading is the be32 lane under a scale of 8); one workflow commit 33bbfc2, nothing lowered, nothing pushed after it
+- [Phase 18]: 18-01: public state calls forward to cogmaster__state_* and only reject a NULL instance; the system-RAM pointer is copied out of const with memcpy
+- [Phase 18]: 18-01: API 15 ships here while state format stays 17 and behaviour stays 19; plan 18-04 moves the v15 pin to format 18 and registers abi.api_v15
+- [Phase 18]: 18-01: a legacy fifth match loads only when sprite_overflow equals sprite_scanned; the old 32/5 accepted bounds case was retargeted to 32/32
 
 ### Pending Todos
 
@@ -500,6 +504,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-11-15 | Audit milestone v2.2 (gsd-audit-milestone); 16 of 16 requirements satisfied, integration checker found no blocker, status tech_debt, report in .planning/v2.2-MILESTONE-AUDIT.md, milestone-close check exit 0 on main at dddbb7e | Claude Code | claude-sonnet-5-5 |
 | 2026-11-15 | Complete milestone v2.2 (gsd-complete-milestone v2.2); 3 deferred items acknowledged, closeout override_closeout (Phase 16 verification stale because Phase 17 changed covered files on purpose, accepted as in v2.1), 16 of 16 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, no tag (release-please owns tags) | Claude Code | claude-sonnet-5-5 |
 | 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
+| 2026-12-10 | Execute phase 18 plan 18-01 (gsd-execute-phase 18); API 15 public state size/save/load and system-RAM accessor as forwarders, refusal statuses 10 to 12, tests/api/v15.c pin file, core.state.public_roundtrip and core.state.system_ram_persist, TUNE-18 offset comments and the tightened legacy fifth-match rule; 2 tasks, 2 commits, cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -532,8 +537,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-09
-Stopped at: Phase 18 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 18
+Last session: 2026-12-10T02:38:27.891Z
+Stopped at: Completed 18-01-PLAN.md; next /gsd-execute-phase 18 (plan 18-02)
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 

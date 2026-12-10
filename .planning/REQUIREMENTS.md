@@ -18,8 +18,8 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 - [ ] **STATE-06**: A state load clears the pending and dropped trace records, so the per-source monotonic rule in `docs/audio.md` holds after a load; the documentation states that a host drains PCM and trace before saving and after loading, and a fork test with a draining host equals the straight run
 - [ ] **STATE-07**: The state header's `api_version` is informational (an API bump no longer refuses every saved state), a state is refused only by its format revision, behaviour revision, profile or size, and a refusal reports a distinct status for each class (wrong size, wrong version or profile, corrupt) so a host can say why
 - [ ] **STATE-08**: A state load never makes a host skip a needed battery flush: the generation a host compares only grows across loads, a test saves, plays, loads and flushes and gets the new save bytes, and `docs/saves.md` says what a load does to battery RAM
-- [ ] **STATE-09**: A host can size, save and load a state through the public API (`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, API 15) over a caller-owned buffer with no allocation, the size is zero before a load and constant from load to unload, a refused load leaves the instance byte-identical, and `tests/api/v15.c`, `docs/states.md` and the terse header agree; the docs stay inside their byte caps (the over-full `docs/embedding.md` is pruned first)
-- [ ] **STATE-10**: A host can reach the 8 KiB system RAM through a stable, writable pointer from the public API (named after `cogmaster_get_battery`), which is null and zero before a load, equal across state loads and resets, and covered by a test that a host write between frames survives a save and a load
+- [x] **STATE-09**: A host can size, save and load a state through the public API (`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, API 15) over a caller-owned buffer with no allocation, the size is zero before a load and constant from load to unload, a refused load leaves the instance byte-identical, and `tests/api/v15.c`, `docs/states.md` and the terse header agree; the docs stay inside their byte caps (the over-full `docs/embedding.md` is pruned first)
+- [x] **STATE-10**: A host can reach the 8 KiB system RAM through a stable, writable pointer from the public API (named after `cogmaster_get_battery`), which is null and zero before a load, equal across state loads and resets, and covered by a test that a host write between frames survives a save and a load
 - [ ] **STATE-11**: Determinism is proved by forking: a save and load at every frame for 600 frames equals the straight run on every profile, the EEPROM board, the FM unit and the 224- and 240-line fixtures, with the full sweep native and a named subset on the big-endian and wasm32 lanes, and a state loaded, re-saved and compared is byte-equal
 - [ ] **STATE-12**: Hidden state cannot hide: a test shows every byte of every saved struct is visited or on a reviewed allowlist (padding included), and an omitted-field control per device must fail the fork test, so the size tripwires' blind spot is closed
 - [ ] **STATE-13**: A rewind ring of 16 states and a run-ahead loop (single instance and a second instance) run in process on the public API and give frame and audio hashes equal to the straight run; the bytes and instructions per save and per load are recorded from a hosted read of the instruction gate in a draft pull request opened before the phase is complete, and no new allow line is added
@@ -37,7 +37,7 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 
 ### Debt and tooling
 
-- [ ] **TUNE-18**: The false comment about saved-state offsets in `src/internal.h` and `src/state.c` is corrected, and the legacy overflow record the loader wrongly accepts is refused with a test and a negative control
+- [x] **TUNE-18**: The false comment about saved-state offsets in `src/internal.h` and `src/state.c` is corrected, and the legacy overflow record the loader wrongly accepts is refused with a test and a negative control
 - [ ] **TUNE-19**: The assembler and tool download scripts time out instead of hanging, with a test that a stalled download fails within the bound and a permanent failure still fails
 - [ ] **TUNE-20**: `release.firmware_scan` no longer reads a static library of exactly 262,656 bytes as firmware, with a test that a real 262,656-byte firmware image is still refused
 
@@ -85,8 +85,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STATE-06 | Phase 18 | Pending |
 | STATE-07 | Phase 18 | Pending |
 | STATE-08 | Phase 18 | Pending |
-| STATE-09 | Phase 18 | Pending |
-| STATE-10 | Phase 18 | Pending |
+| STATE-09 | Phase 18 | Complete |
+| STATE-10 | Phase 18 | Complete |
 | STATE-11 | Phase 18 | Pending |
 | STATE-12 | Phase 18 | Pending |
 | STATE-13 | Phase 18 | Pending |
@@ -98,7 +98,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOST-04 | Phase 19 | Pending |
 | HOST-05 | Phase 20 | Pending |
 | HOST-06 | Phase 20 | Pending |
-| TUNE-18 | Phase 18 | Pending |
+| TUNE-18 | Phase 18 | Complete |
 | TUNE-19 | Phase 18 | Pending |
 | TUNE-20 | Phase 18 | Pending |
 
