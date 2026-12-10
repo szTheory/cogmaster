@@ -208,3 +208,11 @@ add_executable(cogmaster-test-api-v14 ${PROJECT_SOURCE_DIR}/tests/api/v14.c)
 target_link_libraries(cogmaster-test-api-v14 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v14)
 cogmaster_add_test(NAME abi.api_v14 COMMAND cogmaster-test-api-v14 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: an API 15 addition nobody pinned, or a format revision that
+# moved without its header pin, so a host built against v15 misreads a struct
+# or accepts a stale format.
+add_executable(cogmaster-test-api-v15 ${PROJECT_SOURCE_DIR}/tests/api/v15.c)
+target_link_libraries(cogmaster-test-api-v15 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v15)
+cogmaster_add_test(NAME abi.api_v15 COMMAND cogmaster-test-api-v15 LABELS abi portable TIMEOUT 10)

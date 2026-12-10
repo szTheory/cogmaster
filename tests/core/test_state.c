@@ -932,8 +932,10 @@ static void test_rejects_header(void)
     const struct cogmaster__state_field *fm_unit = field(n, "fm_unit");
     const struct cogmaster__state_field *boot = field(n, "boot");
     const struct cogmaster__state_field *bios_crc = field(n, "bios_crc32");
+    const struct cogmaster__state_field *api = field(n, "api_version");
     if (size == 0u || boot == NULL || bios_crc == NULL || magic == NULL || total == NULL ||
-        header == NULL || crc == NULL || reserved == NULL || ticks == NULL || fm_unit == NULL) {
+        header == NULL || crc == NULL || reserved == NULL || ticks == NULL || fm_unit == NULL ||
+        api == NULL) {
         return;
     }
     CHECK_EQ_U64(magic->offset, 0);
@@ -969,6 +971,17 @@ static void test_rejects_header(void)
     memcpy(bad, good, size);
     bad[size - 1u] ^= 1u;
     expect_refused("body byte", target, size, target_size);
+    /* The chained CRC covers the header: a changed frame or ticks byte is
+       refused with no reseal. */
+    const struct cogmaster__state_field *frame = field(n, "frame");
+    if (frame != NULL) {
+        memcpy(bad, good, size);
+        bad[frame->offset] ^= 1u;
+        expect_refused("frame byte", target, size, target_size);
+    }
+    memcpy(bad, good, size);
+    bad[ticks->offset] ^= 1u;
+    expect_refused("ticks byte", target, size, target_size);
     for (uint32_t i = 0; i < 6u; i++) {
         memcpy(bad, good, size);
         bad[reserved->offset + i] = 1u;
@@ -1002,6 +1015,15 @@ static void test_rejects_header(void)
 
     reject_image_states();
     reject_other_fm();
+
+    /* The accepted controls, last because they change the target: the
+       unmodified state loads, and one whose only difference is the
+       informational api_version loads too. */
+    CHECK_EQ_U64(cogmaster__state_load(target, good, size), COGMASTER_STATUS_OK);
+    memcpy(bad, good, size);
+    put_le(bad + api->offset, 14u, api->width);
+    cogmaster__state_seal(bad, size);
+    CHECK_EQ_U64(cogmaster__state_load(target, bad, size), COGMASTER_STATUS_OK);
 
     CHECK_EQ_U64(cogmaster__state_load(target, NULL, size), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(cogmaster__state_load(NULL, good, size), COGMASTER_STATUS_ERR_ARGUMENT);

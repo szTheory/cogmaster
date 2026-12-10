@@ -111,7 +111,10 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
     fixed(io, "header_size", STATE_HEADER_SIZE, 2u);
     fixed(io, "total_size", total, 4u);
     fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u);
-    fixed(io, "api_version", COGMASTER_API_VERSION, 4u);
+    /* Informational: any API version a host saved loads, so an API bump never
+       orphans a state. Only an impossible zero is refused; format and
+       behaviour remain the version keys. */
+    (void)cogmaster__sio_field(io, "api_version", COGMASTER_API_VERSION, 4u, 1u, UINT32_MAX);
     /* The resolved profile, then a zero byte. A state
        loads only into an instance of the same profile, so the frame length
        below is the instance's. */
@@ -824,9 +827,15 @@ static cogmaster *walkable(const cogmaster *m)
     return w;
 }
 
-static uint32_t body_crc(const uint8_t *b, size_t size)
+/* One checksum over the whole state: header bytes 0 to 31, four zero bytes
+   for the checksum field itself (32 to 35), then the body from 36 to the
+   end. It reads only, so the load buffer stays const. */
+static uint32_t state_crc(const uint8_t *b, size_t size)
 {
-    return cogmaster__crc32(0u, b + STATE_HEADER_SIZE, size - STATE_HEADER_SIZE);
+    static const uint8_t zeros[4] = {0u, 0u, 0u, 0u};
+    uint32_t crc = cogmaster__crc32(0u, b, H_BODY_CRC);
+    crc = cogmaster__crc32(crc, zeros, sizeof zeros);
+    return cogmaster__crc32(crc, b + H_BODY_CRC + 4u, size - H_BODY_CRC - 4u);
 }
 
 size_t cogmaster__state_size(const cogmaster *m)
@@ -862,7 +871,7 @@ void cogmaster__state_seal(void *buf, size_t size)
     if (b == NULL || size < STATE_HEADER_SIZE) {
         return;
     }
-    uint32_t crc = body_crc(b, size);
+    uint32_t crc = state_crc(b, size);
     for (uint32_t i = 0; i < 4u; i++) {
         b[H_BODY_CRC + i] = (uint8_t)(crc >> (8u * i));
     }
@@ -905,7 +914,7 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     for (uint32_t i = 0; i < 4u; i++) {
         crc |= (uint32_t)b[H_BODY_CRC + i] << (8u * i);
     }
-    if (crc != body_crc(b, size)) {
+    if (crc != state_crc(b, size)) {
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
     /* VALIDATE walks the same fields over the same bytes that APPLY reads
