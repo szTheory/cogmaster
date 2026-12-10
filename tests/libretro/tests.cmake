@@ -356,6 +356,13 @@ if(TARGET cogmaster_libretro)
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state presentation xrgb8888
     LABELS libretro portable TIMEOUT 60)
 
+  # Fault prevented: an achievements host holding a stale or wrong-size RAM
+  # pointer, or a host write that does not survive a state round trip.
+  # Timeout: 60 s provisional; settles from the first hosted run.
+  cogmaster_add_test(NAME libretro.state.system_ram
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state system_ram xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
 
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)

@@ -395,6 +395,130 @@ static int state_presentation(void)
     return check_failures != 0 ? 1 : 0;
 }
 
+/* ---- state.system_ram: the 8 KiB export and a host write round trip ---- */
+
+/* The adapter fetches the system RAM from the public accessor on every call,
+   so the pointer and length are NULL/0 before a load and after an unload, and
+   the inline array's address across frames, a state load and a reload. A host
+   write between frames must come back through serialize/unserialize, which
+   proves the exported bytes are the state's own bytes. */
+static int state_system_ram(void)
+{
+    unsigned char *state = NULL;
+    uint8_t *ram = NULL, *again = NULL;
+    uint8_t *ref_data = NULL;
+    size_t size = 0u, ram_len = 0u, again_len = 0u, ref_len = 0u;
+    cogmaster_config cfg = {0};
+    cogmaster_media media = {0};
+    cogmaster *ref = NULL;
+    struct retro_system_av_info av;
+    int gg;
+
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+
+    /* Nothing is exported before a load. */
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0u);
+
+    CHECK(p_load_game(NULL));
+    memset(&av, 0, sizeof av);
+    p_get_system_av_info(&av);
+    gg = av.geometry.base_width == 160u;
+
+    /* The length and address come from the library's accessor for the same
+       card; no byte count is written here. */
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = span_alloc;
+    cfg.allocator.free = span_free;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &ref), COGMASTER_STATUS_OK);
+    if (ref == NULL) {
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
+    media.size = (uint32_t)sizeof media;
+    media.machine = gg ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2;
+    media.video_mode = gg ? COGMASTER_VIDEO_GG : COGMASTER_VIDEO_SMS;
+    CHECK_EQ_U64(cogmaster_load(ref, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(ref, &ref_data, &ref_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(ref_len, 8192u);
+    CHECK(ref_data != NULL);
+
+    ram = (uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    ram_len = p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(ram_len, ref_len);
+
+    size = p_serialize_size();
+    CHECK(size != 0u);
+    state = (unsigned char *)malloc(size);
+    CHECK(state != NULL);
+    if (ram == NULL || state == NULL) {
+        free(state);
+        cogmaster_destroy(ref);
+        p_unload_game();
+        p_deinit();
+        return check_failures != 0 ? 1 : 0;
+    }
+    CHECK(!p_serialize(NULL, size));
+    CHECK(!p_serialize(state, size - 1u));
+
+    /* One frame does not move or resize the export. */
+    (void)run_one();
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == ram);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), ram_len);
+
+    /* A host write between frames survives serialize and unserialize, and the
+       pointer and length are unchanged across the round trip. */
+    ram[0x1F00] = 0xA5u;
+    CHECK(p_serialize(state, size));
+    ram[0x1F00] = 0x00u;
+    CHECK_EQ_HEX(ram[0x1F00], 0x00u);
+    CHECK(p_unserialize(state, size));
+    CHECK_EQ_HEX(ram[0x1F00], 0xA5u);
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == ram);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), ram_len);
+
+    /* A second state load leaves the pointer and length where they were. */
+    CHECK(p_unserialize(state, size));
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == ram);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), ram_len);
+
+    /* Unload clears the export; a reload gives a fresh accessor-equal pair,
+       and loading the saved state there leaves it unchanged. */
+    p_unload_game();
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0u);
+    CHECK(p_load_game(NULL));
+    again = (uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    again_len = p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    CHECK(again != NULL);
+    CHECK_EQ_U64(again_len, ref_len);
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == again);
+    CHECK_EQ_U64(p_serialize_size(), size);
+    CHECK(p_unserialize(state, size));
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == again);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), again_len);
+
+    /* The battery descriptor (known none on this card) and an unrelated id
+       keep their existing results. */
+    CHECK(p_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SAVE_RAM), 0u);
+    CHECK(p_get_memory_data(RETRO_MEMORY_RTC) == NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_RTC), 0u);
+
+    p_unload_game();
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0u);
+    p_deinit();
+
+    free(state);
+    cogmaster_destroy(ref);
+    return check_failures != 0 ? 1 : 0;
+}
+
 static int state_test(const char *mode)
 {
     if (strcmp(mode, "roundtrip") == 0) {
@@ -402,6 +526,9 @@ static int state_test(const char *mode)
     }
     if (strcmp(mode, "presentation") == 0) {
         return state_presentation();
+    }
+    if (strcmp(mode, "system_ram") == 0) {
+        return state_system_ram();
     }
     fprintf(stderr, "unknown state mode %s\n", mode);
     return 2;

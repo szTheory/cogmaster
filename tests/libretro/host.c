@@ -878,8 +878,8 @@ int main(int argc, char **argv)
     CHECK_EQ_DBL(av.timing.fps, 1640625.0 / 27379.0);
     CHECK_EQ_DBL(av.timing.sample_rate, 48000.0);
 
-    /* Save states work after a load; the system-RAM export is not wired yet.
-       The state is larger than the frame buffer, so it gets its own buffer. */
+    /* Save states and the system-RAM export both work after a load. The state
+       is larger than the frame buffer, so it gets its own buffer. */
     size_t state_size = p_serialize_size();
     CHECK(state_size != 0u);
     unsigned char *state_buf = (unsigned char *)malloc(state_size);
@@ -893,8 +893,9 @@ int main(int argc, char **argv)
         free(state_buf);
     }
     CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SAVE_RAM), 0);
-    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0);
     CHECK(p_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL);
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 8192u);
     p_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     p_cheat_reset();
     p_cheat_set(0, true, "");
