@@ -7,8 +7,10 @@
    fail (ARCHITECTURE section 7).
 
    Every multi-byte value is written one byte at a time, least significant
-   first, so the bytes are the same on every platform. Not installed; there
-   is no public state API yet. */
+   first, so the bytes are the same on every platform. The public
+   cogmaster_state_size, cogmaster_state_save and cogmaster_state_load
+   functions and cogmaster_get_system_ram are thin forwarders over this
+   visitor. */
 #ifndef COGMASTER_STATE_H
 #define COGMASTER_STATE_H
 
@@ -18,12 +20,16 @@
 #include "internal.h"
 
 /* One field as RECORD reports it: offset from the start of the state, width
-   in bytes, and the inclusive range VALIDATE accepts. */
+   in bytes, the inclusive range VALIDATE accepts, and the field's byte offset
+   from the instance base (UINT32_MAX for a header-only byte with no instance
+   field). The tests use addr to prove every instance byte is visited or
+   reviewed. */
 struct cogmaster__state_field {
     const char *name;
     uint32_t offset;
     uint32_t width;
     uint64_t min, max;
+    uint32_t addr;
 };
 
 /* The size of the instance's state in bytes, or 0 before a successful load.
@@ -35,8 +41,10 @@ size_t cogmaster__state_size(const cogmaster *m);
 cogmaster_status cogmaster__state_save(const cogmaster *m, void *buf, size_t capacity);
 
 /* Restores a state of exactly cogmaster__state_size bytes. ERR_NO_CONTENT
-   before a load; ERR_ARGUMENT for NULL or for any state that is the wrong
-   size, fails its checksum or holds a field out of range. A refused state
+   before a load; ERR_ARGUMENT for NULL; ERR_STATE_SIZE for a length other
+   than the state size; ERR_STATE_VERSION for a format, behaviour, header,
+   total-size, profile, ROM CRC-32, boot mode or BIOS CRC-32 mismatch;
+   ERR_STATE_CORRUPT for a bad magic, checksum or field. A refused state
    changes nothing. */
 cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size);
 
@@ -62,16 +70,20 @@ struct cogmaster__sio {
     const uint8_t *r;                   /* VALIDATE and APPLY cursor */
     size_t n;                           /* SIZE and RECORD: bytes counted so far */
     int bad;                            /* VALIDATE: a range or cross-field rule failed */
+    const uint8_t *base;                /* RECORD: the instance base addr is measured from */
     struct cogmaster__state_field *rec; /* RECORD: output, or NULL to only count */
     size_t rec_cap;                     /* RECORD: capacity of rec */
     size_t rec_n;                       /* RECORD: fields seen, which may exceed rec_cap */
 };
 
 /* Moves one field of width bytes, little-endian, bounded to [min, max].
-   Returns the field's value: v for SIZE, WRITE and RECORD, the decoded value
-   for VALIDATE and APPLY. */
+   addr is the field's address in the instance, or NULL for a header-only byte
+   that has no instance member; RECORD turns it into the offset from the
+   instance base. Returns the field's value: v for SIZE, WRITE and RECORD, the
+   decoded value for VALIDATE and APPLY. */
 static inline uint64_t cogmaster__sio_field(struct cogmaster__sio *io, const char *name, uint64_t v,
-                                            uint32_t width, uint64_t min, uint64_t max)
+                                            uint32_t width, uint64_t min, uint64_t max,
+                                            const void *addr)
 {
     switch (io->mode) {
     case COGMASTER__SIO_RECORD:
@@ -82,6 +94,7 @@ static inline uint64_t cogmaster__sio_field(struct cogmaster__sio *io, const cha
             f->width = width;
             f->min = min;
             f->max = max;
+            f->addr = addr == NULL ? UINT32_MAX : (uint32_t)((const uint8_t *)addr - io->base);
         }
         io->rec_n++;
         io->n += width;
@@ -119,7 +132,7 @@ static inline void cogmaster__sio_check(struct cogmaster__sio *io, int ok)
 static inline uint8_t cogmaster__sio_u8(struct cogmaster__sio *io, const char *name, uint8_t *v,
                                         uint8_t min, uint8_t max)
 {
-    uint8_t x = (uint8_t)cogmaster__sio_field(io, name, *v, 1u, min, max);
+    uint8_t x = (uint8_t)cogmaster__sio_field(io, name, *v, 1u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -129,17 +142,65 @@ static inline uint8_t cogmaster__sio_u8(struct cogmaster__sio *io, const char *n
 static inline uint16_t cogmaster__sio_u16(struct cogmaster__sio *io, const char *name, uint16_t *v,
                                           uint16_t min, uint16_t max)
 {
-    uint16_t x = (uint16_t)cogmaster__sio_field(io, name, *v, 2u, min, max);
+    uint16_t x = (uint16_t)cogmaster__sio_field(io, name, *v, 2u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
     return x;
 }
 
+/* A run of count little-endian 16-bit elements, one RECORD entry with the
+   aggregate width. WRITE stores every element least significant byte first,
+   VALIDATE range-checks every element, and APPLY writes every element back.
+   No run is ever memcpy'd into or out of the blob: the bytes stay the same on
+   every platform. */
+static inline void cogmaster__sio_u16_block(struct cogmaster__sio *io, const char *name,
+                                            uint16_t *v, size_t count, uint16_t min, uint16_t max)
+{
+    uint32_t width = (uint32_t)(count * 2u);
+    switch (io->mode) {
+    case COGMASTER__SIO_RECORD:
+        if (io->rec != NULL && io->rec_n < io->rec_cap) {
+            struct cogmaster__state_field *f = &io->rec[io->rec_n];
+            f->name = name;
+            f->offset = (uint32_t)io->n;
+            f->width = width;
+            f->min = min;
+            f->max = max;
+            f->addr = (uint32_t)((const uint8_t *)v - io->base);
+        }
+        io->rec_n++;
+        io->n += width;
+        return;
+    case COGMASTER__SIO_SIZE:
+        io->n += width;
+        return;
+    case COGMASTER__SIO_WRITE:
+        for (size_t i = 0u; i < count; i++) {
+            io->w[0] = (uint8_t)v[i];
+            io->w[1] = (uint8_t)(v[i] >> 8);
+            io->w += 2;
+        }
+        return;
+    default:
+        for (size_t i = 0u; i < count; i++) {
+            uint16_t x = (uint16_t)(io->r[0] | (uint16_t)((uint16_t)io->r[1] << 8));
+            io->r += 2;
+            if (io->mode == COGMASTER__SIO_VALIDATE && (x < min || x > max)) {
+                io->bad = 1;
+            }
+            if (io->mode == COGMASTER__SIO_APPLY) {
+                v[i] = x;
+            }
+        }
+        return;
+    }
+}
+
 static inline uint32_t cogmaster__sio_u32(struct cogmaster__sio *io, const char *name, uint32_t *v,
                                           uint32_t min, uint32_t max)
 {
-    uint32_t x = (uint32_t)cogmaster__sio_field(io, name, *v, 4u, min, max);
+    uint32_t x = (uint32_t)cogmaster__sio_field(io, name, *v, 4u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -149,7 +210,7 @@ static inline uint32_t cogmaster__sio_u32(struct cogmaster__sio *io, const char 
 static inline uint64_t cogmaster__sio_u64(struct cogmaster__sio *io, const char *name, uint64_t *v,
                                           uint64_t min, uint64_t max)
 {
-    uint64_t x = cogmaster__sio_field(io, name, *v, 8u, min, max);
+    uint64_t x = cogmaster__sio_field(io, name, *v, 8u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -179,8 +240,9 @@ static inline int64_t cogmaster__sio_unbias(uint64_t u)
 static inline int64_t cogmaster__sio_i64(struct cogmaster__sio *io, const char *name, int64_t *v,
                                          int64_t min, int64_t max)
 {
-    int64_t x = cogmaster__sio_unbias(cogmaster__sio_field(
-        io, name, cogmaster__sio_bias(*v), 8u, cogmaster__sio_bias(min), cogmaster__sio_bias(max)));
+    int64_t x = cogmaster__sio_unbias(cogmaster__sio_field(io, name, cogmaster__sio_bias(*v), 8u,
+                                                           cogmaster__sio_bias(min),
+                                                           cogmaster__sio_bias(max), v));
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -204,18 +266,19 @@ static inline int64_t cogmaster__sio_unbias_w(uint64_t u, uint32_t width)
 }
 
 static inline int64_t cogmaster__sio_signed(struct cogmaster__sio *io, const char *name, int64_t v,
-                                            uint32_t width, int64_t min, int64_t max)
+                                            uint32_t width, int64_t min, int64_t max,
+                                            const void *addr)
 {
     return cogmaster__sio_unbias_w(cogmaster__sio_field(io, name, cogmaster__sio_bias_w(v, width),
                                                         width, cogmaster__sio_bias_w(min, width),
-                                                        cogmaster__sio_bias_w(max, width)),
+                                                        cogmaster__sio_bias_w(max, width), addr),
                                    width);
 }
 
 static inline int32_t cogmaster__sio_i32(struct cogmaster__sio *io, const char *name, int32_t *v,
                                          int32_t min, int32_t max)
 {
-    int32_t x = (int32_t)cogmaster__sio_signed(io, name, *v, 4u, min, max);
+    int32_t x = (int32_t)cogmaster__sio_signed(io, name, *v, 4u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -225,7 +288,7 @@ static inline int32_t cogmaster__sio_i32(struct cogmaster__sio *io, const char *
 static inline int16_t cogmaster__sio_i16(struct cogmaster__sio *io, const char *name, int16_t *v,
                                          int16_t min, int16_t max)
 {
-    int16_t x = (int16_t)cogmaster__sio_signed(io, name, *v, 2u, min, max);
+    int16_t x = (int16_t)cogmaster__sio_signed(io, name, *v, 2u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }
@@ -235,7 +298,7 @@ static inline int16_t cogmaster__sio_i16(struct cogmaster__sio *io, const char *
 static inline int8_t cogmaster__sio_i8(struct cogmaster__sio *io, const char *name, int8_t *v,
                                        int8_t min, int8_t max)
 {
-    int8_t x = (int8_t)cogmaster__sio_signed(io, name, *v, 1u, min, max);
+    int8_t x = (int8_t)cogmaster__sio_signed(io, name, *v, 1u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }

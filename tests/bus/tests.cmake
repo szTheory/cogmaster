@@ -22,8 +22,9 @@ endforeach()
 cogmaster_add_test(NAME bus.halt_bound.ie_positive COMMAND cogmaster-test-bus
   halt_bound.ie_positive LABELS bus portable TIMEOUT 10)
 
-# Fault prevented: an access stamped off its data T-state, so a VDP event
-# lands on the wrong side of a port access.
+# Fault prevented: an instruction whose T-state total is wrong, so every
+# later access on the beam lands off its real tick; or a port write that
+# lands at the wrong video-memory address.
 # Timeout: 10 s floor; 2 x 0.00 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME bus.stamps COMMAND cogmaster-test-bus stamps
   LABELS bus portable TIMEOUT 10)

@@ -15,12 +15,14 @@
 #define COGMASTER__FIELD_MAX_H 240u
 #define COGMASTER__FIELD_H 192u
 
-/* The rectangle of the field a machine shows: the SMS shows all 256x192
-   dots, the Game Gear a 160x144 window at (48, 24) (ARCHITECTURE section 5). */
+/* The rectangle of the field a machine shows at picture height height: the
+   SMS shows all 256 dots by the picture height, the Game Gear a 160x144
+   window at (48, 24), or at (48, 40) when the picture is 224 lines tall
+   (ARCHITECTURE section 5). */
 typedef struct cogmaster__rect {
     uint32_t x, y, w, h;
 } cogmaster__rect;
-cogmaster__rect cogmaster__crop(uint32_t machine);
+cogmaster__rect cogmaster__crop(uint32_t machine, uint32_t height);
 
 /* A frame is 262 lines of 684 ticks on NTSC and 313 on PAL (ARCHITECTURE
    section 2, SMS-SYSTEM section 1). */
@@ -37,15 +39,8 @@ cogmaster__rect cogmaster__crop(uint32_t machine);
    runs no CPU and therefore counts as a lag frame. */
 struct cogmaster__counters {
     uint32_t lag_frames;
-    uint32_t frame_ints;
-    uint32_t line_ints;
-    uint32_t nmis;
     uint32_t open_bus_reads;
     uint32_t audio_dropped;
-    uint32_t vdp_writes_active;
-    uint32_t vdp_fast_accesses;
-    uint32_t sprite_overflow_lines;
-    uint32_t collision_frames;
 };
 
 /* The first fault since load or reset, as cogmaster_fault reports it. */
@@ -80,7 +75,6 @@ enum {
 struct cogmaster__bus {
     uint64_t deadline; /* the tick the current frame ends at */
     uint64_t at;       /* the tick line and t describe */
-    uint64_t vdp_at;   /* the tick of the last VDP port access, 0 before one */
     uint32_t line;     /* 0 to 261 (NTSC) or 312 (PAL) */
     uint32_t t;        /* tick in the line, 0 to 683 */
     uint16_t op_pc;    /* the running instruction's address, its first prefix included */
@@ -121,11 +115,13 @@ struct cogmaster__vdp {
     uint8_t cram[COGMASTER__CRAM_SIZE];
     uint8_t cram_latch;
     uint8_t vram[COGMASTER__VRAM_SIZE];
-    /* Appended after vram so the colour and video RAM offsets of a saved state stay where they
-       were. sprite_legacy is the mode class at scan time (1 for Graphics I and II) and sprite_size
-       the Graphics I and II sprite size then (0 for 8x8, 1 for 16x16), so a save after a mid-line
-       switch still loads. fifth_index is the SAT index of the first fifth sprite latched since the
-       last status read, 31 when nothing is latched. */
+    /* Each selected sprite slot carries attr before cram: the colour byte of a Graphics I or II
+       sprite. When state format 17 added it, attr moved cram, vram and every later saved field, so
+       the fields after vram are the appended tail rather than the only additions. sprite_legacy
+       is the mode class at scan time (1 for Graphics I and II) and sprite_size the Graphics I and
+       II sprite size then (0 for 8x8, 1 for 16x16), so a save after a mid-line switch still
+       loads. fifth_index is the SAT index of the first fifth sprite latched since the last status
+       read, 31 when nothing is latched. */
     uint8_t sprite_legacy, sprite_size, fifth_index;
 };
 

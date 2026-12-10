@@ -682,13 +682,14 @@ static uint32_t windows_in(const uint8_t *img, const uint8_t *st, size_t n)
     return found;
 }
 
-/* A state that must be refused with ERR_ARGUMENT and change nothing. */
+/* A state that must be refused with ERR_STATE_VERSION and change nothing: a
+   different boot mode or BIOS is a header version key. */
 static void state_refused(cogmaster *target, const uint8_t *buf, size_t n, const char *what)
 {
     size_t before = save_to(target, state_c);
     cogmaster_status got = cogmaster__state_load(target, buf, n);
-    if (got != COGMASTER_STATUS_ERR_ARGUMENT) {
-        fprintf(stderr, "state %s: status %d, want ERR_ARGUMENT\n", what, (int)got);
+    if (got != COGMASTER_STATUS_ERR_STATE_VERSION) {
+        fprintf(stderr, "state %s: status %d, want ERR_STATE_VERSION\n", what, (int)got);
         check_failures++;
     }
     CHECK_EQ_U64(save_to(target, state_d), before);
@@ -974,8 +975,8 @@ static void test_hostile(void)
 #define EQ_MAX_FIELDS 220000u
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
-#define EQ_COMPARED_NAMES 88u
-#define EQ_EXCLUDED_NAMES 73u
+#define EQ_COMPARED_NAMES 87u
+#define EQ_EXCLUDED_NAMES 65u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
 #define EQ_WINDOW_LAST 0x1FFu
@@ -1031,7 +1032,6 @@ static const char *const eq_compared[] = {
     "active_y1",
     "active_y2",
     "api_version",
-    "battery_generation",
     "behaviour_revision",
     "cart_ram",
     "cram_latch",
@@ -1121,7 +1121,6 @@ static const struct eq_exclusion eq_excluded[] = {
     {"frame", why_time},
     {"bus_deadline", why_bus},
     {"bus_at", why_bus},
-    {"bus_vdp_at", why_bus},
     {"bus_line", why_bus},
     {"bus_t", why_bus},
     {"bus_op_pc", why_bus},
@@ -1131,15 +1130,8 @@ static const struct eq_exclusion eq_excluded[] = {
     {"boot", why_source},
     {"bios_crc32", why_source},
     {"lag_frames", why_count},
-    {"frame_ints", why_count},
-    {"line_ints", why_count},
-    {"nmis", why_count},
     {"open_bus_reads", why_count},
     {"audio_dropped", why_count},
-    {"vdp_writes_active", why_count},
-    {"vdp_fast_accesses", why_count},
-    {"sprite_overflow_lines", why_count},
-    {"collision_frames", why_count},
     {"vdp_vline", why_beam},
     {"vdp_hcounter", why_beam},
     {"vdp_hheld", why_beam},
@@ -1317,7 +1309,13 @@ static void eq_compare(const struct eq_rules *rules, size_t n, const uint8_t *sa
             }
             continue;
         }
-        if (cls == 0 || memcmp(sa + f->offset, sb + f->offset, f->width) == 0) {
+        if (cls == 0) {
+            continue;
+        }
+        /* A pixel buffer is one RECORD entry with the aggregate width, so one
+           memcmp compares the whole block; no code here shifts the width by a
+           byte count. */
+        if (memcmp(sa + f->offset, sb + f->offset, f->width) == 0) {
             continue;
         }
         if (is_ram && f->offset - ram_base >= EQ_WINDOW_FIRST &&

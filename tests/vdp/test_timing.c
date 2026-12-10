@@ -210,7 +210,8 @@ static void irq_state(void)
             if (strcmp(fields[i].name, "vdp_line_pending") == 0) {
                 bytes[fields[i].offset] = 0u;
                 cogmaster__state_seal(bytes, n);
-                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n), COGMASTER_STATUS_ERR_ARGUMENT);
+                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n),
+                             COGMASTER_STATUS_ERR_STATE_CORRUPT);
                 CHECK_EQ_U64(m->vdp.line_pending, 1u);
                 CHECK_EQ_U64(m->z80.int_line, 1u);
             }
@@ -382,7 +383,8 @@ static void counter_state(void)
             if (strcmp(fields[i].name, "vdp_hcounter") == 0) {
                 bytes[fields[i].offset] = 0x94u; /* impossible gap in H sequence */
                 cogmaster__state_seal(bytes, n);
-                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n), COGMASTER_STATUS_ERR_ARGUMENT);
+                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n),
+                             COGMASTER_STATUS_ERR_STATE_CORRUPT);
                 CHECK_EQ_HEX(cogmaster__bus_in(m, 0x7Fu), captured);
                 CHECK_EQ_HEX(cogmaster__bus_in(m, 0x7Eu), 0xBFu);
             }

@@ -6,11 +6,13 @@
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
      body    the counters, the first-fault record, the Z80, the beam and the
-             frame deadline, the VDP with its 16 KiB of VRAM and, appended
-             after it, the sprite class, the sprite size and the latched
-             fifth sprite, the 8 KiB of work RAM, then the board, the mapper
-             registers, on the Sega EEPROM board the chip's command state,
-             and the cartridge RAM
+             frame deadline, the VDP with its 16 KiB of VRAM and, after it, the
+             sprite class, the sprite size and the latched fifth sprite. Each
+             sprite slot carries attr before cram, so the fields after vram are
+             the appended tail and cram, vram and every later offset moved when
+             state format 17 landed. Then the 8 KiB of work RAM, the board, the
+             mapper registers, on the Sega EEPROM board the chip's command
+             state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
              then the I/O ports, the synthesiser (cadence phase, ring
              slots, integrator, DC estimate, levels) and the PSG (step
@@ -25,7 +27,9 @@
    never reach the bytes. The emitted field and render cursor are saved so a partially drawn
    field survives restoration. The cartridge
    image is the media, not state; its CRC-32 ties a state to it. The body
-   CRC-32 covers every byte after the header. */
+   CRC-32 is chained over header bytes 0 to 31, four zero bytes where the
+   checksum field itself sits, and body bytes 36 to the end; state_crc names
+   the exact ranges. */
 #include <string.h>
 
 #include "state.h"
@@ -55,9 +59,9 @@ static const uint8_t state_magic[8] = {0x8Au, 0x43u, 0x47u, 0x4Du, 0x0Du, 0x0Au,
 
 /* Tripwires: a field added to one of these structs fails the build until
    its visitor visits it. */
-_Static_assert(sizeof(struct cogmaster__counters) == 40u, "counters changed: update counters_io");
+_Static_assert(sizeof(struct cogmaster__counters) == 12u, "counters changed: update counters_io");
 _Static_assert(sizeof(struct cogmaster__z80) == 38u, "z80 changed: update z80_io");
-_Static_assert(sizeof(struct cogmaster__bus) == 40u, "bus changed: update bus_io");
+_Static_assert(sizeof(struct cogmaster__bus) == 32u, "bus changed: update bus_io");
 _Static_assert(sizeof(struct cogmaster__vdp) == 16520u, "vdp changed: update vdp_io");
 _Static_assert(sizeof(struct cogmaster__mapper) == 12u, "mapper changed: update mapper_io");
 _Static_assert(sizeof(struct cogmaster__eeprom) == 8u, "eeprom changed: update eeprom_io");
@@ -94,34 +98,40 @@ struct state_time {
     uint64_t frame, ticks;
 };
 
-/* One header field whose only valid value is v. */
-static void fixed(struct cogmaster__sio *io, const char *name, uint64_t v, uint32_t width)
+/* One header field whose only valid value is v. addr is the instance member it
+   mirrors, or NULL for a header-only byte with no instance field. */
+static void fixed(struct cogmaster__sio *io, const char *name, uint64_t v, uint32_t width,
+                  const void *addr)
 {
-    (void)cogmaster__sio_field(io, name, v, width, v, v);
+    (void)cogmaster__sio_field(io, name, v, width, v, v, addr);
 }
 
 static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
 {
     for (uint32_t i = 0; i < sizeof state_magic; i++) {
-        fixed(io, "magic", state_magic[i], 1u);
+        fixed(io, "magic", state_magic[i], 1u, NULL);
     }
-    fixed(io, "format_version", COGMASTER_STATE_FORMAT_VERSION, 2u);
-    fixed(io, "header_size", STATE_HEADER_SIZE, 2u);
-    fixed(io, "total_size", total, 4u);
-    fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u);
-    fixed(io, "api_version", COGMASTER_API_VERSION, 4u);
+    fixed(io, "format_version", COGMASTER_STATE_FORMAT_VERSION, 2u, NULL);
+    fixed(io, "header_size", STATE_HEADER_SIZE, 2u, NULL);
+    fixed(io, "total_size", total, 4u, NULL);
+    fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u, NULL);
+    /* Informational: any API version a host saved loads, so an API bump never
+       orphans a state. Only an impossible zero is refused; format and
+       behaviour remain the version keys. */
+    (void)cogmaster__sio_field(io, "api_version", COGMASTER_API_VERSION, 4u, 1u, UINT32_MAX, NULL);
     /* The resolved profile, then a zero byte. A state
        loads only into an instance of the same profile, so the frame length
        below is the instance's. */
-    fixed(io, "machine", m->machine, 1u);
-    fixed(io, "region", m->region, 1u);
-    fixed(io, "tv", m->tv, 1u);
-    fixed(io, "video_mode", m->video_mode, 1u);
+    fixed(io, "machine", m->machine, 1u, &m->machine);
+    fixed(io, "region", m->region, 1u, &m->region);
+    fixed(io, "tv", m->tv, 1u, &m->tv);
+    fixed(io, "video_mode", m->video_mode, 1u, &m->video_mode);
     /* The CRC-32 of the image after any copier header: 0 for the test
-       card. */
-    fixed(io, "rom_crc32", m->cart.crc32, 4u);
+       card. The cartridge's own fields are reviewed, not visited, because the
+       image is the media rather than state. */
+    fixed(io, "rom_crc32", m->cart.crc32, 4u, NULL);
     /* Checked against the body before VALIDATE runs; any value passes here. */
-    (void)cogmaster__sio_field(io, "body_crc32", 0u, 4u, 0u, UINT32_MAX);
+    (void)cogmaster__sio_field(io, "body_crc32", 0u, 4u, 0u, UINT32_MAX, NULL);
     struct state_time time;
     time.frame = cogmaster__sio_u64(io, "frame", &m->frame, 0u, STATE_FRAME_MAX);
     time.ticks = cogmaster__sio_u64(io, "ticks", &m->ticks, 0u, STATE_TICKS_MAX);
@@ -135,14 +145,14 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
     }
     /* Attached at load and never changed, so a state loads only into an
        instance with the same FM unit. */
-    fixed(io, "fm_unit", m->fm_unit, 1u);
+    fixed(io, "fm_unit", m->fm_unit, 1u, &m->fm_unit);
     /* The boot mode and the CRC-32 of the BIOS (0 under fast boot) tie a state to the firmware it
        ran under, as the ROM CRC-32 ties it to the cartridge. The BIOS bytes are never visited by
        a state pass. */
-    fixed(io, "boot", m->bios.size != 0u ? 1u : 0u, 1u);
-    fixed(io, "bios_crc32", m->bios.size != 0u ? m->bios.crc32 : 0u, 4u);
+    fixed(io, "boot", m->bios.size != 0u ? 1u : 0u, 1u, NULL);
+    fixed(io, "bios_crc32", m->bios.size != 0u ? m->bios.crc32 : 0u, 4u, NULL);
     for (uint32_t i = 0; i < H_RESERVED_SIZE; i++) {
-        fixed(io, "reserved", 0u, 1u);
+        fixed(io, "reserved", 0u, 1u, NULL);
     }
     return time;
 }
@@ -150,15 +160,8 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
 static void counters_io(struct cogmaster__sio *io, struct cogmaster__counters *c)
 {
     cogmaster__sio_u32(io, "lag_frames", &c->lag_frames, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "frame_ints", &c->frame_ints, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "line_ints", &c->line_ints, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "nmis", &c->nmis, 0u, UINT32_MAX);
     cogmaster__sio_u32(io, "open_bus_reads", &c->open_bus_reads, 0u, UINT32_MAX);
     cogmaster__sio_u32(io, "audio_dropped", &c->audio_dropped, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "vdp_writes_active", &c->vdp_writes_active, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "vdp_fast_accesses", &c->vdp_fast_accesses, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "sprite_overflow_lines", &c->sprite_overflow_lines, 0u, UINT32_MAX);
-    cogmaster__sio_u32(io, "collision_frames", &c->collision_frames, 0u, UINT32_MAX);
 }
 
 /* A line is at most 313 long (PAL) and 342 dots wide (ARCHITECTURE
@@ -166,7 +169,23 @@ static void counters_io(struct cogmaster__sio *io, struct cogmaster__counters *c
 #define FAULT_LINE_MAX 312u
 #define FAULT_DOT_MAX 341u
 
-static void fault_io(struct cogmaster__sio *io, cogmaster *m)
+/* The (device, kind) pairs a running core can record: the call sites of
+   cogmaster__bus_fault and cogmaster__bus_ed_undefined. ROM_WRITE has no call
+   site and is not here. A re-sealed hostile state cannot name another pair,
+   however valid its checksum. */
+static const struct state_fault_pair {
+    uint8_t device, kind;
+} state_fault_pairs[] = {
+    {COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED},
+    {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE},
+    {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_WRITE},
+    {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_READ},
+    {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_READ},
+    {COGMASTER__DEVICE_MAPPER, COGMASTER__FAULT_MAPPER_RANGE},
+    {COGMASTER_FAULT_DEVICE_VDP, COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE},
+};
+
+static void fault_io(struct cogmaster__sio *io, cogmaster *m, struct state_time time)
 {
     struct cogmaster__fault *f = &m->fault;
     uint32_t present = cogmaster__sio_u32(io, "fault_present", &m->fault_present, 0u, 1u);
@@ -179,9 +198,22 @@ static void fault_io(struct cogmaster__sio *io, cogmaster *m)
     uint8_t width = cogmaster__sio_u8(io, "fault_width", &f->width, 0u, UINT8_MAX);
     uint8_t device = cogmaster__sio_u8(io, "fault_device", &f->device, 0u, UINT8_MAX);
     uint8_t kind = cogmaster__sio_u8(io, "fault_kind", &f->kind, 0u, UINT8_MAX);
-    /* With no fault recorded every field is zero. */
+    /* With no fault recorded every field is zero. A recorded fault is one the
+       core can produce: a table pair, a byte-wide access and a frame at or
+       before the saved one. */
     cogmaster__sio_check(io, present != 0u || (frame | line | dot | pc | addr | opcode | width |
                                                device | kind) == 0u);
+    if (present != 0u) {
+        int known = 0;
+        for (uint32_t i = 0u; i < sizeof state_fault_pairs / sizeof state_fault_pairs[0]; i++) {
+            if (state_fault_pairs[i].device == device && state_fault_pairs[i].kind == kind) {
+                known = 1;
+            }
+        }
+        cogmaster__sio_check(io, width == 8u);
+        cogmaster__sio_check(io, frame <= time.frame);
+        cogmaster__sio_check(io, known);
+    }
 }
 
 /* Returns /INT as saved, for the VDP's cross check. */
@@ -225,7 +257,6 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
     uint64_t deadline = cogmaster__sio_u64(io, "bus_deadline", &b->deadline, frame_ticks,
                                            STATE_TICKS_MAX + frame_ticks);
     uint64_t at = cogmaster__sio_u64(io, "bus_at", &b->at, 0u, STATE_TICKS_MAX);
-    uint64_t vdp_at = cogmaster__sio_u64(io, "bus_vdp_at", &b->vdp_at, 0u, STATE_TICKS_MAX);
     uint32_t line =
         cogmaster__sio_u32(io, "bus_line", &b->line, 0u, cogmaster__frame_lines(m) - 1u);
     uint32_t t = cogmaster__sio_u32(io, "bus_t", &b->t, 0u, STATE_T_MAX);
@@ -235,7 +266,6 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
     cogmaster__sio_check(io, deadline == (time.frame + 1u) * frame_ticks);
     cogmaster__sio_check(io, time.ticks < deadline);
     cogmaster__sio_check(io, at <= time.ticks && time.ticks - at <= STATE_STEP_TICKS_MAX);
-    cogmaster__sio_check(io, vdp_at <= time.ticks);
     /* The beam is where at puts it, so the frame interrupt stays on the
        frame deadline and the counters agree with ticks. Any at that passes
        the checks above lies within one frame of the frame's start. */
@@ -308,17 +338,16 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
     uint8_t legacy = cogmaster__sio_u8(io, "sprite_legacy", &v->sprite_legacy, 0u, 1u);
     uint8_t size = cogmaster__sio_u8(io, "sprite_size", &v->sprite_size, 0u, 1u);
     uint8_t fifth = cogmaster__sio_u8(io, "vdp_fifth_index", &v->fifth_index, 0u, 31u);
-    /* The class the last scan ran in picks the bounds: Graphics I and II hold at most 4 slots of
-       8 or 16 rows, 32 SAT reads and a colour byte of the early clock and a colour; mode 4 holds 8
-       slots of 8 rows, 64 reads and no colour byte. An overflow needs the slots full and one read
-       beyond them in either class. With bit 6 clear nothing is latched (SMS-VDP section 7). */
+    /* A legacy fifth match is only recorded by the read that found it, and the scan stops there, so
+       overflow (SAT index plus 1) equals scanned; mode 4 still needs the slots full and one read
+       beyond them. With bit 6 clear nothing is latched (SMS-VDP section 7). */
     cogmaster__sio_check(io, count <= (legacy ? 4u : 8u));
     cogmaster__sio_check(io, scanned <= (legacy ? 32u : 64u));
     cogmaster__sio_check(io, row_max <= (legacy && size ? 15u : 7u));
     cogmaster__sio_check(io, legacy ? (attr_or & 0x70u) == 0u : attr_or == 0u);
     cogmaster__sio_check(io, overflow <= (legacy ? 32u : 1u));
-    cogmaster__sio_check(
-        io, !overflow || (legacy ? count == 4u && scanned >= 5u : count == 8u && scanned >= 9u));
+    cogmaster__sio_check(io, !overflow || (legacy ? count == 4u && overflow == scanned
+                                                  : count == 8u && scanned >= 9u));
     cogmaster__sio_check(io, (status & 0x40u) != 0u || fifth == 31u);
     cogmaster__sio_check(io, (status & ~STATE_VDP_FLAGS) == 0u);
     cogmaster__sio_check(io, int_line ==
@@ -367,9 +396,7 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__mapper *p = &m->mapper;
     uint32_t board = m->cart.board;
-    fixed(io, "mapper_board", board, 1u);
-    cogmaster__sio_u64(io, "battery_generation", &m->cart.generation, 0u,
-                       cogmaster__battery_length(m) != 0u ? UINT64_MAX : 0u);
+    fixed(io, "mapper_board", board, 1u, &m->cart.board);
     uint8_t ctrl_max = board == COGMASTER__BOARD_SEGA          ? UINT8_MAX
                        : board == COGMASTER__BOARD_CODEMASTERS ? 0x80u
                        : board == COGMASTER__BOARD_SEGA_EEPROM ? 0x88u
@@ -391,8 +418,27 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     if (board == COGMASTER__BOARD_SEGA_EEPROM) {
         eeprom_io(io, &m->eeprom);
     }
+    /* The generation is a host-visible counter, not state: a load restores the
+       old persistent bytes and advances it once only when those bytes differ
+       from the ones they replace. An identical rewind leaves it alone, so a
+       host flush does not rewrite the save file every frame. */
+    uint32_t span = cogmaster__battery_length(m);
+    int changed = 0;
     for (uint32_t i = 0; i < m->cart.ram_size; i++) {
-        cogmaster__sio_u8(io, "cart_ram", &m->cart.ram[i], 0u, UINT8_MAX);
+        uint8_t old = m->cart.ram[i];
+        /* The cartridge RAM is state, but it lives in the allocator buffer the
+           cartridge points at, not in the instance, so RECORD gives it no
+           instance address. */
+        uint8_t x = (uint8_t)cogmaster__sio_field(io, "cart_ram", old, 1u, 0u, UINT8_MAX, NULL);
+        if (io->mode == COGMASTER__SIO_APPLY) {
+            m->cart.ram[i] = x;
+        }
+        if (io->mode == COGMASTER__SIO_APPLY && i < span && m->cart.ram[i] != old) {
+            changed = 1;
+        }
+    }
+    if (io->mode == COGMASTER__SIO_APPLY && span != 0u && changed) {
+        m->cart.generation++;
     }
     cogmaster__sio_check(io, board != COGMASTER__BOARD_CODEMASTERS || (ctrl & 0x7Fu) == 0u);
     cogmaster__sio_check(io, board != COGMASTER__BOARD_SEGA_EEPROM || (ctrl & 0x77u) == 0u);
@@ -473,6 +519,10 @@ static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels
     if (io->mode == COGMASTER__SIO_APPLY) {
         s->pcm_frames = 0u;
         s->pcm_read = 0u;
+        /* A load discards the timeline the trace log describes, as it discards
+           the PCM: nothing from before the load may reach a draining host. */
+        s->trace_pending = 0u;
+        s->trace_dropped = 0u;
     }
 }
 
@@ -515,18 +565,18 @@ static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
    the width's range added, so the stored value and its bounds compare as unsigned and no
    signed shift or overflow is involved. */
 static int32_t signed_field(struct cogmaster__sio *io, const char *name, int32_t v, uint32_t width,
-                            int32_t min, int32_t max)
+                            int32_t min, int32_t max, const void *addr)
 {
     int64_t bias = INT64_C(1) << (8u * width - 1u);
     uint64_t u = cogmaster__sio_field(io, name, (uint64_t)(v + bias), width, (uint64_t)(min + bias),
-                                      (uint64_t)(max + bias));
+                                      (uint64_t)(max + bias), addr);
     return (int32_t)((int64_t)u - bias);
 }
 
 static int32_t i16_io(struct cogmaster__sio *io, const char *name, int16_t *v, int32_t min,
                       int32_t max)
 {
-    int32_t x = signed_field(io, name, *v, 2u, min, max);
+    int32_t x = signed_field(io, name, *v, 2u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = (int16_t)x;
     }
@@ -622,7 +672,7 @@ static void opll_io(struct cogmaster__sio *io, cogmaster *m, struct state_time t
     cogmaster__sio_u32(io, "opll_noise", &o->noise, 1u, (1u << 23) - 1u);
     int32_t sum = 0;
     int32_t held = signed_field(io, "opll_sum", o->sum, 4u, -(int32_t)COGMASTER__OPLL_SUM_ALL,
-                                (int32_t)COGMASTER__OPLL_SUM_ALL);
+                                (int32_t)COGMASTER__OPLL_SUM_ALL, &o->sum);
     if (io->mode == COGMASTER__SIO_APPLY) {
         o->sum = held;
     }
@@ -749,7 +799,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
 {
     struct state_time time = header_io(io, m, total);
     counters_io(io, &m->counters);
-    fault_io(io, m);
+    fault_io(io, m, time);
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
     uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m));
@@ -787,12 +837,8 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || completed == 192u);
     cogmaster__sio_u32(io, "completed_backdrop", &m->completed.backdrop, 0u, 0xFFFu);
     if (io->mode == COGMASTER__SIO_APPLY) {
-        m->completed.crop = cogmaster__crop(cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG
-                                                                    : COGMASTER_MACHINE_SMS2);
-        if (!cogmaster__native_gg(m))
-            m->completed.crop.h = completed;
-        else if (completed == 224u)
-            m->completed.crop.y = 40u;
+        m->completed.crop = cogmaster__crop(
+            cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2, completed);
     }
     uint32_t lcd_h = cogmaster__sio_u32(io, "lcd_height", &m->lcd.height, 0u, 224u);
     cogmaster__sio_check(io, lcd_h == 192u || (cogmaster__native_gg(m) && lcd_h == 224u));
@@ -800,18 +846,17 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_check(io, lcd_y == (lcd_h == 224u ? 40u : 24u));
     cogmaster__sio_u32(io, "lcd_backdrop", &m->lcd.backdrop, 0u, 0xFFFu);
     cogmaster__sio_u8(io, "lcd_frozen", &m->lcd.frozen, 0u, cogmaster__native_gg(m) ? 1u : 0u);
-    for (uint32_t y = 0u; y < 144u; y++)
-        for (uint32_t x = 0u; x < 160u; x++)
-            cogmaster__sio_u16(io, "lcd_pixel", &m->lcd.pixels[y][x], 0u, 0xFFFu);
-    for (uint32_t buffer = 0u; buffer < 2u; buffer++) {
-        for (uint32_t y = 0u; y < COGMASTER__FIELD_MAX_H; y++) {
-            for (uint32_t x = 0u; x < COGMASTER__FIELD_W; x++) {
-                uint16_t *pixel = buffer == 0u ? &m->field[y][x] : &m->completed.pixels[y][x];
-                cogmaster__sio_u16(io, buffer == 0u ? "field_pixel" : "completed_pixel", pixel, 0u,
-                                   0xFFFu);
-            }
-        }
-    }
+    cogmaster__sio_u16_block(io, "lcd_pixel", &m->lcd.pixels[0][0], 144u * 160u, 0u, 0xFFFu);
+    /* Field rows 0 to 192 are meaningful at a save (a public save is at a
+       frame boundary), and the renderer rewrites rows above 192 before the
+       next finish_field, so only those rows are saved. The completed picture
+       and the native LCD picture are saved whole. Each picture is one RECORD
+       entry with its existing name, written element by element, so every
+       name-based consumer still classifies it. */
+    cogmaster__sio_u16_block(io, "field_pixel", &m->field[0][0],
+                             (COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W, 0u, 0xFFFu);
+    cogmaster__sio_u16_block(io, "completed_pixel", &m->completed.pixels[0][0],
+                             COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W, 0u, 0xFFFu);
 }
 
 /* SIZE, WRITE and RECORD only read through the field pointers, and an
@@ -824,9 +869,15 @@ static cogmaster *walkable(const cogmaster *m)
     return w;
 }
 
-static uint32_t body_crc(const uint8_t *b, size_t size)
+/* One checksum over the whole state: header bytes 0 to 31, four zero bytes
+   for the checksum field itself (32 to 35), then the body from 36 to the
+   end. It reads only, so the load buffer stays const. */
+static uint32_t state_crc(const uint8_t *b, size_t size)
 {
-    return cogmaster__crc32(0u, b + STATE_HEADER_SIZE, size - STATE_HEADER_SIZE);
+    static const uint8_t zeros[4] = {0u, 0u, 0u, 0u};
+    uint32_t crc = cogmaster__crc32(0u, b, H_BODY_CRC);
+    crc = cogmaster__crc32(crc, zeros, sizeof zeros);
+    return cogmaster__crc32(crc, b + H_BODY_CRC + 4u, size - H_BODY_CRC - 4u);
 }
 
 size_t cogmaster__state_size(const cogmaster *m)
@@ -850,6 +901,7 @@ size_t cogmaster__state_record(const cogmaster *m, struct cogmaster__state_field
     struct cogmaster__sio io;
     memset(&io, 0, sizeof io);
     io.mode = COGMASTER__SIO_RECORD;
+    io.base = (const uint8_t *)m;
     io.rec = out;
     io.rec_cap = cap;
     state_io(&io, walkable(m), (uint32_t)size);
@@ -862,7 +914,7 @@ void cogmaster__state_seal(void *buf, size_t size)
     if (b == NULL || size < STATE_HEADER_SIZE) {
         return;
     }
-    uint32_t crc = body_crc(b, size);
+    uint32_t crc = state_crc(b, size);
     for (uint32_t i = 0; i < 4u; i++) {
         b[H_BODY_CRC + i] = (uint8_t)(crc >> (8u * i));
     }
@@ -889,6 +941,52 @@ cogmaster_status cogmaster__state_save(const cogmaster *m, void *buf, size_t cap
     return COGMASTER_STATUS_OK;
 }
 
+/* A little-endian field of the fixed header, read straight from the bytes. */
+static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
+{
+    uint32_t v = 0u;
+    for (uint32_t i = 0u; i < width; i++) {
+        v |= (uint32_t)b[at + i] << (8u * i);
+    }
+    return v;
+}
+
+/* The header-only refusal pass, run before the checksum so a same-size buffer
+   of the wrong format reports a version error rather than corruption. The
+   frame and ticks bytes are not refusal keys here: the chained checksum and
+   the body's cross-checks own them. api_version at offset 20 is informational
+   and is not read. */
+static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size)
+{
+    if (size != cogmaster__state_size(m)) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
+    if (memcmp(b, state_magic, sizeof state_magic) != 0) {
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
+    }
+    uint32_t format = header_u32(b, 8u, 2u);
+    uint32_t header_size = header_u32(b, 10u, 2u);
+    uint32_t total = header_u32(b, 12u, 4u);
+    uint32_t behaviour = header_u32(b, 16u, 4u);
+    uint32_t machine = header_u32(b, 24u, 1u);
+    uint32_t region = header_u32(b, 25u, 1u);
+    uint32_t tv = header_u32(b, 26u, 1u);
+    uint32_t video_mode = header_u32(b, 27u, 1u);
+    uint32_t rom_crc = header_u32(b, 28u, 4u);
+    uint32_t fm_unit = header_u32(b, 52u, 1u);
+    uint32_t boot = header_u32(b, 53u, 1u);
+    uint32_t bios_crc = header_u32(b, 54u, 4u);
+    if (header_size != STATE_HEADER_SIZE || total != (uint32_t)size ||
+        format != COGMASTER_STATE_FORMAT_VERSION || behaviour != COGMASTER_BEHAVIOUR_REVISION ||
+        machine != m->machine || region != m->region || tv != m->tv ||
+        video_mode != m->video_mode || rom_crc != m->cart.crc32 || fm_unit != m->fm_unit ||
+        boot != (m->bios.size != 0u ? 1u : 0u) ||
+        bios_crc != (m->bios.size != 0u ? m->bios.crc32 : 0u)) {
+        return COGMASTER_STATUS_ERR_STATE_VERSION;
+    }
+    return COGMASTER_STATUS_OK;
+}
+
 cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size)
 {
     const uint8_t *b = (const uint8_t *)buf;
@@ -898,15 +996,16 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     if (!m->loaded) {
         return COGMASTER_STATUS_ERR_NO_CONTENT;
     }
-    if (size != cogmaster__state_size(m)) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+    cogmaster_status header = header_check(m, b, size);
+    if (header != COGMASTER_STATUS_OK) {
+        return header;
     }
     uint32_t crc = 0u;
     for (uint32_t i = 0; i < 4u; i++) {
         crc |= (uint32_t)b[H_BODY_CRC + i] << (8u * i);
     }
-    if (crc != body_crc(b, size)) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+    if (crc != state_crc(b, size)) {
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
     }
     /* VALIDATE walks the same fields over the same bytes that APPLY reads
        and writes nothing, so a refused state has changed nothing. */
@@ -916,7 +1015,7 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     io.r = b;
     state_io(&io, m, (uint32_t)size);
     if (io.bad) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
     }
     /* APPLY cannot fail. */
     io.mode = COGMASTER__SIO_APPLY;

@@ -2076,8 +2076,10 @@ set(fixtures_url "file://${fixtures_tamper}/tampered.tar.gz")
 if(NOT fixtures_tamper MATCHES "^/")
   set(fixtures_url "file:///${fixtures_tamper}/tampered.tar.gz")
 endif()
-set(cmd ${CMAKE_COMMAND} -DURL=${fixtures_url} -DSHA256=${COGMASTER_WLA_SHA256}
-  -DOUT=${fixtures_tamper}/download.tar.gz -P ${PROJECT_SOURCE_DIR}/cmake/WlaDx.cmake)
+file(CONFIGURE OUTPUT ${fixtures_tamper}/pins.txt
+  CONTENT "wla-dx 0 ${fixtures_url} ${COGMASTER_WLA_SHA256}\n" @ONLY NEWLINE_STYLE UNIX)
+set(cmd ${CMAKE_COMMAND} -DNAME=wla-dx -DPINS=${fixtures_tamper}/pins.txt
+  -DDEST=${fixtures_tamper}/download -P ${PROJECT_SOURCE_DIR}/cmake/WlaDx.cmake)
 string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
 # Timeout: 10 s floor; 2 x 0.01 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME fixtures.wla_pin.self_test

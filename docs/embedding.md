@@ -38,28 +38,12 @@ to the frontend. Missing callbacks and none devices submit released levels.
 Their reconnection follows the same Pause arming rule as the library. Port 2 never supplies console
 controls. RetroArch Restart calls SOFT on SMS and POWER on GG; Select changes only the supported physical
 Reset level and cannot restart the CPU. Both restart kinds preserve cartridge RAM.
-API version 4 appends SMS1 and unsupported-video fault constants; all earlier
-values and struct layouts are retained. Behaviour revision 10 adds classified battery write generations.
-The input model includes pin-output mixing, export-SMS1-only Reset and held-reconnect Pause suppression. The renderer includes independent line
-IRQs, six mode/TV V-counter sequences, the translated H coordinate and TH capture
-to the sprite/background semantics. State format 10 saves battery generations and native LCD and palette-latch state,
-completed pixels/height/backdrop alongside the line counter
-and pending source, rolling NTSC-240 phase and held H value alongside the sprite
-slots, dot cursor, scroll/display latches and last driven bus byte, so older state
-bytes are refused. API version 6 appends the battery query; existing ABI layouts remain unchanged.
-API version 9 appends the audio drain `cogmaster_get_audio`. Behaviour revision 11 and state format 11
-cover the whole of the sound work, so older state bytes are refused. See [Audio](#audio).
-API version 10 appends the board constants `COGMASTER_BOARD_KOREAN`, `COGMASTER_BOARD_KOREAN_NB`, `COGMASTER_BOARD_HICOM`,
-`COGMASTER_BOARD_ZEMINA`, `COGMASTER_BOARD_NEMESIS` and `COGMASTER_BOARD_4PAK`, the board source constants
-`COGMASTER_BOARD_SOURCE_DB`, `COGMASTER_BOARD_SOURCE_HEADER`, `COGMASTER_BOARD_SOURCE_HEURISTIC` and `COGMASTER_BOARD_SOURCE_DEFAULT`, and the
-`cogmaster_cart_info` fields from `board_source` to `unsupported_reason`, with behaviour revision 12 and state format 12; [Boards](boards.md) says what they mean.
-API version 11 appends the board constant `COGMASTER_BOARD_SEGA_EEPROM`, the Sega board with a 93C46 save chip, with behaviour revision 13 and state format 13, so older state bytes are refused; [Saves](saves.md) says what the chip and its window do.
-API version 12 appends the axis fields `x1`, `y1`, `x2` and `y2` to `cogmaster_input` (48 bytes), the devices `COGMASTER_DEVICE_PADDLE` and `COGMASTER_DEVICE_SPORTS_PAD`, the eye constants `COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT` and `COGMASTER_GLASSES_LEFT`, `glasses` in `cogmaster_run_result` and `default_port1` and `default_port2` in `cogmaster_info` and `cogmaster_cart_info`, with behaviour revision 14 and state format 14. Axis values are deltas per call. A caller built against the 32-byte input stays valid; a zeroed result or info means no eye and a pad. The controllers guide has the rest.
-API version 13 appends `COGMASTER_DEVICE_LIGHT_PHASER`, with behaviour revision 15 and state format 15, so older state bytes are refused. A phaser port reads its aim from `x1` `y1` (port 1) or `x2` `y2` (port 2) as 1-based field dots; the last call wins and `0 0` means no aim.
-API version 14 appends `bios` and `bios_size` to `cogmaster_media` (72 bytes), with behaviour revision 16 and state format 16, so older state bytes are refused.
-Behaviour revision 17 refuses the Sega Graphic Board dump, which read as a plain pad before, so state bytes saved at revision 16 are refused.
-Behaviour revision 18 makes the unsupported-video-mode fault record the mode select nibble in `addr` and stops recording writes to the unused bits of `$FFFC`, writes to a cartridge address that is no register, reads of ports `$00`–`$3F` nothing drives, and writes to ports nothing decodes, as faults, so state bytes saved at revision 17 are refused.
-Behaviour revision 19 draws Graphics I and II on the Master System video profiles instead of recording the unsupported-video-mode fault, and state format 17 widens the saved sprite slots, so state bytes saved at revision 18 are refused.
+The current versions are the ones in the header. API 15 appends the saved-state calls and
+`cogmaster_get_system_ram`; [states.md](states.md) carries the frozen behaviour, the format-18 and
+behaviour-19 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+[audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
+names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
+and survive a revision change.
 
 ## Getting it
 
@@ -85,17 +69,9 @@ path covers both, and `cmake --install` puts them side by side.
 **Release archive.** `cogmaster-library-<os>-<arch>.zip` from a release holds `include/`, the static library in
 `lib/`, a CMake package in `lib/cmake/cogmaster/` and `lib/pkgconfig/cogmaster.pc`. Unzip it anywhere; both
 files find the rest from their own location. The CMake package accepts a request from the same major and minor
-version only, because before 1.0 a minor release may change the API.
-
-```cmake
-# configure with -DCMAKE_PREFIX_PATH=<unzipped directory>
-find_package(cogmaster CONFIG REQUIRED)
-target_link_libraries(app PRIVATE cogmaster::cogmaster)
-```
-
-```sh
-PKG_CONFIG_PATH=<unzipped directory>/lib/pkgconfig cc app.c $(pkg-config --cflags --libs cogmaster)
-```
+version only, because before 1.0 a minor release may change the API. Configure with `-DCMAKE_PREFIX_PATH=<unzipped
+directory>` and link `cogmaster::cogmaster`, or use `pkg-config --cflags --libs cogmaster` with
+`PKG_CONFIG_PATH=<unzipped directory>/lib/pkgconfig`.
 
 The header compiles as C and as C++; a C++ program includes it directly.
 
@@ -421,6 +397,9 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB; checked before every other load rule |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, profile, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 
 | Function | Can return |
 |---|---|
@@ -436,6 +415,10 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `cogmaster_reset(m, kind)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_get_fault(m, out)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE |
 | `cogmaster_probe(image, n, out)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE, ERR_UNSUPPORTED_SIZE, ERR_UNSUPPORTED_BOARD |
+| `cogmaster_state_size(m)` | the state size, 0 before a load, or ERR_ARGUMENT for NULL |
+| `cogmaster_state_save(m, buf, capacity)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_BUFFER_TOO_SMALL |
+| `cogmaster_state_load(m, buf, size)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_STATE_SIZE, ERR_STATE_VERSION, ERR_STATE_CORRUPT |
+| `cogmaster_get_system_ram(m, data, length)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_peek(m, space, addr)` | a byte, 0 to 255, or a value above 255 (no status) |
 
 ## Version numbers
@@ -474,12 +457,15 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `persistent_size`, `persistence_geometry`, `video_mode`, `sha1`, `title`, `board_source`, `board_candidate`, `scan_sega`,
 `scan_candidate`, `scan_runner_up`, `unsupported_id`, `unsupported_reason`); the functions `cogmaster_get_versions`,
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
-`cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe` and `cogmaster_peek`; the constants `COGMASTER_MACHINE_AUTO`,
+`cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
+`cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
+`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`; the constants `COGMASTER_MACHINE_AUTO`,
 `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
+`COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT`, `COGMASTER_GLASSES_LEFT`, `COGMASTER_DEVICE_LIGHT_PHASER`,
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
 `COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
-above, the nine `COGMASTER_STATUS_*` values above and the
+above, the thirteen `COGMASTER_STATUS_*` values above and the
 version macros above.
 
 Video queries describe the same completed image, with initial black 192-line

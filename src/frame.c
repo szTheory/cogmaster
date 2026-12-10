@@ -5,19 +5,19 @@
 
 #include "internal.h"
 
-cogmaster__rect cogmaster__crop(uint32_t machine)
+cogmaster__rect cogmaster__crop(uint32_t machine, uint32_t height)
 {
     cogmaster__rect r;
     if (machine == COGMASTER_MACHINE_GG) {
         r.x = 48u;
-        r.y = 24u;
+        r.y = height == 224u ? 40u : 24u;
         r.w = 160u;
         r.h = 144u;
     } else {
         r.x = 0u;
         r.y = 0u;
         r.w = COGMASTER__FIELD_W;
-        r.h = COGMASTER__FIELD_H;
+        r.h = height;
     }
     return r;
 }

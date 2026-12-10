@@ -640,7 +640,7 @@ static void mutate_leg(uint32_t index, cogmaster *m, const uint8_t *good, size_t
     memcpy(snapshot, target, sizeof snapshot);
     cogmaster_status st = cogmaster__state_load(target, bad, n);
     if (st != COGMASTER_STATUS_OK) {
-        if (st != COGMASTER_STATUS_ERR_ARGUMENT || memcmp(snapshot, target, sizeof snapshot) != 0) {
+        if (memcmp(snapshot, target, sizeof snapshot) != 0) {
             abort();
         }
     } else {

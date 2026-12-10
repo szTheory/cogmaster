@@ -52,14 +52,16 @@ set(COGMASTER_FUZZ_REGRESS ${CMAKE_CURRENT_LIST_DIR}/regress)
 # Fault prevented: a loader or short-run crash, hang or sanitizer report that
 # the fixed seeds never reach, an EEPROM clock stream that leaves the chip
 # out of bounds, a device operation or saved state that leaves the controller
-# ports outside theirs, or a boot ROM image of any length or content that
-# crashes the loader or holds a frame past its time.
+# ports outside theirs, a boot ROM image of any length or content that
+# crashes the loader or holds a frame past its time, or a checksum-valid
+# hostile state that reaches the validator and crashes, hangs, changes a byte
+# on a refusal, leaves the target unbounded or overreads a raw buffer.
 if(COGMASTER_LIBFUZZER)
   set(regress "")
   if(IS_DIRECTORY ${COGMASTER_FUZZ_REGRESS})
     set(regress -DREGRESS=${COGMASTER_FUZZ_REGRESS})
   endif()
-  foreach(target IN ITEMS loader run save eeprom pad bios)
+  foreach(target IN ITEMS loader run save eeprom pad bios state)
     add_executable(cogmaster-fuzz-${target} ${CMAKE_CURRENT_LIST_DIR}/fuzz_${target}.c)
     target_include_directories(cogmaster-fuzz-${target} PRIVATE ${PROJECT_SOURCE_DIR}/src)
     target_link_libraries(cogmaster-fuzz-${target} PRIVATE cogmaster::cogmaster)
@@ -68,7 +70,8 @@ if(COGMASTER_LIBFUZZER)
       RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
     cogmaster_warnings(cogmaster-fuzz-${target})
     add_dependencies(cogmaster-fuzz-${target} cogmaster-seeds)
-    # Timeout: 2 x 61.12 s, slowest of 2 runs, run 39375850717, provisional.
+    # Timeout: 2 x 61.12 s, slowest of 2 runs, run 39375850717, provisional;
+    # the state target's 60 s run is provisional until ten green nights.
     cogmaster_add_test(NAME fuzz.libfuzzer.${target}
       COMMAND ${CMAKE_COMMAND} -DFUZZER=$<TARGET_FILE:cogmaster-fuzz-${target}>
         -DSEEDS=${COGMASTER_SEEDS_DIR} -DCORPUS=${PROJECT_BINARY_DIR}/tests/corpus-${target}
@@ -86,13 +89,16 @@ endif()
 # Fault prevented: an input that once crashed or hung the loader or a short
 # run coming back unnoticed, on any lane, without libFuzzer installed, an
 # EEPROM clock stream that leaves the chip out of bounds, a device operation
-# or saved state that leaves the controller ports outside theirs, or a boot ROM
-# image that crashes the loader or holds a frame past its time.
+# or saved state that leaves the controller ports outside theirs, a boot ROM
+# image that crashes the loader or holds a frame past its time, or a
+# checksum-valid hostile state that reaches the validator and crashes, hangs,
+# changes a byte on a refusal, leaves the target unbounded or overreads a raw
+# buffer.
 set(COGMASTER_FUZZ_INPUTS ${COGMASTER_SEEDS_DIR})
 if(IS_DIRECTORY ${COGMASTER_FUZZ_REGRESS})
   list(APPEND COGMASTER_FUZZ_INPUTS ${COGMASTER_FUZZ_REGRESS})
 endif()
-foreach(target IN ITEMS loader run save eeprom pad bios)
+foreach(target IN ITEMS loader run save eeprom pad bios state)
   add_executable(cogmaster-fuzz-replay-${target}
     ${CMAKE_CURRENT_LIST_DIR}/replay.c ${CMAKE_CURRENT_LIST_DIR}/fuzz_${target}.c)
   target_include_directories(cogmaster-fuzz-replay-${target} PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -102,7 +108,7 @@ foreach(target IN ITEMS loader run save eeprom pad bios)
     RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
   cogmaster_warnings(cogmaster-fuzz-replay-${target})
   add_dependencies(cogmaster-fuzz-replay-${target} cogmaster-seeds)
-  # Timeout: 10 s floor; 2 x 0.11 s, slowest of 2 runs, run 39376644025, provisional.
+  # Timeout: 10 s floor; 2 x 3.82 s, slowest of 9 runs, run 48475404538.
   cogmaster_add_test(NAME fuzz.regress.${target}
     COMMAND cogmaster-fuzz-replay-${target} ${COGMASTER_FUZZ_INPUTS}
     LABELS fuzz portable TIMEOUT 10)

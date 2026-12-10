@@ -517,7 +517,7 @@ static void test_state(void)
                 CHECK_EQ_U64(cogmaster__state_save(other, again, size), COGMASTER_STATUS_OK);
                 CHECK(memcmp(bad, again, size) == 0);
             } else {
-                CHECK_EQ_U64(st, COGMASTER_STATUS_ERR_ARGUMENT);
+                CHECK_EQ_U64(st, COGMASTER_STATUS_ERR_STATE_CORRUPT);
                 CHECK(memcmp(snap, other, sizeof *other) == 0);
             }
             CHECK_EQ_U64(cogmaster__state_load(other, good, size), COGMASTER_STATUS_OK);

@@ -283,13 +283,8 @@ void cogmaster__vdp_finish_field(cogmaster *m)
 {
     cogmaster__vdp_render_to(m, m->vdp.height);
     m->completed.height = m->vdp.height;
-    m->completed.crop =
-        cogmaster__crop(cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2);
-    if (!cogmaster__native_gg(m)) {
-        m->completed.crop.h = m->vdp.height;
-    } else if (m->vdp.height == 224u) {
-        m->completed.crop.y = 40u;
-    }
+    m->completed.crop = cogmaster__crop(
+        cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2, m->vdp.height);
     m->completed.backdrop = cogmaster__vdp_backdrop(m);
     memcpy(m->completed.pixels, m->field, sizeof m->field);
     /* Selected LCD model: 240 lines freezes the last native picture until

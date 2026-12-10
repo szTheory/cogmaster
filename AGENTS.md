@@ -42,11 +42,12 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
    ceremonies, lifetime counters or qualification campaigns. A session is bounded by time and tokens only. A
    failing harness assertion is a test bug to triage, not a release gate. Requirements never name a fact that
    only a published release can show, and never need a person who is not the owner.
-9. **One GSD step per session, then stop.** Report what finished and the exact next command. Never run
-   `/gsd-next`, `/gsd-autonomous`, `/gsd-manager`, `/gsd-progress --next` or `--do`, any GSD command whose
-   arguments contain `--auto` or `--chain`, or `/gsd-profile-user`, and never set the hygiene bypasses
-   `COGMASTER_ALLOW_CHAIN` or `COGMASTER_ALLOW_MAIN_COMMIT`. Inside a step, proceed without routine
-   confirmations. Record the runtime and model used in STATE.md at every phase step.
+9. **One GSD step per session, then stop — except `/gsd-autonomous`.** The owner runs `/gsd-autonomous` to
+   chain the remaining phases of a milestone in one session; it is the only permitted chain. Report what
+   finished and the exact next command. Never run `/gsd-next`, `/gsd-manager`, `/gsd-progress --next` or `--do`,
+   any other GSD command whose arguments contain `--auto` or `--chain`, or `/gsd-profile-user`, and never set
+   the hygiene bypasses `COGMASTER_ALLOW_CHAIN` or `COGMASTER_ALLOW_MAIN_COMMIT`. Inside a step, proceed without
+   routine confirmations. Record the runtime and model used in STATE.md at every phase step.
 10. **Branch, then pull request.** Never commit on `main` once a remote exists. Before the first GSD step that
     commits, branch off `origin/main`: `phase/NN-slug` for a phase, `milestone/vX.Y-slug` for milestone steps,
     `gsd/roadmap` for the kickoff. After `/gsd-ship`, give the pull request a Conventional Commit title, run

@@ -6,3 +6,4 @@ fuzz.libfuzzer.loader	fuzz
 fuzz.libfuzzer.pad	fuzz
 fuzz.libfuzzer.run	fuzz
 fuzz.libfuzzer.save	fuzz
+fuzz.libfuzzer.state	fuzz

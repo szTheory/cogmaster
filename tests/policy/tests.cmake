@@ -126,7 +126,7 @@ quality_ratchet(reused_reason 1 "${quality_5_grew}" "${quality_4_grew}" "quality
 # a call its header lacks, and expects both named.
 cogmaster_add_test(NAME docs.api_names
   COMMAND ${CMAKE_COMMAND} -DHEADER=${PROJECT_SOURCE_DIR}/include/cogmaster.h
-    "-DDOC=${PROJECT_SOURCE_DIR}/docs/embedding.md$<SEMICOLON>${PROJECT_SOURCE_DIR}/docs/saves.md$<SEMICOLON>${PROJECT_SOURCE_DIR}/docs/boards.md"
+    "-DDOC=${PROJECT_SOURCE_DIR}/docs/embedding.md$<SEMICOLON>${PROJECT_SOURCE_DIR}/docs/saves.md$<SEMICOLON>${PROJECT_SOURCE_DIR}/docs/boards.md$<SEMICOLON>${PROJECT_SOURCE_DIR}/docs/states.md"
     "-DOTHER=${PROJECT_SOURCE_DIR}/cmake/version.h.in$<SEMICOLON>${PROJECT_SOURCE_DIR}/CMakeLists.txt"
     -DCHECK=api_names -P ${policy_scripts}/repository.cmake
   LABELS policy TIMEOUT 10)

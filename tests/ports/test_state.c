@@ -258,7 +258,7 @@ static size_t save(cogmaster *m, uint8_t *buf)
 static uint64_t get_le(const uint8_t *p, uint32_t width)
 {
     uint64_t v = 0u;
-    for (uint32_t i = 0u; i < width; i++) {
+    for (uint32_t i = 0u; i < width && i < 8u; i++) {
         v |= (uint64_t)p[i] << (8u * i);
     }
     return v;
@@ -267,7 +267,7 @@ static uint64_t get_le(const uint8_t *p, uint32_t width)
 static void put_le(uint8_t *p, uint64_t v, uint32_t width)
 {
     for (uint32_t i = 0u; i < width; i++) {
-        p[i] = (uint8_t)(v >> (8u * i));
+        p[i] = i < 8u ? (uint8_t)(v >> (8u * i)) : 0u;
     }
 }
 
@@ -558,7 +558,7 @@ static void load_and_judge(const char *what, cogmaster *target, const struct lay
     }
     cogmaster_status st = cogmaster__state_load(target, bad, size);
     if (st != COGMASTER_STATUS_OK) {
-        if (st != COGMASTER_STATUS_ERR_ARGUMENT || expect_ok) {
+        if (st != COGMASTER_STATUS_ERR_STATE_CORRUPT || expect_ok) {
             fprintf(stderr, "%s: refused (status %u) a state the checker holds\n", what,
                     (unsigned)st);
             check_failures++;
@@ -1011,7 +1011,7 @@ static void test_sweep(void)
             }
             CHECK(fd->offset + fd->width <= pr.size);
             uint64_t type_max =
-                fd->width == 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;
+                fd->width >= 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;
             const uint64_t outside[2] = {fd->max + 1u, fd->min - 1u};
             const int side[2] = {fd->max < type_max, fd->min > 0u};
             for (uint32_t s = 0u; s < 2u; s++) {

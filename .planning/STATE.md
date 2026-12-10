@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
-current_phase: 18
-current_phase_name: The state format is frozen and public
+current_phase: 19
+current_phase_name: Save states in RetroArch
 status: planning
-stopped_at: Session resumed, proceeding to resume
-last_updated: "2026-12-10T00:29:31.108Z"
-last_activity: 2026-12-09
-last_activity_desc: "Milestone v3.0 start shipped as PR #54"
-state_head: 803db154a285822dbfd48367555cf0200cfd4b0a
+stopped_at: Phase 18 complete, ready to plan Phase 19
+last_updated: "2026-12-10T06:31:22.964Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 18 complete, transitioned to Phase 19
+state_head: b0c699bdec654867c781ee3ab10382fe6e3d9539
 progress:
   total_phases: 3
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 9
+  completed_plans: 9
+  percent: 33
 ---
 
 # Project State
@@ -25,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 18, the state format is frozen and public (v3.0 States and rewind, phases 18 to 20)
+**Current focus:** Phase 18 — The state format is frozen and public
 
 ## Current Position
 
-Phase: 18 of 18-20 (The state format is frozen and public) — not started
-Plan: —
-Status: Ready to plan (roadmap created; next /gsd-discuss-phase 18)
-Last activity: 2026-12-09 -- Milestone v3.0 start shipped as PR #54
-Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
+Phase: 19 — Save states in RetroArch
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-10 — Phase 18 complete, transitioned to Phase 19
+Runtime and model: Claude Code, preset/ivs-flash-sail
 
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 184
+- Total plans completed: 193
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -64,6 +64,7 @@ Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 | 15 | 2 | - | - |
 | 16 | 9 | - | - |
 | 17 | 4 | - | - |
+| 18 | 9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -258,6 +259,15 @@ Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 | Phase 17 P02 | 10 min | 3 tasks | 6 files |
 | Phase 17 P03 | 70min | 4 tasks | 6 files |
 | Phase 17 P04 | 29min | 2 tasks | 6 files |
+| Phase 18-the-state-format-is-frozen-and-public P01 | 8min | 2 tasks | 12 files |
+| Phase 18 P02 | 30min | 2 tasks | 8 files |
+| Phase 18 P03 | 30min | 2 tasks | 14 files |
+| Phase 18 P04 | 25min | 2 tasks | 19 files |
+| Phase 18 P05 | 45min | 2 tasks | 11 files |
+| Phase 18 P06 | 60min | 2 tasks | 8 files |
+| Phase 18 P07 | 25min | 2 tasks | 4 files |
+| Phase 18 P08 | 12min | 2 tasks | 7 files |
+| Phase 18 P09 | 48 | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -309,6 +319,27 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 17]: Plan 17-03: the judge ran once at the phase base in a detached worktree, so the ledger stamp 0a97075 is an ancestor of origin/main; the ledger and page were carried by git apply and compared with cmp, never edited
 - [Phase 17]: Plan 17-03: scripts/library.sh falls back to the main checkout's dotenv through the common git directory when run from a linked worktree (d2b8605), with a test case
 - [Phase 17]: Plan 17-04: the rehearsal job rose from 13 to 14 minutes, library.diagnose from 206 to 289 s and hygiene.tree from 60 to 75 s from a fresh 40-run read (sample: dispatched run 43664171483 on the ledger head); runner.diagnose holds at 633 s because limits are compared with unscaled lane seconds (largest 179.23 s on macos-x64, the 450.48 s reading is the be32 lane under a scale of 8); one workflow commit 33bbfc2, nothing lowered, nothing pushed after it
+- [Phase 18]: 18-01: public state calls forward to cogmaster__state_* and only reject a NULL instance; the system-RAM pointer is copied out of const with memcpy
+- [Phase 18]: 18-01: API 15 ships here while state format stays 17 and behaviour stays 19; plan 18-04 moves the v15 pin to format 18 and registers abi.api_v15
+- [Phase 18]: 18-01: a legacy fifth match loads only when sprite_overflow equals sprite_scanned; the old 32/5 accepted bounds case was retargeted to 32/32
+- [Phase 18]: TUNE-19: one constant block in fetch-pin.sh (connect 20, wall 120, stall 30, tries 3) and WLA-DX delegates to it, so one fake curl covers both download paths.
+- [Phase 18]: TUNE-20: the ar-magic bypass reads eight exact bytes before the copier rule and leaves digest tables scanning the whole file.
+- [Phase 18]: 18-03: layout G saves field rows 0 to 192, the full completed picture and the LCD pixels; candidate E measured 317,618 bytes and the new head 293,546, with the exact pin deferred to 18-05
+- [Phase 18]: 18-03: one cogmaster__crop(machine,height) serves frame, vdp, vdp_render and state; bus.vdp_at is gone and struct cogmaster__bus is 32 bytes
+- [Phase 18]: 18-03: STATE-05 stays pending for 18-05's fault-pair validator; the frozen GG picture is captured at 192 lines then switched to 240/224 with iff1 clear; core.state.layout_matrix timeout 120 s provisional
+- [Phase 18]: api_version is written as COGMASTER_API_VERSION and range-checked 1..UINT32_MAX; the plan's literal 0u would have saved an out-of-range header that every load refuses
+- [Phase 18]: A header-only pass runs before the chained CRC; SIZE, VERSION and CORRUPT are distinct, and frame/ticks stay out of the header pass
+- [Phase 18]: 18-05: the fault validator accepts only the seven call-site pairs with width 8 and frame <= the saved frame; the generation leaves the blob and advances only on a changed restored span; the exact format-18 test-card SMS2 size is 293510 bytes
+- [Phase 18]: 18-06: RECORD reports each field's byte offset from the instance base; cart_ram is external allocator memory and records no instance address
+- [Phase 18]: 18-06: coverage unions the test card, Japanese FM, Game Gear, Sega EEPROM and Korean mapper instances so device blocks are visited; the allowlist holds non-state members, transient synth regions, BIOS/cartridge, field rows 193-239 and padding
+- [Phase 18]: 18-06: the omission control proves the loaded field and the re-saved blob, then mutates the blob and requires a differing re-save, so a removed APPLY visit fails for all six device fields
+- [Phase 18]: 18-07: the rewind ring is one caller-allocated 16-state buffer filled at frame boundaries, so 1 to 16 back-steps replay equal with a flat allocator
+- [Phase 18]: 18-07: run-ahead uses four instances (straight, single host, second host, speculative second) and asserts COGMASTER_STOP_FRAME on every speculative step with audio drained
+- [Phase 18]: Patch mode indexes only body fields so every mutation moves the body checksum and the reseal is what lets the load reach VALIDATE
+- [Phase 18]: fuzz.libfuzzer.state stays report-only until ten green nightly runs; no required lane depends on it this phase
+- [Phase 18]: 18-09: docs/states.md carries the frozen behaviour and docs/embedding.md is pruned; docs.api_names scans states.md and every guide stays under 38,912 bytes
+- [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293510 save_ir=4441116 load_ir=5334260 on run 48485898776 with no allow line; eight hash lanes are identical
+- [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
 
 ### Pending Todos
 
@@ -499,6 +530,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-11-14 | Ship phase 17 (gsd-ship 17); pushed the branch, opened PR #49 with a Conventional Commit title, no review requested | Claude Code | claude-sonnet-5-5 |
 | 2026-11-15 | Audit milestone v2.2 (gsd-audit-milestone); 16 of 16 requirements satisfied, integration checker found no blocker, status tech_debt, report in .planning/v2.2-MILESTONE-AUDIT.md, milestone-close check exit 0 on main at dddbb7e | Claude Code | claude-sonnet-5-5 |
 | 2026-11-15 | Complete milestone v2.2 (gsd-complete-milestone v2.2); 3 deferred items acknowledged, closeout override_closeout (Phase 16 verification stale because Phase 17 changed covered files on purpose, accepted as in v2.1), 16 of 16 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, no tag (release-please owns tags) | Claude Code | claude-sonnet-5-5 |
+| 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
+| 2026-12-10 | Execute phase 18 plan 18-01 (gsd-execute-phase 18); API 15 public state size/save/load and system-RAM accessor as forwarders, refusal statuses 10 to 12, tests/api/v15.c pin file, core.state.public_roundtrip and core.state.system_ram_persist, TUNE-18 offset comments and the tightened legacy fifth-match rule; 2 tasks, 2 commits, cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Execute phase 18 plan 18-08 (gsd-execute-phase 18); fuzz.state with a body-field patch mode that reseals through cogmaster__state_seal and an exact-length raw mode, refusal and acceptance oracles, four short seeds, fuzz.regress.state on ci and wasm32 and report-only fuzz.libfuzzer.state in the fuzz lane, docs/perf-fuzz.md at seven targets with the state cost report; 2 tasks, 2 commits, cmake --preset ci and the asan state replay exit 0, fuzz preset lists Test #7 (wasm32 and clang-21 nightly not available locally) | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -531,10 +565,10 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T00:29:31.108Z
-Stopped at: Milestone v3.0 start shipped as PR #54 (docs-only, no release); awaiting merge, then /gsd-discuss-phase 18
+Last session: 2026-12-10T05:38:02.380Z
+Stopped at: Phase 18 complete, ready to plan Phase 19
 Resume file: None
-Milestone v3.0 scope is on branch milestone/v3.0-states-and-rewind as PR #54; v2.2 shipped as v0.15.1
+Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
 ## Operator Next Steps
 

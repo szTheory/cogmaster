@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 14
+#define COGMASTER_API_VERSION 15
 #define COGMASTER_ABI_VERSION 1
 #define COGMASTER_BEHAVIOUR_REVISION 19
-#define COGMASTER_STATE_FORMAT_VERSION 17
+#define COGMASTER_STATE_FORMAT_VERSION 18
 
 typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_OK 0u
@@ -27,6 +27,9 @@ typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE 7u
 #define COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD 8u
 #define COGMASTER_STATUS_ERR_SAVE_SIZE 9u
+#define COGMASTER_STATUS_ERR_STATE_SIZE 10u
+#define COGMASTER_STATUS_ERR_STATE_VERSION 11u
+#define COGMASTER_STATUS_ERR_STATE_CORRUPT 12u
 
 #define COGMASTER_BATTERY_UNKNOWN 0u
 #define COGMASTER_BATTERY_NONE 1u
@@ -277,6 +280,17 @@ cogmaster_status cogmaster_get_fault(const cogmaster *m, cogmaster_fault *out);
 cogmaster_status cogmaster_probe(const void *image, size_t n, cogmaster_cart_info *out);
 cogmaster_status cogmaster_get_battery(const cogmaster *m, cogmaster_battery *out);
 cogmaster_status cogmaster_import_battery(cogmaster *m, const void *data, size_t length);
+/* The state's size in bytes: 0 from create until a successful load, then
+   constant until destroy. */
+size_t cogmaster_state_size(const cogmaster *m);
+/* Writes exactly the state size into buf, leaves capacity - size tail bytes
+   untouched and allocates nothing. */
+cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity);
+/* Restores a state of exactly size bytes; a refused state changes nothing. */
+cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
+/* The writable 8 KiB of system RAM. ERR_NO_CONTENT with *data NULL and
+ *length 0 before a load; the pointer is stable across loads and resets. */
+cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 
 #ifdef __cplusplus

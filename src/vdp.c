@@ -108,8 +108,8 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     v->fifth_index = VDP_FIFTH_NONE;
     memset(&m->completed, 0, sizeof m->completed);
     m->completed.height = 192u;
-    m->completed.crop =
-        cogmaster__crop(cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2);
+    m->completed.crop = cogmaster__crop(
+        cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2, 192u);
     m->completed.par_num = cogmaster__native_gg(m) ? 6u : m->tv == COGMASTER_TV_PAL ? 2950000u : 8u;
     m->completed.par_den = cogmaster__native_gg(m) ? 5u : m->tv == COGMASTER_TV_PAL ? 2128137u : 7u;
     m->render_line = 0u;

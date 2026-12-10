@@ -1,7 +1,7 @@
 /* The internal state visitor, the first-fault record and reset over the
    test card and over a loaded image: cogmaster-test-state <case>. The tests
-   call the visitor and the fault recorder directly; the library has no
-   public state API yet. */
+   call the visitor and the fault recorder directly, beside the public
+   API-15 path. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +9,7 @@
 #include "cogmaster.h"
 #include "internal.h"
 #include "state.h"
+#include "state_size.h"
 #include "../check.h"
 
 #define BUF 393216u        /* includes the emitted RGB444 field and cartridge RAM */
@@ -26,6 +27,9 @@ static struct cogmaster__state_field fields[MAX_FIELDS];
 static uint8_t tag_buf[TAG_BUF];
 static uint8_t tag_before[TAG_BUF];
 static uint16_t pixels[256u * 240u];
+static uint16_t pixels_b[256u * 240u];
+static int16_t pcm_a[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+static int16_t pcm_b[COGMASTER__AUDIO_MAX_FRAMES * 2u];
 static uint8_t snapshot[sizeof(struct cogmaster)];
 static uint8_t img_loop[IMAGE_SIZE];
 static uint8_t img_halt[IMAGE_SIZE];
@@ -89,6 +93,87 @@ static cogmaster *make(uint32_t machine)
 static cogmaster *make_image(const uint8_t *img)
 {
     return make_with(img, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO);
+}
+
+/* A counting allocator: the public state calls must not change the count. */
+typedef struct alloc_count {
+    uint32_t allocs, frees;
+} alloc_count;
+
+static void *counted_alloc(void *user, size_t size)
+{
+    alloc_count *c = (alloc_count *)user;
+    c->allocs++;
+    return malloc(size);
+}
+
+static void counted_free(void *user, void *ptr, size_t size)
+{
+    alloc_count *c = (alloc_count *)user;
+    (void)size;
+    c->frees++;
+    free(ptr);
+}
+
+/* A test-card instance of machine on a counting allocator, so size, save and
+   load can be shown to allocate nothing. */
+static cogmaster *make_counted(uint32_t machine, alloc_count *c)
+{
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = counted_alloc;
+    cfg.allocator.free = counted_free;
+    cfg.allocator.user = c;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.machine = machine;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* A frame request over buf at the field width, after a memset. */
+static cogmaster_frame frame_at(uint16_t *buf)
+{
+    cogmaster_frame io;
+    memset(&io, 0, sizeof io);
+    io.size = (uint32_t)sizeof io;
+    io.pixels = buf;
+    io.pitch_bytes = COGMASTER__FIELD_W * 2u;
+    io.flags = 0u;
+    return io;
+}
+
+/* Runs one frame without draining the audio of earlier ones, then drains it. */
+static void run_frame_drained(cogmaster *m, int16_t *pcm, cogmaster_audio *a)
+{
+    memset(a, 0, sizeof *a);
+    a->size = (uint32_t)sizeof *a;
+    a->samples = pcm;
+    a->capacity = COGMASTER__AUDIO_MAX_FRAMES;
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_audio(m, a), COGMASTER_STATUS_OK);
+}
+
+/* The two copies of a frame are byte-identical over the copied rectangle. */
+static void compare_pictures(const char *what, const cogmaster_frame *a, const cogmaster_frame *b,
+                             const uint16_t *pa, const uint16_t *pb)
+{
+    int same = a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+    for (uint32_t row = 0u; same && row < a->h; row++) {
+        const uint16_t *ra = pa + (a->y + row) * COGMASTER__FIELD_W + a->x;
+        const uint16_t *rb = pb + (b->y + row) * COGMASTER__FIELD_W + b->x;
+        if (memcmp(ra, rb, (size_t)a->w * sizeof *ra) != 0) {
+            same = 0;
+        }
+    }
+    if (!same) {
+        fprintf(stderr, "%s: the pictures differ\n", what);
+        check_failures++;
+    }
 }
 
 /* The FM unit's ports, written as a Z80 writes them: the unit audible, then instrument 1 on
@@ -192,19 +277,38 @@ static const struct cogmaster__state_field *field(size_t n, const char *name)
     return NULL;
 }
 
-/* Loads the size bytes of bad into target, which must refuse them and still
-   save the bytes it saved before. */
-static void expect_refused(const char *what, cogmaster *target, size_t size, size_t target_size)
+/* Loads the size bytes of bad into target, which must refuse them with the
+   expected status and still save the bytes it saved before. */
+static void expect_refused(const char *what, cogmaster_status want, cogmaster *target, size_t size,
+                           size_t target_size)
 {
     cogmaster_status st = cogmaster__state_load(target, bad, size);
-    if (st == COGMASTER_STATUS_OK) {
-        fprintf(stderr, "%s: accepted\n", what);
+    if (st != want) {
+        fprintf(stderr, "%s: status %lu, expected %lu\n", what, (unsigned long)st,
+                (unsigned long)want);
         check_failures++;
     }
     if (save(target, after) != target_size || memcmp(before, after, target_size) != 0) {
         fprintf(stderr, "%s: the refused load changed the instance\n", what);
         check_failures++;
     }
+}
+
+/* The status a state refused on field name reports. The header's version
+   keys are refused by the header pass as a version error; every other field,
+   a bad magic or a checksum mismatch is corruption. */
+static cogmaster_status refused_status(const char *name)
+{
+    static const char *const version_keys[] = {
+        "format_version", "header_size", "total_size", "behaviour_revision",
+        "machine",        "region",      "tv",         "video_mode",
+        "rom_crc32",      "fm_unit",     "boot",       "bios_crc32"};
+    for (size_t i = 0; i < sizeof version_keys / sizeof version_keys[0]; i++) {
+        if (strcmp(name, version_keys[i]) == 0) {
+            return COGMASTER_STATUS_ERR_STATE_VERSION;
+        }
+    }
+    return COGMASTER_STATUS_ERR_STATE_CORRUPT;
 }
 
 /* A state taken mid-frame from a running image, loaded into a fresh
@@ -289,11 +393,23 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
         if (fm_only && !fm_field(n, i, fm_start)) {
             continue;
         }
-        /* One interior and both edge pixels exercise the shared RGB444 bound. */
-        if ((strcmp(fd->name, "field_pixel") == 0 || strcmp(fd->name, "completed_pixel") == 0 ||
-             strcmp(fd->name, "lcd_pixel") == 0) &&
-            fd->offset != fields[n - 1u].offset &&
-            (i == 0u || strcmp(fields[i - 1u].name, fd->name) == 0)) {
+        /* The three pixel buffers are one RECORD entry each with the aggregate
+           width. Patch the block's first, one interior and last 16-bit element
+           to 4096, outside the shared RGB444 bound, and require each refusal;
+           never compute 1 << (8 * width) and never put_le the aggregate width. */
+        if (fd->width > 8u) {
+            uint32_t elements = fd->width / 2u;
+            const uint32_t picks[3] = {0u, elements / 2u, elements - 1u};
+            for (size_t j = 0; j < 3u; j++) {
+                if (j > 0u && picks[j] == picks[j - 1u]) {
+                    continue;
+                }
+                memcpy(bad, good, size);
+                put_le(bad + fd->offset + (size_t)picks[j] * 2u, 4096u, 2u);
+                cogmaster__state_seal(bad, size);
+                expect_refused(fd->name, refused_status(fd->name), target, size, target_size);
+                swept++;
+            }
             continue;
         }
         uint64_t type_max = fd->width == 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;
@@ -306,7 +422,7 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
             memcpy(bad, good, size);
             put_le(bad + fd->offset, outside[j], fd->width);
             cogmaster__state_seal(bad, size);
-            expect_refused(fd->name, target, size, target_size);
+            expect_refused(fd->name, refused_status(fd->name), target, size, target_size);
             swept++;
         }
     }
@@ -315,16 +431,14 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
     CHECK(swept >= 30u);
     CHECK_EQ_U64(ram, 8192);
     static const char *const named[] = {
-        "z80_pc",       "z80_sp",         "z80_wz",       "z80_im",
-        "z80_idx",      "z80_halted",     "z80_int_line", "z80_nmi_pending",
-        "bus_deadline", "bus_at",         "bus_line",     "bus_t",
-        "bus_vdp_at",   "vdp_reg",        "vdp_status",   "vdp_latch",
-        "vdp_code",     "vdp_addr",       "vdp_buffer",   "vdp_pause",
-        "vdp_cram",     "vdp_vram",       "machine",      "region",
-        "tv",           "io_mem_ctrl",    "io_ctrl",      "io_gg",
-        "bus_op_pc",    "bus_op",         "fm_unit",      "synth_phase",
-        "boot",         "bios_crc32",     "sprite_attr",  "sprite_legacy",
-        "sprite_size",  "vdp_fifth_index"};
+        "z80_pc",      "z80_sp",         "z80_wz",          "z80_im",       "z80_idx",
+        "z80_halted",  "z80_int_line",   "z80_nmi_pending", "bus_deadline", "bus_at",
+        "bus_line",    "bus_t",          "vdp_reg",         "vdp_status",   "vdp_latch",
+        "vdp_code",    "vdp_addr",       "vdp_buffer",      "vdp_pause",    "vdp_cram",
+        "vdp_vram",    "machine",        "region",          "tv",           "io_mem_ctrl",
+        "io_ctrl",     "io_gg",          "bus_op_pc",       "bus_op",       "fm_unit",
+        "synth_phase", "boot",           "bios_crc32",      "sprite_attr",  "sprite_legacy",
+        "sprite_size", "vdp_fifth_index"};
     for (size_t i = 0; i < sizeof named / sizeof named[0]; i++) {
         (void)field(n, named[i]);
     }
@@ -347,7 +461,8 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
         memcpy(bad, good, size);
         put_le(bad + phase->offset, mod, phase->width);
         cogmaster__state_seal(bad, size);
-        expect_refused("synth phase at the modulus", target, size, target_size);
+        expect_refused("synth phase at the modulus", COGMASTER_STATUS_ERR_STATE_CORRUPT, target,
+                       size, target_size);
         const uint64_t edges[2] = {0u, mod - 1u};
         for (size_t j = 0; j < 2u; j++) {
             memcpy(bad, good, size);
@@ -387,7 +502,8 @@ static void reject_other_profile(void)
         size_t target_size = save(target, before);
         CHECK_EQ_U64(size, target_size);
         if (size != 0u && size == target_size) {
-            expect_refused("state of another profile", target, size, target_size);
+            expect_refused("state of another profile", COGMASTER_STATUS_ERR_STATE_VERSION, target,
+                           size, target_size);
             cogmaster *same = make_fm_with(NULL, COGMASTER_MACHINE_SMS2, pairs[k][0], pairs[k][1],
                                            COGMASTER_FM_OFF);
             CHECK_EQ_U64(cogmaster__state_load(same, bad, size), COGMASTER_STATUS_OK);
@@ -427,7 +543,8 @@ static void reject_other_fm(void)
     size_t target_size = save(without, before);
     CHECK(size > target_size);
     if (size > target_size && target_size != 0u) {
-        expect_refused("state of the other fm unit", without, size, target_size);
+        expect_refused("state of the other fm unit", COGMASTER_STATUS_ERR_STATE_SIZE, without, size,
+                       target_size);
         cogmaster *same = make_fm(COGMASTER_FM_ON);
         CHECK_EQ_U64(cogmaster__state_load(same, bad, size), COGMASTER_STATUS_OK);
         cogmaster_destroy(same);
@@ -436,7 +553,8 @@ static void reject_other_fm(void)
         CHECK_EQ_U64(save(without, good), target_size);
         CHECK_EQ_U64(save(with, before), size);
         memcpy(bad, good, target_size);
-        expect_refused("state without the fm block", with, target_size, size);
+        expect_refused("state without the fm block", COGMASTER_STATUS_ERR_STATE_SIZE, with,
+                       target_size, size);
     }
     cogmaster_destroy(with);
     cogmaster_destroy(without);
@@ -717,7 +835,7 @@ static void refuse_with(const char *name, size_t n, uint64_t v, cogmaster *targe
     memcpy(bad, good, size);
     put_le(bad + fd->offset, v, fd->width);
     cogmaster__state_seal(bad, size);
-    expect_refused(name, target, size, target_size);
+    expect_refused(name, COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
 }
 
 /* Sets fields in a copy of good, each inside its own bounds; target must
@@ -741,7 +859,7 @@ static void load_fields(const char *what, const struct field_value *set, size_t 
     }
     cogmaster__state_seal(bad, size);
     if (refused) {
-        expect_refused(what, target, size, target_size);
+        expect_refused(what, COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
         return;
     }
     cogmaster *fresh = make_image(img_loop);
@@ -799,7 +917,6 @@ static void reject_image_states(void)
     refuse_with("ticks", n, 5u * TICKS_PER_FRAME, target, size, target_size);
     refuse_with("bus_at", n, t + 1u, target, size, target_size);
     refuse_with("bus_at", n, t - 70u, target, size, target_size);
-    refuse_with("bus_vdp_at", n, t + 1u, target, size, target_size);
     /* A beam one tick or one line off where bus_at puts it, inside its own
        bounds, would move the frame interrupt off the frame deadline. */
     const struct cogmaster__state_field *line = field(n, "bus_line");
@@ -820,7 +937,8 @@ static void reject_image_states(void)
     cogmaster *other = make_image(img_halt);
     if (save(other, bad) == size) {
         memcpy(bad, good, size);
-        expect_refused("state of another image", other, size, save(other, before));
+        expect_refused("state of another image", COGMASTER_STATUS_ERR_STATE_VERSION, other, size,
+                       save(other, before));
     }
     /* The unchanged state loads. */
     CHECK_EQ_U64(cogmaster__state_load(target, good, size), COGMASTER_STATUS_OK);
@@ -849,8 +967,10 @@ static void test_rejects_header(void)
     const struct cogmaster__state_field *fm_unit = field(n, "fm_unit");
     const struct cogmaster__state_field *boot = field(n, "boot");
     const struct cogmaster__state_field *bios_crc = field(n, "bios_crc32");
+    const struct cogmaster__state_field *api = field(n, "api_version");
     if (size == 0u || boot == NULL || bios_crc == NULL || magic == NULL || total == NULL ||
-        header == NULL || crc == NULL || reserved == NULL || ticks == NULL || fm_unit == NULL) {
+        header == NULL || crc == NULL || reserved == NULL || ticks == NULL || fm_unit == NULL ||
+        api == NULL) {
         return;
     }
     CHECK_EQ_U64(magic->offset, 0);
@@ -864,61 +984,97 @@ static void test_rejects_header(void)
     for (uint32_t i = 0; i < 8u; i++) {
         memcpy(bad, good, size);
         bad[magic->offset + i] ^= 0x80u;
-        expect_refused("magic", target, size, target_size);
+        expect_refused("magic", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
     }
     const uint64_t off_by_one[2] = {size + 1u, size - 1u};
     for (size_t j = 0; j < 2u; j++) {
         memcpy(bad, good, size);
         put_le(bad + total->offset, off_by_one[j], total->width);
-        expect_refused("total size field", target, size, target_size);
+        expect_refused("total size field", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
+                       target_size);
         memcpy(bad, good, size);
-        expect_refused("buffer length", target, (size_t)off_by_one[j], target_size);
+        expect_refused("buffer length", COGMASTER_STATUS_ERR_STATE_SIZE, target,
+                       (size_t)off_by_one[j], target_size);
     }
     const uint64_t header_sizes[2] = {63u, 65u};
     for (size_t j = 0; j < 2u; j++) {
         memcpy(bad, good, size);
         put_le(bad + header->offset, header_sizes[j], header->width);
-        expect_refused("header size", target, size, target_size);
+        expect_refused("header size", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
+                       target_size);
+    }
+    /* A same-size buffer whose format byte says 17 is a version error, not
+       corruption: the header-only pass runs before the checksum. */
+    const struct cogmaster__state_field *format = field(n, "format_version");
+    if (format != NULL) {
+        memcpy(bad, good, size);
+        put_le(bad + format->offset, 17u, format->width);
+        expect_refused("format 17", COGMASTER_STATUS_ERR_STATE_VERSION, target, size, target_size);
     }
     memcpy(bad, good, size);
     bad[crc->offset] ^= 1u;
-    expect_refused("body checksum field", target, size, target_size);
+    expect_refused("body checksum field", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
+                   target_size);
     memcpy(bad, good, size);
     bad[size - 1u] ^= 1u;
-    expect_refused("body byte", target, size, target_size);
+    expect_refused("body byte", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
+    /* The chained CRC covers the header: a changed frame or ticks byte is
+       refused with no reseal. */
+    const struct cogmaster__state_field *frame = field(n, "frame");
+    if (frame != NULL) {
+        memcpy(bad, good, size);
+        bad[frame->offset] ^= 1u;
+        expect_refused("frame byte", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
+    }
+    memcpy(bad, good, size);
+    bad[ticks->offset] ^= 1u;
+    expect_refused("ticks byte", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
     for (uint32_t i = 0; i < 6u; i++) {
         memcpy(bad, good, size);
         bad[reserved->offset + i] = 1u;
-        expect_refused("reserved byte", target, size, target_size);
+        expect_refused("reserved byte", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
+                       target_size);
     }
     /* The boot mode and the BIOS CRC-32 bind a state to its firmware: a flipped byte is refused. */
     memcpy(bad, good, size);
     bad[boot->offset] ^= 1u;
-    expect_refused("boot byte", target, size, target_size);
+    expect_refused("boot byte", COGMASTER_STATUS_ERR_STATE_VERSION, target, size, target_size);
     for (uint32_t i = 0; i < 4u; i++) {
         memcpy(bad, good, size);
         bad[bios_crc->offset + i] ^= 1u;
-        expect_refused("bios crc byte", target, size, target_size);
+        expect_refused("bios crc byte", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
+                       target_size);
     }
     /* The FM unit is fixed to the instance: a flipped byte is refused. */
     memcpy(bad, good, size);
     bad[fm_unit->offset] ^= 1u;
-    expect_refused("fm unit byte", target, size, target_size);
+    expect_refused("fm unit byte", COGMASTER_STATUS_ERR_STATE_VERSION, target, size, target_size);
     /* Ticks one away from frame x 179,208, both inside their own bounds. */
     memcpy(bad, good, size);
     put_le(bad + ticks->offset, get_le(good + ticks->offset, 8u) + 1u, 8u);
     cogmaster__state_seal(bad, size);
-    expect_refused("ticks off the frame count", target, size, target_size);
+    expect_refused("ticks off the frame count", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
+                   target_size);
     /* A state of the other machine. */
     cogmaster *gg = make(COGMASTER_MACHINE_GG);
     run_frames(gg, 60u);
     if (save(gg, bad) == size) {
-        expect_refused("other machine", target, size, target_size);
+        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
+                       target_size);
     }
     cogmaster_destroy(gg);
 
     reject_image_states();
     reject_other_fm();
+
+    /* The accepted controls, last because they change the target: the
+       unmodified state loads, and one whose only difference is the
+       informational api_version loads too. */
+    CHECK_EQ_U64(cogmaster__state_load(target, good, size), COGMASTER_STATUS_OK);
+    memcpy(bad, good, size);
+    put_le(bad + api->offset, 14u, api->width);
+    cogmaster__state_seal(bad, size);
+    CHECK_EQ_U64(cogmaster__state_load(target, bad, size), COGMASTER_STATUS_OK);
 
     CHECK_EQ_U64(cogmaster__state_load(target, NULL, size), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(cogmaster__state_load(NULL, good, size), COGMASTER_STATUS_ERR_ARGUMENT);
@@ -1110,15 +1266,41 @@ static void test_fault_state_round_trip(void)
 {
     cogmaster *a = make(COGMASTER_MACHINE_GG);
     run_frames(a, 4u);
+    /* A record the core can produce: the $ED opcode's width-8 CPU fault, stamped
+       at the saved frame (the instance has run 4 frames). */
     struct cogmaster__fault f = sample_fault(0u);
+    f.frame = a->frame;
+    f.width = 8u;
+    f.device = COGMASTER__DEVICE_CPU;
+    f.kind = COGMASTER__FAULT_ED_UNDEFINED;
     cogmaster__fault_record(a, &f);
     cogmaster *b = make(COGMASTER_MACHINE_GG);
     size_t size = save(a, good);
+    size_t n = record(a);
     if (size != 0u) {
         CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
         expect_fault(b, &f);
         CHECK_EQ_U64(save(b, after), size);
         CHECK(memcmp(good, after, size) == 0);
+        /* The legacy overflow record (width 1, the RAM device, a frame past the
+           saved one) is refused even when resealed, and changes nothing. */
+        const struct cogmaster__state_field *width = field(n, "fault_width");
+        const struct cogmaster__state_field *device = field(n, "fault_device");
+        const struct cogmaster__state_field *kind = field(n, "fault_kind");
+        const struct cogmaster__state_field *fframe = field(n, "fault_frame");
+        if (width != NULL && device != NULL && kind != NULL && fframe != NULL) {
+            memcpy(bad, good, size);
+            put_le(bad + width->offset, 1u, width->width);
+            put_le(bad + device->offset, COGMASTER__DEVICE_RAM, device->width);
+            put_le(bad + kind->offset, COGMASTER__FAULT_ED_UNDEFINED, kind->width);
+            put_le(bad + fframe->offset, get_le(good + fframe->offset, fframe->width) + 1u,
+                   fframe->width);
+            cogmaster__state_seal(bad, size);
+            CHECK_EQ_U64(save(b, before), size);
+            CHECK_EQ_U64(cogmaster__state_load(b, bad, size), COGMASTER_STATUS_ERR_STATE_CORRUPT);
+            CHECK_EQ_U64(save(b, after), size);
+            CHECK(memcmp(before, after, size) == 0);
+        }
     }
     cogmaster *clean = make(COGMASTER_MACHINE_GG);
     size = save(clean, good);
@@ -1127,18 +1309,96 @@ static void test_fault_state_round_trip(void)
         CHECK_EQ_U64(fault_of(b).present, 0);
         /* A fault field set while no fault is present is refused, though the
            value is inside the field's own bounds. */
-        size_t n = record(clean);
-        const struct cogmaster__state_field *line = field(n, "fault_line");
+        size_t nn = record(clean);
+        const struct cogmaster__state_field *line = field(nn, "fault_line");
         if (line != NULL) {
             memcpy(bad, good, size);
             put_le(bad + line->offset, 5u, line->width);
             cogmaster__state_seal(bad, size);
-            CHECK_EQ_U64(cogmaster__state_load(b, bad, size), COGMASTER_STATUS_ERR_ARGUMENT);
+            CHECK_EQ_U64(cogmaster__state_load(b, bad, size), COGMASTER_STATUS_ERR_STATE_CORRUPT);
         }
     }
     cogmaster_destroy(a);
     cogmaster_destroy(b);
     cogmaster_destroy(clean);
+}
+
+/* The seven recordable (device, kind) fault pairs load with width 8 and a
+   frame at or before the saved one; another pair, a width other than 8 and a
+   frame past the saved one are refused, and an equal frame is accepted. */
+static void test_fault_table(void)
+{
+    static const struct {
+        uint8_t device, kind;
+    } pairs[] = {
+        {COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED},
+        {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE},
+        {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_WRITE},
+        {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_READ},
+        {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_READ},
+        {COGMASTER__DEVICE_MAPPER, COGMASTER__FAULT_MAPPER_RANGE},
+        {COGMASTER_FAULT_DEVICE_VDP, COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE},
+    };
+    cogmaster *src = make(COGMASTER_MACHINE_SMS2);
+    run_frames(src, 4u);
+    cogmaster *target = make(COGMASTER_MACHINE_SMS2);
+    run_frames(target, 1u);
+    size_t size = save(src, good);
+    size_t target_size = save(target, before);
+    size_t n = record(src);
+    const struct cogmaster__state_field *present = field(n, "fault_present");
+    const struct cogmaster__state_field *width = field(n, "fault_width");
+    const struct cogmaster__state_field *device = field(n, "fault_device");
+    const struct cogmaster__state_field *kind = field(n, "fault_kind");
+    const struct cogmaster__state_field *fframe = field(n, "fault_frame");
+    const struct cogmaster__state_field *frame = field(n, "frame");
+    if (size == 0u || target_size == 0u || present == NULL || width == NULL || device == NULL ||
+        kind == NULL || fframe == NULL || frame == NULL) {
+        cogmaster_destroy(src);
+        cogmaster_destroy(target);
+        return;
+    }
+    uint64_t saved_frame = get_le(good + frame->offset, frame->width);
+    CHECK(saved_frame > 0u);
+    /* Refusals run first, against the unchanged target: a pair the core can
+       never record, widths 7 and 9, and a fault frame one past the saved one. */
+    static const struct {
+        uint64_t width, frame_extra, device, kind;
+        const char *what;
+    } refused[] = {
+        {8u, 0u, COGMASTER__DEVICE_CART, COGMASTER__FAULT_MAPPER_RANGE, "outside pair"},
+        {7u, 0u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "width 7"},
+        {9u, 0u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "width 9"},
+        {8u, 1u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "frame past"},
+    };
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        memcpy(bad, good, size);
+        put_le(bad + present->offset, 1u, present->width);
+        put_le(bad + width->offset, refused[i].width, width->width);
+        put_le(bad + fframe->offset, saved_frame + refused[i].frame_extra, fframe->width);
+        put_le(bad + device->offset, refused[i].device, device->width);
+        put_le(bad + kind->offset, refused[i].kind, kind->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused(refused[i].what, COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
+                       target_size);
+    }
+    for (size_t i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
+        memcpy(bad, good, size);
+        put_le(bad + present->offset, 1u, present->width);
+        put_le(bad + width->offset, 8u, width->width);
+        put_le(bad + fframe->offset, saved_frame, fframe->width);
+        put_le(bad + device->offset, pairs[i].device, device->width);
+        put_le(bad + kind->offset, pairs[i].kind, kind->width);
+        cogmaster__state_seal(bad, size);
+        CHECK_EQ_U64(cogmaster__state_load(target, bad, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(target->fault_present, 1u);
+        CHECK_EQ_U64(target->fault.width, 8u);
+        CHECK_EQ_U64(target->fault.frame, saved_frame);
+        CHECK_EQ_U64(target->fault.device, pairs[i].device);
+        CHECK_EQ_U64(target->fault.kind, pairs[i].kind);
+    }
+    cogmaster_destroy(src);
+    cogmaster_destroy(target);
 }
 
 /* The loaded instance's saved bytes and field equal the snapshot taken by
@@ -1558,7 +1818,7 @@ static void load_patched(const char *what, const struct patch *set, size_t count
     }
     cogmaster__state_seal(bad, size);
     if (refused) {
-        expect_refused(what, target, size, target_size);
+        expect_refused(what, COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
         return;
     }
     cogmaster *fresh = make_image(img_loop);
@@ -1592,6 +1852,10 @@ static const struct bounds_case legacy_cases[] = {
     {"colour byte above 0x8F", 1, 1, {{"sprite_attr", 0u, 0x90u}}},
     {"fifth match with three selected slots", 1, 1, {{"sprite_count", 0u, 3u}}},
     {"fifth match after four SAT reads", 1, 1, {{"sprite_scanned", 0u, 4u}}},
+    {"fifth match before the last SAT read",
+     1,
+     3,
+     {{"sprite_count", 0u, 4u}, {"sprite_overflow", 0u, 5u}, {"sprite_scanned", 0u, 6u}}},
     {"fifth match above 32", 1, 1, {{"sprite_overflow", 0u, 33u}}},
     {"33 SAT reads", 1, 2, {{"sprite_scanned", 0u, 33u}, {"sprite_overflow", 0u, 0u}}},
     {"fifth index 32", 1, 1, {{"vdp_fifth_index", 0u, 32u}}},
@@ -1602,10 +1866,14 @@ static const struct bounds_case legacy_cases[] = {
     {"row 7 with 8x8 sprites", 0, 1, {{"sprite_row", 0u, 7u}}},
     {"four selected slots", 0, 1, {{"sprite_count", 0u, 4u}}},
     {"colour byte 0x8F", 0, 1, {{"sprite_attr", 0u, 0x8Fu}}},
-    {"fifth match 32 after five SAT reads",
+    {"fifth match on the last SAT read",
+     0,
+     3,
+     {{"sprite_count", 0u, 4u}, {"sprite_overflow", 0u, 6u}, {"sprite_scanned", 0u, 6u}}},
+    {"fifth match 32 on the 32nd SAT read",
      0,
      2,
-     {{"sprite_overflow", 0u, 32u}, {"sprite_scanned", 0u, 5u}}},
+     {{"sprite_overflow", 0u, 32u}, {"sprite_scanned", 0u, 32u}}},
     {"32 SAT reads", 0, 2, {{"sprite_scanned", 0u, 32u}, {"sprite_overflow", 0u, 0u}}},
     {"fifth index 31 with bit 6 clear", 0, 1, {{"vdp_fifth_index", 0u, 31u}}},
     {"a slot past the count holding the other class's bytes",
@@ -1664,6 +1932,129 @@ static void test_legacy_sprite_bounds(void)
     cogmaster_destroy(target);
 }
 
+/* The public path end to end: size, save into a caller buffer, load into a
+   fresh instance and one more frame, with the picture and PCM equal to the
+   straight run. Save leaves the caller's tail untouched and nothing on the
+   path allocates. */
+static void test_public_roundtrip(void)
+{
+    /* The exact format-18 blob size of a fresh test-card Master System 2,
+       re-derived only if the format changes. */
+    cogmaster *pinned = make(COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_state_size(pinned), STATE_TESTCARD_SMS2_SIZE);
+    cogmaster_destroy(pinned);
+
+    CHECK_EQ_U64(cogmaster_state_size(NULL), 0u);
+    CHECK_EQ_U64(cogmaster_state_save(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_state_load(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
+    uint8_t *none = (uint8_t *)(uintptr_t)1u;
+    size_t none_len = 1u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &none, &none_len), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK(none == NULL);
+    CHECK_EQ_U64(none_len, 0u);
+
+    alloc_count c;
+    memset(&c, 0, sizeof c);
+    cogmaster *a = make_counted(COGMASTER_MACHINE_SMS2, &c);
+    run_frames(a, 2u);
+
+    cogmaster *b = make_counted(COGMASTER_MACHINE_SMS2, &c);
+    uint32_t allocs_before = c.allocs;
+
+    size_t size = cogmaster_state_size(a);
+    CHECK(size > 64u && size + 16u <= BUF);
+    if (size <= 64u || size + 16u > BUF) {
+        cogmaster_destroy(a);
+        cogmaster_destroy(b);
+        return;
+    }
+    memset(good, POISON, size + 16u);
+    CHECK_EQ_U64(cogmaster_state_save(a, good, size + 16u), COGMASTER_STATUS_OK);
+    for (size_t i = size; i < size + 16u; i++) {
+        CHECK_EQ_U64(good[i], POISON);
+    }
+    CHECK_EQ_U64(cogmaster_state_size(b), size);
+    CHECK_EQ_U64(cogmaster_state_load(b, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, allocs_before);
+
+    cogmaster_audio aa, ab;
+    run_frame_drained(a, pcm_a, &aa);
+    run_frame_drained(b, pcm_b, &ab);
+    CHECK_EQ_U64(aa.written, ab.written);
+    CHECK_EQ_U64(aa.channels, ab.channels);
+    CHECK_EQ_U64(aa.dropped, ab.dropped);
+    if (aa.written == ab.written && aa.channels == ab.channels) {
+        CHECK(memcmp(pcm_a, pcm_b, (size_t)aa.written * aa.channels * sizeof *pcm_a) == 0);
+    }
+
+    cogmaster_frame fa = frame_at(pixels);
+    cogmaster_frame fb = frame_at(pixels_b);
+    CHECK_EQ_U64(cogmaster_get_frame(a, &fa), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
+    compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
+
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
+/* The system-RAM accessor: ERR_NO_CONTENT with zeroed outputs before a load,
+   then a writable 8 KiB pointer whose bytes survive save and load and whose
+   value is unchanged across two loads and both resets. */
+static void test_system_ram_persist(void)
+{
+    cogmaster_config cfg = make_config();
+    cogmaster *e = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &e), COGMASTER_STATUS_OK);
+    uint8_t *ram = (uint8_t *)(uintptr_t)1u;
+    size_t length = 1u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(e, &ram, &length), COGMASTER_STATUS_ERR_NO_CONTENT);
+    CHECK(ram == NULL);
+    CHECK_EQ_U64(length, 0u);
+    cogmaster_destroy(e);
+
+    cogmaster *m = make(COGMASTER_MACHINE_SMS2);
+    run_frames(m, 3u);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 64u && size <= BUF);
+    if (size <= 64u || size > BUF) {
+        cogmaster_destroy(m);
+        return;
+    }
+
+    ram = NULL;
+    length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(length, 8192u);
+    if (ram == NULL || length != 8192u) {
+        cogmaster_destroy(m);
+        return;
+    }
+    uint8_t *first = ram;
+    ram[0] = 0x5Au;
+    ram[4096] = 0xA5u;
+    memset(good, 0, size);
+    CHECK_EQ_U64(cogmaster_state_save(m, good, size), COGMASTER_STATUS_OK);
+    ram[0] = 0x36u;
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(ram[0], 0x5Au);
+    CHECK_EQ_U64(ram[4096], 0xA5u);
+
+    uint8_t *p[4] = {NULL, NULL, NULL, NULL};
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[0], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[1], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[2], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[3], &length), COGMASTER_STATUS_OK);
+    for (uint32_t i = 0u; i < 4u; i++) {
+        CHECK(p[i] == first);
+    }
+    cogmaster_destroy(m);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -1673,13 +2064,16 @@ static const struct {
     {"fault.first_wins", test_fault_first_wins},
     {"fault.reset_clears", test_fault_reset_clears},
     {"fault.state_round_trip", test_fault_state_round_trip},
+    {"state.fault_table", test_fault_table},
     {"state.frame_counter", test_frame_counter},
     {"state.legacy_roundtrip", test_legacy_roundtrip},
     {"state.legacy_sprite_bounds", test_legacy_sprite_bounds},
     {"state.mapper", test_state_mapper},
+    {"state.public_roundtrip", test_public_roundtrip},
     {"state.record_sweep", test_record_sweep},
     {"state.rejects_header", test_rejects_header},
     {"state.round_trip", test_round_trip},
+    {"state.system_ram_persist", test_system_ram_persist},
 };
 
 int main(int argc, char **argv)

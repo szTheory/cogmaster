@@ -28,7 +28,10 @@
      di-halt.sms  di-halt.gg  jr-self.sms  in-a-00.sms  ld-8000.sms
      ed-00.sms  be-hammer.sms  fffc-writes.sms (64 KiB, Sega board)
      legacy-display.sms (Graphics I on, then counting bytes written to video memory)
-   An EEPROM clock stream for fuzz_eeprom.c: eeprom-clocks.bin */
+   An EEPROM clock stream for fuzz_eeprom.c: eeprom-clocks.bin
+   State load streams for fuzz_state.c: state-patch.bin (a patch selector and body-field items),
+     state-raw.bin (a one-byte raw buffer), state-raw-magic.bin (a short raw buffer that starts
+     like a state header) and state-empty.bin (zero length, the raw size-0 case) */
 /* Boot ROM images for fuzz_bios.c, each 8192 bytes unless noted:
      bios-owned.bin (DI, jump to itself, then a pseudo-random body)
      bios-ff.bin  bios-zero.bin  bios-never-disables.bin (loops, no write to $3E)
@@ -573,6 +576,45 @@ static void pad_gun_split(void)
     write_image("pad-gun-split.bin", stream_n);
 }
 
+/* The streams fuzz_state.c reads. A zero-length input is its raw size-0 case. Otherwise the first
+   byte's low bit picks the mode: 0 patch, 1 raw. Patch mode reads items of (field index, byte
+   count, at, value pairs); the index is a body field, and the first bytes here land in VRAM, whose
+   bytes accept any value, so the resealed copy is accepted. Raw mode gets a buffer of exactly the
+   input length, and these are short, so the load refuses by size. */
+static void state_put(uint8_t v)
+{
+    image[stream_n++] = v;
+}
+
+static void state_streams(void)
+{
+    static const uint8_t index[4] = {0x10u, 0x40u, 0x90u, 0xC0u};
+    stream_n = 0u;
+    state_put(0u); /* patch mode */
+    for (size_t i = 0u; i < sizeof index / sizeof index[0]; i++) {
+        state_put(index[i]);
+        state_put(1u); /* one byte */
+        state_put(0u); /* the field's first byte */
+        state_put(0x5Au);
+    }
+    write_image("state-patch.bin", stream_n);
+
+    stream_n = 0u;
+    state_put(1u); /* raw mode, a length-1 buffer */
+    write_image("state-raw.bin", stream_n);
+
+    static const uint8_t magic[] = {0x01u, 0x8Au, 0x43u, 0x47u, 0x4Du, 0x0Du, 0x0Au, 0x1Au, 0x0Au};
+    for (size_t i = 0u; i < sizeof magic; i++) {
+        state_put(magic[i]);
+    }
+    for (size_t i = 0u; i < 16u; i++) {
+        state_put(0x00u);
+    }
+    write_image("state-raw-magic.bin", stream_n);
+
+    write_image("state-empty.bin", 0u);
+}
+
 /* One byte at offset 64 MiB: the file system can leave the rest as a hole. */
 static int oversize(const char *path)
 {
@@ -639,6 +681,7 @@ int main(int argc, char **argv)
     boards();
     programs();
     eeprom_stream();
+    state_streams();
     pad_stream(2u, "pad-ops.bin");
     pad_stream(0u, "pad-ops-export.bin");
     pad_stream(3u, "pad-ops-gg.bin");

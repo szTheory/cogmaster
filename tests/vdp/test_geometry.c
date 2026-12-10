@@ -240,7 +240,8 @@ static void state(void)
                 uint8_t saved = bytes[fields[i].offset];
                 bytes[fields[i].offset] = 223u;
                 cogmaster__state_seal(bytes, n);
-                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n), COGMASTER_STATUS_ERR_ARGUMENT);
+                CHECK_EQ_U64(cogmaster__state_load(m, bytes, n),
+                             COGMASTER_STATUS_ERR_STATE_CORRUPT);
                 CHECK_EQ_U64(info(m).field_h, 224u);
                 bytes[fields[i].offset] = saved;
             }

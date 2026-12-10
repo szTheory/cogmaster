@@ -886,7 +886,7 @@ static void refuse(struct rig *r, const char *name, uint8_t v)
     memcpy(bad, good, n);
     bad[off] = v;
     cogmaster__state_seal(bad, n);
-    CHECK_EQ_U64(cogmaster__state_load(r->m, bad, n), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster__state_load(r->m, bad, n), COGMASTER_STATUS_ERR_STATE_CORRUPT);
     uint8_t *after = save_of(r, &n2);
     CHECK_EQ_U64(n, n2);
     CHECK(memcmp(good, after, n) == 0);
