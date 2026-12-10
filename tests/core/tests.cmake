@@ -76,7 +76,7 @@ endforeach()
 # including get_frame straight after a load and before any run_frame, beside
 # the candidate layouts that drop one or more pixel buffers.
 add_executable(cogmaster-test-state-proof ${CMAKE_CURRENT_LIST_DIR}/test_state_proof.c
-  ${PROJECT_SOURCE_DIR}/runner/save.c)
+  ${PROJECT_SOURCE_DIR}/runner/save.c ${PROJECT_SOURCE_DIR}/runner/clock.c)
 target_include_directories(cogmaster-test-state-proof PRIVATE ${PROJECT_SOURCE_DIR}/src
   ${PROJECT_SOURCE_DIR}/runner)
 target_compile_definitions(cogmaster-test-state-proof PRIVATE _POSIX_C_SOURCE=200809L)

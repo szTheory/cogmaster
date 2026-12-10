@@ -18,8 +18,10 @@
 #include "cogmaster.h"
 #include "internal.h"
 #include "state.h"
+#include "state_size.h"
 #include "path.h"
 #include "save.h"
+#include "clock.h"
 #include "../check.h"
 
 #define PROOF_BUF 400000u
@@ -1448,11 +1450,68 @@ static void runahead_case(void)
     cogmaster_destroy(second);
 }
 
+/* The save and load cost read: an unregistered case the hosted perf job runs
+   under Cachegrind. It asserts only the pinned size; the times are the host's
+   monotonic clock and are a report, never a CI assertion. Argument order:
+   core.state.cost <fixture_dir> <save|both> <count>. */
+static void cost_case(const char *dir, const char *mode, uint32_t count)
+{
+    (void)dir; /* the test card needs no fixture */
+    int both = strcmp(mode, "both") == 0;
+    if (!both && strcmp(mode, "save") != 0) {
+        fprintf(stderr, "cost: mode must be save or both\n");
+        check_failures++;
+        return;
+    }
+    cogmaster *m = make_instance(&scenarios[0], NULL, 0u);
+    if (m == NULL) {
+        return;
+    }
+    run_frame_silent(m);
+    run_frame_silent(m);
+    size_t size = cogmaster_state_size(m);
+    CHECK_EQ_U64(size, STATE_TESTCARD_SMS2_SIZE);
+    printf("state_cost bytes=%zu\n", size);
+    uint64_t save_ns = 0u;
+    uint64_t load_ns = 0u;
+    uint64_t start = cogmaster__clock_ns();
+    for (uint32_t i = 0u; i < count; i++) {
+        CHECK_EQ_U64(cogmaster_state_save(m, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    }
+    uint64_t end = cogmaster__clock_ns();
+    save_ns = end - start;
+    if (both) {
+        start = cogmaster__clock_ns();
+        for (uint32_t i = 0u; i < count; i++) {
+            CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+        }
+        end = cogmaster__clock_ns();
+        load_ns = end - start;
+        printf("state_cost bytes=%zu save_us=%llu load_us=%llu\n", size,
+               (unsigned long long)(save_ns / 1000u), (unsigned long long)(load_ns / 1000u));
+    } else {
+        printf("state_cost bytes=%zu save_us=%llu\n", size,
+               (unsigned long long)(save_ns / 1000u));
+    }
+    fflush(stdout);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 4) {
-        fprintf(stderr, "usage: cogmaster-test-state-proof <case> [fixture_dir] [save_dir]\n");
+    if (argc < 2 || argc > 5) {
+        fprintf(stderr,
+                "usage: cogmaster-test-state-proof <case> [fixture_dir] [save_dir]\n"
+                "       cogmaster-test-state-proof core.state.cost <fixture_dir> <save|both> <count>\n");
         return 2;
+    }
+    if (strcmp(argv[1], "core.state.cost") == 0) {
+        if (argc < 5) {
+            fprintf(stderr, "core.state.cost needs <fixture_dir> <save|both> <count>\n");
+            return 2;
+        }
+        cost_case(argv[2], argv[3], (uint32_t)strtoul(argv[4], NULL, 10));
+        CHECK_DONE();
     }
     const char *fixture_dir = argc >= 3 ? argv[2] : ".";
     if (strcmp(argv[1], "layout_matrix") == 0) {

@@ -672,6 +672,38 @@ jobs:
           cat perf.txt
           grep '^perf ' perf.txt >> "$GITHUB_STEP_SUMMARY" || true
           exit "$rc"
+      # The state read the phase's cost gate reports: bytes, wall time and
+      # Cachegrind instructions per save and per load, with no allow line. Ir
+      # per save is the save-only pair; Ir per load is the difference between
+      # the save-and-load pair and the save pair, so save 60 and both 60 share
+      # one count.
+      - name: State save and load cost
+        run: |
+          cmake --build --preset ci --target cogmaster-test-state-proof
+          bin="build/ci/tests/cogmaster-test-state-proof"
+          fixtures="build/ci/fixtures"
+          valgrind=$(command -v valgrind)
+          state_ir() {
+            local out="$RUNNER_TEMP/state-$1-$2.txt"
+            rm -f "$RUNNER_TEMP/state-cg.out"
+            env -i "$valgrind" --tool=cachegrind --cache-sim=no \
+              --cachegrind-out-file="$RUNNER_TEMP/state-cg.out" \
+              "$bin" core.state.cost "$fixtures" "$1" "$2" > "$out" 2>/dev/null || return 1
+            sed -n 's/^summary: *\([0-9][0-9]*\)$/\1/p' "$RUNNER_TEMP/state-cg.out"
+          }
+          s60=$(state_ir save 60)
+          s360=$(state_ir save 360)
+          b60=$(state_ir both 60)
+          b360=$(state_ir both 360)
+          save_ir=$(( (s360 - s60) / 300 ))
+          load_ir=$(( ((b360 - b60) - (s360 - s60)) / 300 ))
+          line=$(grep '^state_cost bytes=.* save_us=.* load_us=' "$RUNNER_TEMP/state-both-60.txt" | tail -1)
+          bytes=$(printf '%s\n' "$line" | sed -n 's/^state_cost bytes=\([0-9][0-9]*\).*/\1/p')
+          save_us=$(printf '%s\n' "$line" | sed -n 's/.*save_us=\([0-9][0-9]*\).*/\1/p')
+          load_us=$(printf '%s\n' "$line" | sed -n 's/.*load_us=\([0-9][0-9]*\).*/\1/p')
+          summary="state_cost bytes=$bytes save_us=$save_us load_us=$load_us save_ir=$save_ir load_ir=$load_ir"
+          echo "$summary"
+          echo "$summary" >> "$GITHUB_STEP_SUMMARY"
 
   # Every publish step of a release, rehearsed with the release App's token on
   # a same-repository pull request that changes a release input, against a
