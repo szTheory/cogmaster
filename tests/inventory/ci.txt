@@ -388,6 +388,7 @@ libretro.span.battery	libretro,portable
 libretro.span.eeprom	libretro,portable
 libretro.span.plain	libretro,portable
 libretro.span.self_test	libretro,portable
+libretro.state.roundtrip	libretro,portable
 libretro.vendored	libretro
 mapper.codemasters.banks	mapper,portable
 mapper.codemasters.ram	mapper,portable

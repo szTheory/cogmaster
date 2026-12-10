@@ -333,6 +333,13 @@ if(TARGET cogmaster_libretro)
       ${COGMASTER_TESTCARD_SHA256_GG} 160 144 4 3
     LABELS libretro portable TIMEOUT 60)
 
+  # Fault prevented: a cached size that differs from the core's, a tail that
+  # survives a save, or a load that continues differently from the straight run.
+  # Timeout: 60 s provisional; settles from the first hosted run.
+  cogmaster_add_test(NAME libretro.state.roundtrip
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state roundtrip xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)
   # Fault prevented: RetroArch turns on a feature the .info claims and no
