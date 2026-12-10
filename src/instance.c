@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "internal.h"
+#include "state.h"
 
 /* The largest input size tag accepted, far above any struct's planned growth,
    so a garbage tag is refused without reading past the caller's object. */
@@ -374,5 +375,55 @@ cogmaster_status cogmaster_reset(cogmaster *m, uint32_t kind)
         memset(&m->counters, 0, sizeof m->counters);
     }
     cogmaster__synth_reset(m, kind == COGMASTER_RESET_POWER);
+    return COGMASTER_STATUS_OK;
+}
+
+/* The public state surface is a set of thin accessors over the internal
+   visitor: the blob, its size and its checksum rules live in src/state.c. */
+
+size_t cogmaster_state_size(const cogmaster *m)
+{
+    return m == NULL ? 0u : cogmaster__state_size(m);
+}
+
+cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity)
+{
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    return cogmaster__state_save(m, buf, capacity);
+}
+
+cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size)
+{
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    return cogmaster__state_load(m, buf, size);
+}
+
+cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)
+{
+    if (data != NULL) {
+        *data = NULL;
+    }
+    if (length != NULL) {
+        *length = 0u;
+    }
+    if (m == NULL || data == NULL || length == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    if (!m->loaded) {
+        return COGMASTER_STATUS_ERR_NO_CONTENT;
+    }
+    /* The work RAM is deliberately writable: the host may seed or patch it.
+       m->ram is an inline array, so its address is stable from create to
+       destroy. The pointer is copied, not cast, to discard const for this
+       intentionally mutable view. */
+    uint8_t *writable;
+    const uint8_t *base = m->ram;
+    memcpy(&writable, &base, sizeof writable);
+    *data = writable;
+    *length = COGMASTER__RAM_SIZE;
     return COGMASTER_STATUS_OK;
 }

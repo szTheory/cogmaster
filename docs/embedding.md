@@ -60,6 +60,7 @@ API version 14 appends `bios` and `bios_size` to `cogmaster_media` (72 bytes), w
 Behaviour revision 17 refuses the Sega Graphic Board dump, which read as a plain pad before, so state bytes saved at revision 16 are refused.
 Behaviour revision 18 makes the unsupported-video-mode fault record the mode select nibble in `addr` and stops recording writes to the unused bits of `$FFFC`, writes to a cartridge address that is no register, reads of ports `$00`–`$3F` nothing drives, and writes to ports nothing decodes, as faults, so state bytes saved at revision 17 are refused.
 Behaviour revision 19 draws Graphics I and II on the Master System video profiles instead of recording the unsupported-video-mode fault, and state format 17 widens the saved sprite slots, so state bytes saved at revision 18 are refused.
+API version 15 appends the public saved state over a caller-owned buffer: `cogmaster_state_size`, `cogmaster_state_save` and `cogmaster_state_load`, plus `cogmaster_get_system_ram` for the writable 8 KiB of work RAM, and the refusal statuses `COGMASTER_STATUS_ERR_STATE_SIZE`, `COGMASTER_STATUS_ERR_STATE_VERSION` and `COGMASTER_STATUS_ERR_STATE_CORRUPT`, with behaviour revision 19 and state format 17. Save writes exactly the state size, leaves the rest of the buffer untouched and allocates nothing; load validates the whole state before it changes the instance; the system-RAM pointer is the same after a load and after either reset.
 
 ## Getting it
 

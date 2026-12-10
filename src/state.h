@@ -7,8 +7,10 @@
    fail (ARCHITECTURE section 7).
 
    Every multi-byte value is written one byte at a time, least significant
-   first, so the bytes are the same on every platform. Not installed; there
-   is no public state API yet. */
+   first, so the bytes are the same on every platform. The public
+   cogmaster_state_size, cogmaster_state_save and cogmaster_state_load
+   functions and cogmaster_get_system_ram are thin forwarders over this
+   visitor. */
 #ifndef COGMASTER_STATE_H
 #define COGMASTER_STATE_H
 

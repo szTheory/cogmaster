@@ -26,6 +26,9 @@ static struct cogmaster__state_field fields[MAX_FIELDS];
 static uint8_t tag_buf[TAG_BUF];
 static uint8_t tag_before[TAG_BUF];
 static uint16_t pixels[256u * 240u];
+static uint16_t pixels_b[256u * 240u];
+static int16_t pcm_a[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+static int16_t pcm_b[COGMASTER__AUDIO_MAX_FRAMES * 2u];
 static uint8_t snapshot[sizeof(struct cogmaster)];
 static uint8_t img_loop[IMAGE_SIZE];
 static uint8_t img_halt[IMAGE_SIZE];
@@ -89,6 +92,87 @@ static cogmaster *make(uint32_t machine)
 static cogmaster *make_image(const uint8_t *img)
 {
     return make_with(img, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO);
+}
+
+/* A counting allocator: the public state calls must not change the count. */
+typedef struct alloc_count {
+    uint32_t allocs, frees;
+} alloc_count;
+
+static void *counted_alloc(void *user, size_t size)
+{
+    alloc_count *c = (alloc_count *)user;
+    c->allocs++;
+    return malloc(size);
+}
+
+static void counted_free(void *user, void *ptr, size_t size)
+{
+    alloc_count *c = (alloc_count *)user;
+    (void)size;
+    c->frees++;
+    free(ptr);
+}
+
+/* A test-card instance of machine on a counting allocator, so size, save and
+   load can be shown to allocate nothing. */
+static cogmaster *make_counted(uint32_t machine, alloc_count *c)
+{
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = counted_alloc;
+    cfg.allocator.free = counted_free;
+    cfg.allocator.user = c;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.machine = machine;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* A frame request over buf at the field width, after a memset. */
+static cogmaster_frame frame_at(uint16_t *buf)
+{
+    cogmaster_frame io;
+    memset(&io, 0, sizeof io);
+    io.size = (uint32_t)sizeof io;
+    io.pixels = buf;
+    io.pitch_bytes = COGMASTER__FIELD_W * 2u;
+    io.flags = 0u;
+    return io;
+}
+
+/* Runs one frame without draining the audio of earlier ones, then drains it. */
+static void run_frame_drained(cogmaster *m, int16_t *pcm, cogmaster_audio *a)
+{
+    memset(a, 0, sizeof *a);
+    a->size = (uint32_t)sizeof *a;
+    a->samples = pcm;
+    a->capacity = COGMASTER__AUDIO_MAX_FRAMES;
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_audio(m, a), COGMASTER_STATUS_OK);
+}
+
+/* The two copies of a frame are byte-identical over the copied rectangle. */
+static void compare_pictures(const char *what, const cogmaster_frame *a, const cogmaster_frame *b,
+                             const uint16_t *pa, const uint16_t *pb)
+{
+    int same = a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+    for (uint32_t row = 0u; same && row < a->h; row++) {
+        const uint16_t *ra = pa + (a->y + row) * COGMASTER__FIELD_W + a->x;
+        const uint16_t *rb = pb + (b->y + row) * COGMASTER__FIELD_W + b->x;
+        if (memcmp(ra, rb, (size_t)a->w * sizeof *ra) != 0) {
+            same = 0;
+        }
+    }
+    if (!same) {
+        fprintf(stderr, "%s: the pictures differ\n", what);
+        check_failures++;
+    }
 }
 
 /* The FM unit's ports, written as a Z80 writes them: the unit audible, then instrument 1 on
@@ -1664,6 +1748,124 @@ static void test_legacy_sprite_bounds(void)
     cogmaster_destroy(target);
 }
 
+/* The public path end to end: size, save into a caller buffer, load into a
+   fresh instance and one more frame, with the picture and PCM equal to the
+   straight run. Save leaves the caller's tail untouched and nothing on the
+   path allocates. */
+static void test_public_roundtrip(void)
+{
+    CHECK_EQ_U64(cogmaster_state_size(NULL), 0u);
+    CHECK_EQ_U64(cogmaster_state_save(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_state_load(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
+    uint8_t *none = (uint8_t *)(uintptr_t)1u;
+    size_t none_len = 1u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &none, &none_len),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK(none == NULL);
+    CHECK_EQ_U64(none_len, 0u);
+
+    alloc_count c;
+    memset(&c, 0, sizeof c);
+    cogmaster *a = make_counted(COGMASTER_MACHINE_SMS2, &c);
+    run_frames(a, 2u);
+
+    cogmaster *b = make_counted(COGMASTER_MACHINE_SMS2, &c);
+    uint32_t allocs_before = c.allocs;
+
+    size_t size = cogmaster_state_size(a);
+    CHECK(size > 64u && size + 16u <= BUF);
+    if (size <= 64u || size + 16u > BUF) {
+        cogmaster_destroy(a);
+        cogmaster_destroy(b);
+        return;
+    }
+    memset(good, POISON, size + 16u);
+    CHECK_EQ_U64(cogmaster_state_save(a, good, size + 16u), COGMASTER_STATUS_OK);
+    for (size_t i = size; i < size + 16u; i++) {
+        CHECK_EQ_U64(good[i], POISON);
+    }
+    CHECK_EQ_U64(cogmaster_state_size(b), size);
+    CHECK_EQ_U64(cogmaster_state_load(b, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, allocs_before);
+
+    cogmaster_audio aa, ab;
+    run_frame_drained(a, pcm_a, &aa);
+    run_frame_drained(b, pcm_b, &ab);
+    CHECK_EQ_U64(aa.written, ab.written);
+    CHECK_EQ_U64(aa.channels, ab.channels);
+    CHECK_EQ_U64(aa.dropped, ab.dropped);
+    if (aa.written == ab.written && aa.channels == ab.channels) {
+        CHECK(memcmp(pcm_a, pcm_b, (size_t)aa.written * aa.channels * sizeof *pcm_a) == 0);
+    }
+
+    cogmaster_frame fa = frame_at(pixels);
+    cogmaster_frame fb = frame_at(pixels_b);
+    CHECK_EQ_U64(cogmaster_get_frame(a, &fa), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
+    compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
+
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
+/* The system-RAM accessor: ERR_NO_CONTENT with zeroed outputs before a load,
+   then a writable 8 KiB pointer whose bytes survive save and load and whose
+   value is unchanged across two loads and both resets. */
+static void test_system_ram_persist(void)
+{
+    cogmaster_config cfg = make_config();
+    cogmaster *e = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &e), COGMASTER_STATUS_OK);
+    uint8_t *ram = (uint8_t *)(uintptr_t)1u;
+    size_t length = 1u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(e, &ram, &length), COGMASTER_STATUS_ERR_NO_CONTENT);
+    CHECK(ram == NULL);
+    CHECK_EQ_U64(length, 0u);
+    cogmaster_destroy(e);
+
+    cogmaster *m = make(COGMASTER_MACHINE_SMS2);
+    run_frames(m, 3u);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 64u && size <= BUF);
+    if (size <= 64u || size > BUF) {
+        cogmaster_destroy(m);
+        return;
+    }
+
+    ram = NULL;
+    length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(length, 8192u);
+    if (ram == NULL || length != 8192u) {
+        cogmaster_destroy(m);
+        return;
+    }
+    uint8_t *first = ram;
+    ram[0] = 0x5Au;
+    ram[4096] = 0xA5u;
+    memset(good, 0, size);
+    CHECK_EQ_U64(cogmaster_state_save(m, good, size), COGMASTER_STATUS_OK);
+    ram[0] = 0x36u;
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(ram[0], 0x5Au);
+    CHECK_EQ_U64(ram[4096], 0xA5u);
+
+    uint8_t *p[4] = {NULL, NULL, NULL, NULL};
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[0], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_load(m, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[1], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[2], &length), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &p[3], &length), COGMASTER_STATUS_OK);
+    for (uint32_t i = 0u; i < 4u; i++) {
+        CHECK(p[i] == first);
+    }
+    cogmaster_destroy(m);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -1677,9 +1879,11 @@ static const struct {
     {"state.legacy_roundtrip", test_legacy_roundtrip},
     {"state.legacy_sprite_bounds", test_legacy_sprite_bounds},
     {"state.mapper", test_state_mapper},
+    {"state.public_roundtrip", test_public_roundtrip},
     {"state.record_sweep", test_record_sweep},
     {"state.rejects_header", test_rejects_header},
     {"state.round_trip", test_round_trip},
+    {"state.system_ram_persist", test_system_ram_persist},
 };
 
 int main(int argc, char **argv)

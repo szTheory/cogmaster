@@ -37,8 +37,8 @@ cogmaster_add_test(NAME core.no_alloc_after_load
   COMMAND cogmaster-test-core no_alloc_after_load
   LABELS perf portable TIMEOUT 10)
 
-# The internal state visitor and the first-fault recorder, called directly:
-# the library has no public state API, and nothing records a fault yet.
+# The internal state visitor and the first-fault recorder, called directly
+# beside the public state path.
 add_executable(cogmaster-test-state ${CMAKE_CURRENT_LIST_DIR}/test_state.c)
 target_include_directories(cogmaster-test-state PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(cogmaster-test-state PRIVATE cogmaster::cogmaster)
@@ -49,8 +49,12 @@ cogmaster_warnings(cogmaster-test-state)
 # Fault prevented: a legacy-mode state that does not save and reload to the same bytes, so a
 # field the legacy sprite scan writes is missing from the record; and a loader that accepts a
 # legacy slot set no scan can produce, or refuses one it can.
+# Fault prevented: a public save or load that allocates or writes past the caller's size, a
+# system-RAM write that does not survive save and load, or an accessor pointer that moves across
+# a load or a reset.
 foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header state.frame_counter
     state.legacy_roundtrip state.legacy_sprite_bounds state.mapper
+    state.public_roundtrip state.system_ram_persist
     fault.empty_after_create fault.first_wins fault.reset_clears fault.state_round_trip
     api.error_changes_nothing)
   # Timeout: 10 s floor; 2 x 0.26 s, slowest of 2 runs, run 39376644025, provisional.
