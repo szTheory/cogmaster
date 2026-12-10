@@ -320,8 +320,12 @@ static int state_presentation(void)
             break;
         }
     }
-    CHECK(f >= 2u);
-    CHECK(f + 3u <= STATE_PRESENT_FRAMES);
+    if (f < 2u || f + 3u > STATE_PRESENT_FRAMES) {
+        fprintf(stderr, "presentation fixture: no usable differing frame (f=%u)\n", f);
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
 
     /* A third fresh session saves the chosen-eye state at f - 1, delivers the
        first opposite-eye frame, loads in place and must deliver it again and
