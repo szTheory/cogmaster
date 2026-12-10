@@ -333,12 +333,22 @@ if(TARGET cogmaster_libretro)
       ${COGMASTER_TESTCARD_SHA256_GG} 160 144 4 3
     LABELS libretro portable TIMEOUT 60)
 
-  # Fault prevented: a cached size that differs from the core's, a tail that
-  # survives a save, or a load that continues differently from the straight run.
+  # Fault prevented: a size that changes after load, after a frame, after an
+  # unserialize or after a reset, a tail that survives a save, or a continuation
+  # that diverges on a second module.
   # Timeout: 60 s provisional; settles from the first hosted run.
-  cogmaster_add_test(NAME libretro.state.roundtrip
-    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state roundtrip xrgb8888
-    LABELS libretro portable TIMEOUT 60)
+  foreach(state_case IN ITEMS "roundtrip|xrgb8888|cogmaster_libretro"
+      "roundtrip.rgb565|rgb565|cogmaster_libretro_rgb565"
+      "roundtrip.gg|xrgb8888|cogmaster_libretro_gg")
+    string(REPLACE "|" ";" state_case "${state_case}")
+    list(GET state_case 0 state_name)
+    list(GET state_case 1 state_format)
+    list(GET state_case 2 state_module)
+    cogmaster_add_test(NAME libretro.state.${state_name}
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:${state_module}> state roundtrip ${state_format}
+      LABELS libretro portable TIMEOUT 60)
+  endforeach()
+
 
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)

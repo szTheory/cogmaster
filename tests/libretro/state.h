@@ -7,7 +7,9 @@
  * longer buffer. The round trip is compared through the delivered picture and
  * PCM hashes only: session A runs 30 frames, saves, and continues another 30;
  * session B starts from a different history, loads the saved state and must
- * deliver the same 30 pictures and PCM. Never compares raw state bytes. */
+ * deliver the same 30 pictures and PCM. The size must stay equal after 60
+ * frames, an unserialize and both frontend reset kinds. Never compares raw
+ * state bytes. */
 #define STATE_FRAMES 30u
 #define STATE_TAIL 64u
 
@@ -155,6 +157,24 @@ static int state_roundtrip(void)
     }
     CHECK(p_serialize(buf2, size + STATE_TAIL));
     CHECK(memcmp(buf, buf2, size) == 0);
+    CHECK(p_unserialize(buf, size + STATE_TAIL));
+    CHECK_EQ_U64(p_serialize_size(), size);
+
+    /* The cached size survives 60 frames, an unserialize and both frontend
+       reset kinds (SOFT on the SMS, POWER on the Game Gear module). */
+    for (i = 0u; i < 60u; i++) {
+        (void)run_one();
+    }
+    CHECK_EQ_U64(p_serialize_size(), size);
+    CHECK(p_serialize(saved, size));
+    CHECK_EQ_U64(p_serialize_size(), size);
+    CHECK(p_unserialize(saved, size));
+    CHECK_EQ_U64(p_serialize_size(), size);
+    p_reset();
+    CHECK_EQ_U64(p_serialize_size(), size);
+    p_reset();
+    CHECK_EQ_U64(p_serialize_size(), size);
+    /* Still the same size while a padded rewind buffer is loaded. */
     CHECK(p_unserialize(buf, size + STATE_TAIL));
     CHECK_EQ_U64(p_serialize_size(), size);
 
