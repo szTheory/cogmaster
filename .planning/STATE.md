@@ -370,8 +370,12 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 ### Blockers/Concerns
 
-- [v3.1]: owner decision pending — the libfuturo adapter route. Memo: `.planning/decisions/2026-12-10-libfuturo-adapter.md`. Recommendation: a read-only spike now, the real adapter in the libfuturo repo after v3.1 and after its open PR #1 merges.
-- [v3.1]: owner decision pending — saved-state compatibility across v0.19.0. Memo: `.planning/decisions/2026-12-10-state-format-compatibility.md`. Recommendation: refuse older states with the version status (the shipped rule), say so in the release notes, and reserve a device block in format 19 so Phase 24 does not need a second bump.
+- [v3.1]: decided 2026-12-10 — the libfuturo adapter route is deferred to after v3.1 (no spike, no prototype now;
+  revisit when libfuturo's PR #1 merges and it tags a release). Memo:
+  `.planning/decisions/2026-12-10-libfuturo-adapter.md`.
+- [v3.1]: decided 2026-12-10 — saved-state compatibility keeps the exact format+behaviour pair refusal, adds the
+  release-note and `docs/states.md` lines, and reserves a bounded zero-filled device-state block in format 19 so
+  Phase 24 needs no second bump. Memo: `.planning/decisions/2026-12-10-state-format-compatibility.md`.
 - [v3.1]: the first play check ran 2026-12-10 on a Steam Deck (two titles, no defect observed); save-state reload is the one untested step. Recorded in `.planning/RETROSPECTIVE.md`; never a gate. SEED-021 (Game Genie / cheats) came from it.
 - [Phase 3]: Research retains sourced 607/608 interrupt edges; H-counter coordinate is an explicit inference. Fixtures test the selected model; binary oracles only locate differences, hardware measurements remain v4.0.
 - [Phase 3]: devkitSMS crt0 linking exception to be quoted and judged at the first third-party fixture admission.

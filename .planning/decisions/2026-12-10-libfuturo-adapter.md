@@ -1,7 +1,9 @@
 # Decision memo: a libfuturo adapter
 
-**Status:** awaiting owner decision. Written 2026-12-10 on owner-supplied cross-project advice (follow-up check).
-No work is authorised by this memo and nothing here reopens the approved v3.1 scope.
+**Status:** decided 2026-12-10 — defer to after v3.1. No spike and no prototype in this milestone; revisit when
+libfuturo's PR #1 merges and it tags a release, then build the real adapter in the libfuturo repo at a public
+cogmaster pin. Written 2026-12-10 on owner-supplied cross-project advice (follow-up check). No work is authorised by
+this memo and nothing here reopens the approved v3.1 scope.
 
 ## The premise, re-checked (rule 12, `gh api` only)
 

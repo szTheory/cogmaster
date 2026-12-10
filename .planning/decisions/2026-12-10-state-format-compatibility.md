@@ -1,7 +1,9 @@
 # Decision memo: saved-state compatibility across v3.1
 
-**Status:** awaiting owner decision. Written 2026-12-10 on owner-supplied cross-project advice (follow-up check).
-This does not change the approved v3.1 scope; it records the policy the phases must follow.
+**Status:** decided 2026-12-10 — option (a) with a reserved device block. Keep the exact format+behaviour pair
+refusal, add the release-note and `docs/states.md` lines, and reserve a bounded zero-filled device-state block in
+format 19 so Phase 24 needs no second bump. Written 2026-12-10 on owner-supplied cross-project advice (follow-up
+check). This does not change the approved v3.1 scope; it records the policy the phases must follow.
 
 ## The fact that drives it
 
