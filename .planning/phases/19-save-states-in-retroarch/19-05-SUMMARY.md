@@ -33,7 +33,7 @@ affects:
   - phase 20 (the real RetroArch run starts from a green phase head)
 
 plan_head_before: 918068dbbfaac6c6a856545670151133295736f5
-plan_head_after: a036c8068dce8ecdd9529351bba8763d279d9c1c
+plan_head_after: d8e0de2
 commits: 1
 
 actuals:
@@ -55,7 +55,7 @@ key-files:
 
 key-decisions:
   - "The five libretro.state tests keep their 60 s timeout: twice the slowest hosted lane (1.00 s on be32, 1.62 s on the final run) is under 60 s and the rule forbids lowering a timeout"
-  - "quality.json needs no edit because tests.ci already measures 762 and tests.wasm32 already measures 717 on the final head"
+  - "quality.json's tests.ci floor was raised from 762 to 763 after the review fix added libretro.info_claims.self_test.tokens; tests.wasm32 stays 717 on the final head"
 
 requirements-completed:
   - HOST-01
@@ -69,7 +69,7 @@ coverage:
     requirement: HOST-01
     verification:
       - kind: integration
-        ref: "sh scripts/ci-durations.sh tests 48502420947 exit 0; run 48504137347 success on a036c80"
+        ref: "sh scripts/ci-durations.sh tests 48502420947 exit 0; run 48504137347 success on a036c80; run 48511202080 success on the final head d8e0de2"
         status: pass
     human_judgment: false
   - id: E2
@@ -77,7 +77,7 @@ coverage:
     requirement: HOST-02
     verification:
       - kind: integration
-        ref: "sh scripts/ci-durations.sh tests 48502420947 exit 0; run 48504137347 success on a036c80"
+        ref: "sh scripts/ci-durations.sh tests 48502420947 exit 0; run 48504137347 success on a036c80; run 48511202080 success on the final head d8e0de2"
         status: pass
     human_judgment: false
   - id: E3
@@ -104,7 +104,7 @@ status: complete
 
 # Phase 19 Plan 05: Timeout Settlement and Hosted Evidence Summary
 
-**The five libretro.state timeouts carry the measured hosted be32 seconds and run ID, quality.json floors equal the final inventories, and the final phase head a036c80 is green on hosted run 48504137347 with the frozen core and public header untouched from origin/main.**
+- The five `libretro.state` timeouts carry the measured hosted be32 seconds and run ID; the quality floors equal the final inventories (`tests.ci` 763 after the review fix, `tests.wasm32` 717); the final phase head `d8e0de2` is green on [hosted run 48511202080](https://github.com/szTheory/cogmaster/actions/runs/48511202080), with the frozen core and public header untouched from `origin/main`.
 
 ## Performance
 
@@ -128,7 +128,7 @@ status: complete
   `tests/libretro/tests.cmake` with the measured form, e.g.
   `# Timeout: 60 s; 2 x 1.00 s (be32, roundtrip.rgb565), slowest of 8 runs, run 48502420947.`
   The 60 s TIMEOUT stays: twice the measured seconds is far below it and the plan forbids lowering a timeout.
-- Recomputed the quality floors on the final head: `tests.ci` measures 762 (matches the existing floor) and
+- Recomputed the quality floors on the final head: `tests.ci` measures 763 after the review fix (floor raised to 763) and
   `tests.wasm32` measures 717 (matches), so `quality.json` needs no edit. `quality.cmake` exits 0 with both
   values equal.
 - Pushed the settlement; the pull-request run on the final head a036c80
