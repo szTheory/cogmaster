@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 19 — Save states in RetroArch
+**Current focus:** Phase 20 — Run-ahead and the deterministic claim
 
 ## Current Position
 
 Phase: 20 — Run-ahead and the deterministic claim
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 19 complete, transitioned to Phase 20
+Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 20)
+Last activity: 2026-12-10 — Phase 20 smart discuss under /gsd-autonomous
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
@@ -552,6 +552,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Ship phase 18 (gsd-ship 18); PR #55 marked ready with `feat(state): freeze and publish saved states in format 18`, auto squash merge, release PR #56 merged, v0.16.0 tagged; verifier 22/22, hosted run 48488167602 green | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Discuss phase 19 (gsd-autonomous); three advisor agents (libretro serialize, SYSTEM_RAM and claims, presentation caches and adapter tests), adversarial reconciliation; 13 decisions, no owner prompts; cache the size at load, accept a padded unserialize buffer, no SET_SERIALIZATION_QUIRKS, SYSTEM_RAM through the accessor, one test per `.info` claim, caches left alone; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 19 plan 19-02 (gsd-execute-phase 19); size stable at load, 60 frames, an unserialize and both reset kinds on xrgb8888, rgb565 and GG with the 30-frame continuation equal; 3-D hysteresis and Light Phaser cursor left alone by an in-place load with the 3-D negative control; 2 tasks, 2 commits, cmake --workflow --preset ci 758 of 758 | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Ship phase 19 (gsd-ship 19); PR #57 `feat(libretro): save states, system RAM and the serialized claim` squash-merged, release PR #58 merged, v0.17.0 tagged; verifier 21/21, hosted run 48511202080 green | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Discuss phase 20 (gsd-autonomous); three advisor agents (RetroArch run-ahead harness, deterministic claim and docs, evidence and budget), adversarial reconciliation; 14 decisions, no owner prompts; `savestate_features="deterministic"` as an ordinal level, a new in-process `libretro.state.runahead` backing it, one-off RetroArch checks with no new CI code, netplay not claimed; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 
 ## Deferred Items
 
@@ -584,10 +586,10 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T08:36:23.280Z
-Stopped at: Phase 19 complete, ready to plan Phase 20
+Last session: 2026-12-10
+Stopped at: Phase 20 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 20
 Resume file: None
-v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
+v3.0: phases 18 (v0.16.0) and 19 (v0.17.0) shipped. Phase 20 branch phase/20-run-ahead-and-the-deterministic-claim off origin/main.
 
 ## Operator Next Steps
 
