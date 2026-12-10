@@ -1,224 +1,137 @@
 ---
 phase: 18-the-state-format-is-frozen-and-public
-reviewed: 2026-12-10T12:00:00Z
+reviewed: 2026-12-10T16:00:00Z
 depth: standard
-files_reviewed: 51
+files_reviewed: 11
 files_reviewed_list:
-  - .github/workflows/ci.yml
-  - cmake/WlaDx.cmake
-  - docs/audio.md
-  - docs/embedding.md
-  - docs/perf-fuzz.md
-  - docs/saves.md
-  - docs/states.md
-  - include/cogmaster.h
-  - quality.json
-  - scripts/fetch-pin.sh
-  - src/bus.c
-  - src/frame.c
-  - src/instance.c
   - src/internal.h
   - src/state.c
   - src/state.h
-  - src/vdp.c
-  - src/vdp_render.c
-  - tests/abi/tests.cmake
-  - tests/api/v14.c
-  - tests/api/v15.c
+  - docs/embedding.md
+  - docs/states.md
   - tests/bios/test_bios.c
-  - tests/bus/test_bus.c
-  - tests/bus/tests.cmake
-  - tests/cmake/firmware_scan.cmake
   - tests/core/state_size.h
   - tests/core/test_state.c
   - tests/core/test_state_proof.c
   - tests/core/tests.cmake
-  - tests/fixtures/tests.cmake
-  - tests/fuzz/fuzz_pad.c
   - tests/fuzz/fuzz_state.c
-  - tests/fuzz/seeds.c
-  - tests/fuzz/tests.cmake
-  - tests/inventory/ci.txt
-  - tests/inventory/fuzz.txt
-  - tests/inventory/nofp.txt
-  - tests/inventory/wasm32.txt
-  - tests/io/input_cases.h
-  - tests/mapper/test_battery.c
-  - tests/mapper/test_eeprom.c
-  - tests/mapper/test_mapper_ext.c
-  - tests/policy/firmware_release_cases.cmake
-  - tests/policy/tests.cmake
-  - tests/policy/tooling_cases.cmake
-  - tests/ports/test_glasses.c
-  - tests/ports/test_state.c
-  - tests/vdp/test_background.c
-  - tests/vdp/test_geometry.c
-  - tests/vdp/test_gg.c
-  - tests/vdp/test_timing.c
 findings:
   critical: 0
-  warning: 3
-  info: 7
-  total: 10
+  warning: 2
+  info: 1
+  total: 3
   necessity: 0
 status: issues_found
 ---
 
-# Phase 18: Code Review Report
+# Phase 18: Code Review Report (convergence re-review, round 1 fixes)
 
-**Reviewed:** 2026-12-10T12:00:00Z
+**Reviewed:** 2026-12-10T16:00:00Z
 **Depth:** standard
-**Files Reviewed:** 51
+**Files Reviewed:** 11
 **Status:** issues_found
 
 ## Summary
 
-Phase 18 freezes the saved-state format at 18, exposes API 15 (`cogmaster_state_size/save/load`,
-`cogmaster_get_system_ram`), adds the three refusal statuses, layout G, the fault-pair table, the
-battery-generation rule, the fork/coverage/rewind/run-ahead proofs and `fuzz.state`, and adds the
-TUNE-19/TUNE-20 tooling fixes. No structural findings or external-reviewer evidence were supplied.
+This is the convergence re-review after fix round 1. The ten findings in `18-REVIEW.md` were checked
+against the current text and against running binaries where the claim was mechanical:
 
-The phase's own lenses were checked directly and hold up: every early return in `cogmaster__state_load`
-and the whole header-only pass run before APPLY and read only (`src/state.c:964-1032`); VALIDATE mutates
-nothing (`src/state.h:109-119`, and the only `memset`/per-field stores are APPLY-guarded); the fuzz
-oracle compares the full `sizeof(struct cogmaster)` after a refusal. The battery generation advances in
-`mapper_io` only when a byte inside `cogmaster__battery_length(m)` actually changes
-(`src/state.c:425-450`), and the 600-load rewind test exercises the no-op path. `cogmaster__crop`
-is called with the picture height at all three call sites (`src/vdp.c:111`, `src/vdp_render.c:286`,
-`src/state.c:845`), and layout G saves rows 0-192 inclusive, `completed` whole and `lcd.pixels` whole.
-The `u16_block` codec is byte-wise little-endian, never a native `memcpy`. `fuzz_state.c` reseals before
-loading, passes an exact-length buffer in raw mode and handles the zero-length case. New tests are
-registered with fault comments (except IN-04), no test self-skips, the three inventories are sorted and
-match, and no planning ID, float, host clock or GPL source appears in `src/`.
+- **WR-01** is resolved. The seven never-written fields are gone from `struct cogmaster__counters`
+  (now 12 bytes, `src/internal.h:40-44`), `counters_io` visits only `lag_frames`, `open_bus_reads`
+  and `audio_dropped` (`src/state.c:160-165`), the tripwire is `== 12u` (`src/state.c:62`), the BIOS
+  exclusion list no longer names them and its pin is `EQ_EXCLUDED_NAMES 65u`
+  (`tests/bios/test_bios.c:979,1119-1135`; the array holds exactly 65 entries). The size pin is
+  re-measured: running `build/ci/tests/cogmaster-test-state-proof core.state.cost . save 10` printed
+  `state_cost bytes=293510`, matching `STATE_TESTCARD_SMS2_SIZE 293510u`
+  (`tests/core/state_size.h:8`). The coverage allowlist gained the four-byte gap between
+  `fault_present` and `fault` (`tests/core/test_state_proof.c:845-847`); running the `coverage` case
+  exited 0 on the `build/ci` fixtures, so the interval neither overlaps a visited field nor leaves a
+  hole. The removed names appear nowhere under `src/`, `tests/`, `docs/`, `include/`, `runner/`,
+  `host/` or `libretro/` (the `nmis` hits in `tests/libretro/gun.h` are an unrelated local variable).
+- **WR-02** is only partly resolved (see WR-01 below). The four API-15 calls are added to the names
+  paragraph and the count is corrected to "thirteen", and `docs/embedding.md` is 34,248 bytes, under
+  the 38,912 cap. But the "thirteen ... values above" points at a status table that still lists ten.
+- **WR-03** is resolved: `src/state.h:43-49` now names `ERR_STATE_SIZE`, `ERR_STATE_VERSION` and
+  `ERR_STATE_CORRUPT` by class.
+- **IN-01** is resolved (`src/state.c:29-32` describes the chained CRC over header 0-31, the four
+  zero checksum bytes and the body).
+- **IN-02** is resolved (`tests/core/test_state.c:1-4` now says "beside the public API-15 path").
+- **IN-03** is resolved (the header now says the matrix prints the measured size and `cost_case`
+  asserts the pin; the four unused macros are gone).
+- **IN-04** partly regressed: the `resave_equal` fault line is correct, but the same two lines were
+  also pasted onto `battery_flush` (see WR-02 below). The 120 s timeout comment is now explained.
+- **IN-05** is resolved (`tests/fuzz/fuzz_state.c:213-215,219-221` take two bytes for both selectors;
+  parentheses make the index `((hi << 8) | lo) % body_count`, spanning the whole record).
+- **IN-06** is resolved (`tests/fuzz/fuzz_state.c:169-174` adopts the input `api_version` and reseals
+  before the `memcmp`, so only that intended difference is tolerated).
+- **IN-07** is resolved (`docs/states.md:67` adds the header `api_version` zero case to the CORRUPT
+  row).
 
-The findings below are mostly defects of the freeze itself (dead saved fields that can never be removed
-after this release) and stale documentation of the now-frozen contract. No critical (memory-safety,
-crash or data-loss) defect was found in the state path.
+No new dead field, no new size mismatch and no new coverage hole was found. Two fix regressions and
+one residual documentation gap remain.
 
 ## Warnings
 
-### WR-01: Seven saved counters are never written or read, and format 18 freezes them forever
+### WR-01: "thirteen statuses above" points at a table that still lists ten, and the state calls are missing from the function table
 
-**File:** `src/state.c:161-169` (visitor), `src/internal.h:40-51` (struct)
-**Issue:** `counters_io` saves all ten `struct cogmaster__counters` fields, but the core never increments
-`frame_ints`, `line_ints`, `nmis`, `vdp_writes_active`, `vdp_fast_accesses`, `sprite_overflow_lines` or
-`collision_frames` anywhere in `src/` (a whole-tree search finds only the declarations and the visitor;
-the only `m->counters.*` writers are `src/io.c:163` for `open_bus_reads`, `src/frame.c:87` for
-`lag_frames` and `src/synth.c:230-231` for `audio_dropped`). Nothing reads the seven either: the BIOS
-equivalence table only lists them as `why_count` exclusions (`tests/bios/test_bios.c:1131-1141`). So every
-saved state carries 28 bytes of guaranteed zeros, and this phase's context asserts the opposite:
-`.planning/phases/18-the-state-format-is-frozen-and-public/18-CONTEXT.md:46` says "No other saved field is
-reader-less." Once a host has written a format-18 state they can never be removed without a format bump.
-**Fix:** This is the last commit before the format ships. Either delete the seven fields from
-`struct cogmaster__counters` and `counters_io` (then re-measure the size, update
-`tests/core/state_size.h` and drop the names from the `eq_excluded[]` table in `tests/bios/test_bios.c`),
-or add the increments/consumers that justify keeping them and record that decision; do not freeze dead
-bytes.
+**File:** `docs/embedding.md:460` (status table `docs/embedding.md:388-399`; function table `docs/embedding.md:401-415`)
+**Issue:** The WR-02 fix changed "the nine `COGMASTER_STATUS_*` values above" to "the thirteen
+`COGMASTER_STATUS_*` values above", but the status table immediately above it still has only ten rows:
+`OK`, `ERR_ARGUMENT`, `ERR_STRUCT_SIZE`, `ERR_NO_MEMORY`, `ERR_BUFFER_TOO_SMALL`, `ERR_NO_CONTENT`,
+`ERR_PROFILE_REJECTED`, `ERR_UNSUPPORTED_SIZE`, `ERR_SAVE_SIZE`, `ERR_UNSUPPORTED_BOARD`. The three
+statuses this phase appends (`ERR_STATE_SIZE` 10, `ERR_STATE_VERSION` 11, `ERR_STATE_CORRUPT` 12,
+defined at `include/cogmaster.h:30-32`) are not listed, so the stated count and its own table now
+disagree. The "Functions and statuses" table (lines 401-415) also omits `cogmaster_state_size`,
+`cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`, so the return-status
+column carries none of the state calls; only the prose names paragraph (lines 451-454) mentions them.
+`docs.api_names` passes because it scans the union of `embedding.md`, `saves.md`, `boards.md` and
+`states.md` (and `states.md` carries the actual status table), which is why the contradiction is not
+caught by a gate.
+**Fix:** Add three rows to the status table at lines 390-399:
+```markdown
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | a state buffer whose length is not the state size |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state header whose format, behaviour, header, total size, profile, ROM CRC-32, boot or BIOS CRC-32 does not match |
+| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state with a bad magic, checksum, out-of-range field or failed cross-field rule |
+```
+and add the four state calls to the function table (lines 403-415) with their reachable statuses,
+matching `docs/states.md:63-72`.
 
-### WR-02: The API reference's "Every public name" list is stale after API 15
+### WR-02: `core.state.battery_flush` carries `core.state.resave_equal`'s fault text, so it names a fault it does not prevent
 
-**File:** `docs/embedding.md:451-459`
-**Issue:** The function run on lines 451-455 lists `cogmaster_get_versions` … `cogmaster_peek` but omits
-the four names this phase adds (`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`,
-`cogmaster_get_system_ram`; pre-existing `cogmaster_get_battery`, `cogmaster_import_battery` and
-`cogmaster_set_input` are also absent). Line 459 still says "the nine `COGMASTER_STATUS_*` values above"
-while the header now defines thirteen (OK plus the twelve error statuses at
-`include/cogmaster.h:20-32`). `docs.api_names` passes only because it scans the union of embedding.md,
-saves.md, boards.md and states.md, and states.md names the new calls — so the check does not catch the
-list contradiction.
-**Fix:** Add the four state calls to the function list, update "nine" to "thirteen" (or drop the count
-and refer to the status block), and add the missing battery/input calls if the list is meant to be
-complete.
-
-### WR-03: `src/state.h` documents the old `ERR_ARGUMENT` contract for `cogmaster__state_load`
-
-**File:** `src/state.h:43-47`
-**Issue:** The comment says `cogmaster__state_load` returns "ERR_ARGUMENT for NULL or for any state that
-is the wrong size, fails its checksum or holds a field out of range". The implementation returns
-`ERR_STATE_SIZE` for a wrong size, `ERR_STATE_VERSION` for the header keys and `ERR_STATE_CORRUPT` for
-bad magic/checksum/field (`src/state.c:995-1032`). This is exactly the contract this phase changed
-(STATE-07); internal callers (the sweep, the fuzz oracle, `tests/ports/test_state.c`) now branch on the
-new statuses, so the header comment is actively misleading.
-**Fix:** Rewrite the comment to name the three appended statuses and their classes, for example:
-"ERR_NO_CONTENT before a load; ERR_STATE_SIZE for a length other than the state size; ERR_STATE_VERSION
-for a header key mismatch; ERR_STATE_CORRUPT for a bad magic, checksum or field; ERR_ARGUMENT for NULL."
+**File:** `tests/core/tests.cmake:111-114`
+**Issue:** The IN-04 fix was supposed to add a `# Fault prevented:` line to `core.state.resave_equal`
+and explain the battery-flush timeout. Instead the resave fault text was pasted above
+`core.state.battery_flush` as well, so the identical two lines
+"a save/load/re-save that changes the blob, or an APPLY visit an omission control would miss." now
+appear twice: once misattached to `battery_flush` (lines 111-112) and once correctly on
+`resave_equal` (lines 134-135). `battery_flush` tests a save, a changed span, a real flush, and a
+600-load no-op rewind (`tests/core/test_state_proof.c:730-815`); it does no re-save comparison and no
+omission control, so the comment describes a different gate. This leaves `battery_flush` without a
+statement of the fault it actually prevents, which AGENTS.md rule 7 ("Every gate names the fault it
+prevents") requires, and a maintainer reading the comment would look for coverage the test does not
+have.
+**Fix:** Replace lines 111-112 with the battery-flush fault, e.g.:
+```cmake
+# Fault prevented: a restored battery span a host flush skips, so new save
+# bytes are lost, or an identical rewind that rewrites the save file every frame.
+```
 
 ## Info
 
-### IN-01: The file header still says the checksum covers only the body
+### IN-01: The "Every public name" list still omits three public functions
 
-**File:** `src/state.c:29-30`
-**Issue:** "The body CRC-32 covers every byte after the header." Since STATE-04 the field is a chained
-CRC over header bytes 0-31, four zero bytes and body bytes 36 to the end (`src/state.c:877-886`), so the
-header is covered too — the sentence describes the pre-format-18 behaviour. The field name
-`body_crc32` is frozen, but the prose should not misstate what a tamperer can change undetected.
-**Fix:** Say the checksum is chained over the header (minus the checksum field) and the body, and point
-at `state_crc` for the exact ranges.
-
-### IN-02: `test_state.c` still says the library has no public state API
-
-**File:** `tests/core/test_state.c:1-4`
-**Issue:** The file header ends "the library has no public state API yet", but this same file runs
-`test_public_roundtrip` and `test_system_ram_persist` over the public API. `tests/core/tests.cmake:39-40`
-was updated to say "called directly beside the public state path"; the source header was not.
-**Fix:** Replace the final clause with "beside the public API-15 path."
-
-### IN-03: `test_state_proof.c` has a stale size comment and three unused macros
-
-**File:** `tests/core/test_state_proof.c:9-11`, `tests/core/test_state_proof.c:34-37`
-**Issue:** The header says "The state size is measured and printed; it is never a compiled-in constant",
-but the file now includes `state_size.h` and `cost_case` asserts `STATE_TESTCARD_SMS2_SIZE`. Macros
-`FIELD_SAVED_ROWS`, `FIELD_PIXELS_SAVED`, `COMPLETED_PIXELS` and `LCD_PIXELS` (lines 34-37) are defined
-and never used (the block widths are read from the record instead).
-**Fix:** Drop the macros and adjust the header sentence to say the layout matrix prints the measured
-size while the format-18 pin is asserted by `cost_case`.
-
-### IN-04: `core.state.resave_equal` registration does not name the fault it prevents, and one timeout comment disagrees with its value
-
-**File:** `tests/core/tests.cmake:131-136`, `tests/core/tests.cmake:111-115`
-**Issue:** Rule 7 requires every gate to name the fault it prevents; every other phase registration has a
-`# Fault prevented:` line, but `resave_equal` only describes what the test does. Separately,
-`core.state.battery_flush` says "Timeout: 60 s floor" and then sets `TIMEOUT 120`, which the comment does
-not explain.
-**Fix:** Add a `# Fault prevented: a save/load/re-save that changes the blob, or an APPLY visit an
-omission control would miss.` line, and either set the battery-flush timeout to 60 or state why it is 120.
-
-### IN-05: The fuzz patch selector is one byte, so most of the body is never mutated
-
-**File:** `tests/fuzz/fuzz_state.c:205`
-**Issue:** `fields[body_start + next8(&s) % body_count]` (and `at = next8(&s) % f->width` on line 209)
-draws its index from a single byte. The baseline record has roughly 25,000 body fields, so patch mode can
-only ever reach body indices 0-255: counters, the fault record, the Z80, the bus and the first part of the
-VDP registers/CRAM/VRAM. Work RAM, the mapper, the PSG, the synthesiser, the OPLL block and all three
-pixel buffers are unreachable by the mutator, so the "checksum-valid hostile state" proof covers a small
-fraction of the body.
-**Fix:** Consume two bytes for the selector (e.g. `(next8(&s) << 8 | next8(&s))`) so the index spans the
-whole record; resealing still keeps the load path the thing under test.
-
-### IN-06: The acceptance oracle rejects a state the load is designed to accept
-
-**File:** `tests/fuzz/fuzz_state.c:156-170`
-**Issue:** The oracle requires an accepted state to re-save byte-equal. `api_version` is informational by
-design (STATE-07): a raw-mode buffer of exactly the state size with `api_version` 1..UINT32_MAX-other-than-15
-and a correct CRC loads successfully, but re-saving writes `COGMASTER_API_VERSION` (15) and the oracle
-aborts, reporting a product bug for intended behaviour. The patch mode cannot trigger this (it edits only
-offset >= 64), so it is latent, and libFuzzer is unlikely to synthesize a 293,538-byte CRC-valid header —
-but the oracle is over-strict relative to the frozen contract.
-**Fix:** Compare re-saves with the `api_version` field masked out (or require equality only for states the
-target produced), or document why raw-mode acceptance implies canonical bytes.
-
-### IN-07: The refusal table omits the header `api_version` zero case
-
-**File:** `docs/states.md:67` (and `docs/states.md:74-76`)
-**Issue:** The `ERR_STATE_CORRUPT` row says "the magic, the chained checksum or any body field is out of
-range". `api_version` is a header field (offset 20) and a zero is refused as `ERR_STATE_CORRUPT` from
-VALIDATE (`src/state.c:119`), not by the header pass — a fourth corruption source outside the row's
-wording.
-**Fix:** Add "the header `api_version` is zero" to the CORRUPT row (it is already mentioned in prose at
-line 74, just not classified).
+**File:** `docs/embedding.md:451-454`
+**Issue:** The paragraph is introduced as "Every public name, for reference", but it does not list
+`cogmaster_get_battery`, `cogmaster_import_battery` or `cogmaster_set_input`; `cogmaster_set_input`
+appears only in prose at line 9, and the other two do not appear in `embedding.md` at all. These are
+pre-existing omissions (the prior review noted them parenthetically inside WR-02) rather than
+regressions from this round, and the API-15 additions the fix targeted are present. The list is now
+accurate for the names this phase adds but still not literally "every public name".
+**Fix:** Add the three calls to the function list, or soften the lead-in to "The public names this
+guide covers" so the claim matches the list.
 
 ---
 
-_Reviewed: 2026-12-10T12:00:00Z_
+_Reviewed: 2026-12-10T16:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
