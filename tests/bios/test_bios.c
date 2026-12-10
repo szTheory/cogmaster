@@ -975,7 +975,7 @@ static void test_hostile(void)
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
 #define EQ_COMPARED_NAMES 88u
-#define EQ_EXCLUDED_NAMES 73u
+#define EQ_EXCLUDED_NAMES 72u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
 #define EQ_WINDOW_LAST 0x1FFu
@@ -1121,7 +1121,6 @@ static const struct eq_exclusion eq_excluded[] = {
     {"frame", why_time},
     {"bus_deadline", why_bus},
     {"bus_at", why_bus},
-    {"bus_vdp_at", why_bus},
     {"bus_line", why_bus},
     {"bus_t", why_bus},
     {"bus_op_pc", why_bus},

@@ -15,12 +15,14 @@
 #define COGMASTER__FIELD_MAX_H 240u
 #define COGMASTER__FIELD_H 192u
 
-/* The rectangle of the field a machine shows: the SMS shows all 256x192
-   dots, the Game Gear a 160x144 window at (48, 24) (ARCHITECTURE section 5). */
+/* The rectangle of the field a machine shows at picture height height: the
+   SMS shows all 256 dots by the picture height, the Game Gear a 160x144
+   window at (48, 24), or at (48, 40) when the picture is 224 lines tall
+   (ARCHITECTURE section 5). */
 typedef struct cogmaster__rect {
     uint32_t x, y, w, h;
 } cogmaster__rect;
-cogmaster__rect cogmaster__crop(uint32_t machine);
+cogmaster__rect cogmaster__crop(uint32_t machine, uint32_t height);
 
 /* A frame is 262 lines of 684 ticks on NTSC and 313 on PAL (ARCHITECTURE
    section 2, SMS-SYSTEM section 1). */
@@ -80,7 +82,6 @@ enum {
 struct cogmaster__bus {
     uint64_t deadline; /* the tick the current frame ends at */
     uint64_t at;       /* the tick line and t describe */
-    uint64_t vdp_at;   /* the tick of the last VDP port access, 0 before one */
     uint32_t line;     /* 0 to 261 (NTSC) or 312 (PAL) */
     uint32_t t;        /* tick in the line, 0 to 683 */
     uint16_t op_pc;    /* the running instruction's address, its first prefix included */

@@ -427,19 +427,18 @@ static void test_fault_not_faults(void)
                 load_on(undoc, sizeof undoc, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO));
 }
 
-/* Every access is stamped at its data T-state: T3 of a memory cycle, T4 of
-   an I/O cycle (the automatic wait state included). For each instruction,
-   the VDP access tick is the start tick plus 3 x the zero-based index of
-   that T-state, as the cycle templates the vectors check lay it out; a
-   memory instruction ends 3 x its T-states after it starts.
-     $0000  OUT ($BF),A       T-state 10 of 11
-     $0002  LD C,$BE
-     $0004  OUT (C),A         T-state 11 of 12
-     $0006  LD HL,$C000; LD B,1
-     $000B  OUTI              T-state 15 of 16
-     $000D  IN A,($7E)        T-state 10 of 11
-     $000F  LD ($C100),A      13 T-states
-     $0012  LD A,($C100)      13 T-states
+/* Every instruction's T-state total is the documented one, and the port
+   writes land where the program says: the first control byte sets the
+   address's low byte, OUT (C),A writes A there and OUTI writes the byte at
+   $C000 after it.
+     $0000  OUT ($BF),A      11 T-states
+     $0002  LD C,$BE          7
+     $0004  OUT (C),A        12
+     $0006  LD HL,$C000; LD B,1  10
+     $000B  OUTI             16
+     $000D  IN A,($7E)       11
+     $000F  LD ($C100),A     13
+     $0012  LD A,($C100)     13
      $0015  HALT */
 static void test_stamps(void)
 {
@@ -448,24 +447,16 @@ static void test_stamps(void)
                                    0x00u, 0xC1u, 0x3Au, 0x00u, 0xC1u, 0x76u};
     static const struct {
         uint16_t pc;
-        uint32_t data_t; /* the VDP access T-state, or 0 for none */
         uint32_t length; /* T-states, or 0 when not checked */
     } steps[] = {
-        {0x0000u, 10u, 11u}, {0x0002u, 0u, 7u},  {0x0004u, 11u, 12u},
-        {0x0006u, 0u, 10u},  {0x0009u, 0u, 7u},  {0x000Bu, 15u, 16u},
-        {0x000Du, 10u, 11u}, {0x000Fu, 0u, 13u}, {0x0012u, 0u, 13u},
+        {0x0000u, 11u}, {0x0002u, 7u},  {0x0004u, 12u}, {0x0006u, 10u}, {0x0009u, 7u},
+        {0x000Bu, 16u}, {0x000Du, 11u}, {0x000Fu, 13u}, {0x0012u, 13u},
     };
     cogmaster *m = load(prog, sizeof prog);
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
         CHECK_EQ_HEX(m->z80.pc, steps[i].pc);
         uint64_t start = m->ticks;
-        uint64_t vdp_at = m->bus.vdp_at;
         cogmaster__z80_step(m);
-        if (steps[i].data_t != 0u) {
-            CHECK_EQ_U64(m->bus.vdp_at, start + 3u * steps[i].data_t);
-        } else {
-            CHECK_EQ_U64(m->bus.vdp_at, vdp_at);
-        }
         CHECK_EQ_U64(m->ticks, start + 3u * steps[i].length);
     }
     /* The bytes went where the stamps say: the first control byte set the
@@ -493,7 +484,6 @@ static void hostile_vdp_loop(uint32_t tv, uint64_t frame_ticks)
     CHECK_EQ_U64(m->ticks, 10u * frame_ticks + overshoot);
     CHECK_EQ_U64(m->frame, 10);
     CHECK_EQ_U64(m->z80.halted, 0);
-    CHECK(m->bus.vdp_at > 9u * frame_ticks);
     cogmaster_destroy(m);
 }
 

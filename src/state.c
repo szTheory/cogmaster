@@ -59,7 +59,7 @@ static const uint8_t state_magic[8] = {0x8Au, 0x43u, 0x47u, 0x4Du, 0x0Du, 0x0Au,
    its visitor visits it. */
 _Static_assert(sizeof(struct cogmaster__counters) == 40u, "counters changed: update counters_io");
 _Static_assert(sizeof(struct cogmaster__z80) == 38u, "z80 changed: update z80_io");
-_Static_assert(sizeof(struct cogmaster__bus) == 40u, "bus changed: update bus_io");
+_Static_assert(sizeof(struct cogmaster__bus) == 32u, "bus changed: update bus_io");
 _Static_assert(sizeof(struct cogmaster__vdp) == 16520u, "vdp changed: update vdp_io");
 _Static_assert(sizeof(struct cogmaster__mapper) == 12u, "mapper changed: update mapper_io");
 _Static_assert(sizeof(struct cogmaster__eeprom) == 8u, "eeprom changed: update eeprom_io");
@@ -227,7 +227,6 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
     uint64_t deadline = cogmaster__sio_u64(io, "bus_deadline", &b->deadline, frame_ticks,
                                            STATE_TICKS_MAX + frame_ticks);
     uint64_t at = cogmaster__sio_u64(io, "bus_at", &b->at, 0u, STATE_TICKS_MAX);
-    uint64_t vdp_at = cogmaster__sio_u64(io, "bus_vdp_at", &b->vdp_at, 0u, STATE_TICKS_MAX);
     uint32_t line =
         cogmaster__sio_u32(io, "bus_line", &b->line, 0u, cogmaster__frame_lines(m) - 1u);
     uint32_t t = cogmaster__sio_u32(io, "bus_t", &b->t, 0u, STATE_T_MAX);
@@ -237,7 +236,6 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
     cogmaster__sio_check(io, deadline == (time.frame + 1u) * frame_ticks);
     cogmaster__sio_check(io, time.ticks < deadline);
     cogmaster__sio_check(io, at <= time.ticks && time.ticks - at <= STATE_STEP_TICKS_MAX);
-    cogmaster__sio_check(io, vdp_at <= time.ticks);
     /* The beam is where at puts it, so the frame interrupt stays on the
        frame deadline and the counters agree with ticks. Any at that passes
        the checks above lies within one frame of the frame's start. */
@@ -788,12 +786,8 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || completed == 192u);
     cogmaster__sio_u32(io, "completed_backdrop", &m->completed.backdrop, 0u, 0xFFFu);
     if (io->mode == COGMASTER__SIO_APPLY) {
-        m->completed.crop = cogmaster__crop(cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG
-                                                                    : COGMASTER_MACHINE_SMS2);
-        if (!cogmaster__native_gg(m))
-            m->completed.crop.h = completed;
-        else if (completed == 224u)
-            m->completed.crop.y = 40u;
+        m->completed.crop = cogmaster__crop(
+            cogmaster__native_gg(m) ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2, completed);
     }
     uint32_t lcd_h = cogmaster__sio_u32(io, "lcd_height", &m->lcd.height, 0u, 224u);
     cogmaster__sio_check(io, lcd_h == 192u || (cogmaster__native_gg(m) && lcd_h == 224u));
@@ -804,8 +798,13 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     for (uint32_t y = 0u; y < 144u; y++)
         for (uint32_t x = 0u; x < 160u; x++)
             cogmaster__sio_u16(io, "lcd_pixel", &m->lcd.pixels[y][x], 0u, 0xFFFu);
+    /* Field rows 0 to 192 are meaningful at a save (a public save is at a
+       frame boundary), and the renderer rewrites rows above 192 before the
+       next finish_field, so only those rows are saved. The completed picture
+       and the native LCD picture are saved whole. */
     for (uint32_t buffer = 0u; buffer < 2u; buffer++) {
-        for (uint32_t y = 0u; y < COGMASTER__FIELD_MAX_H; y++) {
+        uint32_t rows = buffer == 0u ? COGMASTER__FIELD_H + 1u : COGMASTER__FIELD_MAX_H;
+        for (uint32_t y = 0u; y < rows; y++) {
             for (uint32_t x = 0u; x < COGMASTER__FIELD_W; x++) {
                 uint16_t *pixel = buffer == 0u ? &m->field[y][x] : &m->completed.pixels[y][x];
                 cogmaster__sio_u16(io, buffer == 0u ? "field_pixel" : "completed_pixel", pixel, 0u,

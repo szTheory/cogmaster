@@ -402,7 +402,7 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
         "z80_pc",       "z80_sp",         "z80_wz",       "z80_im",
         "z80_idx",      "z80_halted",     "z80_int_line", "z80_nmi_pending",
         "bus_deadline", "bus_at",         "bus_line",     "bus_t",
-        "bus_vdp_at",   "vdp_reg",        "vdp_status",   "vdp_latch",
+        "vdp_reg",      "vdp_status",     "vdp_latch",
         "vdp_code",     "vdp_addr",       "vdp_buffer",   "vdp_pause",
         "vdp_cram",     "vdp_vram",       "machine",      "region",
         "tv",           "io_mem_ctrl",    "io_ctrl",      "io_gg",
@@ -883,7 +883,6 @@ static void reject_image_states(void)
     refuse_with("ticks", n, 5u * TICKS_PER_FRAME, target, size, target_size);
     refuse_with("bus_at", n, t + 1u, target, size, target_size);
     refuse_with("bus_at", n, t - 70u, target, size, target_size);
-    refuse_with("bus_vdp_at", n, t + 1u, target, size, target_size);
     /* A beam one tick or one line off where bus_at puts it, inside its own
        bounds, would move the frame interrupt off the frame deadline. */
     const struct cogmaster__state_field *line = field(n, "bus_line");
