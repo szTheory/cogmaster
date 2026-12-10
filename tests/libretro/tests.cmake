@@ -363,7 +363,7 @@ if(TARGET cogmaster_libretro)
   # Fault prevented: an adapter whose save, speculative run, restore, shown-run
   # order changes the shown picture or PCM, so run-ahead teleports the picture,
   # and a .info that claims deterministic with no test behind the claim.
-  # Timeout: 60 s; settles from the first hosted run.
+  # Timeout: 60 s; 2 x 1.49 s (be32), slowest of 8 runs, run 48529907274.
   cogmaster_add_test(NAME libretro.state.runahead
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state runahead xrgb8888
     LABELS libretro portable TIMEOUT 60)
