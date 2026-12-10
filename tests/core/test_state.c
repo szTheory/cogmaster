@@ -1,7 +1,7 @@
 /* The internal state visitor, the first-fault record and reset over the
    test card and over a loaded image: cogmaster-test-state <case>. The tests
-   call the visitor and the fault recorder directly; the library has no
-   public state API yet. */
+   call the visitor and the fault recorder directly, beside the public
+   API-15 path. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
