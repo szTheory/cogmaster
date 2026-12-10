@@ -41,8 +41,10 @@ size_t cogmaster__state_size(const cogmaster *m);
 cogmaster_status cogmaster__state_save(const cogmaster *m, void *buf, size_t capacity);
 
 /* Restores a state of exactly cogmaster__state_size bytes. ERR_NO_CONTENT
-   before a load; ERR_ARGUMENT for NULL or for any state that is the wrong
-   size, fails its checksum or holds a field out of range. A refused state
+   before a load; ERR_ARGUMENT for NULL; ERR_STATE_SIZE for a length other
+   than the state size; ERR_STATE_VERSION for a format, behaviour, header,
+   total-size, profile, ROM CRC-32, boot mode or BIOS CRC-32 mismatch;
+   ERR_STATE_CORRUPT for a bad magic, checksum or field. A refused state
    changes nothing. */
 cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size);
 
