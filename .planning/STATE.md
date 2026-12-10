@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-06-PLAN.md
-last_updated: "2026-12-10T04:16:53.240Z"
+stopped_at: Completed 18-07-PLAN.md
+last_updated: "2026-12-10T04:26:24.471Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: b22fc48a7c44f866c60317d26d44985d1e2de359
+state_head: 0fe5b4f9a3c5703c04cde1509b99a6b34da7b96e
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -264,6 +264,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P04 | 25min | 2 tasks | 19 files |
 | Phase 18 P05 | 45min | 2 tasks | 11 files |
 | Phase 18 P06 | 60min | 2 tasks | 8 files |
+| Phase 18 P07 | 25min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -329,6 +330,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-06: RECORD reports each field's byte offset from the instance base; cart_ram is external allocator memory and records no instance address
 - [Phase 18]: 18-06: coverage unions the test card, Japanese FM, Game Gear, Sega EEPROM and Korean mapper instances so device blocks are visited; the allowlist holds non-state members, transient synth regions, BIOS/cartridge, field rows 193-239 and padding
 - [Phase 18]: 18-06: the omission control proves the loaded field and the re-saved blob, then mutates the blob and requires a differing re-save, so a removed APPLY visit fails for all six device fields
+- [Phase 18]: 18-07: the rewind ring is one caller-allocated 16-state buffer filled at frame boundaries, so 1 to 16 back-steps replay equal with a flat allocator
+- [Phase 18]: 18-07: run-ahead uses four instances (straight, single host, second host, speculative second) and asserts COGMASTER_STOP_FRAME on every speculative step with audio drained
 
 ### Pending Todos
 
@@ -553,8 +556,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T04:16:53.205Z
-Stopped at: Completed 18-06-PLAN.md
+Last session: 2026-12-10T04:26:24.445Z
+Stopped at: Completed 18-07-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
