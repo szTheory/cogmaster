@@ -376,6 +376,7 @@ libretro.host.xrgb8888	libretro,portable
 libretro.info_claims	libretro
 libretro.info_claims.self_test	libretro
 libretro.info_claims.self_test.firmware	libretro
+libretro.info_claims.self_test.tokens	libretro
 libretro.presentation.rgb565	libretro,portable
 libretro.presentation.xrgb8888	libretro,portable
 libretro.screenshot.fixture	libretro,portable

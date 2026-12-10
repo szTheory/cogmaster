@@ -380,6 +380,19 @@ if(TARGET cogmaster_libretro)
     COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
       "-DREGEX=savestate_features = .deterministic. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
     LABELS libretro TIMEOUT 10)
+  # Fault prevented: a multi-token savestate_features value where only the
+  # first token is backed. An unmapped second token must fail, naming the line.
+  set(libretro_tokens_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_token.info)
+  file(WRITE ${libretro_tokens_fixture}
+    "supports_no_game = \"true\"\nsavestate_features = \"serialized,deterministic\"\n")
+  set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_tokens_fixture}
+    -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
+  string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
+  cogmaster_add_test(NAME libretro.info_claims.self_test.tokens
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
+      "-DREGEX=savestate_features = .serialized,deterministic. maps to no test"
+      -P ${libretro_scripts}/expect_fail.cmake
+    LABELS libretro TIMEOUT 10)
   # Fault prevented: a firmware row in the .info that no test backs. A built .info claiming
   # firmware0_opt against an inventory without libretro.host.bios must fail naming the claim.
   set(libretro_firmware_info ${PROJECT_BINARY_DIR}/libretro/firmware_claim.info)
