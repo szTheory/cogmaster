@@ -23,7 +23,7 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
   `*length` is 8192 and the pointer is `m->ram`: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
-a state is never extended or migrated in place.
+a state is never extended or migrated in place. A format-18 state is 293,510 bytes.
 
 ## What a state is
 

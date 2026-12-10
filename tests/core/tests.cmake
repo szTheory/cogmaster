@@ -101,8 +101,7 @@ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/state-saves)
 
 # Fault prevented: a trace record or dropped audio from the discarded timeline
 # surviving a load, so a draining host sees records the restored machine never
-# made; or a restored battery span a host flush skips, so new save bytes are
-# lost.
+# made.
 # Timeout: 60 s floor; 2 x 0.05 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.trace_cleared
   COMMAND cogmaster-test-state-proof trace_cleared ${PROJECT_BINARY_DIR}/fixtures
