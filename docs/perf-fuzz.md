@@ -41,9 +41,15 @@ committed. A failed night opens or comments on the one open issue labelled `nigh
 Dispatching the workflow with `force_failure` fails a run on purpose, after the reports are uploaded. A pull
 request that changes the bench or the workflow runs the bench jobs but writes no issue.
 
+**State save and load cost.** An early pull request records the bytes, the wall time and the Cachegrind
+instructions per save and per load from the hosted instruction job. It is a report in the log and the job
+summary, not a gate and not an allow line: no threshold is stored and a run cannot fail on it. When the report
+shows a regression, fix the hot path with the pixel-block helper the state visitor already uses; never reopen the
+frozen layout to make a number look better.
+
 ## Fuzzing
 
-Six fuzz targets each define `LLVMFuzzerTestOneInput`: `tests/fuzz/fuzz_loader.c` probes the bytes and loads them
+Seven fuzz targets each define `LLVMFuzzerTestOneInput`: `tests/fuzz/fuzz_loader.c` probes the bytes and loads them
 on the profile the probe guesses, and fails when the probe and the load disagree on accepting them;
 `tests/fuzz/fuzz_run.c` loads them with fast boot and runs two frames.
 `tests/fuzz/fuzz_bios.c` takes the bytes as the BIOS image, of any length, against a fixed owned `DI; HALT` cartridge on a Master System 1 or 2 chosen by the last byte, runs two frames and applies the same checks as the run target; the loader and run targets keep the cartridge as their input.
@@ -58,19 +64,25 @@ instance and save byte-equal.
 `tests/fuzz/fuzz_pad.c` drives the controller devices on four profiles with `set_input`, `$3F` and `$3E` writes, port reads,
 `$FFF8`-`$FFFB` writes, tick advances around the Sports Pad's idle limit, resets and frames, checks the port bounds after
 every operation, then loads a state with changed device fields and requires a refusal to change nothing.
+`tests/fuzz/fuzz_state.c` fuzzes the saved-state load path on one Master System 2 program. A zero-length input is
+the raw size-0 case; otherwise the first byte picks patch or raw. Patch mode edits body fields found through
+`cogmaster__state_record`, reseals through `cogmaster__state_seal` so the load reaches VALIDATE rather than
+stopping at the body checksum, and loads the copy. Raw mode passes a buffer of exactly the input length, so the
+sanitizer sees any overread, at lengths 0, 1 to 63 and the maximum. A refusal must leave the instance
+byte-identical; an acceptance must re-save equal and run one bounded frame that reports the frame stop.
 Their starting inputs are the images
 `tests/fuzz/seeds.c` writes into `build/<preset>/tests/seeds` at build time; no corpus is committed.
 
-**Replay, every pull request.** `fuzz.regress.loader`, `fuzz.regress.run`, `fuzz.regress.save`, `fuzz.regress.eeprom`, `fuzz.regress.pad` and `fuzz.regress.bios` link each entry with a plain `main`
+**Replay, every pull request.** `fuzz.regress.loader`, `fuzz.regress.run`, `fuzz.regress.save`, `fuzz.regress.eeprom`, `fuzz.regress.pad`, `fuzz.regress.bios` and `fuzz.regress.state` link each entry with a plain `main`
 (`tests/fuzz/replay.c`) and replay every seed, and every file in `tests/fuzz/regress` when it exists, on every
 lane that runs the `portable` label. Each prints `replayed N` and fails when N is 0. No libFuzzer is needed.
 
 **libFuzzer, nightly.** The `fuzz` job in `nightly.yml` runs `cmake --workflow --preset fuzz` on `ubuntu-26.04`:
-clang-21 with `-fsanitize=fuzzer-no-link,address,undefined`, the six targets linked with `-fsanitize=fuzzer`, each
+clang-21 with `-fsanitize=fuzzer-no-link,address,undefined`, the seven targets linked with `-fsanitize=fuzzer`, each
 run for 60 s over a fresh copy of the seeds with `-timeout=2 -max_len=1049089` (1 MiB, a copier header and one
 byte, so the size-reject path is reachable). A crashing input is uploaded as the `fuzz-artifacts` artifact. A
 finding fails the night and opens or updates the nightly issue. It is a harness or core bug to triage, never a
-release gate of its own.
+release gate of its own. `fuzz.libfuzzer.state` is report-only until ten green nightly runs justify promoting it.
 
 **Adding a regression.** Minimise the input (`cogmaster-fuzz-<target> -minimize_crash=1 -runs=10000 <file>`), fix
 the bug, commit the minimised file under `tests/fuzz/regress/` and add its `tests/roms/manifest.txt` row
