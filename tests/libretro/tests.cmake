@@ -361,7 +361,8 @@ if(TARGET cogmaster_libretro)
     LABELS libretro portable TIMEOUT 60)
 
   # Fault prevented: an adapter whose save, speculative run, restore, shown-run
-  # order changes the shown picture or PCM, so run-ahead teleports the picture.
+  # order changes the shown picture or PCM, so run-ahead teleports the picture,
+  # and a .info that claims deterministic with no test behind the claim.
   # Timeout: 60 s; settles from the first hosted run.
   cogmaster_add_test(NAME libretro.state.runahead
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state runahead xrgb8888
@@ -379,25 +380,25 @@ if(TARGET cogmaster_libretro)
   # Fault prevented: a claims check that passes whatever the .info says. A
   # .info whose "true" claim maps to no test must fail, naming that claim.
   set(libretro_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_claim.info)
-  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate_features = \"deterministic\"\n")
+  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate_features = \"unclaimed\"\n")
   set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_fixture}
     -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
   string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
   cogmaster_add_test(NAME libretro.info_claims.self_test
     COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
-      "-DREGEX=savestate_features = .deterministic. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
+      "-DREGEX=savestate_features = .unclaimed. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
     LABELS libretro TIMEOUT 10)
   # Fault prevented: a multi-token savestate_features value where only the
   # first token is backed. An unmapped second token must fail, naming the line.
   set(libretro_tokens_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_token.info)
   file(WRITE ${libretro_tokens_fixture}
-    "supports_no_game = \"true\"\nsavestate_features = \"serialized,deterministic\"\n")
+    "supports_no_game = \"true\"\nsavestate_features = \"deterministic,unclaimed\"\n")
   set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_tokens_fixture}
     -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
   string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
   cogmaster_add_test(NAME libretro.info_claims.self_test.tokens
     COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
-      "-DREGEX=savestate_features = .serialized,deterministic. maps to no test"
+      "-DREGEX=savestate_features = .deterministic,unclaimed. maps to no test"
       -P ${libretro_scripts}/expect_fail.cmake
     LABELS libretro TIMEOUT 10)
   # Fault prevented: a firmware row in the .info that no test backs. A built .info claiming
