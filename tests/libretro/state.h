@@ -6,18 +6,22 @@
  *
  * The adapter caches the size from `cogmaster_state_size` after a load, saves
  * exactly that many bytes with a zeroed tail and loads exactly that many from a
- * longer buffer. The round trip is compared through the delivered picture and
- * PCM hashes only: session A runs 30 frames, saves, and continues another 30;
- * session B starts from a different history, loads the saved state and must
- * deliver the same 30 pictures and PCM. The size must stay equal after 60
- * frames, an unserialize and both frontend reset kinds. Never compares raw
- * state bytes.
+ * longer buffer. Behavioural equivalence is compared through the delivered
+ * picture and PCM hashes only: session A runs 30 frames, saves, and continues
+ * another 30; session B starts from a different history, loads the saved state
+ * and must deliver the same 30 pictures and PCM. The size must stay equal after
+ * 60 frames, an unserialize and both frontend reset kinds. The zeroed tail and
+ * two-saves-equal properties are byte checks on the saved endpoints; no other
+ * raw state byte is compared.
  *
  * The presentation case saves inside one session after the 3-D hysteresis and
  * the Light Phaser cursor have advanced, then loads in place: the delivered
- * picture and PCM must be the straight continuation's. A load that reset
- * `stereo`, `last_eye`, `phaser_cursor`, `phaser_aim` or `aim_rect` changes the
- * delivered picture, which the fresh-session negative control proves. */
+ * picture and PCM must be the straight continuation's. A load that zeroed
+ * `stereo` (the 3-D hold countdown) changes the delivered picture, which the
+ * fresh-session negative control proves; a reset of `last_eye` alone is not
+ * observable in this alternating-eye fixture. The Light Phaser case proves the
+ * cursor and aim rect are unchanged by comparing the first frame after an
+ * in-place load. */
 #define STATE_FRAMES 30u
 #define STATE_TAIL 64u
 
@@ -432,7 +436,7 @@ static int state_system_ram(void)
     gg = av.geometry.base_width == 160u;
 
     /* The length and address come from the library's accessor for the same
-       card; no byte count is written here. */
+       card; the assertion below pins the documented 8 KiB of work RAM. */
     cfg.size = (uint32_t)sizeof cfg;
     cfg.allocator.alloc = span_alloc;
     cfg.allocator.free = span_free;
