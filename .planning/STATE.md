@@ -25,15 +25,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 18 — The state format is frozen and public
+**Current focus:** Phase 19 — Save states in RetroArch
 
 ## Current Position
 
 Phase: 19 — Save states in RetroArch
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 18 complete, transitioned to Phase 19
-Runtime and model: Claude Code, preset/ivs-flash-sail
+Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 19)
+Last activity: 2026-12-10 — Phase 19 smart discuss under /gsd-autonomous
+Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
 ## Performance Metrics
@@ -533,6 +533,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 18 plan 18-01 (gsd-execute-phase 18); API 15 public state size/save/load and system-RAM accessor as forwarders, refusal statuses 10 to 12, tests/api/v15.c pin file, core.state.public_roundtrip and core.state.system_ram_persist, TUNE-18 offset comments and the tightened legacy fifth-match rule; 2 tasks, 2 commits, cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Execute phase 18 plan 18-08 (gsd-execute-phase 18); fuzz.state with a body-field patch mode that reseals through cogmaster__state_seal and an exact-length raw mode, refusal and acceptance oracles, four short seeds, fuzz.regress.state on ci and wasm32 and report-only fuzz.libfuzzer.state in the fuzz lane, docs/perf-fuzz.md at seven targets with the state cost report; 2 tasks, 2 commits, cmake --preset ci and the asan state replay exit 0, fuzz preset lists Test #7 (wasm32 and clang-21 nightly not available locally) | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Ship phase 18 (gsd-ship 18); PR #55 marked ready with `feat(state): freeze and publish saved states in format 18`, auto squash merge, release PR #56 merged, v0.16.0 tagged; verifier 22/22, hosted run 48488167602 green | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Discuss phase 19 (gsd-autonomous); three advisor agents (libretro serialize, SYSTEM_RAM and claims, presentation caches and adapter tests), adversarial reconciliation; 13 decisions, no owner prompts; cache the size at load, accept a padded unserialize buffer, no SET_SERIALIZATION_QUIRKS, SYSTEM_RAM through the accessor, one test per `.info` claim, caches left alone; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 
 ## Deferred Items
 
@@ -565,13 +567,13 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T05:38:02.380Z
-Stopped at: Phase 18 complete, ready to plan Phase 19
+Last session: 2026-12-10
+Stopped at: Phase 19 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 19
 Resume file: None
-Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
+v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
 ## Operator Next Steps
 
-- Merge PR #54 once CI is green (`gh pr merge --auto --squash` is set)
-- After the merge, `/gsd-discuss-phase 18` on `phase/18-<slug>` branched off `origin/main`
-- Then phases 18, 19 and 20, each ending in a release
+- Phase 19: plan, execute, review, verify and ship; it ends in a release
+- Then phase 20: the real RetroArch run and the `deterministic` claim
+- The owner-supplied advice seeds SEED-017..020 wait for the milestone close or the owner's scope decision (libfuturo)
