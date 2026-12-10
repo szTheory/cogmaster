@@ -397,6 +397,9 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB; checked before every other load rule |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, profile, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 
 | Function | Can return |
 |---|---|
@@ -412,6 +415,10 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `cogmaster_reset(m, kind)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_get_fault(m, out)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE |
 | `cogmaster_probe(image, n, out)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE, ERR_UNSUPPORTED_SIZE, ERR_UNSUPPORTED_BOARD |
+| `cogmaster_state_size(m)` | the state size, 0 before a load, or ERR_ARGUMENT for NULL |
+| `cogmaster_state_save(m, buf, capacity)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_BUFFER_TOO_SMALL |
+| `cogmaster_state_load(m, buf, size)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_STATE_SIZE, ERR_STATE_VERSION, ERR_STATE_CORRUPT |
+| `cogmaster_get_system_ram(m, data, length)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_peek(m, space, addr)` | a byte, 0 to 255, or a value above 255 (no status) |
 
 ## Version numbers
@@ -451,6 +458,7 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `scan_candidate`, `scan_runner_up`, `unsupported_id`, `unsupported_reason`); the functions `cogmaster_get_versions`,
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
 `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
+`cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
 `cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`; the constants `COGMASTER_MACHINE_AUTO`,
 `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,

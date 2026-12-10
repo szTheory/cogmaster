@@ -108,8 +108,8 @@ cogmaster_add_test(NAME core.state.trace_cleared
   COMMAND cogmaster-test-state-proof trace_cleared ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 60)
-# Fault prevented: a save/load/re-save that changes the blob, or an APPLY
-# visit an omission control would miss.
+# Fault prevented: a load that restores the battery generation, so a host
+# flush skips new save bytes; or a rewind that rewrites an unchanged save file.
 # Timeout: 120 s; 2 x 2.92 s, slowest of 9 runs, run 48475404538, with room
 # for the save file's filesystem flush and removal.
 cogmaster_add_test(NAME core.state.battery_flush
