@@ -393,11 +393,23 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
         if (fm_only && !fm_field(n, i, fm_start)) {
             continue;
         }
-        /* One interior and both edge pixels exercise the shared RGB444 bound. */
-        if ((strcmp(fd->name, "field_pixel") == 0 || strcmp(fd->name, "completed_pixel") == 0 ||
-             strcmp(fd->name, "lcd_pixel") == 0) &&
-            fd->offset != fields[n - 1u].offset &&
-            (i == 0u || strcmp(fields[i - 1u].name, fd->name) == 0)) {
+        /* The three pixel buffers are one RECORD entry each with the aggregate
+           width. Patch the block's first, one interior and last 16-bit element
+           to 4096, outside the shared RGB444 bound, and require each refusal;
+           never compute 1 << (8 * width) and never put_le the aggregate width. */
+        if (fd->width > 8u) {
+            uint32_t elements = fd->width / 2u;
+            const uint32_t picks[3] = {0u, elements / 2u, elements - 1u};
+            for (size_t j = 0; j < 3u; j++) {
+                if (j > 0u && picks[j] == picks[j - 1u]) {
+                    continue;
+                }
+                memcpy(bad, good, size);
+                put_le(bad + fd->offset + (size_t)picks[j] * 2u, 4096u, 2u);
+                cogmaster__state_seal(bad, size);
+                expect_refused(fd->name, refused_status(fd->name), target, size, target_size);
+                swept++;
+            }
             continue;
         }
         uint64_t type_max = fd->width == 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;

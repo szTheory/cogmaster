@@ -1316,7 +1316,13 @@ static void eq_compare(const struct eq_rules *rules, size_t n, const uint8_t *sa
             }
             continue;
         }
-        if (cls == 0 || memcmp(sa + f->offset, sb + f->offset, f->width) == 0) {
+        if (cls == 0) {
+            continue;
+        }
+        /* A pixel buffer is one RECORD entry with the aggregate width, so one
+           memcmp compares the whole block; no code here shifts the width by a
+           byte count. */
+        if (memcmp(sa + f->offset, sb + f->offset, f->width) == 0) {
             continue;
         }
         if (is_ram && f->offset - ram_base >= EQ_WINDOW_FIRST &&

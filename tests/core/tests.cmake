@@ -115,3 +115,10 @@ cogmaster_add_test(NAME core.state.battery_flush
   COMMAND cogmaster-test-state-proof battery_flush ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 120)
+
+# Fault prevented: a saved struct byte that no pass visits and no reviewed
+# allowlist entry names, so a later field addition hides in padding.
+# Timeout: 60 s provisional, settled from the phase's hosted run.
+cogmaster_add_test(NAME core.state.coverage
+  COMMAND cogmaster-test-state-proof coverage ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 60)

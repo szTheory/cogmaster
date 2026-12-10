@@ -96,37 +96,40 @@ struct state_time {
     uint64_t frame, ticks;
 };
 
-/* One header field whose only valid value is v. */
-static void fixed(struct cogmaster__sio *io, const char *name, uint64_t v, uint32_t width)
+/* One header field whose only valid value is v. addr is the instance member it
+   mirrors, or NULL for a header-only byte with no instance field. */
+static void fixed(struct cogmaster__sio *io, const char *name, uint64_t v, uint32_t width,
+                  const void *addr)
 {
-    (void)cogmaster__sio_field(io, name, v, width, v, v);
+    (void)cogmaster__sio_field(io, name, v, width, v, v, addr);
 }
 
 static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
 {
     for (uint32_t i = 0; i < sizeof state_magic; i++) {
-        fixed(io, "magic", state_magic[i], 1u);
+        fixed(io, "magic", state_magic[i], 1u, NULL);
     }
-    fixed(io, "format_version", COGMASTER_STATE_FORMAT_VERSION, 2u);
-    fixed(io, "header_size", STATE_HEADER_SIZE, 2u);
-    fixed(io, "total_size", total, 4u);
-    fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u);
+    fixed(io, "format_version", COGMASTER_STATE_FORMAT_VERSION, 2u, NULL);
+    fixed(io, "header_size", STATE_HEADER_SIZE, 2u, NULL);
+    fixed(io, "total_size", total, 4u, NULL);
+    fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u, NULL);
     /* Informational: any API version a host saved loads, so an API bump never
        orphans a state. Only an impossible zero is refused; format and
        behaviour remain the version keys. */
-    (void)cogmaster__sio_field(io, "api_version", COGMASTER_API_VERSION, 4u, 1u, UINT32_MAX);
+    (void)cogmaster__sio_field(io, "api_version", COGMASTER_API_VERSION, 4u, 1u, UINT32_MAX, NULL);
     /* The resolved profile, then a zero byte. A state
        loads only into an instance of the same profile, so the frame length
        below is the instance's. */
-    fixed(io, "machine", m->machine, 1u);
-    fixed(io, "region", m->region, 1u);
-    fixed(io, "tv", m->tv, 1u);
-    fixed(io, "video_mode", m->video_mode, 1u);
+    fixed(io, "machine", m->machine, 1u, &m->machine);
+    fixed(io, "region", m->region, 1u, &m->region);
+    fixed(io, "tv", m->tv, 1u, &m->tv);
+    fixed(io, "video_mode", m->video_mode, 1u, &m->video_mode);
     /* The CRC-32 of the image after any copier header: 0 for the test
-       card. */
-    fixed(io, "rom_crc32", m->cart.crc32, 4u);
+       card. The cartridge's own fields are reviewed, not visited, because the
+       image is the media rather than state. */
+    fixed(io, "rom_crc32", m->cart.crc32, 4u, NULL);
     /* Checked against the body before VALIDATE runs; any value passes here. */
-    (void)cogmaster__sio_field(io, "body_crc32", 0u, 4u, 0u, UINT32_MAX);
+    (void)cogmaster__sio_field(io, "body_crc32", 0u, 4u, 0u, UINT32_MAX, NULL);
     struct state_time time;
     time.frame = cogmaster__sio_u64(io, "frame", &m->frame, 0u, STATE_FRAME_MAX);
     time.ticks = cogmaster__sio_u64(io, "ticks", &m->ticks, 0u, STATE_TICKS_MAX);
@@ -140,14 +143,14 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
     }
     /* Attached at load and never changed, so a state loads only into an
        instance with the same FM unit. */
-    fixed(io, "fm_unit", m->fm_unit, 1u);
+    fixed(io, "fm_unit", m->fm_unit, 1u, &m->fm_unit);
     /* The boot mode and the CRC-32 of the BIOS (0 under fast boot) tie a state to the firmware it
        ran under, as the ROM CRC-32 ties it to the cartridge. The BIOS bytes are never visited by
        a state pass. */
-    fixed(io, "boot", m->bios.size != 0u ? 1u : 0u, 1u);
-    fixed(io, "bios_crc32", m->bios.size != 0u ? m->bios.crc32 : 0u, 4u);
+    fixed(io, "boot", m->bios.size != 0u ? 1u : 0u, 1u, NULL);
+    fixed(io, "bios_crc32", m->bios.size != 0u ? m->bios.crc32 : 0u, 4u, NULL);
     for (uint32_t i = 0; i < H_RESERVED_SIZE; i++) {
-        fixed(io, "reserved", 0u, 1u);
+        fixed(io, "reserved", 0u, 1u, NULL);
     }
     return time;
 }
@@ -398,7 +401,7 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__mapper *p = &m->mapper;
     uint32_t board = m->cart.board;
-    fixed(io, "mapper_board", board, 1u);
+    fixed(io, "mapper_board", board, 1u, &m->cart.board);
     uint8_t ctrl_max = board == COGMASTER__BOARD_SEGA          ? UINT8_MAX
                        : board == COGMASTER__BOARD_CODEMASTERS ? 0x80u
                        : board == COGMASTER__BOARD_SEGA_EEPROM ? 0x88u
@@ -428,7 +431,13 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     int changed = 0;
     for (uint32_t i = 0; i < m->cart.ram_size; i++) {
         uint8_t old = m->cart.ram[i];
-        cogmaster__sio_u8(io, "cart_ram", &m->cart.ram[i], 0u, UINT8_MAX);
+        /* The cartridge RAM is state, but it lives in the allocator buffer the
+           cartridge points at, not in the instance, so RECORD gives it no
+           instance address. */
+        uint8_t x = (uint8_t)cogmaster__sio_field(io, "cart_ram", old, 1u, 0u, UINT8_MAX, NULL);
+        if (io->mode == COGMASTER__SIO_APPLY) {
+            m->cart.ram[i] = x;
+        }
         if (io->mode == COGMASTER__SIO_APPLY && i < span && m->cart.ram[i] != old) {
             changed = 1;
         }
@@ -561,18 +570,18 @@ static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
    the width's range added, so the stored value and its bounds compare as unsigned and no
    signed shift or overflow is involved. */
 static int32_t signed_field(struct cogmaster__sio *io, const char *name, int32_t v, uint32_t width,
-                            int32_t min, int32_t max)
+                            int32_t min, int32_t max, const void *addr)
 {
     int64_t bias = INT64_C(1) << (8u * width - 1u);
     uint64_t u = cogmaster__sio_field(io, name, (uint64_t)(v + bias), width, (uint64_t)(min + bias),
-                                      (uint64_t)(max + bias));
+                                      (uint64_t)(max + bias), addr);
     return (int32_t)((int64_t)u - bias);
 }
 
 static int32_t i16_io(struct cogmaster__sio *io, const char *name, int16_t *v, int32_t min,
                       int32_t max)
 {
-    int32_t x = signed_field(io, name, *v, 2u, min, max);
+    int32_t x = signed_field(io, name, *v, 2u, min, max, v);
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = (int16_t)x;
     }
@@ -668,7 +677,7 @@ static void opll_io(struct cogmaster__sio *io, cogmaster *m, struct state_time t
     cogmaster__sio_u32(io, "opll_noise", &o->noise, 1u, (1u << 23) - 1u);
     int32_t sum = 0;
     int32_t held = signed_field(io, "opll_sum", o->sum, 4u, -(int32_t)COGMASTER__OPLL_SUM_ALL,
-                                (int32_t)COGMASTER__OPLL_SUM_ALL);
+                                (int32_t)COGMASTER__OPLL_SUM_ALL, &o->sum);
     if (io->mode == COGMASTER__SIO_APPLY) {
         o->sum = held;
     }
@@ -842,23 +851,17 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_check(io, lcd_y == (lcd_h == 224u ? 40u : 24u));
     cogmaster__sio_u32(io, "lcd_backdrop", &m->lcd.backdrop, 0u, 0xFFFu);
     cogmaster__sio_u8(io, "lcd_frozen", &m->lcd.frozen, 0u, cogmaster__native_gg(m) ? 1u : 0u);
-    for (uint32_t y = 0u; y < 144u; y++)
-        for (uint32_t x = 0u; x < 160u; x++)
-            cogmaster__sio_u16(io, "lcd_pixel", &m->lcd.pixels[y][x], 0u, 0xFFFu);
+    cogmaster__sio_u16_block(io, "lcd_pixel", &m->lcd.pixels[0][0], 144u * 160u, 0u, 0xFFFu);
     /* Field rows 0 to 192 are meaningful at a save (a public save is at a
        frame boundary), and the renderer rewrites rows above 192 before the
        next finish_field, so only those rows are saved. The completed picture
-       and the native LCD picture are saved whole. */
-    for (uint32_t buffer = 0u; buffer < 2u; buffer++) {
-        uint32_t rows = buffer == 0u ? COGMASTER__FIELD_H + 1u : COGMASTER__FIELD_MAX_H;
-        for (uint32_t y = 0u; y < rows; y++) {
-            for (uint32_t x = 0u; x < COGMASTER__FIELD_W; x++) {
-                uint16_t *pixel = buffer == 0u ? &m->field[y][x] : &m->completed.pixels[y][x];
-                cogmaster__sio_u16(io, buffer == 0u ? "field_pixel" : "completed_pixel", pixel, 0u,
-                                   0xFFFu);
-            }
-        }
-    }
+       and the native LCD picture are saved whole. Each picture is one RECORD
+       entry with its existing name, written element by element, so every
+       name-based consumer still classifies it. */
+    cogmaster__sio_u16_block(io, "field_pixel", &m->field[0][0],
+                             (COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W, 0u, 0xFFFu);
+    cogmaster__sio_u16_block(io, "completed_pixel", &m->completed.pixels[0][0],
+                             COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W, 0u, 0xFFFu);
 }
 
 /* SIZE, WRITE and RECORD only read through the field pointers, and an
@@ -903,6 +906,7 @@ size_t cogmaster__state_record(const cogmaster *m, struct cogmaster__state_field
     struct cogmaster__sio io;
     memset(&io, 0, sizeof io);
     io.mode = COGMASTER__SIO_RECORD;
+    io.base = (const uint8_t *)m;
     io.rec = out;
     io.rec_cap = cap;
     state_io(&io, walkable(m), (uint32_t)size);

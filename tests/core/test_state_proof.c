@@ -9,6 +9,7 @@
    comparison shows each candidate failing where it must, so layout G is the
    smallest layout exact in every required case. The state size is measured
    and printed; it is never a compiled-in constant. */
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,25 +46,26 @@ struct scenario {
     int phaser;  /* a moving Light Phaser aim each frame */
     int frozen;  /* gg frozen: 240 or 224 target height */
     int subset;  /* in the named subset run under cross-compilation */
+    uint32_t video_mode; /* COGMASTER_VIDEO_*; 0 is AUTO */
 };
 
 static const struct scenario scenarios[] = {
     {"sms2-testcard-192", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1},
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1, 0u},
     {"sms2-program-192", "vdp_lines_192.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0},
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
     {"gg-program-192", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0},
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
     {"sms2-224-mid-picture", "vdp_lines_224.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1},
+     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1, 0u},
     {"sms2-240-mid-picture", "vdp_lines_240.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1},
+     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1, 0u},
     {"gg-240-frozen-lcd", "vdp_lines_192.sms", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 240, 1},
+     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 240, 1, 0u},
     {"gg-224-frozen-lcd", "vdp_lines_192.sms", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 224, 1},
+     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 224, 1, 0u},
     {"sms2-phaser-aim", "light_phaser.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_PLAIN, 1, 0, 0},
+     COGMASTER_TV_AUTO, KIND_PLAIN, 1, 0, 0, 0u},
 };
 
 /* Candidate shapes: which of the three pixel buffers the layout does not
@@ -130,6 +132,7 @@ static cogmaster *make_instance_trace(const struct scenario *sc, const uint8_t *
     media.region = sc->region;
     media.tv = sc->tv;
     media.fm = COGMASTER_FM_AUTO;
+    media.video_mode = sc->video_mode;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
 }
@@ -239,8 +242,9 @@ static const struct cogmaster__state_field *find_field(const char *name)
     return NULL;
 }
 
-/* Zeroes one saved pixel buffer of count pixels in buf, or reports it. */
-static void zero_buffer(uint8_t *buf, const char *name, uint32_t count)
+/* Zeroes one saved pixel buffer in buf, or reports it. Each buffer is one
+   RECORD entry whose width is the whole block in bytes. */
+static void zero_buffer(uint8_t *buf, const char *name)
 {
     const struct cogmaster__state_field *fd = find_field(name);
     if (fd == NULL) {
@@ -248,7 +252,7 @@ static void zero_buffer(uint8_t *buf, const char *name, uint32_t count)
         check_failures++;
         return;
     }
-    size_t bytes = (size_t)count * fd->width;
+    size_t bytes = fd->width;
     CHECK(fd->offset + bytes <= PROOF_BUF);
     memset(buf + fd->offset, 0, bytes);
 }
@@ -276,13 +280,13 @@ static void evaluate_controls(const struct scenario *sc, uint32_t frame, cogmast
         uint32_t written = 0u, channels = 0u;
         memcpy(control_buf, state_buf, size);
         if (shape_drop[s][0] != 0) {
-            zero_buffer(control_buf, "field_pixel", FIELD_PIXELS_SAVED);
+            zero_buffer(control_buf, "field_pixel");
         }
         if (shape_drop[s][1] != 0) {
-            zero_buffer(control_buf, "completed_pixel", COMPLETED_PIXELS);
+            zero_buffer(control_buf, "completed_pixel");
         }
         if (shape_drop[s][2] != 0) {
-            zero_buffer(control_buf, "lcd_pixel", LCD_PIXELS);
+            zero_buffer(control_buf, "lcd_pixel");
         }
         cogmaster__state_seal(control_buf, size);
         out->pre_default[s] = 0;
@@ -647,7 +651,7 @@ static void trace_cleared(void)
 
 static const struct scenario battery_scenario = {
     "battery-save", "battery.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-    COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0};
+    COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
 
 /* A real save, play, load and flush: the file holds the restored bytes, a
    changed span advances the generation and an identical rewind of 600 loads
@@ -739,6 +743,231 @@ static void battery_flush(const char *dir, const char *save_dir)
     cogmaster_destroy(m);
 }
 
+/* ---- coverage: every instance byte is a recorded interval or reviewed ---- */
+#define COVER_BYTES (sizeof(struct cogmaster))
+static uint8_t cover_seen[COVER_BYTES];
+static uint8_t cover_touched[COVER_BYTES];
+
+struct cover_allow {
+    size_t off, len;
+    const char *why;
+};
+
+/* Members no pass can visit: the caller's allocator, the resolved profile's
+   high bytes (each saved as one byte), flags derived at load, the cartridge
+   the media owns, the host's queue and trace counters, the cost counters, the
+   YM2413 block (whose internal padding the round-trip and fork tests cover),
+   the unsaved field rows 193 to 239 the renderer rewrites, the derived picture
+   metadata, and struct padding. The synthetic-hole self-test proves a missing
+   interval is reported. */
+static const struct cover_allow cover_allowlist[] = {
+    {offsetof(struct cogmaster, allocator), sizeof(cogmaster_allocator),
+     "the caller's allocator"},
+    {offsetof(struct cogmaster, machine) + 1u, 3u, "the resolved machine's high bytes"},
+    {offsetof(struct cogmaster, video_mode) + 1u, 3u, "the resolved video mode's high bytes"},
+    {offsetof(struct cogmaster, region) + 1u, 3u, "the resolved region's high bytes"},
+    {offsetof(struct cogmaster, tv) + 1u, 3u, "the resolved TV's high bytes"},
+    {offsetof(struct cogmaster, loaded), 4u, "the loaded flag"},
+    {offsetof(struct cogmaster, fm_unit) + 1u, 3u, "the FM unit's high bytes"},
+    {offsetof(struct cogmaster, fm_mask), 4u, "the derived $F2 mask"},
+    {offsetof(struct cogmaster, z80) + sizeof(struct cogmaster__z80),
+     offsetof(struct cogmaster, bus) - offsetof(struct cogmaster, z80) -
+         sizeof(struct cogmaster__z80),
+     "padding before the bus"},
+    {offsetof(struct cogmaster, cart), sizeof(struct cogmaster__cart),
+     "the cartridge pointer, size, pages, board and generation: media or host-visible"},
+    {offsetof(struct cogmaster, mem_slow), 1u, "the derived slow-read flag"},
+    {offsetof(struct cogmaster, pending_input), 4u, "the caller's size tag"},
+    {offsetof(struct cogmaster, input), 4u, "the caller's size tag"},
+    {offsetof(struct cogmaster, input_read),
+     offsetof(struct cogmaster, gun_stats) - offsetof(struct cogmaster, input_read),
+     "input_read and the alignment before the cost stats"},
+    {offsetof(struct cogmaster, gun_stats), sizeof(struct cogmaster__gun_stats),
+     "the sensor cost counters, never saved"},
+    {offsetof(struct cogmaster, table_device),
+     offsetof(struct cogmaster, synth) - offsetof(struct cogmaster, table_device),
+     "the derived table defaults and their alignment"},
+    {offsetof(struct cogmaster, synth) + offsetof(struct cogmaster__synth, ring),
+     sizeof(((struct cogmaster__synth *)0)->ring),
+     "the ring slots not at or after head; the saved slots are zeroed on apply"},
+    {offsetof(struct cogmaster, synth) + offsetof(struct cogmaster__synth, pcm_frames), 16u,
+     "the PCM queue position and trace counters, zeroed on apply"},
+    {offsetof(struct cogmaster, synth) + offsetof(struct cogmaster__synth, stats),
+     sizeof(struct cogmaster__synth_stats), "the synthesiser cost counters, never saved"},
+    {offsetof(struct cogmaster, synth) + offsetof(struct cogmaster__synth, pcm),
+     sizeof(((struct cogmaster__synth *)0)->pcm), "the undrained PCM the host owns"},
+    {offsetof(struct cogmaster, psg) + offsetof(struct cogmaster__psg, latch) + 1u,
+     sizeof(struct cogmaster__psg) - offsetof(struct cogmaster__psg, latch) - 1u,
+     "the PSG's tail padding"},
+    {offsetof(struct cogmaster, eeprom) + 7u, 1u, "the 93C46 block's tail padding"},
+    {offsetof(struct cogmaster, opll), sizeof(struct cogmaster__opll),
+     "the YM2413 block's registers and slot padding, covered by the round-trip and fork"},
+    {offsetof(struct cogmaster, trace_cap),
+     offsetof(struct cogmaster, trace_log) - offsetof(struct cogmaster, trace_cap),
+     "the trace capacity and its alignment"},
+    {offsetof(struct cogmaster, trace_log), sizeof(void *), "the host's trace log pointer"},
+    {offsetof(struct cogmaster, field) +
+         (size_t)(COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W * sizeof(uint16_t),
+     (size_t)(COGMASTER__FIELD_MAX_H - (COGMASTER__FIELD_H + 1u)) * COGMASTER__FIELD_W *
+         sizeof(uint16_t),
+     "field rows 193 to 239: derived scratch the renderer rewrites"},
+    {offsetof(struct cogmaster, completed) + 8u, 24u,
+     "the completed picture's par and crop, derived on apply"},
+    {offsetof(struct cogmaster, lcd) + 13u, 1u, "padding after the LCD frozen flag"},
+    {offsetof(struct cogmaster, lcd) + sizeof(((struct cogmaster *)0)->lcd) - 2u, 2u,
+     "the LCD struct's tail padding"},
+    {offsetof(struct cogmaster, bios), sizeof(((struct cogmaster *)0)->bios),
+     "the BIOS image, size and CRC: firmware, never visited"},
+    {offsetof(struct cogmaster, vdp) + 1u, 1u, "padding after vdp.height"},
+    {offsetof(struct cogmaster, bus) + offsetof(struct cogmaster__bus, data) + 1u,
+     sizeof(struct cogmaster__bus) - offsetof(struct cogmaster__bus, data) - 1u,
+     "the bus's tail padding"},
+};
+
+/* The first byte not covered, or n. */
+static size_t cover_first_hole(const uint8_t *covered, size_t n)
+{
+    for (size_t i = 0u; i < n; i++) {
+        if (covered[i] == 0u) {
+            return i;
+        }
+    }
+    return n;
+}
+
+/* Records m and marks every visited instance byte, failing on an empty or
+   outside interval or an overlap within this one pass. */
+static void cover_collect(const cogmaster *m)
+{
+    memset(cover_seen, 0, sizeof cover_seen);
+    size_t n = cogmaster__state_record(m, recs, MAX_RECS);
+    if (n == 0u || n >= MAX_RECS) {
+        fprintf(stderr, "coverage: the record returned %zu fields\n", n);
+        check_failures++;
+        return;
+    }
+    recs[n].name = NULL;
+    for (size_t i = 0u; i < n; i++) {
+        const struct cogmaster__state_field *f = &recs[i];
+        if (f->width == 0u) {
+            fprintf(stderr, "coverage: empty interval %s\n", f->name);
+            check_failures++;
+            continue;
+        }
+        if (f->addr == UINT32_MAX) {
+            continue; /* a header-only byte with no instance field */
+        }
+        if ((uint64_t)f->addr + f->width > COVER_BYTES) {
+            fprintf(stderr, "coverage: %s lies outside the struct\n", f->name);
+            check_failures++;
+            continue;
+        }
+        for (uint32_t b = 0u; b < f->width; b++) {
+            size_t at = (size_t)f->addr + b;
+            if (cover_seen[at] != 0u) {
+                fprintf(stderr, "coverage: %s overlaps at byte %zu\n", f->name, at);
+                check_failures++;
+            }
+            cover_seen[at] = 1u;
+            cover_touched[at] = 1u;
+        }
+    }
+}
+
+static cogmaster *cover_instance(const struct scenario *sc, const char *dir)
+{
+    size_t n = 0u;
+    const uint8_t *img = NULL;
+    if (sc->fixture != NULL) {
+        if (!read_image(dir, sc->fixture, &n)) {
+            return NULL;
+        }
+        img = image_buf;
+    }
+    return make_instance(sc, img, n);
+}
+
+static void coverage(const char *dir)
+{
+    /* The checker must be able to fail: a cleared byte in a synthetic map is
+       named by its offset. */
+    uint8_t synth[8];
+    memset(synth, 1, sizeof synth);
+    synth[3] = 0u;
+    CHECK_EQ_U64(cover_first_hole(synth, sizeof synth), 3u);
+    synth[3] = 1u;
+    CHECK_EQ_U64(cover_first_hole(synth, sizeof synth), sizeof synth);
+
+    memset(cover_touched, 0, sizeof cover_touched);
+
+    /* The test card covers the shared state, and proves the three pixel
+       buffers are one entry each with the aggregate width. */
+    cogmaster *m = cover_instance(&scenarios[0], dir);
+    if (m == NULL) {
+        return;
+    }
+    cover_collect(m);
+    size_t n = cogmaster__state_record(m, recs, MAX_RECS);
+    if (n == 0u || n >= MAX_RECS) {
+        cogmaster_destroy(m);
+        return;
+    }
+    recs[n].name = NULL;
+    const struct cogmaster__state_field *fp = find_field("field_pixel");
+    const struct cogmaster__state_field *cp = find_field("completed_pixel");
+    const struct cogmaster__state_field *lp = find_field("lcd_pixel");
+    CHECK(fp != NULL && fp->width == (COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W * 2u);
+    CHECK(cp != NULL && cp->width == COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W * 2u);
+    CHECK(lp != NULL && lp->width == 144u * 160u * 2u);
+    cogmaster_destroy(m);
+
+    /* Device blocks the test card does not reach: the FM unit, the EEPROM
+       board and a Korean board's extra mapper registers. */
+    static const struct scenario cover_cases[] = {
+        {"cover-jp-fm", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC,
+         KIND_PLAIN, 0, 0, 0, 0u},
+        {"cover-gg", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+         COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
+        {"cover-eeprom", "eeprom.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+         COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
+        {"cover-korean", "mapper_korean.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+         COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
+    };
+    for (size_t i = 0u; i < sizeof cover_cases / sizeof cover_cases[0]; i++) {
+        cogmaster *c = cover_instance(&cover_cases[i], dir);
+        if (c != NULL) {
+            cover_collect(c);
+            cogmaster_destroy(c);
+        }
+    }
+
+    for (size_t i = 0u; i < sizeof cover_allowlist / sizeof cover_allowlist[0]; i++) {
+        const struct cover_allow *a = &cover_allowlist[i];
+        if (a->off + a->len > COVER_BYTES) {
+            fprintf(stderr, "coverage: allowlist entry %s is outside the struct\n", a->why);
+            check_failures++;
+            continue;
+        }
+        for (size_t b = 0u; b < a->len; b++) {
+            cover_touched[a->off + b] = 1u;
+        }
+    }
+    size_t at = 0u;
+    while (at < COVER_BYTES) {
+        if (cover_touched[at] != 0u) {
+            at++;
+            continue;
+        }
+        size_t start = at;
+        while (at < COVER_BYTES && cover_touched[at] == 0u) {
+            at++;
+        }
+        fprintf(stderr, "coverage: bytes %zu..%zu of struct cogmaster are unvisited\n", start,
+                at);
+        check_failures++;
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 4) {
@@ -760,6 +989,10 @@ int main(int argc, char **argv)
             return 2;
         }
         battery_flush(fixture_dir, argv[3]);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "coverage") == 0) {
+        coverage(fixture_dir);
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);
