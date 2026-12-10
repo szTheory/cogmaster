@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: The state format is frozen and public
 status: planning
 stopped_at: Session resumed, proceeding to resume
-last_updated: "2026-12-10T00:27:00.946Z"
-last_activity: 2026-11-15
-last_activity_desc: v3.0 roadmap created (3 phases, 22 of 22 requirements mapped)
-state_head: 061419f5aa10203582bfc54ede4026741bf6df4f
+last_updated: "2026-12-10T00:29:31.108Z"
+last_activity: 2026-12-09
+last_activity_desc: "Milestone v3.0 start shipped as PR #54"
+state_head: 803db154a285822dbfd48367555cf0200cfd4b0a
 progress:
   total_phases: 3
   completed_phases: 0
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 Phase: 18 of 18-20 (The state format is frozen and public) — not started
 Plan: —
 Status: Ready to plan (roadmap created; next /gsd-discuss-phase 18)
-Last activity: 2026-11-15 — v3.0 roadmap created (3 phases, 22 of 22 requirements mapped)
+Last activity: 2026-12-09 -- Milestone v3.0 start shipped as PR #54
 Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 
 
@@ -531,13 +531,13 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T00:27:00.907Z
-Stopped at: Session resumed; next /gsd-ship for milestone/v3.0-states-and-rewind (docs-only, no release), then /gsd-discuss-phase 18
+Last session: 2026-12-10T00:29:31.108Z
+Stopped at: Milestone v3.0 start shipped as PR #54 (docs-only, no release); awaiting merge, then /gsd-discuss-phase 18
 Resume file: None
-Milestone v3.0 scope is committed locally on milestone/v3.0-states-and-rewind (six planning commits, not yet pushed); v2.2 shipped as v0.15.1
+Milestone v3.0 scope is on branch milestone/v3.0-states-and-rewind as PR #54; v2.2 shipped as v0.15.1
 
 ## Operator Next Steps
 
-- `/gsd-ship` the milestone-start branch, then `gh pr merge --auto --squash` and confirm CI on the head commit
+- Merge PR #54 once CI is green (`gh pr merge --auto --squash` is set)
 - After the merge, `/gsd-discuss-phase 18` on `phase/18-<slug>` branched off `origin/main`
 - Then phases 18, 19 and 20, each ending in a release
