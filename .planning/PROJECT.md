@@ -101,13 +101,16 @@ MIT-licensed C library that any host can embed.
 
 ### Active
 
-<!-- No milestone is active. The next milestone's requirements are defined at /gsd-new-milestone. -->
+<!-- v3.1 "SG-1000 and SC-3000". Full text and traceability: .planning/REQUIREMENTS.md. -->
 
-(None yet — defined at the next milestone.)
+- [ ] **TUNE-21** to **TUNE-27**: the tune-up (timeouts, docs budget and split, release-input classifier, quality gate integers, remaining tooling defects, Dependabot auto-merge, measured critical path and doc state) — Phase 21
+- [ ] **SGM-01** to **SGM-07**: the SG-1000 machine (content detection, 1 KiB mirrored RAM, TMS palette and port map, discrete SN76489AN, an owned fixture and closed-form oracle, API 16 / state 19) — Phase 22
+- [ ] **TMS-01** to **TMS-04**: TMS9918 text and multicolour modes with owned fixtures and oracles — Phase 23
+- [ ] **SGL-01** to **SGL-05**: the SG-1000 ledger, RAM-window boards, a MAME `sg1000` nightly oracle, a hosted screenshot and the docs — Phase 24
 
 Deferred candidates: LEDG-06 (a catalog `video` column for the 50 Game Gear entries MAME runs in Master System mode),
 LEDG-07 (per-alias `supported` and a reason for `partial` entries), PAD-08 (the pad, Light Phaser and BIOS judges and the
-scan thresholds on the owner's hardware), and text and multicolour modes (only if the diagnose shows 5 or more rows landing there).
+scan thresholds on the owner's hardware), and SEED-018 (stronger compatibility predicates).
 
 ### Out of Scope
 
