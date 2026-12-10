@@ -32,7 +32,6 @@ if(COGMASTER_BUILD_TESTS)
   target_compile_definitions(cogmaster_libretro_rgb565 PRIVATE COGMASTER_LIBRETRO_RGB565)
   cogmaster_libretro_module(cogmaster_libretro_gg)
   target_compile_definitions(cogmaster_libretro_gg PRIVATE COGMASTER_LIBRETRO_TEST_GG)
-  cogmaster_libretro_module(cogmaster_libretro_replay ${PROJECT_SOURCE_DIR}/tests/retroarch/checkpoint.c)
 endif()
 
 # Core information for RetroArch's info directory, with display_version

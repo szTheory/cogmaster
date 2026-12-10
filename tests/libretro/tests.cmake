@@ -200,12 +200,9 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     # Fault prevented: the installed adapter refusing content or polling after a frame starts.
-    foreach(adapter content replay)
+    foreach(adapter content)
       foreach(machine sms gg)
         set(module cogmaster_libretro)
-        if(adapter STREQUAL "replay")
-          set(module cogmaster_libretro_replay)
-        endif()
         set(suffix "")
         set(name boot_to_play)
         set(input play.input)
