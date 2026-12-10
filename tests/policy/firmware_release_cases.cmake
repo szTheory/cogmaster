@@ -70,6 +70,10 @@ endif()
 foreach(fw_n 8192 16384) # a copier-headered shape: 512 prefix bytes, then NULs
   execute_process(COMMAND ${fw_sh} -c "{ dd if=/dev/zero bs=512 count=1 | tr '\\000' A; dd if=/dev/zero bs=${fw_n} count=1; } 2>/dev/null > \"$0\"" ${fw_src}/head${fw_n}.bin COMMAND_ERROR_IS_FATAL ANY)
 endforeach()
+# Two 262,656-byte members: an ar archive (the eight-byte magic, then NULs) and a
+# real image (a copier-headered prefix, then NULs) of the same size.
+execute_process(COMMAND ${fw_sh} -c "{ printf '!<arch>\\n'; dd if=/dev/zero bs=262648 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/ar_library.bin COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${fw_sh} -c "{ dd if=/dev/zero bs=512 count=1 | tr '\\000' A; dd if=/dev/zero bs=262144 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/image.bin COMMAND_ERROR_IS_FATAL ANY)
 function(fw_zip name zip) # a directory holding the zip of the ARGN files, or empty
   file(MAKE_DIRECTORY ${fw}/${name})
   if(ARGN)
@@ -112,6 +116,13 @@ fw_scan(vacuous_table empty clean.txt "vacuous")
 fw_scan(clean ok clean.txt "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(text ok text.txt "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(loose ok clean.txt "1 zips, [1-9][0-9]* files, 0 hits")
+# Fault prevented: a static library read as copier-headered firmware, a real image of the same size skipped with it,
+# and a listed digest hidden by the archive skip.
+file(SHA1 ${fw_src}/ar_library.bin fw_ar)
+# Timeout: 20 s floor; 2 x 0.10 s plus two files of a few hundred KB, local measurement, no hosted run yet.
+fw_scan(ar_library ok ar_library.bin "1 zips, [1-9][0-9]* files, 0 hits")
+fw_scan(ar_absent ok image.bin "a\\.zip:image\\.bin:[ \\n]+copier-headered")
+fw_scan(ar_digest ok ar_library.bin "a\\.zip:ar_library\\.bin:[ \\n]+digest" -DEXTRA_DIGESTS=${fw_ar})
 file(COPY ${fw_src}/head16384.bin DESTINATION ${fw}/loose)
 # Timeout: 20 s floor; 2 x 0.79 s, slowest of 18 runs, run 43049044281.
 cogmaster_add_test(NAME release.firmware_scan
