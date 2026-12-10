@@ -238,8 +238,9 @@ static inline int64_t cogmaster__sio_unbias(uint64_t u)
 static inline int64_t cogmaster__sio_i64(struct cogmaster__sio *io, const char *name, int64_t *v,
                                          int64_t min, int64_t max)
 {
-    int64_t x = cogmaster__sio_unbias(cogmaster__sio_field(
-        io, name, cogmaster__sio_bias(*v), 8u, cogmaster__sio_bias(min), cogmaster__sio_bias(max), v));
+    int64_t x = cogmaster__sio_unbias(cogmaster__sio_field(io, name, cogmaster__sio_bias(*v), 8u,
+                                                           cogmaster__sio_bias(min),
+                                                           cogmaster__sio_bias(max), v));
     if (io->mode == COGMASTER__SIO_APPLY) {
         *v = x;
     }

@@ -209,7 +209,8 @@ static void patch_mode(cogmaster *target, const uint8_t *data, size_t size)
             uint32_t at = next8(&s) % f->width;
             scratch[f->offset + at] = next8(&s);
         }
-        /* Reseal, or a changed body byte would stop at the checksum and VALIDATE would never run. */
+        /* Reseal, or a changed body byte would stop at the checksum and VALIDATE would never run.
+         */
         cogmaster__state_seal(scratch, state_size);
         load_oracle(target, scratch, state_size, "patch");
     }

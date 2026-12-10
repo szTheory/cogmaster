@@ -47,15 +47,15 @@ struct scenario {
     const char *fixture; /* NULL: the built-in test card */
     uint32_t machine, region, tv;
     enum scenario_kind kind;
-    int phaser;  /* a moving Light Phaser aim each frame */
-    int frozen;  /* gg frozen: 240 or 224 target height */
-    int subset;  /* in the named subset run under cross-compilation */
+    int phaser;          /* a moving Light Phaser aim each frame */
+    int frozen;          /* gg frozen: 240 or 224 target height */
+    int subset;          /* in the named subset run under cross-compilation */
     uint32_t video_mode; /* COGMASTER_VIDEO_*; 0 is AUTO */
 };
 
 static const struct scenario scenarios[] = {
-    {"sms2-testcard-192", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1, 0u},
+    {"sms2-testcard-192", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO,
+     KIND_PLAIN, 0, 0, 1, 0u},
     {"sms2-program-192", "vdp_lines_192.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
      COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
     {"gg-program-192", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
@@ -389,9 +389,10 @@ static void evaluate_controls(const struct scenario *sc, uint32_t frame, cogmast
 /* Copies the G buffer with the display byte cleared and checks that the
    loaded instance still shows the saved picture straight after the load: a
    load must not depend on what the renderer would do next. */
-static void check_display_off(const struct scenario *sc, uint32_t frame, cogmaster *ctl, size_t size,
-                              const cogmaster_frame *ref_default, const uint16_t *ref_default_px,
-                              const cogmaster_frame *ref_full, const uint16_t *ref_full_px)
+static void check_display_off(const struct scenario *sc, uint32_t frame, cogmaster *ctl,
+                              size_t size, const cogmaster_frame *ref_default,
+                              const uint16_t *ref_default_px, const cogmaster_frame *ref_full,
+                              const uint16_t *ref_full_px)
 {
     const struct cogmaster__state_field *display = find_field("vdp_display");
     if (display == NULL) {
@@ -471,9 +472,9 @@ static void setup_frozen_gg(cogmaster *m, int height)
             lit += m->lcd.pixels[y][x] != 0u;
         }
     }
-    CHECK(lit > 0u); /* the frozen picture must be a real one, not zeros */
-    m->z80.iff1 = 0u;                 /* the fixture must not rewrite R1 */
-    m->vdp.reg[1] = 0x63u | 0x08u;    /* 240 lines, display on */
+    CHECK(lit > 0u);               /* the frozen picture must be a real one, not zeros */
+    m->z80.iff1 = 0u;              /* the fixture must not rewrite R1 */
+    m->vdp.reg[1] = 0x63u | 0x08u; /* 240 lines, display on */
     /* The new height reaches the picture at the frame's latch, one line
        before its end, so the first run's finish_field still renders the old
        height; the second run finishes at 240 and freezes the LCD. */
@@ -716,9 +717,16 @@ static void trace_cleared(void)
     cogmaster_destroy(m);
 }
 
-static const struct scenario battery_scenario = {
-    "battery-save", "battery.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
-    COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
+static const struct scenario battery_scenario = {"battery-save",
+                                                 "battery.sms",
+                                                 COGMASTER_MACHINE_SMS2,
+                                                 COGMASTER_REGION_AUTO,
+                                                 COGMASTER_TV_AUTO,
+                                                 KIND_PLAIN,
+                                                 0,
+                                                 0,
+                                                 0,
+                                                 0u};
 
 /* A real save, play, load and flush: the file holds the restored bytes, a
    changed span advances the generation and an identical rewind of 600 loads
@@ -828,8 +836,7 @@ struct cover_allow {
    metadata, and struct padding. The synthetic-hole self-test proves a missing
    interval is reported. */
 static const struct cover_allow cover_allowlist[] = {
-    {offsetof(struct cogmaster, allocator), sizeof(cogmaster_allocator),
-     "the caller's allocator"},
+    {offsetof(struct cogmaster, allocator), sizeof(cogmaster_allocator), "the caller's allocator"},
     {offsetof(struct cogmaster, machine) + 1u, 3u, "the resolved machine's high bytes"},
     {offsetof(struct cogmaster, video_mode) + 1u, 3u, "the resolved video mode's high bytes"},
     {offsetof(struct cogmaster, region) + 1u, 3u, "the resolved region's high bytes"},
@@ -1029,8 +1036,7 @@ static void coverage(const char *dir)
         while (at < COVER_BYTES && cover_touched[at] == 0u) {
             at++;
         }
-        fprintf(stderr, "coverage: bytes %zu..%zu of struct cogmaster are unvisited\n", start,
-                at);
+        fprintf(stderr, "coverage: bytes %zu..%zu of struct cogmaster are unvisited\n", start, at);
         check_failures++;
     }
 }
@@ -1045,8 +1051,8 @@ static const struct scenario fork_scenarios[] = {
      COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1, 0u},
     {"fork-gg-sms", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
      COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, COGMASTER_VIDEO_SMS},
-    {"fork-pal", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_PAL,
-     KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-pal", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_PAL, KIND_PLAIN,
+     0, 0, 1, 0u},
     {"fork-jp-fm", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC,
      KIND_PLAIN, 0, 0, 1, 0u},
     {"fork-eeprom", "eeprom.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO,
@@ -1190,10 +1196,17 @@ static uint8_t *omission_field(cogmaster *m, const char *name)
    A visit removed from APPLY leaves the poison and fails both checks. */
 static void omission_controls(const char *dir)
 {
-    static const struct scenario sc = {
-        "omit-mapper-codemasters", "mapper_codemasters.sms", COGMASTER_MACHINE_SMS2,
-        COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
-    static const char *const names[] = {"vdp_buffer", "z80_q",     "psg_latch",
+    static const struct scenario sc = {"omit-mapper-codemasters",
+                                       "mapper_codemasters.sms",
+                                       COGMASTER_MACHINE_SMS2,
+                                       COGMASTER_REGION_AUTO,
+                                       COGMASTER_TV_AUTO,
+                                       KIND_PLAIN,
+                                       0,
+                                       0,
+                                       0,
+                                       0u};
+    static const char *const names[] = {"vdp_buffer", "z80_q",       "psg_latch",
                                         "bus_data",   "mapper_bank", "io_ctrl"};
     size_t n = 0u;
     if (!read_image(dir, sc.fixture, &n)) {
@@ -1384,9 +1397,8 @@ static void runahead_case(void)
         return;
     }
     size_t size = cogmaster_state_size(straight);
-    if (size == 0u || size > PROOF_BUF ||
-        cogmaster_state_size(single) != size || cogmaster_state_size(host) != size ||
-        cogmaster_state_size(second) != size) {
+    if (size == 0u || size > PROOF_BUF || cogmaster_state_size(single) != size ||
+        cogmaster_state_size(host) != size || cogmaster_state_size(second) != size) {
         require(0, sc, 0u, "the four instances do not share one state size");
         cogmaster_destroy(straight);
         cogmaster_destroy(single);
@@ -1490,8 +1502,7 @@ static void cost_case(const char *dir, const char *mode, uint32_t count)
         printf("state_cost bytes=%zu save_us=%llu load_us=%llu\n", size,
                (unsigned long long)(save_ns / 1000u), (unsigned long long)(load_ns / 1000u));
     } else {
-        printf("state_cost bytes=%zu save_us=%llu\n", size,
-               (unsigned long long)(save_ns / 1000u));
+        printf("state_cost bytes=%zu save_us=%llu\n", size, (unsigned long long)(save_ns / 1000u));
     }
     fflush(stdout);
     cogmaster_destroy(m);
@@ -1500,9 +1511,9 @@ static void cost_case(const char *dir, const char *mode, uint32_t count)
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 5) {
-        fprintf(stderr,
-                "usage: cogmaster-test-state-proof <case> [fixture_dir] [save_dir]\n"
-                "       cogmaster-test-state-proof core.state.cost <fixture_dir> <save|both> <count>\n");
+        fprintf(stderr, "usage: cogmaster-test-state-proof <case> [fixture_dir] [save_dir]\n"
+                        "       cogmaster-test-state-proof core.state.cost <fixture_dir> "
+                        "<save|both> <count>\n");
         return 2;
     }
     if (strcmp(argv[1], "core.state.cost") == 0) {

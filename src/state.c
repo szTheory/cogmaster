@@ -351,8 +351,8 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
     cogmaster__sio_check(io, row_max <= (legacy && size ? 15u : 7u));
     cogmaster__sio_check(io, legacy ? (attr_or & 0x70u) == 0u : attr_or == 0u);
     cogmaster__sio_check(io, overflow <= (legacy ? 32u : 1u));
-    cogmaster__sio_check(
-        io, !overflow || (legacy ? count == 4u && overflow == scanned : count == 8u && scanned >= 9u));
+    cogmaster__sio_check(io, !overflow || (legacy ? count == 4u && overflow == scanned
+                                                  : count == 8u && scanned >= 9u));
     cogmaster__sio_check(io, (status & 0x40u) != 0u || fifth == 31u);
     cogmaster__sio_check(io, (status & ~STATE_VDP_FLAGS) == 0u);
     cogmaster__sio_check(io, int_line ==
