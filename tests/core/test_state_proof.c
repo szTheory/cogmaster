@@ -1,0 +1,592 @@
+/* The frozen pixel layout, proved by the recorded matrix that selected it:
+   cogmaster-test-state-proof <case> [fixture_dir].
+
+   A straight instance runs frames; after each frame its state is sized,
+   saved into a caller buffer and loaded into a fresh instance, and the
+   loaded instance's picture is compared with the straight one both straight
+   after the load (before any run_frame) and after one more frame of each.
+   Control buffers zero the buffers a candidate layout drops and the same
+   comparison shows each candidate failing where it must, so layout G is the
+   smallest layout exact in every required case. The state size is measured
+   and printed; it is never a compiled-in constant. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cogmaster.h"
+#include "internal.h"
+#include "state.h"
+#include "../check.h"
+
+#define PROOF_BUF 400000u
+#define MAX_IMAGE (512u * 1024u)
+#define MAX_RECS 240000u
+#define FRAMES 600u
+#define EVAL_FRAME 60u
+#define FIELD_SAVED_ROWS (COGMASTER__FIELD_H + 1u) /* rows 0 to 192 */
+#define FIELD_PIXELS_SAVED (FIELD_SAVED_ROWS * COGMASTER__FIELD_W)
+#define COMPLETED_PIXELS (COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W)
+#define LCD_PIXELS (144u * 160u)
+
+enum scenario_kind {
+    KIND_PLAIN,     /* saved at a frame boundary, any height */
+    KIND_TALL_SMS,  /* SMS2 224/240: the boundary is mid-picture, cursor 193 */
+    KIND_FROZEN_GG, /* native Game Gear with the LCD frozen at 192 lines */
+};
+
+struct scenario {
+    const char *name;
+    const char *fixture; /* NULL: the built-in test card */
+    uint32_t machine, region, tv;
+    enum scenario_kind kind;
+    int phaser;  /* a moving Light Phaser aim each frame */
+    int frozen;  /* gg frozen: 240 or 224 target height */
+    int subset;  /* in the named subset run under cross-compilation */
+};
+
+static const struct scenario scenarios[] = {
+    {"sms2-testcard-192", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1},
+    {"sms2-program-192", "vdp_lines_192.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0},
+    {"gg-program-192", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0},
+    {"sms2-224-mid-picture", "vdp_lines_224.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1},
+    {"sms2-240-mid-picture", "vdp_lines_240.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_TALL_SMS, 0, 0, 1},
+    {"gg-240-frozen-lcd", "vdp_lines_192.sms", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 240, 1},
+    {"gg-224-frozen-lcd", "vdp_lines_192.sms", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_FROZEN_GG, 0, 224, 1},
+    {"sms2-phaser-aim", "light_phaser.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 1, 0, 0},
+};
+
+/* Candidate shapes: which of the three pixel buffers the layout does not
+   save. G saves all three; D drops only the completed picture; S4 keeps the
+   saved field rows; B keeps only the LCD; S1 saves no pixels. */
+enum shape { SHAPE_S1, SHAPE_B, SHAPE_S4, SHAPE_D, SHAPE_G, SHAPE_COUNT };
+static const char *const shape_names[SHAPE_COUNT] = {"S1", "B", "S4", "D", "G"};
+static const int shape_drop[SHAPE_COUNT][3] = {
+    /* field, completed, lcd */
+    {1, 1, 1}, /* S1 */
+    {1, 1, 0}, /* B */
+    {0, 1, 1}, /* S4 */
+    {0, 1, 0}, /* D */
+    {0, 0, 0}, /* G */
+};
+
+static uint8_t image_buf[MAX_IMAGE];
+static uint8_t state_buf[PROOF_BUF];
+static uint8_t control_buf[PROOF_BUF];
+static struct cogmaster__state_field recs[MAX_RECS];
+static uint16_t pic_a[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
+static uint16_t pic_b[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
+static uint16_t pic_c[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
+static uint16_t pic_d[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
+static int16_t pcm_a[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+static int16_t pcm_b[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+static uint64_t alloc_count;
+
+static void *proof_alloc(void *user, size_t size)
+{
+    (void)user;
+    alloc_count++;
+    return malloc(size);
+}
+
+static void proof_free(void *user, void *ptr, size_t size)
+{
+    (void)user;
+    (void)size;
+    free(ptr);
+}
+
+static cogmaster *make_instance(const struct scenario *sc, const uint8_t *img, size_t n)
+{
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = proof_alloc;
+    cfg.allocator.free = proof_free;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    if (m == NULL) {
+        return NULL;
+    }
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = img;
+    media.image_size = n;
+    media.machine = sc->machine;
+    media.region = sc->region;
+    media.tv = sc->tv;
+    media.fm = COGMASTER_FM_AUTO;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+static int read_image(const char *dir, const char *name, size_t *n)
+{
+    char path[4096];
+    int written = snprintf(path, sizeof path, "%s/%s", dir, name);
+    if (written < 0 || (size_t)written >= sizeof path) {
+        fprintf(stderr, "layout matrix: fixture path too long: %s/%s\n", dir, name);
+        check_failures++;
+        return 0;
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        fprintf(stderr, "layout matrix: missing fixture %s\n", path);
+        check_failures++;
+        return 0;
+    }
+    *n = fread(image_buf, 1u, sizeof image_buf, f);
+    fclose(f);
+    if (*n == 0u || *n == sizeof image_buf) {
+        fprintf(stderr, "layout matrix: cannot read fixture %s\n", path);
+        check_failures++;
+        return 0;
+    }
+    return 1;
+}
+
+static void run_frame_silent(cogmaster *m)
+{
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+}
+
+/* Runs one frame and drains its audio, as a host does, so no PCM is pending
+   when the state is saved. */
+static void run_frame_drained(cogmaster *m, int16_t *pcm, uint32_t *written, uint32_t *channels)
+{
+    cogmaster_audio a;
+    memset(&a, 0, sizeof a);
+    a.size = (uint32_t)sizeof a;
+    a.samples = pcm;
+    a.capacity = COGMASTER__AUDIO_MAX_FRAMES;
+    run_frame_silent(m);
+    CHECK_EQ_U64(cogmaster_get_audio(m, &a), COGMASTER_STATUS_OK);
+    *written = a.written;
+    *channels = a.channels;
+}
+
+static void grab(const cogmaster *m, uint32_t flags, cogmaster_frame *f, uint16_t *buf)
+{
+    memset(f, 0, sizeof *f);
+    f->size = (uint32_t)sizeof *f;
+    f->pixels = buf;
+    f->pitch_bytes = COGMASTER__FIELD_W * 2u;
+    f->flags = flags;
+    CHECK_EQ_U64(cogmaster_get_frame(m, f), COGMASTER_STATUS_OK);
+}
+
+static int picture_equal(const cogmaster_frame *a, const uint16_t *pa, const cogmaster_frame *b,
+                         const uint16_t *pb)
+{
+    if (a->x != b->x || a->y != b->y || a->w != b->w || a->h != b->h) {
+        return 0;
+    }
+    for (uint32_t row = 0u; row < a->h; row++) {
+        if (memcmp(pa + (size_t)row * COGMASTER__FIELD_W, pb + (size_t)row * COGMASTER__FIELD_W,
+                   (size_t)a->w * sizeof *pa) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static uint64_t fnv1a(const void *data, size_t n)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    uint64_t h = UINT64_C(0xcbf29ce484222325);
+    for (size_t i = 0u; i < n; i++) {
+        h ^= p[i];
+        h *= UINT64_C(0x100000001b3);
+    }
+    return h;
+}
+
+static void require(int ok, const struct scenario *sc, uint32_t frame, const char *what)
+{
+    if (!ok) {
+        fprintf(stderr, "layout matrix %s frame %u: %s\n", sc->name, frame, what);
+        check_failures++;
+    }
+}
+
+/* The first record with name, or NULL. */
+static const struct cogmaster__state_field *find_field(const char *name)
+{
+    for (size_t i = 0u; i < MAX_RECS && recs[i].name != NULL; i++) {
+        if (strcmp(recs[i].name, name) == 0) {
+            return &recs[i];
+        }
+    }
+    return NULL;
+}
+
+/* Zeroes one saved pixel buffer of count pixels in buf, or reports it. */
+static void zero_buffer(uint8_t *buf, const char *name, uint32_t count)
+{
+    const struct cogmaster__state_field *fd = find_field(name);
+    if (fd == NULL) {
+        fprintf(stderr, "layout matrix: no state field named %s\n", name);
+        check_failures++;
+        return;
+    }
+    size_t bytes = (size_t)count * fd->width;
+    CHECK(fd->offset + bytes <= PROOF_BUF);
+    memset(buf + fd->offset, 0, bytes);
+}
+
+struct controls {
+    int pre_default[SHAPE_COUNT];
+    int pre_full[SHAPE_COUNT];
+    int run_default[SHAPE_COUNT];
+    int run_full[SHAPE_COUNT];
+};
+
+/* Loads the current G buffer with each shape's buffers zeroed into ctl and
+   records, per shape, whether its picture matches the straight instance's
+   at the save (pre-run) and after one more frame. */
+static void evaluate_controls(const struct scenario *sc, uint32_t frame, cogmaster *straight,
+                              cogmaster *ctl, size_t size, const cogmaster_frame *ref_default,
+                              const uint16_t *ref_default_px, const cogmaster_frame *ref_full,
+                              const uint16_t *ref_full_px, const cogmaster_frame *after_default,
+                              const uint16_t *after_default_px, const cogmaster_frame *after_full,
+                              const uint16_t *after_full_px, struct controls *out)
+{
+    cogmaster_frame fa;
+    cogmaster_frame fb;
+    for (uint32_t s = 0u; s < SHAPE_COUNT; s++) {
+        uint32_t written = 0u, channels = 0u;
+        memcpy(control_buf, state_buf, size);
+        if (shape_drop[s][0] != 0) {
+            zero_buffer(control_buf, "field_pixel", FIELD_PIXELS_SAVED);
+        }
+        if (shape_drop[s][1] != 0) {
+            zero_buffer(control_buf, "completed_pixel", COMPLETED_PIXELS);
+        }
+        if (shape_drop[s][2] != 0) {
+            zero_buffer(control_buf, "lcd_pixel", LCD_PIXELS);
+        }
+        cogmaster__state_seal(control_buf, size);
+        out->pre_default[s] = 0;
+        out->pre_full[s] = 0;
+        out->run_default[s] = 0;
+        out->run_full[s] = 0;
+        if (cogmaster_state_load(ctl, control_buf, size) != COGMASTER_STATUS_OK) {
+            require(0, sc, frame, "a control state was refused");
+            continue;
+        }
+        grab(ctl, 0u, &fa, pic_c);
+        grab(ctl, COGMASTER_FRAME_FULL_FIELD, &fb, pic_d);
+        out->pre_default[s] = picture_equal(ref_default, ref_default_px, &fa, pic_c);
+        out->pre_full[s] = picture_equal(ref_full, ref_full_px, &fb, pic_d);
+        /* G must load and show the straight picture straight after the load. */
+        if (s == SHAPE_G) {
+            require(out->pre_default[s] && out->pre_full[s], sc, frame,
+                    "G must match the straight picture before a run_frame");
+        }
+        run_frame_drained(ctl, pcm_b, &written, &channels);
+        grab(ctl, 0u, &fa, pic_c);
+        grab(ctl, COGMASTER_FRAME_FULL_FIELD, &fb, pic_d);
+        out->run_default[s] = picture_equal(after_default, after_default_px, &fa, pic_c);
+        out->run_full[s] = picture_equal(after_full, after_full_px, &fb, pic_d);
+        if (s == SHAPE_G) {
+            require(out->run_default[s] && out->run_full[s], sc, frame,
+                    "G must match the straight picture one frame after the load");
+        }
+    }
+    (void)straight;
+}
+
+/* Copies the G buffer with the display byte cleared and checks that the
+   loaded instance still shows the saved picture straight after the load: a
+   load must not depend on what the renderer would do next. */
+static void check_display_off(const struct scenario *sc, uint32_t frame, cogmaster *ctl, size_t size,
+                              const cogmaster_frame *ref_default, const uint16_t *ref_default_px,
+                              const cogmaster_frame *ref_full, const uint16_t *ref_full_px)
+{
+    const struct cogmaster__state_field *display = find_field("vdp_display");
+    if (display == NULL) {
+        return;
+    }
+    memcpy(control_buf, state_buf, size);
+    control_buf[display->offset] = 0u;
+    cogmaster__state_seal(control_buf, size);
+    if (cogmaster_state_load(ctl, control_buf, size) != COGMASTER_STATUS_OK) {
+        require(0, sc, frame, "the display-off state was refused");
+        return;
+    }
+    cogmaster_frame fa;
+    cogmaster_frame fb;
+    grab(ctl, 0u, &fa, pic_c);
+    grab(ctl, COGMASTER_FRAME_FULL_FIELD, &fb, pic_d);
+    require(picture_equal(ref_default, ref_default_px, &fa, pic_c), sc, frame,
+            "G with the display off must match the straight picture before a run_frame");
+    require(picture_equal(ref_full, ref_full_px, &fb, pic_d), sc, frame,
+            "G with the display off must match the straight full field before a run_frame");
+}
+
+static void check_shape_assertions(const struct scenario *sc, uint32_t frame, uint32_t height,
+                                   uint32_t cursor, const struct controls *c)
+{
+    if (sc->kind == KIND_TALL_SMS) {
+        require(height > COGMASTER__FIELD_H, sc, frame, "the picture height did not grow past 192");
+        require(cursor == COGMASTER__FIELD_H + 1u, sc, frame,
+                "the saved render cursor was not 193 at the tall boundary");
+        require(!c->run_default[SHAPE_S1] && !c->run_full[SHAPE_S1], sc, frame,
+                "S1 must fail the tall mid-picture run");
+        require(!c->run_default[SHAPE_B], sc, frame, "B must fail the tall mid-picture run");
+        require(c->run_default[SHAPE_D] && c->run_full[SHAPE_D], sc, frame,
+                "D must pass the tall mid-picture run");
+        require(!c->pre_default[SHAPE_D], sc, frame,
+                "D must fail the pre-run picture on the tall picture");
+    }
+    if (sc->kind == KIND_FROZEN_GG) {
+        require(!c->run_default[SHAPE_S1], sc, frame, "S1 must fail the frozen Game Gear run");
+        require(!c->run_default[SHAPE_S4], sc, frame, "S4 must fail the frozen Game Gear run");
+        require(c->pre_default[SHAPE_D], sc, frame,
+                "D keeps the LCD, so its default pre-run picture must match");
+        require(!c->pre_full[SHAPE_D], sc, frame,
+                "D must fail the full-field pre-run picture on the frozen Game Gear");
+        require(c->run_default[SHAPE_D] && c->run_full[SHAPE_D], sc, frame,
+                "D must pass the frozen Game Gear run");
+    }
+}
+
+static void print_controls(const struct scenario *sc, uint32_t frame, uint32_t height,
+                           uint32_t cursor, const struct controls *c)
+{
+    printf("layout matrix %s frame %u height %u cursor %u\n", sc->name, frame, height, cursor);
+    printf("  shape  pre(def/full)  run(def/full)\n");
+    for (uint32_t s = 0u; s < SHAPE_COUNT; s++) {
+        printf("  %-4s   %-3s/%-3s        %-3s/%-3s\n", shape_names[s],
+               c->pre_default[s] ? "eq" : "ne", c->pre_full[s] ? "eq" : "ne",
+               c->run_default[s] ? "eq" : "ne", c->run_full[s] ? "eq" : "ne");
+    }
+}
+
+/* Puts straight on native Game Gear with the LCD frozen: a 192-line picture
+   is captured into the LCD first, then the display is switched to the
+   target height with interrupts masked so the fixture cannot rewrite the
+   mode register. */
+static void setup_frozen_gg(cogmaster *m, int height)
+{
+    static int16_t pcm[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+    for (uint32_t i = 0u; i < 4u; i++) {
+        uint32_t written = 0u, channels = 0u;
+        run_frame_drained(m, pcm, &written, &channels);
+    }
+    CHECK_EQ_U64(m->lcd.frozen, 0u);
+    uint32_t lit = 0u;
+    for (uint32_t y = 0u; y < 144u; y++) {
+        for (uint32_t x = 0u; x < 160u; x++) {
+            lit += m->lcd.pixels[y][x] != 0u;
+        }
+    }
+    CHECK(lit > 0u); /* the frozen picture must be a real one, not zeros */
+    m->z80.iff1 = 0u;                 /* the fixture must not rewrite R1 */
+    m->vdp.reg[1] = 0x63u | 0x08u;    /* 240 lines, display on */
+    /* The new height reaches the picture at the frame's latch, one line
+       before its end, so the first run's finish_field still renders the old
+       height; the second run finishes at 240 and freezes the LCD. */
+    run_frame_silent(m);
+    run_frame_silent(m);
+    CHECK_EQ_U64(m->lcd.frozen, 1u);
+    CHECK_EQ_U64(m->vdp.height, 240u);
+    if (height == 224) {
+        m->vdp.reg[1] = 0x63u | 0x10u; /* 224 lines */
+        run_frame_silent(m);
+        run_frame_silent(m);
+        CHECK_EQ_U64(m->vdp.height, 224u);
+    }
+    CHECK_EQ_U64(m->lcd.frozen, 1u);
+    CHECK_EQ_U64(m->lcd.height, 192u); /* captured before the freeze */
+}
+
+/* The moving aim of the phaser scenario: a different dot every few frames. */
+static void set_aim(cogmaster *m, uint32_t frame)
+{
+    cogmaster_input in;
+    memset(&in, 0, sizeof in);
+    in.size = (uint32_t)sizeof in;
+    in.port1 = COGMASTER_DEVICE_LIGHT_PHASER;
+    in.x1 = (int32_t)(40u + (frame * 7u) % 160u);
+    in.y1 = (int32_t)(40u + (frame * 11u) % 100u);
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+}
+
+static void run_scenario(const struct scenario *sc, const char *dir)
+{
+    size_t n = 0u;
+    const uint8_t *img = NULL;
+    if (sc->fixture != NULL) {
+        if (!read_image(dir, sc->fixture, &n)) {
+            return;
+        }
+        img = image_buf;
+    }
+    cogmaster *straight = make_instance(sc, img, n);
+    cogmaster *fresh = make_instance(sc, img, n);
+    cogmaster *ctl = make_instance(sc, img, n);
+    if (straight == NULL || fresh == NULL || ctl == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(fresh);
+        cogmaster_destroy(ctl);
+        return;
+    }
+    /* A poisoned fresh instance: it has run, so a load has something to
+       overwrite. */
+    for (uint32_t i = 0u; i < 3u; i++) {
+        run_frame_silent(fresh);
+    }
+    for (uint32_t i = 0u; i < 2u; i++) {
+        run_frame_silent(ctl);
+    }
+    if (sc->kind == KIND_FROZEN_GG) {
+        setup_frozen_gg(straight, sc->frozen);
+    }
+
+    size_t recn = cogmaster__state_record(straight, recs, MAX_RECS);
+    CHECK(recn > 0u && recn < MAX_RECS);
+    size_t expected = 0u;
+    uint32_t seen_height[16];
+    uint32_t seen_cursor[16];
+    uint32_t seen_count = 0u;
+    int controls_done = 0;
+
+    for (uint32_t f = 0u; f < FRAMES; f++) {
+        if (sc->phaser) {
+            set_aim(straight, f);
+        }
+        uint32_t discarded_written = 0u, discarded_channels = 0u;
+        run_frame_drained(straight, pcm_a, &discarded_written, &discarded_channels);
+        (void)discarded_written;
+        (void)discarded_channels;
+
+        cogmaster_frame ref_default, ref_full;
+        grab(straight, 0u, &ref_default, pic_a);
+        grab(straight, COGMASTER_FRAME_FULL_FIELD, &ref_full, pic_b);
+
+        uint32_t height = straight->completed.height;
+        uint32_t cursor = straight->render_line;
+        int seen = 0;
+        for (uint32_t i = 0u; i < seen_count; i++) {
+            if (seen_height[i] == height && seen_cursor[i] == cursor) {
+                seen = 1;
+            }
+        }
+        if (!seen && seen_count < sizeof seen_height / sizeof seen_height[0]) {
+            seen_height[seen_count] = height;
+            seen_cursor[seen_count] = cursor;
+            seen_count++;
+        }
+
+        uint64_t alloc_before = alloc_count;
+        size_t size = cogmaster_state_size(straight);
+        CHECK(size > 0u && size <= PROOF_BUF);
+        if (size == 0u || size > PROOF_BUF) {
+            break;
+        }
+        if (expected == 0u) {
+            expected = size;
+            printf("layout matrix %s: state size %zu bytes\n", sc->name, size);
+        } else {
+            require(size == expected, sc, f, "the state size changed across the run");
+        }
+        CHECK_EQ_U64(cogmaster_state_save(straight, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(fresh, state_buf, size), COGMASTER_STATUS_OK);
+        require(alloc_count == alloc_before, sc, f, "size, save or load allocated");
+
+        cogmaster_frame fresh_default, fresh_full;
+        grab(fresh, 0u, &fresh_default, pic_c);
+        grab(fresh, COGMASTER_FRAME_FULL_FIELD, &fresh_full, pic_d);
+        require(picture_equal(&ref_default, pic_a, &fresh_default, pic_c), sc, f,
+                "the loaded picture differs before a run_frame");
+        require(picture_equal(&ref_full, pic_b, &fresh_full, pic_d), sc, f,
+                "the loaded full field differs before a run_frame");
+
+        uint32_t written_a = 0u, channels_a = 0u;
+        uint32_t written_b = 0u, channels_b = 0u;
+        cogmaster_frame after_default, after_full;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        grab(straight, 0u, &after_default, pic_a);
+        grab(straight, COGMASTER_FRAME_FULL_FIELD, &after_full, pic_b);
+        run_frame_drained(fresh, pcm_b, &written_b, &channels_b);
+        cogmaster_frame loaded_default, loaded_full;
+        grab(fresh, 0u, &loaded_default, pic_c);
+        grab(fresh, COGMASTER_FRAME_FULL_FIELD, &loaded_full, pic_d);
+        require(picture_equal(&after_default, pic_a, &loaded_default, pic_c), sc, f,
+                "the picture one frame after the load differs");
+        require(picture_equal(&after_full, pic_b, &loaded_full, pic_d), sc, f,
+                "the full field one frame after the load differs");
+        require(written_a == written_b && channels_a == channels_b, sc, f,
+                "the sample count after the load differs");
+        require(written_a == 0u ||
+                    (channels_a == channels_b &&
+                     fnv1a(pcm_a, (size_t)written_a * channels_a * sizeof pcm_a[0]) ==
+                         fnv1a(pcm_b, (size_t)written_b * channels_b * sizeof pcm_b[0])),
+                sc, f, "the PCM one frame after the load differs");
+
+        if (f == EVAL_FRAME) {
+            struct controls c;
+            evaluate_controls(sc, f, straight, ctl, size, &ref_default, pic_a, &ref_full, pic_b,
+                              &after_default, pic_a, &after_full, pic_b, &c);
+            if (sc->kind == KIND_TALL_SMS || sc->kind == KIND_FROZEN_GG) {
+                check_display_off(sc, f, ctl, size, &ref_default, pic_a, &ref_full, pic_b);
+            }
+            check_shape_assertions(sc, f, height, cursor, &c);
+            print_controls(sc, f, height, cursor, &c);
+            controls_done = 1;
+        }
+    }
+    require(controls_done != 0, sc, EVAL_FRAME, "the control table was never evaluated");
+    printf("layout matrix %s: %u distinct (height,cursor) boundaries\n", sc->name, seen_count);
+    cogmaster_destroy(straight);
+    cogmaster_destroy(fresh);
+    cogmaster_destroy(ctl);
+}
+
+static void layout_matrix(const char *dir)
+{
+    CHECK_EQ_U64(cogmaster_state_size(NULL), 0u);
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = proof_alloc;
+    cfg.allocator.free = proof_free;
+    cogmaster *empty = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &empty), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_size(empty), 0u);
+    cogmaster_destroy(empty);
+
+    for (size_t i = 0u; i < sizeof scenarios / sizeof scenarios[0]; i++) {
+        const struct scenario *sc = &scenarios[i];
+#if defined(COGMASTER_STATE_PROOF_SUBSET)
+        if (!sc->subset) {
+            continue;
+        }
+#endif
+        run_scenario(sc, dir);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2 || argc > 3) {
+        fprintf(stderr, "usage: cogmaster-test-state-proof <case> [fixture_dir]\n");
+        return 2;
+    }
+    if (strcmp(argv[1], "layout_matrix") == 0) {
+        layout_matrix(argc == 3 ? argv[2] : ".");
+        CHECK_DONE();
+    }
+    fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);
+    return 2;
+}

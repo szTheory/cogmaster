@@ -69,3 +69,27 @@ foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header s
     COMMAND cogmaster-test-state ${case}
     LABELS core portable TIMEOUT ${state_timeout})
 endforeach()
+
+# The frozen pixel layout's recorded matrix: a save at every frame for 600
+# frames, loaded into a fresh instance and compared with the straight run,
+# including get_frame straight after a load and before any run_frame, beside
+# the candidate layouts that drop one or more pixel buffers.
+add_executable(cogmaster-test-state-proof ${CMAKE_CURRENT_LIST_DIR}/test_state_proof.c)
+target_include_directories(cogmaster-test-state-proof PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-state-proof PRIVATE cogmaster::cogmaster)
+set_target_properties(cogmaster-test-state-proof PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+cogmaster_warnings(cogmaster-test-state-proof)
+# Full natively, a named subset under cross-compilation: -DLIST is spelled as a
+# compile definition so the scenario list is chosen at configure time.
+if(CMAKE_CROSSCOMPILING)
+  target_compile_definitions(cogmaster-test-state-proof PRIVATE COGMASTER_STATE_PROOF_SUBSET=1)
+endif()
+
+# Fault prevented: a saved layout that loses a mid-picture or frozen Game Gear
+# row, or a get_frame straight after a load that depends on instance history.
+# Timeout: 120 s provisional; 2 x 17 s measured locally, settled from the
+# phase's hosted run.
+cogmaster_add_test(NAME core.state.layout_matrix
+  COMMAND cogmaster-test-state-proof layout_matrix ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 120)
