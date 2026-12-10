@@ -27,6 +27,9 @@
 
 static cogmaster__sha256 st_pcm;
 static int st_pcm_on;
+/* Stereo frames delivered, counted whether the digest is on or off: a
+   speculative frame's audio is drained but must still count as one frame. */
+static size_t st_delivered;
 static char st_pcm_a[65], st_pcm_b[65];
 static char st_frames_a[STATE_FRAMES][65];
 static char st_frames_b[STATE_FRAMES][65];
@@ -51,6 +54,7 @@ static void st_put(int16_t left, int16_t right)
 {
     uint16_t l = (uint16_t)left, r = (uint16_t)right;
     uint8_t b[4];
+    st_delivered++;
     if (!st_pcm_on) {
         return;
     }
@@ -85,6 +89,16 @@ static void state_audio(void)
         p_set_audio_sample_batch(st_batch);
         p_set_audio_sample(NULL);
     }
+}
+
+/* Runs one frame and returns the stereo frames delivered, from the digest's
+   own counter. run_one()'s return reads the host callbacks, which state_audio()
+   replaces, so it is zero here; this count does not depend on the digest. */
+static size_t run_one_counted(void)
+{
+    size_t before = st_delivered;
+    (void)run_one();
+    return st_delivered - before;
 }
 
 static int state_roundtrip(void)
@@ -528,6 +542,94 @@ static int state_system_ram(void)
     return check_failures != 0 ? 1 : 0;
 }
 
+/* ---- state.runahead: the run-ahead order through the adapter ---- */
+
+#define RUNAHEAD_FRAMES 16u
+
+static char ra_ref_frame[RUNAHEAD_FRAMES][65];
+static char ra_ref_pcm[RUNAHEAD_FRAMES][65];
+
+/* A fresh session on the built-in SMS2 test card, gun-free and 3-D-free, so a
+   speculative frame advances no presentation cache. */
+static void state_load_card(void)
+{
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    state_audio();
+    CHECK(p_load_game(NULL));
+    want_w = 256u;
+    want_h = 192u;
+}
+
+/* The adapter's run-ahead order: save, run one speculative frame, restore,
+   then run the shown frame. The speculative frame's audio is drained but left
+   out of the digest, as a frontend discards run-ahead sound; the shown frame's
+   picture and PCM must be the straight run's, frame by frame. */
+static int state_runahead(void)
+{
+    unsigned char *saved = NULL;
+    size_t size = 0u, i;
+    char want[128], got_frame[65], got_pcm[65];
+
+    /* Reference: the straight run. */
+    state_load_card();
+    size = p_serialize_size();
+    CHECK(size != 0u);
+    for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
+        st_pcm_begin();
+        (void)run_one();
+        hash_frame(ra_ref_frame[i]);
+        st_pcm_hex(ra_ref_pcm[i]);
+    }
+    p_unload_game();
+    p_deinit();
+
+    /* Single instance: save, speculate with the digest off, restore, show. */
+    state_load_card();
+    saved = (unsigned char *)malloc(size);
+    CHECK(saved != NULL);
+    if (saved == NULL || size == 0u) {
+        free(saved);
+        p_unload_game();
+        p_deinit();
+        return check_failures != 0 ? 1 : 0;
+    }
+    for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
+        size_t delivered;
+        CHECK(p_serialize(saved, size));
+        delivered = run_one_counted();
+        if (delivered != 801u && delivered != 802u) {
+            fprintf(stderr, "runahead frame %lu: speculative step delivered %lu stereo frames, "
+                            "expected 801 or 802\n",
+                    (unsigned long)i, (unsigned long)delivered);
+            check_failures++;
+        }
+        CHECK(p_unserialize(saved, size));
+        (void)snprintf(want, sizeof want, "cogmaster: unserialize len=%zu size=%zu\n", size, size);
+        CHECK(strcmp(last_log, want) == 0);
+        st_pcm_begin();
+        (void)run_one();
+        hash_frame(got_frame);
+        st_pcm_hex(got_pcm);
+        if (strcmp(got_frame, ra_ref_frame[i]) != 0) {
+            fprintf(stderr, "runahead frame %lu: the shown picture differs from the straight run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+        if (strcmp(got_pcm, ra_ref_pcm[i]) != 0) {
+            fprintf(stderr, "runahead frame %lu: the shown PCM differs from the straight run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+    }
+    CHECK_EQ_U64(p_serialize_size(), size);
+    p_unload_game();
+    p_deinit();
+    free(saved);
+    return check_failures != 0 ? 1 : 0;
+}
+
 static int state_test(const char *mode)
 {
     if (strcmp(mode, "roundtrip") == 0) {
@@ -538,6 +640,9 @@ static int state_test(const char *mode)
     }
     if (strcmp(mode, "system_ram") == 0) {
         return state_system_ram();
+    }
+    if (strcmp(mode, "runahead") == 0) {
+        return state_runahead();
     }
     fprintf(stderr, "unknown state mode %s\n", mode);
     return 2;

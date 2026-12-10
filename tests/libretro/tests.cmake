@@ -360,6 +360,13 @@ if(TARGET cogmaster_libretro)
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state system_ram xrgb8888
     LABELS libretro portable TIMEOUT 60)
 
+  # Fault prevented: an adapter whose save, speculative run, restore, shown-run
+  # order changes the shown picture or PCM, so run-ahead teleports the picture.
+  # Timeout: 60 s; settles from the first hosted run.
+  cogmaster_add_test(NAME libretro.state.runahead
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state runahead xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
 
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)

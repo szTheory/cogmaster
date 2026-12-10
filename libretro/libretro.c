@@ -679,6 +679,14 @@ bool retro_serialize(void *data, size_t len)
 
 bool retro_unserialize(const void *data, size_t len)
 {
+    /* The frontend's length against the cached size, so the real host's
+       save/rewind/run-ahead traffic is observable in the log. Only the two
+       integers are printed, never a state byte, a buffer address or a path. */
+    if (data != NULL && serialize_size != 0u) {
+        char line[96];
+        (void)snprintf(line, sizeof line, "unserialize len=%zu size=%zu", len, serialize_size);
+        lr_log(line);
+    }
     if (data == NULL || serialize_size == 0u || len < serialize_size) {
         return false;
     }
