@@ -122,3 +122,18 @@ cogmaster_add_test(NAME core.state.battery_flush
 cogmaster_add_test(NAME core.state.coverage
   COMMAND cogmaster-test-state-proof coverage ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
+
+# Fault prevented: hidden in-flight state that survives a load and changes the
+# next frame or audio; a saved state that does not re-save to the same bytes.
+# Timeout: 300 s provisional; the fork sweep is the phase's heaviest native
+# test (12.8 s local) and settles from the phase's hosted run.
+cogmaster_add_test(NAME core.state.fork
+  COMMAND cogmaster-test-state-proof fork ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 300)
+
+# A save, load and re-save is byte-equal on every profile and board, and each
+# device's omission control is overwritten by a load and survives blob mutation.
+# Timeout: 60 s provisional, settled from the phase's hosted run.
+cogmaster_add_test(NAME core.state.resave_equal
+  COMMAND cogmaster-test-state-proof resave_equal ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 60)

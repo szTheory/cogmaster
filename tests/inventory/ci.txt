@@ -116,6 +116,7 @@ core.peek.no_side_effects	core,portable
 core.state.battery_flush	core,portable
 core.state.coverage	core,portable
 core.state.fault_table	core,portable
+core.state.fork	core,portable
 core.state.frame_counter	core,portable
 core.state.layout_matrix	core,portable
 core.state.legacy_roundtrip	core,portable
@@ -124,6 +125,7 @@ core.state.mapper	core,portable
 core.state.public_roundtrip	core,portable
 core.state.record_sweep	core,portable
 core.state.rejects_header	core,portable
+core.state.resave_equal	core,portable
 core.state.round_trip	core,portable
 core.state.system_ram_persist	core,portable
 core.state.trace_cleared	core,portable

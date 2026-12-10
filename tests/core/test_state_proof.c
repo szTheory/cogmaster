@@ -223,6 +223,38 @@ static uint64_t fnv1a(const void *data, size_t n)
     return h;
 }
 
+/* The FNV-1a hash of a frame's crop rows as get_frame wrote them, carried on
+   across rows so the rectangle is one hash. */
+static uint64_t frame_hash(const cogmaster_frame *f, const uint16_t *pixels)
+{
+    uint64_t h = UINT64_C(0xcbf29ce484222325);
+    for (uint32_t row = 0u; row < f->h; row++) {
+        const uint8_t *p = (const uint8_t *)(pixels + (size_t)row * COGMASTER__FIELD_W);
+        size_t bytes = (size_t)f->w * 2u;
+        for (size_t i = 0u; i < bytes; i++) {
+            h ^= p[i];
+            h *= UINT64_C(0x100000001b3);
+        }
+    }
+    return h;
+}
+
+static void put_le(uint8_t *p, uint64_t v, uint32_t width)
+{
+    for (uint32_t i = 0u; i < width; i++) {
+        p[i] = (uint8_t)(v >> (8u * i));
+    }
+}
+
+/* Runs count frames with the audio drained after each, as a host does. */
+static void run_some(cogmaster *m, uint32_t count)
+{
+    for (uint32_t i = 0u; i < count; i++) {
+        uint32_t written = 0u, channels = 0u;
+        run_frame_drained(m, pcm_b, &written, &channels);
+    }
+}
+
 static void require(int ok, const struct scenario *sc, uint32_t frame, const char *what)
 {
     if (!ok) {
@@ -968,6 +1000,254 @@ static void coverage(const char *dir)
     }
 }
 
+/* ---- fork: a save at every frame equals the straight run; resave ---- */
+static const struct scenario fork_scenarios[] = {
+    {"fork-sms2-192", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO,
+     KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-sms1-192", NULL, COGMASTER_MACHINE_SMS1, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO,
+     KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-gg-native", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-gg-sms", "boot_to_play.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, COGMASTER_VIDEO_SMS},
+    {"fork-pal", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_PAL,
+     KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-jp-fm", NULL, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC,
+     KIND_PLAIN, 0, 0, 1, 0u},
+    {"fork-eeprom", "eeprom.gg", COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO,
+     KIND_PLAIN, 0, 0, 0, 0u},
+    {"fork-sms2-224", "vdp_lines_224.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u},
+    {"fork-sms2-240", "vdp_lines_240.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+     COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 1, 0u},
+};
+
+static void fork_scenario(const struct scenario *sc, const char *dir)
+{
+    size_t n = 0u;
+    const uint8_t *img = NULL;
+    if (sc->fixture != NULL) {
+        if (!read_image(dir, sc->fixture, &n)) {
+            return;
+        }
+        img = image_buf;
+    }
+    cogmaster *straight = make_instance(sc, img, n);
+    cogmaster *fresh = make_instance(sc, img, n);
+    if (straight == NULL || fresh == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(fresh);
+        return;
+    }
+    /* Poison the fresh instance so a load has something to overwrite. */
+    run_some(fresh, 3u);
+    uint64_t alloc_base = alloc_count;
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF) {
+        require(0, sc, 0u, "the state size is unusable");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(fresh);
+        return;
+    }
+    for (uint32_t f = 0u; f < FRAMES; f++) {
+        CHECK_EQ_U64(cogmaster_state_save(straight, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        uint64_t before = alloc_count;
+        CHECK_EQ_U64(cogmaster_state_load(fresh, state_buf, size), COGMASTER_STATUS_OK);
+        require(alloc_count == before, sc, f, "a state load allocated");
+        uint32_t written_a = 0u, channels_a = 0u;
+        uint32_t written_b = 0u, channels_b = 0u;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        run_frame_drained(fresh, pcm_b, &written_b, &channels_b);
+        cogmaster_frame fa, fb;
+        grab(straight, 0u, &fa, pic_a);
+        grab(fresh, 0u, &fb, pic_c);
+        require(written_a == written_b && channels_a == channels_b, sc, f,
+                "the sample count after the load differs");
+        require(frame_hash(&fa, pic_a) == frame_hash(&fb, pic_c), sc, f,
+                "the crop after the load differs");
+        require(written_a == 0u ||
+                    fnv1a(pcm_a, (size_t)written_a * channels_a * sizeof pcm_a[0]) ==
+                        fnv1a(pcm_b, (size_t)written_b * channels_b * sizeof pcm_b[0]),
+                sc, f, "the PCM after the load differs");
+    }
+    require(alloc_count == alloc_base, sc, 0u, "a size, save or load allocated");
+    cogmaster_destroy(straight);
+    cogmaster_destroy(fresh);
+}
+
+static void fork_all(const char *dir)
+{
+    for (size_t i = 0u; i < sizeof fork_scenarios / sizeof fork_scenarios[0]; i++) {
+        const struct scenario *sc = &fork_scenarios[i];
+#if defined(COGMASTER_STATE_PROOF_SUBSET)
+        if (!sc->subset) {
+            continue;
+        }
+#endif
+        fork_scenario(sc, dir);
+    }
+}
+
+/* One profile or board: save, load into a fresh instance and re-save; the two
+   states are byte-identical. */
+static void resave_scenario(const struct scenario *sc, const char *dir)
+{
+    size_t n = 0u;
+    const uint8_t *img = NULL;
+    if (sc->fixture != NULL) {
+        if (!read_image(dir, sc->fixture, &n)) {
+            return;
+        }
+        img = image_buf;
+    }
+    cogmaster *a = make_instance(sc, img, n);
+    cogmaster *b = make_instance(sc, img, n);
+    if (a == NULL || b == NULL) {
+        cogmaster_destroy(a);
+        cogmaster_destroy(b);
+        return;
+    }
+    run_some(a, 5u);
+    run_some(b, 2u);
+    size_t size = cogmaster_state_size(a);
+    if (size == 0u || size > PROOF_BUF) {
+        require(0, sc, 0u, "the state size is unusable");
+        cogmaster_destroy(a);
+        cogmaster_destroy(b);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(a, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_load(b, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_save(b, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    require(memcmp(state_buf, control_buf, size) == 0, sc, 0u,
+            "a re-saved state differs from the saved one");
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
+/* The instance member each omission control poisons. */
+static uint8_t *omission_field(cogmaster *m, const char *name)
+{
+    if (strcmp(name, "vdp_buffer") == 0) {
+        return &m->vdp.buffer;
+    }
+    if (strcmp(name, "z80_q") == 0) {
+        return &m->z80.q;
+    }
+    if (strcmp(name, "psg_latch") == 0) {
+        return &m->psg.latch;
+    }
+    if (strcmp(name, "bus_data") == 0) {
+        return &m->bus.data;
+    }
+    if (strcmp(name, "mapper_bank") == 0) {
+        return &m->mapper.bank[0];
+    }
+    if (strcmp(name, "io_ctrl") == 0) {
+        return &m->io.io_ctrl;
+    }
+    return NULL;
+}
+
+/* The six poison controls, one per device. Poisoning the fresh target's field
+   before a load must be overwritten by the saved value, and a mutated in-range
+   value in the blob must survive the load and make the re-saved state differ.
+   A visit removed from APPLY leaves the poison and fails both checks. */
+static void omission_controls(const char *dir)
+{
+    static const struct scenario sc = {
+        "omit-mapper-codemasters", "mapper_codemasters.sms", COGMASTER_MACHINE_SMS2,
+        COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
+    static const char *const names[] = {"vdp_buffer", "z80_q",     "psg_latch",
+                                        "bus_data",   "mapper_bank", "io_ctrl"};
+    size_t n = 0u;
+    if (!read_image(dir, sc.fixture, &n)) {
+        return;
+    }
+    cogmaster *straight = make_instance(&sc, image_buf, n);
+    if (straight == NULL) {
+        return;
+    }
+    /* Enough frames that every controlled field holds a real value. */
+    run_some(straight, 60u);
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF) {
+        cogmaster_destroy(straight);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(straight, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    size_t recn = cogmaster__state_record(straight, recs, MAX_RECS);
+    if (recn == 0u || recn >= MAX_RECS) {
+        cogmaster_destroy(straight);
+        return;
+    }
+    recs[recn].name = NULL;
+    for (size_t i = 0u; i < sizeof names / sizeof names[0]; i++) {
+        const struct cogmaster__state_field *fd = find_field(names[i]);
+        cogmaster *ctl = make_instance(&sc, image_buf, n);
+        if (fd == NULL || ctl == NULL) {
+            cogmaster_destroy(ctl);
+            continue;
+        }
+        run_some(ctl, 2u);
+        uint8_t *live = omission_field(ctl, names[i]);
+        if (live == NULL) {
+            cogmaster_destroy(ctl);
+            continue;
+        }
+        uint64_t saved = state_buf[fd->offset];
+        *live = (uint8_t)(saved ^ 0xA5u);
+        CHECK_EQ_U64(cogmaster_state_load(ctl, state_buf, size), COGMASTER_STATUS_OK);
+        if (*live != (uint8_t)saved) {
+            fprintf(stderr, "omission %s: the saved value did not win\n", names[i]);
+            check_failures++;
+        }
+        CHECK_EQ_U64(cogmaster_state_save(ctl, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        if (memcmp(state_buf, control_buf, size) != 0) {
+            fprintf(stderr, "omission %s: the re-saved state differs\n", names[i]);
+            check_failures++;
+        }
+        /* Mutate the field in the blob to a different in-range value. */
+        uint64_t lo = fd->min, hi = fd->max, d = saved;
+        if (saved < hi) {
+            d = saved + 1u;
+        } else if (saved > lo) {
+            d = saved - 1u;
+        } else {
+            fprintf(stderr, "omission %s: the field cannot change\n", names[i]);
+            check_failures++;
+            cogmaster_destroy(ctl);
+            continue;
+        }
+        memcpy(control_buf, state_buf, size);
+        put_le(control_buf + fd->offset, d, fd->width);
+        cogmaster__state_seal(control_buf, size);
+        cogmaster_status st = cogmaster_state_load(ctl, control_buf, size);
+        if (st != COGMASTER_STATUS_OK) {
+            fprintf(stderr, "omission %s: the mutated state was refused\n", names[i]);
+            check_failures++;
+        } else if (*live != (uint8_t)d) {
+            fprintf(stderr, "omission %s: the mutated value did not load\n", names[i]);
+            check_failures++;
+        }
+        CHECK_EQ_U64(cogmaster_state_save(ctl, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
+        if (memcmp(state_buf, file_bytes, size) == 0) {
+            fprintf(stderr, "omission %s: the mutated state re-saves unchanged\n", names[i]);
+            check_failures++;
+        }
+        cogmaster_destroy(ctl);
+    }
+    cogmaster_destroy(straight);
+}
+
+static void resave_equal(const char *dir)
+{
+    for (size_t i = 0u; i < sizeof fork_scenarios / sizeof fork_scenarios[0]; i++) {
+        resave_scenario(&fork_scenarios[i], dir);
+    }
+    omission_controls(dir);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 4) {
@@ -993,6 +1273,14 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "coverage") == 0) {
         coverage(fixture_dir);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "fork") == 0) {
+        fork_all(fixture_dir);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "resave_equal") == 0) {
+        resave_equal(fixture_dir);
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);
