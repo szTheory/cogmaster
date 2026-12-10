@@ -62,6 +62,26 @@ state compare equal; it refuses a NULL buffer, a zero cached size or a buffer sh
 ignoring a padded tail a rewind host may pass. The cached size is zero before a load and after an unload.
 State format 18 remains the only format: this adapter path adds no format or behaviour revision.
 
+### The `savestate_features` level
+
+RetroArch reads `savestate_features` as one ordinal level, not a list, and each level enables more of the
+frontend's state features:
+
+- `basic` allows neither rewind nor run-ahead.
+- `serialized` allows rewind only.
+- `deterministic` allows both, because a state restores everything a speculative or rewound frame needs.
+
+The shipped core claims `deterministic`, so RetroArch enables rewind and run-ahead for it. That claim rests on
+the in-process `libretro.state.runahead` test, which proves the adapter's save, speculative run, restore and
+shown-frame order for one and two instances, and on a recorded RetroArch 1.22.2 session that ran save/load,
+rewind at `serialized`, run-ahead in single- and second-instance modes and the level matrix. In that session
+RetroArch 1.22.2 passed `len=293510` to `retro_unserialize` against the cached `size=293510` on every path, the
+slot this format fixes.
+
+The level claims single-instance state, not netplay: netplay is not claimed. Its rollback context asks for big-endian integers, this core is little-endian, and no
+network run has tested it; the `deterministic` level describes single-instance state and the two frontend
+run-ahead modes, not concurrent or networked instances.
+
 ## Validation and refusal
 
 The checksum is one chained CRC-32: header bytes 0 to 31, four zero bytes where the body checksum field
