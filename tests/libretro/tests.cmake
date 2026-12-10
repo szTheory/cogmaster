@@ -375,13 +375,13 @@ if(TARGET cogmaster_libretro)
   # Fault prevented: a claims check that passes whatever the .info says. A
   # .info whose "true" claim maps to no test must fail, naming that claim.
   set(libretro_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_claim.info)
-  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate = \"true\"\n")
+  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate_features = \"deterministic\"\n")
   set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_fixture}
     -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
   string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
   cogmaster_add_test(NAME libretro.info_claims.self_test
     COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
-      "-DREGEX=savestate = .true. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
+      "-DREGEX=savestate_features = .deterministic. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
     LABELS libretro TIMEOUT 10)
   # Fault prevented: a firmware row in the .info that no test backs. A built .info claiming
   # firmware0_opt against an inventory without libretro.host.bios must fail naming the claim.
