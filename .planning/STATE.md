@@ -6,14 +6,14 @@ current_phase: 20
 current_phase_name: Run-ahead and the deterministic claim
 status: planning
 stopped_at: Phase 19 complete, ready to plan Phase 20
-last_updated: "2026-12-10T09:38:12.839Z"
+last_updated: "2026-12-10T10:37:22.576Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 19 complete, transitioned to Phase 20
-state_head: 7152c2a0df42cc0545b92c67d5041bd3d219b5e8
+state_head: 2dd6587563f34251420779db2c80ff8a893ab3d7
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 14
+  total_plans: 16
   completed_plans: 14
   percent: 67
 ---
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 20 — Run-ahead and the deterministic claim
+Phase: 20 (Run-ahead and the deterministic claim) — READY TO EXECUTE
 Plan: Not started
 Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 20)
 Last activity: 2026-12-10 — Phase 20 smart discuss under /gsd-autonomous
@@ -356,6 +356,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 19]: 19-04: both hosted replay steps load build/libretro/cores/cogmaster_libretro.dylib, the production module the job already unzips
 - [Phase 19]: 19-04: tests.ci rises to the measured 762, so no reasons entry is needed
 - [Phase 19]: 19-05: the state tests keep their 60 s timeout because twice the measured hosted lane (1.00 to 1.62 s on be32) is below it and no timeout is lowered; quality.json stays at 762 and 717 where the final inventories measure
+- [Phase 20]: the decision-coverage gate could not parse the smart-discuss CONTEXT shape (no D-NN IDs by design, as in phases 18 and 19); the planner's source audit confirmed every CONTEXT decision is covered by a plan task, so planning proceeded under the gate's override and verify-phase should re-surface it
 
 ### Pending Todos
 

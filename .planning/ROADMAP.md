@@ -168,7 +168,14 @@ Phase 18 in-process proof both show it.
   3. The run settles the length RetroArch passes to unserialize and what each `savestate_features` level changes, written into the documentation; any round trip kept in CI stays inside the 300-line RetroArch budget that its test checks
   4. The core info file claims `savestate_features = "deterministic"` only with the in-process proof (STATE-11, STATE-13) and the RetroArch run (HOST-05) passing, the repository check ties that claim to a test, the documentation says netplay is not claimed, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: TBD
+**Plans**: 0/2 plans complete
+
+Plans:
+**Wave 1**
+- [ ] 20-01-PLAN.md — In-process adapter run-ahead (single and second instance), the unserialize-length log, and the agent-run RetroArch session (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 20-02-PLAN.md — The `deterministic` claim backed by its test, the docs and the netplay limitation, and a green phase head (wave 2)
 
 **Note**: RetroArch's run-ahead call order, second-instance copy and the effect of the `savestate_features` levels rest on low-confidence forum sources until this run; the RetroArch source is GPL and stays closed (rule 1), so only the released binary answers. A check with no recurring value is run once and recorded (rule 6); only a round trip that would catch a recurring regression goes to CI.
 
