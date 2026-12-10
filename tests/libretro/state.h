@@ -30,6 +30,9 @@ static int st_pcm_on;
 /* Stereo frames delivered, counted whether the digest is on or off: a
    speculative frame's audio is drained but must still count as one frame. */
 static size_t st_delivered;
+/* Non-zero samples hashed while the digest is on, so a fixture that is silent
+   cannot back a PCM equality assertion. */
+static size_t st_pcm_nonzero;
 static char st_pcm_a[65], st_pcm_b[65];
 static char st_frames_a[STATE_FRAMES][65];
 static char st_frames_b[STATE_FRAMES][65];
@@ -63,6 +66,9 @@ static void st_put(int16_t left, int16_t right)
     b[2] = (uint8_t)(r & 0xFFu);
     b[3] = (uint8_t)(r >> 8);
     cogmaster__sha256_update(&st_pcm, b, sizeof b);
+    if (l != 0u || r != 0u) {
+        st_pcm_nonzero++;
+    }
 }
 
 static void RETRO_CALLCONV st_sample(int16_t left, int16_t right)
@@ -572,18 +578,63 @@ static int state_system_ram(void)
 
 static char ra_ref_frame[RUNAHEAD_FRAMES][65];
 static char ra_ref_pcm[RUNAHEAD_FRAMES][65];
+static uint8_t ra_content[32768];
 
-/* A fresh session on the built-in SMS2 test card, gun-free and 3-D-free, so a
-   speculative frame advances no presentation cache. */
-static void state_load_card(void)
+/* A fresh session on owned content whose picture and sound both change every
+   frame: each vblank it rewrites all 32 CRAM entries from a counter and
+   reprograms PSG tone 0 from it. A restore that misses either half of the
+   emulated state therefore shows a different frame, which the built-in test
+   card (a static picture and silence) could not prove. The program is gun-free
+   and 3-D-free, so a speculative frame advances no presentation cache. */
+static void state_load_motion(void)
 {
+    /* DI; SP=$DFF0; reg0=$04 (mode 4); reg7=$00 (backdrop palette 0); reg1=$40
+       (display on); JP $0080. */
+    static const uint8_t boot[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3,
+                                   0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x87, 0xD3, 0xBF, 0x3E, 0x40,
+                                   0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0xC3, 0x80, 0x00};
+    /* At $0080: wait for the frame flag, bump a counter, rewrite all 32 CRAM
+       entries from it so any palette index changes, reprogram tone 0 from it,
+       then loop. */
+    static const uint8_t loop[] = {
+        0xDB, 0xBF, 0xB7, 0xF2, 0x80, 0x00, /* IN A,($BF); OR A; JP P,$0080 */
+        0x21, 0x00, 0xC3, 0x34, 0x7E, 0x47, /* LD HL,$C300; INC (HL); LD A,(HL); LD B,A */
+        0xAF, 0xD3, 0xBF,                   /* XOR A; OUT ($BF),A */
+        0x3E, 0xC0, 0xD3, 0xBF,             /* LD A,$C0; OUT ($BF),A (CRAM write) */
+        0x0E, 32,   0x78,                   /* LD C,32; LD A,B */
+        0xD3, 0xBE, 0x3C, 0x0D, 0x20, 0xFB, /* OUT ($BE),A; INC A; DEC C; JR NZ,-5 */
+        0x7E, 0xE6, 0x0F, 0xF6, 0x01, 0xF6, 0x80, 0xD3, 0x7F, /* tone 0 low latch */
+        0x3E, 0x0F, 0xD3, 0x7F,                               /* tone 0 high bits */
+        0x3E, 0x90, 0xD3, 0x7F,                               /* channel 0 volume 0 */
+        0xC3, 0x80, 0x00};                                    /* JP $0080 */
+    struct retro_game_info game = {0};
+
+    memset(ra_content, 0, sizeof ra_content);
+    memcpy(ra_content, boot, sizeof boot);
+    memcpy(ra_content + 0x80u, loop, sizeof loop);
+    memcpy(ra_content + 0x7FF0u, "TMR SEGA", 8u);
+    ra_content[0x7FFFu] = 0x4Cu;
+
+    option_machine = "sms2";
+    option_mode = "auto";
+    option_region = "ntsc-u";
+    option_view = "native";
+    option_aspect = "6:5";
+    option_fm = NULL;
+    option_3d = NULL;
+    option_port1 = NULL;
+    option_port2 = NULL;
+    option_crosshair = NULL;
+    option_colour = NULL;
+    want_w = 256u;
+    want_h = 192u;
     p_set_environment(env);
     p_init();
     set_callbacks();
     state_audio();
-    CHECK(p_load_game(NULL));
-    want_w = 256u;
-    want_h = 192u;
+    game.data = ra_content;
+    game.size = sizeof ra_content;
+    CHECK(p_load_game(&game));
 }
 
 /* The adapter's run-ahead order: save, run one speculative frame, restore,
@@ -597,11 +648,13 @@ static int state_runahead(const char *module_path)
     unsigned char *saved = NULL;
     size_t size = 0u, i;
     char want[128], got_frame[65], got_pcm[65];
+    struct retro_game_info game = {0};
 
     /* Reference: the straight run. */
-    state_load_card();
+    state_load_motion();
     size = p_serialize_size();
     CHECK(size != 0u);
+    st_pcm_nonzero = 0u;
     for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
         st_pcm_begin();
         (void)run_one();
@@ -611,6 +664,25 @@ static int state_runahead(const char *module_path)
     p_unload_game();
     p_deinit();
 
+    /* The fixture must move and sound, or the equality checks below pass
+       vacuously; a repeated picture, a repeated PCM or silence fails here. */
+    for (i = 1u; i < RUNAHEAD_FRAMES; i++) {
+        if (strcmp(ra_ref_frame[i], ra_ref_frame[i - 1u]) == 0) {
+            fprintf(stderr, "runahead fixture: frame %lu repeats the previous picture\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+        if (strcmp(ra_ref_pcm[i], ra_ref_pcm[i - 1u]) == 0) {
+            fprintf(stderr, "runahead fixture: frame %lu repeats the previous PCM\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+    }
+    if (st_pcm_nonzero == 0u) {
+        fprintf(stderr, "runahead fixture: the delivered PCM is silent\n");
+        check_failures++;
+    }
+
     saved = (unsigned char *)malloc(size);
     CHECK(saved != NULL);
     if (saved == NULL || size == 0u) {
@@ -619,7 +691,7 @@ static int state_runahead(const char *module_path)
     }
 
     /* Single instance: save, speculate with the digest off, restore, show. */
-    state_load_card();
+    state_load_motion();
     for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
         size_t delivered;
         CHECK(p_serialize(saved, size));
@@ -656,11 +728,20 @@ static int state_runahead(const char *module_path)
     /* Second instance: an independently loaded module restores the primary's
        state and runs the speculative frame, while the primary's shown frame
        still equals the straight run. */
-    state_load_card();
+    state_load_motion();
     CHECK(second_open(module_path));
+    if (module2 == NULL) {
+        fprintf(stderr, "runahead: the second module copy did not open\n");
+        p_unload_game();
+        p_deinit();
+        free(saved);
+        return 1;
+    }
     second_callbacks();
     q_init();
-    CHECK(q_load_game(NULL));
+    game.data = ra_content;
+    game.size = sizeof ra_content;
+    CHECK(q_load_game(&game));
     CHECK_EQ_U64(q_serialize_size(), size);
     for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
         size_t delivered;

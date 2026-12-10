@@ -56,11 +56,13 @@ committed:
 - `ra.rewind.serialized` (a 14-frame input replay with rewind ticks): record exit 0, replay exit 0, the replay log
   carries the adapter's `cogmaster: unserialize` line, and `./build/compare` against straight frames 9 through 14
   exit 0.
-- `ra.runahead.single` and `ra.runahead.second` (60 frames, `--record`): each run exit 0, the adapter logs two
-  `unserialize` lines, and no run-ahead-disabled or not-supported line is present. The second-instance PCM payload
-  is byte-identical to the straight run (`cmp` exit 0). The single-instance PCM equals the straight payload
-  advanced by two stereo frames, run-ahead's own output latency (`cmp` exit 1 at byte 3217, then `cmp` exit 0 after
-  the 6,408-byte advance); single-instance audio is not byte-identical, and the guide does not say it is.
+- `ra.runahead.single` and `ra.runahead.second` (60 frames, `--record`): each run exit 0, and no
+  run-ahead-disabled or not-supported line is present. The single-instance log carried 60 `unserialize` lines
+  across the 60-frame run (one per frame), so run-ahead engaged on every frame; the second-instance log carried 2
+  (one per instance start), so its per-frame traffic is not visible. The second-instance PCM payload is
+  byte-identical to the straight run (`cmp` exit 0). The single-instance PCM equals the straight payload advanced
+  by 1,602 stereo frames (two emulated frames; `cmp` exit 1 at byte 3217, then `cmp` exit 0 after the 6,408-byte
+  advance); single-instance audio is not byte-identical, and the guide does not say it is.
 - `ra.level.matrix` (`basic`, `serialized`, `deterministic` at 8 frames, with the core copied into
   `<RA_DIR>/cores` so RetroArch reads each modified `.info`): `basic` reports rewind and run-ahead unavailable,
   `serialized` reports run-ahead only, `deterministic` reports neither, and `core_info_savestate_bypass` makes
