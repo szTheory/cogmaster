@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: States and rewind
 current_phase: 20
 current_phase_name: Run-ahead and the deterministic claim
-status: planning
-stopped_at: Phase 19 complete, ready to plan Phase 20
-last_updated: "2026-12-10T10:37:22.576Z"
+status: executing
+stopped_at: Completed 20-01-PLAN.md
+last_updated: "2026-12-10T10:50:59.863Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 19 complete, transitioned to Phase 20
-state_head: 2dd6587563f34251420779db2c80ff8a893ab3d7
+last_activity_desc: Phase 20 execution started
+state_head: 026b89e85d8dfb7abbf754a4c2469316b9236297
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 16
-  completed_plans: 14
+  completed_plans: 15
   percent: 67
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 20 (Run-ahead and the deterministic claim) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 20)
-Last activity: 2026-12-10 — Phase 20 smart discuss under /gsd-autonomous
+Phase: 20 (Run-ahead and the deterministic claim) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 20 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
@@ -274,6 +274,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | Phase 19 P19-03 | 1 | 2 tasks | 6 files |
 | Phase 19 P04 | 12min | 3 tasks | 15 files |
 | Phase 19 P05 | 6min | 1 tasks | 1 files |
+| Phase 20 P01 | 40min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -357,6 +358,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 19]: 19-04: tests.ci rises to the measured 762, so no reasons entry is needed
 - [Phase 19]: 19-05: the state tests keep their 60 s timeout because twice the measured hosted lane (1.00 to 1.62 s on be32) is below it and no timeout is lowered; quality.json stays at 762 and 717 where the final inventories measure
 - [Phase 20]: the decision-coverage gate could not parse the smart-discuss CONTEXT shape (no D-NN IDs by design, as in phases 18 and 19); the planner's source audit confirmed every CONTEXT decision is covered by a plan task, so planning proceeded under the gate's override and verify-phase should re-surface it
+- [Phase 20]: 20-01: single-instance run-ahead output in RetroArch is run_ahead_frames ahead (PCM equals the straight run advanced by 1602 stereo frames); second-instance mode is byte-identical
+- [Phase 20]: 20-01: RetroArch 1.22.2 reads a core .info only when the module is in libretro_directory; every level and run-ahead run copied the module into <RA_DIR>/cores
+- [Phase 20]: 20-01: RetroArch 1.22.2 emits no [Run-Ahead] enable line for config-enabled run-ahead; positive evidence is the adapter's unserialize traffic and the level gate
 
 ### Pending Todos
 
@@ -587,8 +591,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Phase 20 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 20
+Last session: 2026-12-10T10:50:59.792Z
+Stopped at: Completed 20-01-PLAN.md
 Resume file: None
 v3.0: phases 18 (v0.16.0) and 19 (v0.17.0) shipped. Phase 20 branch phase/20-run-ahead-and-the-deterministic-claim off origin/main.
 
