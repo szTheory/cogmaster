@@ -21,10 +21,10 @@ current_phase: 20
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-15)
+See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 20 — Run-ahead and the deterministic claim
+**Current focus:** Planning the next milestone (`/gsd-new-milestone`)
 
 ## Current Position
 
@@ -564,6 +564,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Discuss phase 20 (gsd-autonomous); three advisor agents (RetroArch run-ahead harness, deterministic claim and docs, evidence and budget), adversarial reconciliation; 14 decisions, no owner prompts; `savestate_features="deterministic"` as an ordinal level, a new in-process `libretro.state.runahead` backing it, one-off RetroArch checks with no new CI code, netplay not claimed; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 20 plan 20-02 (gsd-execute-phase 20); deterministic claim and the pair-to-runahead map, both negative controls on unclaimed, README/states/hosted prose with the 293510/293510 length and netplay limit, clang-format fix for plan 20-01 files, run-ahead timeout settled from run 48529907274, final hosted run 48531963391 green on every job; 3 tasks, 4 commits | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Audit milestone v3.0 (gsd-audit-milestone); 22 of 22 requirements satisfied, all three phases passed, integration checker WIRED with no blocker (5/5 links, 6/6 flows), status tech_debt (two requirement-text reconciliations, one missing SUMMARY frontmatter line, stale prose), report in .planning/v3.0-MILESTONE-AUDIT.md, 30/30 state/claims/ABI/fuzz tests green on main at 22ceb52 | Claude Code | preset/ivs-flash-sticky (integration checker claude-haiku-5-5) |
+| 2026-12-10 | Complete milestone v3.0 (gsd-complete-milestone v3.0; branch milestone/v3.0-close); 5 audit items acknowledged (SEED-017..020 and one stale Phase 18 hygiene.format note), closeout override_closeout (Phases 18 and 19 verification stale because later phases changed covered files on purpose, accepted as in v2.1 and v2.2), 22 of 22 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, retrospective updated, no tag (release-please owns tags) | Claude Code | preset/ivs-flash-sticky |
 
 ## Deferred Items
 
@@ -601,10 +602,10 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-10T11:17:44.806Z
-Stopped at: Phase 20 complete — all phases complete
+Last session: 2026-12-10
+Stopped at: Milestone v3.0 complete and archived — awaiting the next milestone
 Resume file: None
-v3.0: phases 18 (v0.16.0), 19 (v0.17.0) and 20 (v0.18.0) shipped; milestone audit complete (status tech_debt, `.planning/v3.0-MILESTONE-AUDIT.md`). Next: `/gsd-complete-milestone v3.0`.
+v3.0: phases 18 (v0.16.0), 19 (v0.17.0) and 20 (v0.18.0) shipped; milestone audit status tech_debt (no gaps) and the milestone archived to `.planning/milestones/`. Closeout override_closeout: 5 audit items acknowledged, Phases 18/19 verification accepted as stale. Next: `/gsd-new-milestone`.
 
 ## Operator Next Steps
 
