@@ -333,7 +333,7 @@ if(TARGET cogmaster_libretro)
   # Fault prevented: a size that changes after load, after a frame, after an
   # unserialize or after a reset, a tail that survives a save, or a continuation
   # that diverges on a second module.
-  # Timeout: 60 s provisional; settles from the first hosted run.
+  # Timeout: 60 s; 2 x 1.00 s (be32, roundtrip.rgb565), slowest of 8 runs, run 48502420947.
   foreach(state_case IN ITEMS "roundtrip|xrgb8888|cogmaster_libretro"
       "roundtrip.rgb565|rgb565|cogmaster_libretro_rgb565"
       "roundtrip.gg|xrgb8888|cogmaster_libretro_gg")
@@ -348,14 +348,14 @@ if(TARGET cogmaster_libretro)
 
   # Fault prevented: an unserialize that resets the 3-D hysteresis or the Light
   # Phaser cursor, so run-ahead teleports the picture.
-  # Timeout: 60 s provisional; settles from the first hosted run.
+  # Timeout: 60 s; 2 x 0.52 s (be32), slowest of 8 runs, run 48502420947.
   cogmaster_add_test(NAME libretro.state.presentation
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state presentation xrgb8888
     LABELS libretro portable TIMEOUT 60)
 
   # Fault prevented: an achievements host holding a stale or wrong-size RAM
   # pointer, or a host write that does not survive a state round trip.
-  # Timeout: 60 s provisional; settles from the first hosted run.
+  # Timeout: 60 s; 2 x 0.05 s (be32), slowest of 8 runs, run 48502420947.
   cogmaster_add_test(NAME libretro.state.system_ram
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state system_ram xrgb8888
     LABELS libretro portable TIMEOUT 60)
