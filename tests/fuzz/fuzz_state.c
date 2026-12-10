@@ -38,6 +38,9 @@
    fields, so a mutation always moves the body checksum. */
 #define HEADER_BYTES 64u
 
+/* Header offsets from src/state.c header_io, in the order it visits them. */
+#define API_VERSION_OFFSET 20u
+
 static uint8_t image[IMAGE_SIZE];
 static struct cogmaster__state_field fields[MAX_FIELDS];
 static int16_t pcm[COGMASTER__AUDIO_MAX_FRAMES * 2u];
@@ -163,6 +166,11 @@ static void load_oracle(cogmaster *target, const uint8_t *buf, size_t size, cons
         if (cogmaster__state_save(target, again, size) != COGMASTER_STATUS_OK) {
             fail(mode, size, "an accepted state does not save");
         }
+        /* api_version is informational: a raw state with any non-zero value loads, while a re-save
+           writes COGMASTER_API_VERSION. Adopt the input's value and reseal, so the comparison still
+           covers every other byte including the input's chained header checksum. */
+        memcpy(again + API_VERSION_OFFSET, buf + API_VERSION_OFFSET, 4u);
+        cogmaster__state_seal(again, size);
         int equal = memcmp(again, buf, size) == 0;
         free(again);
         if (!equal) {
