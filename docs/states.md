@@ -1,0 +1,117 @@
+# Saved states
+
+The frozen saved-state format, the calls that write and read it, and what a state does to the rest of the
+instance. The functions and structs are in [embedding.md](embedding.md); battery saves are described in
+[saves.md](saves.md).
+
+## The calls
+
+API 15 appends three calls over a caller-owned buffer and an accessor for system RAM:
+
+- `cogmaster_state_size(const cogmaster *m)` returns the state's size in bytes: 0 from `cogmaster_create`
+  until a successful `cogmaster_load`, then constant until `cogmaster_destroy`.
+- `cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity)` writes exactly the state size into
+  `buf`, leaves the `capacity - size` tail bytes untouched and allocates nothing. It never mutates the
+  instance and never flushes battery RAM, so saving every frame is side-effect free. A `capacity` below the
+  size returns `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` and writes nothing; a NULL instance or buffer returns
+  `COGMASTER_STATUS_ERR_ARGUMENT`; a save before a load returns `COGMASTER_STATUS_ERR_NO_CONTENT`.
+- `cogmaster_state_load(cogmaster *m, const void *buf, size_t size)` requires exactly the state size,
+  validates every field and only then applies. A refused load leaves the instance byte-identical.
+- `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
+  8 KiB of work RAM. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and
+  `*length` 0; a NULL instance returns `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success
+  `*length` is 8192 and the pointer is `m->ram`: the same pointer across every state load and both resets.
+
+A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
+a state is never extended or migrated in place.
+
+## What a state is
+
+The state is format 18. A 64-byte header is followed by the body:
+
+- **Header:** the magic, format version, header size, total size, behaviour revision, API version, the
+  resolved profile (machine, region, TV and video mode), the cartridge ROM CRC-32, the body CRC-32, the
+  frame and tick counters, the FM unit, the boot mode, the BIOS CRC-32 and six reserved zero bytes.
+- **Body:** the counters, the first-fault record, the CPU, the beam and frame deadline, the video display
+  processor with its 16 KiB of VRAM and the appended sprite tail, the 8 KiB of work RAM, the board and
+  mapper registers, the Sega EEPROM chip state when that board is loaded, the cartridge RAM, the I/O ports,
+  the synthesiser and the PSG, and the YM2413 block when the FM unit is attached.
+
+The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
+renderer rewrites it:
+
+- `field`: rows 0 to 192 of the 256-dot field, including the in-progress row. The renderer rewrites rows
+  193 and later before the next `finish_field`, and a 192-line picture never shows them, so they are scratch,
+  not state.
+- `completed`: the whole completed picture at its latched height, up to 240 rows. `cogmaster_get_frame`
+  reads it, so a save and load straight after a load shows the straight run's picture before any
+  `cogmaster_run_frame`.
+- `lcd`: the native Game Gear LCD pixels and its height and frozen flag. A native Game Gear `get_frame`
+  reads `lcd.pixels`, including a frozen 240-line image, so those bytes must travel.
+
+The cartridge image itself is media, not state; its CRC-32 in the header ties a state to the image that
+made it. Padding, pointers, the allocator and the host's trace log and undrained PCM are never copied.
+
+## Validation and refusal
+
+The checksum is one chained CRC-32: header bytes 0 to 31, four zero bytes where the body checksum field
+sits (32 to 35), then bytes 36 to the end. It reads only, so the load buffer stays `const`.
+
+The header-only pass runs before the checksum, so a same-size buffer from another format reports a version
+error rather than corruption. Three distinct statuses say why a load was refused:
+
+| Status | Value | Reported when |
+|---|---|---|
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | the buffer length is not the size this format expects for the instance |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the header size, total size, format, behaviour revision, profile (machine, region, TV or video mode), ROM CRC-32, boot mode or BIOS CRC-32 does not match |
+| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | the magic, the chained checksum or any body field is out of range, or a cross-field check fails |
+
+`COGMASTER_STATUS_ERR_STATE_SIZE` is only the length. Wrong format, wrong header size, wrong total size,
+wrong behaviour revision, wrong profile, wrong ROM CRC-32, wrong boot mode or wrong BIOS CRC-32 report
+`COGMASTER_STATUS_ERR_STATE_VERSION`; the magic, the checksum and a field outside its range (including the
+fault-record pair rule and the tick and frame caps) report `COGMASTER_STATUS_ERR_STATE_CORRUPT`.
+
+The header's `api_version` is informational. Any value from 1 to `UINT32_MAX` loads, so an API version bump
+never orphans a state; only an impossible zero is refused. The refusal keys are the format and behaviour
+revisions, the profile and the size.
+
+## Battery RAM and the generation
+
+Battery RAM travels in the state, so in-game progress can roll back to the point that was saved. The
+generation counter does not: it is not in the blob. On apply it advances once only when the restored
+battery span differs from the bytes it replaces. A host that compares generations therefore flushes the
+restored bytes, while a rewind that restores identical bytes does not rewrite the save file every frame.
+See [saves.md](saves.md) for the generation rules.
+
+States do not survive a behaviour revision change. Battery saves do: they are raw persistent bytes with no
+format or revision in them, so a behaviour revision that changes a frame or state hash does not invalidate a
+save file.
+
+## PCM and the trace log
+
+A save is pure: undrained PCM and pending trace records belong to the host's queue, not to the instance's
+state, so they are not saved. The contract is the one in [audio.md](audio.md): drain
+`cogmaster_get_audio` and `cogmaster_get_audio_trace` before saving a state and after loading one. A load
+discards undrained PCM and empties the trace log, so no record from the discarded timeline can reach the
+host. An instance created with no trace log still refuses a drain, as it always does.
+
+## Versions
+
+State format 18 pairs with behaviour revision 19. Both numbers are in the header, and a state loads only
+into the exact pair; a format or behaviour bump refuses older state bytes. Record format 18 with
+behaviour revision 19 together once, as this section does.
+
+- State format rises when the saved byte layout changes; behaviour revision rises when the same inputs
+  produce a different frame, audio or state hash.
+- API versions only append names and never invalidate a state. API 4 to 14 appended the fault constants,
+  the battery query, the audio drain, the board constants and `cogmaster_cart_info`, the Sega EEPROM board,
+  the axis fields, the Light Phaser, `bios` and `bios_size`, and the size-tagged struct rules. API 15 adds
+  the state calls and `cogmaster_get_system_ram`. See [embedding.md](embedding.md) and
+  [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
+  for what each addition means.
+- Behaviour revisions 10 to 19 changed rendering, input, sound, fault recording and the sprite state that
+  this format carries; [video](hardware/video.md), [controllers.md](controllers.md), [audio.md](audio.md)
+  and this guide describe the current behaviour.
+
+State format 10 saved battery generations; from format 18 the generation is derived on apply as above, so
+the blob no longer carries it.
