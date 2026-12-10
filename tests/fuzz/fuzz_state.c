@@ -202,11 +202,15 @@ static void patch_mode(cogmaster *target, const uint8_t *data, size_t size)
         abort();
     }
     for (uint32_t i = 0u; i < MAX_ITEMS && s.pos < s.n; i++) {
-        const struct cogmaster__state_field *f = &fields[body_start + next8(&s) % body_count];
+        uint32_t hi = next8(&s);
+        uint32_t lo = next8(&s);
+        const struct cogmaster__state_field *f = &fields[body_start + ((hi << 8) | lo) % body_count];
         uint32_t count = 1u + next8(&s) % 4u;
         memcpy(scratch, baseline_bytes, state_size);
         for (uint32_t j = 0u; j < count; j++) {
-            uint32_t at = next8(&s) % f->width;
+            uint32_t hi_byte = next8(&s);
+            uint32_t lo_byte = next8(&s);
+            uint32_t at = ((hi_byte << 8) | lo_byte) % f->width;
             scratch[f->offset + at] = next8(&s);
         }
         /* Reseal, or a changed body byte would stop at the checksum and VALIDATE would never run.
