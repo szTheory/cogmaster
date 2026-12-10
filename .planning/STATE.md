@@ -5,10 +5,10 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: planning
-stopped_at: Session resumed, proceeding to resume
-last_updated: "2026-12-10T00:29:31.108Z"
+stopped_at: Phase 18 discuss complete, proceeding to plan
+last_updated: "2026-12-09T23:59:00.000Z"
 last_activity: 2026-12-09
-last_activity_desc: "Milestone v3.0 start shipped as PR #54"
+last_activity_desc: "Phase 18 smart discuss (CONTEXT and DISCUSSION-LOG written)"
 state_head: 803db154a285822dbfd48367555cf0200cfd4b0a
 progress:
   total_phases: 3
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 18 of 18-20 (The state format is frozen and public) — not started
+Phase: 18 of 18-20 (The state format is frozen and public) — discussing done
 Plan: —
-Status: Ready to plan (roadmap created; next /gsd-discuss-phase 18)
-Last activity: 2026-12-09 -- Milestone v3.0 start shipped as PR #54
-Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
+Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 18)
+Last activity: 2026-12-09 -- Phase 18 smart discuss under /gsd-autonomous (owner amended rule 9)
+Runtime and model: Claude Code, preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
 ## Performance Metrics
@@ -499,6 +499,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-11-14 | Ship phase 17 (gsd-ship 17); pushed the branch, opened PR #49 with a Conventional Commit title, no review requested | Claude Code | claude-sonnet-5-5 |
 | 2026-11-15 | Audit milestone v2.2 (gsd-audit-milestone); 16 of 16 requirements satisfied, integration checker found no blocker, status tech_debt, report in .planning/v2.2-MILESTONE-AUDIT.md, milestone-close check exit 0 on main at dddbb7e | Claude Code | claude-sonnet-5-5 |
 | 2026-11-15 | Complete milestone v2.2 (gsd-complete-milestone v2.2); 3 deferred items acknowledged, closeout override_closeout (Phase 16 verification stale because Phase 17 changed covered files on purpose, accepted as in v2.1), 16 of 16 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, no tag (release-please owns tags) | Claude Code | claude-sonnet-5-5 |
+| 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 
 ## Deferred Items
 
@@ -531,10 +532,10 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T00:29:31.108Z
-Stopped at: Milestone v3.0 start shipped as PR #54 (docs-only, no release); awaiting merge, then /gsd-discuss-phase 18
+Last session: 2026-12-09
+Stopped at: Phase 18 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 18
 Resume file: None
-Milestone v3.0 scope is on branch milestone/v3.0-states-and-rewind as PR #54; v2.2 shipped as v0.15.1
+Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
 ## Operator Next Steps
 
