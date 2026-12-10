@@ -23,7 +23,7 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 - [x] **STATE-11**: Determinism is proved by forking: a save and load at every frame for 600 frames equals the straight run on every profile, the EEPROM board, the FM unit and the 224- and 240-line fixtures, with the full sweep native and a named subset on the big-endian and wasm32 lanes, and a state loaded, re-saved and compared is byte-equal
 - [x] **STATE-12**: Hidden state cannot hide: a test shows every byte of every saved struct is visited or on a reviewed allowlist (padding included), and an omitted-field control per device must fail the fork test, so the size tripwires' blind spot is closed
 - [x] **STATE-13**: A rewind ring of 16 states and a run-ahead loop (single instance and a second instance) run in process on the public API and give frame and audio hashes equal to the straight run; the bytes and instructions per save and per load are recorded from a hosted read of the instruction gate in a draft pull request opened before the phase is complete, and no new allow line is added
-- [ ] **STATE-14**: A `fuzz.state` target reaches the validator: a patch mode edits chosen fields and reseals the checksum, a raw mode covers sizes zero, under 64 and the maximum, a refusal leaves the instance byte-identical, an accepted state re-saves equal and runs one bounded frame, and replay legs run in `ci`; the target is report-only until it has been green for ten runs
+- [x] **STATE-14**: A `fuzz.state` target reaches the validator: a patch mode edits chosen fields and reseals the checksum, a raw mode covers sizes zero, under 64 and the maximum, a refusal leaves the instance byte-identical, an accepted state re-saves equal and runs one bounded frame, and replay legs run in `ci`; the target is report-only until it has been green for ten runs
 - [x] **STATE-15**: State format 18 and the matching behaviour revision are recorded together once, every shipped frame and audio pin is unchanged (the base-versus-head hashes comparison is equal for every pin), and the state refusal sweep refuses a format 17 state with the new status
 
 ### Libretro host
@@ -90,7 +90,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STATE-11 | Phase 18 | Complete |
 | STATE-12 | Phase 18 | Complete |
 | STATE-13 | Phase 18 | Complete |
-| STATE-14 | Phase 18 | Pending |
+| STATE-14 | Phase 18 | Complete |
 | STATE-15 | Phase 18 | Complete |
 | HOST-01 | Phase 19 | Pending |
 | HOST-02 | Phase 19 | Pending |

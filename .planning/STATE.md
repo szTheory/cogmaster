@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-07-PLAN.md
-last_updated: "2026-12-10T04:26:24.471Z"
+stopped_at: Completed 18-08-PLAN.md
+last_updated: "2026-12-10T04:44:55.708Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: 0fe5b4f9a3c5703c04cde1509b99a6b34da7b96e
+state_head: a6412402e22c654ac7299710df5c26d2c3232cf0
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -265,6 +265,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P05 | 45min | 2 tasks | 11 files |
 | Phase 18 P06 | 60min | 2 tasks | 8 files |
 | Phase 18 P07 | 25min | 2 tasks | 4 files |
+| Phase 18 P08 | 12min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -332,6 +333,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-06: the omission control proves the loaded field and the re-saved blob, then mutates the blob and requires a differing re-save, so a removed APPLY visit fails for all six device fields
 - [Phase 18]: 18-07: the rewind ring is one caller-allocated 16-state buffer filled at frame boundaries, so 1 to 16 back-steps replay equal with a flat allocator
 - [Phase 18]: 18-07: run-ahead uses four instances (straight, single host, second host, speculative second) and asserts COGMASTER_STOP_FRAME on every speculative step with audio drained
+- [Phase 18]: Patch mode indexes only body fields so every mutation moves the body checksum and the reseal is what lets the load reach VALIDATE
+- [Phase 18]: fuzz.libfuzzer.state stays report-only until ten green nightly runs; no required lane depends on it this phase
 
 ### Pending Todos
 
@@ -524,6 +527,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-11-15 | Complete milestone v2.2 (gsd-complete-milestone v2.2); 3 deferred items acknowledged, closeout override_closeout (Phase 16 verification stale because Phase 17 changed covered files on purpose, accepted as in v2.1), 16 of 16 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, no tag (release-please owns tags) | Claude Code | claude-sonnet-5-5 |
 | 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 18 plan 18-01 (gsd-execute-phase 18); API 15 public state size/save/load and system-RAM accessor as forwarders, refusal statuses 10 to 12, tests/api/v15.c pin file, core.state.public_roundtrip and core.state.system_ram_persist, TUNE-18 offset comments and the tightened legacy fifth-match rule; 2 tasks, 2 commits, cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Execute phase 18 plan 18-08 (gsd-execute-phase 18); fuzz.state with a body-field patch mode that reseals through cogmaster__state_seal and an exact-length raw mode, refusal and acceptance oracles, four short seeds, fuzz.regress.state on ci and wasm32 and report-only fuzz.libfuzzer.state in the fuzz lane, docs/perf-fuzz.md at seven targets with the state cost report; 2 tasks, 2 commits, cmake --preset ci and the asan state replay exit 0, fuzz preset lists Test #7 (wasm32 and clang-21 nightly not available locally) | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -556,8 +560,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T04:26:24.445Z
-Stopped at: Completed 18-07-PLAN.md
+Last session: 2026-12-10T04:44:55.670Z
+Stopped at: Completed 18-08-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
