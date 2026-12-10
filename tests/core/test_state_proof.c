@@ -7,8 +7,8 @@
    after the load (before any run_frame) and after one more frame of each.
    Control buffers zero the buffers a candidate layout drops and the same
    comparison shows each candidate failing where it must, so layout G is the
-   smallest layout exact in every required case. The state size is measured
-   and printed; it is never a compiled-in constant. */
+   smallest layout exact in every required case. The layout matrix prints the
+   measured size; the format-18 pin is asserted by cost_case. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,10 +31,6 @@
 #define EVAL_FRAME 60u
 #define REWIND_SLOTS 16u
 #define RUNAHEAD_FRAMES 32u
-#define FIELD_SAVED_ROWS (COGMASTER__FIELD_H + 1u) /* rows 0 to 192 */
-#define FIELD_PIXELS_SAVED (FIELD_SAVED_ROWS * COGMASTER__FIELD_W)
-#define COMPLETED_PIXELS (COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W)
-#define LCD_PIXELS (144u * 160u)
 
 enum scenario_kind {
     KIND_PLAIN,     /* saved at a frame boundary, any height */
