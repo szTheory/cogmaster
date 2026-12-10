@@ -144,7 +144,7 @@ Each task was committed atomically:
 - `src/vdp.c`, `src/vdp_render.c`, `src/state.c` - callers use the helper and its height; the field loop saves rows 0 to 192
 - `src/bus.c` - the `vdp_at` stores removed
 - `tests/core/test_state_proof.c` - the layout matrix and the candidate controls
-- `tests/core/tests.cmake`, `tests/inventory/{ci,wasm32}.txt` - `core.state.layout_matrix` registered, sorted, with the fault comment and a provisional timeout
+- `tests/core/tests.cmake`, `tests/inventory/ci.txt and tests/inventory/wasm32.txt` - `core.state.layout_matrix` registered, sorted, with the fault comment and a provisional timeout
 - `tests/bus/test_bus.c`, `tests/bus/tests.cmake` - `stamps` keeps the T-state totals and port-write checks; the comment names the fault it still guards
 - `tests/core/test_state.c`, `tests/bios/test_bios.c` - the `bus_vdp_at` name removed and `EQ_EXCLUDED_NAMES` lowered to 72
 

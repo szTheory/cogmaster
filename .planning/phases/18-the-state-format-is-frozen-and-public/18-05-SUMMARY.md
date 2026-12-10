@@ -156,7 +156,7 @@ Each task was committed atomically:
 - `tests/core/test_state.c` - `core.state.fault_table`, recordable round-trip fault, exact-size pin
 - `tests/core/test_state_proof.c` - `core.state.trace_cleared`, `core.state.battery_flush`
 - `tests/core/tests.cmake` - the three registrations, runner save linkage, state-saves directory
-- `tests/inventory/{ci,wasm32}.txt` - the three test names, sorted
+- `tests/inventory/ci.txt and tests/inventory/wasm32.txt` - the three test names, sorted
 - `tests/mapper/test_battery.c` - post-load generation 4 with its contract comment
 - `tests/bios/test_bios.c` - `battery_generation` removed, 87 compared names
 - `docs/audio.md` - drain PCM and trace before saving and after loading

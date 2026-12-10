@@ -67,7 +67,7 @@ make a state; no later phase touches `src/state.c` or the format or behaviour re
 release; the scope and its reasoning are in `.planning/research/v3.0-states/SUMMARY.md`. No movie format and no runner
 state flags (both deferred by the owner, STATE-16 and STATE-17).
 
-- [ ] **Phase 18: The state format is frozen and public** - The pixel layout chosen by a recorded matrix, the review fixes in the blob, API 15 save, size and load with distinct refusals and the system RAM accessor, proven by forking, coverage, an in-process rewind and run-ahead and `fuzz.state`; the debt riders land as the first plan (release type `feat`)
+- [x] **Phase 18: The state format is frozen and public** - The pixel layout chosen by a recorded matrix, the review fixes in the blob, API 15 save, size and load with distinct refusals and the system RAM accessor, proven by forking, coverage, an in-process rewind and run-ahead and `fuzz.state`; the debt riders land as the first plan (release type `feat`) (completed 2026-12-10)
 - [ ] **Phase 19: Save states in RetroArch** - libretro serialize and unserialize over the public API, the `SYSTEM_RAM` export, the `savestate` and `serialized` claims tied to tests, and the presentation caches left alone by a load (release type `feat`)
 - [ ] **Phase 20: Run-ahead and the deterministic claim** - A real RetroArch, run by the agent, saves, loads, rewinds and runs ahead with frame and audio equal to the straight run, and only then does the core info claim `deterministic` (release type `feat`)
 
@@ -90,7 +90,7 @@ firmware-scan debt rides in the first plan so the phase still ends in a release.
   4. `fuzz.state` reaches the validator through a patch mode that reseals the checksum and a raw mode for sizes zero, under 64 and the maximum, with a refusal leaving the instance byte-identical and an accepted state re-saving equal and running one bounded frame, replay legs in `ci` and the target report-only; state format 18 and its behaviour revision are recorded together once and the base-versus-head hashes comparison is equal for every shipped frame and audio pin; the bytes and instructions per save and per load are read from the hosted instruction gate in a draft pull request opened before the phase is complete, with no new allow line
   5. The saved-state offset comment in `src/internal.h` and `src/state.c` is true; the assembler and tool download scripts time out on a stalled download within the bound while a permanent failure still fails; `release.firmware_scan` skips a 262,656-byte static library and still refuses a real 262,656-byte firmware image; `docs/states.md`, `docs/saves.md`, `docs/audio.md` (drain before saving and after loading), the terse public declarations and `tests/api/v15.c` agree, the docs stay inside their byte caps after `docs/embedding.md` is pruned, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: 9/9 plans executed
+**Plans**: 9/9 plans complete
 
 Plans:
 **Wave 1**
@@ -168,6 +168,6 @@ Phase 18 in-process proof both show it.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 18. The state format is frozen and public | 9/9 | In Progress | - |
+| 18. The state format is frozen and public | 9/9 | Complete    | 2026-12-10 |
 | 19. Save states in RetroArch | 0/TBD | Not started | - |
 | 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |

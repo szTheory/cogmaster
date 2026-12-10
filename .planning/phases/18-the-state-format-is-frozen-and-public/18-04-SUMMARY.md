@@ -123,7 +123,7 @@ coverage:
     requirement: STATE-09
     verification:
       - kind: unit
-        ref: "abi.api_v15 (ctest --preset ci) exit 0; registered sorted in tests/inventory/{ci,wasm32,nofp}.txt and in tests/abi/tests.cmake after v14"
+        ref: "abi.api_v15 (ctest --preset ci) exit 0; registered sorted in tests/inventory/ci.txt, tests/inventory/wasm32.txt and tests/inventory/nofp.txt and in tests/abi/tests.cmake after v14"
         status: pass
       - kind: unit
         ref: "abi.api_v14 (ctest --preset ci) exit 0; its version asserts stay >= and every offset/size pin exact"
@@ -167,7 +167,7 @@ status: complete
 - `src/state.c` - `state_crc`, the informational `api_version` visit, `header_check` and the status mapping
 - `tests/core/test_state.c` - status-aware refusal helper and sweep, frame/ticks tamper, format-17 and api_version cases
 - `tests/api/v15.c` - format-18 pin
-- `tests/abi/tests.cmake`, `tests/inventory/{ci,wasm32,nofp}.txt` - `abi.api_v15`
+- `tests/abi/tests.cmake`, `tests/inventory/ci.txt, tests/inventory/wasm32.txt and tests/inventory/nofp.txt` - `abi.api_v15`
 - Other state tests - refused-blob assertions moved to the new status classes (see deviations)
 
 ## Decisions Made

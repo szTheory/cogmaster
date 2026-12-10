@@ -138,7 +138,7 @@ Each task was committed atomically:
 - `tests/core/test_state.c` - block-aware element-bound sweep
 - `tests/core/test_state_proof.c` - coverage, fork, resave and omission controls
 - `tests/core/tests.cmake` - three registrations with fault and provisional-timeout comments
-- `tests/inventory/{ci,wasm32}.txt` - the three test names, sorted
+- `tests/inventory/ci.txt and tests/inventory/wasm32.txt` - the three test names, sorted
 - `tests/bios/test_bios.c` - the block-comparison comment
 
 ## Decisions Made
