@@ -1,5 +1,48 @@
 # Milestones
 
+## v3.0 States and rewind (Shipped: 2026-12-10)
+
+**Phases completed:** 3 phases, 16 plans, 35 tasks
+
+**Delivered:** A player can save, load, rewind and run ahead in RetroArch, because the core exposes a deterministic,
+fully validated state through a public API. The state format was frozen once, in Phase 18, and no later phase touched
+`src/state.c` or the format or behaviour revision. Released as v0.16.0, v0.17.0 and v0.18.0 (PRs #55, #57 and #59, each
+followed by a release pull request).
+
+**Key accomplishments:**
+- A host can size, save and load a state through API 15 over its own buffer and keep a stable, writable 8 KiB system-RAM pointer whose bytes survive save and load.
+- The saved pixel layout is frozen as G (field rows 0 to 192, the full completed picture and the native LCD pixels), one crop helper serves every caller, the unread bus.vdp_at is gone, and a 600-frame matrix shows G exact and the smaller candidates failing.
+- The whole state is authenticated by one chained CRC, `api_version` no longer orphans a state, a refusal says whether the size, the version or the bytes are wrong, and format 18 is declared with API 15 pinned on all three lanes.
+- A re-sealed state can no longer forge a fault pair, a load empties the trace and discards pending PCM, the battery generation leaves the blob and only grows on changed bytes, and the exact format-18 size is pinned at 293538 bytes.
+- Every byte of the instance is a recorded interval or a reviewed allowlist entry, a save at every frame forks equal on crop and PCM, a re-save round-trips on every profile and board, and six device controls would catch an omitted visit.
+- A host can rewind 16 preallocated states and run ahead in single- or second-instance mode, and every shown picture and drained PCM equals the straight run with the allocator untouched.
+- A state load path fuzz target reaches the validator through a resealing patch mode and an exact-length raw mode, with a byte-identical refusal oracle and a re-save-equal bounded-frame acceptance oracle, running on every CI lane as a replay and report-only in the nightly fuzz lane.
+- The frozen state behaviour lives in docs/states.md, format 18 pairs with behaviour 19 once, and the hosted instruction gate reports 293,510 bytes at 4,441,873 instructions per save and 5,335,551 per load, with eight equal hash lanes and a fully green run.
+- The libretro adapter caches the core's state size at load, saves exactly that many bytes with a zeroed tail and loads exactly that many from a padded buffer, and an in-process round trip shows a loaded continuation delivers the straight run's frame and PCM hashes.
+- The cached state size holds through 60 frames, a load and both reset kinds on xrgb8888, rgb565 and the Game Gear module, and an in-place unserialize leaves the 3-D eye and the Light Phaser cursor exactly where they were, proved through delivered frame and PCM hashes.
+- The adapter exports the inline 8 KiB work RAM through `cogmaster_get_system_ram` on every call: NULL/0 before a load and after an unload, 8192 bytes and a stable address after a load, and a host write at 0x1F00 comes back through serialize/unserialize.
+- The .info claims `savestate = "true"` and `savestate_features = "serialized"` with one registered test behind each, the README and five guides describe the adapter state path, and the replay shim, its target, inventory rows and CI artifact are gone while the hosted steps load the production core.
+- The adapter's serialize, speculative run, restore and shown-run order is proved in process for one and two instances, `libretro.state.runahead` is registered and inventoried, and an agent-run RetroArch 1.22.2 session exercises save, load, rewind, run-ahead and the `savestate_features` level matrix.
+- The core info claims `savestate_features = "deterministic"`, mapped to `libretro.state.runahead` with the `serialized` pair dropped and both negative controls retargeted to the unmapped token; the README, states and hosted guides describe the level meanings and the netplay limitation.
+
+**Stats:**
+- Requirements: 22 of 22 satisfied (STATE 13, HOST 6, TUNE 3); audit status tech_debt, no gaps, 5 of 5 connections wired and 6 of 6 flows complete
+- Timeline: planning from 2026-11-15 (requirements defined) and resumed 2026-12-09; the three releases shipped on 2026-12-10, code range 048ac2e to 22ceb52 with 6 commits on main
+- Files changed in the range: 127, with 13,233 insertions and 573 deletions (git diff --shortstat 078f74e 22ceb52)
+- Code: 10,239 lines of C in `src/` and `include/`; the `ci` inventory at 764 tests (743 at the v2.2 close)
+- Public surface: API 14 to 15, behaviour revision 19 unchanged, state format 17 to 18; the frozen-format invariant holds (`git diff 048ac2e HEAD -- src/ include/` empty) and every shipped frame and audio pin is unchanged
+- Git range: 048ac2e to 22ceb52 (milestone docs from 078f74e)
+
+**Known verification overrides:** 5 newly acknowledged, 19 carried forward from a prior close (see STATE.md Deferred Items). Closeout type: override_closeout. The five are SEED-017 to SEED-020 (dormant libfuturo advice seeds) and one stale Phase 18 `hygiene.format` deferred note, resolved in substance because Phase 18 shipped with green CI. Phases 18 and 19 read verification-stale because Phases 19 and 20 changed covered files on purpose; the audit re-ran the state, claims, ABI and fuzz tests green at 22ceb52 (30/30) and recorded integration WIRED, and the owner chose to proceed, accepted as in v2.1 and v2.2.
+
+**Tech debt carried forward** (from the milestone audit, `.planning/milestones/v3.0-MILESTONE-AUDIT.md`):
+- Bookkeeping: 18-05 and 18-06 do not list STATE-06 in `requirements-completed`, though its substance is verified (`src/state.c:520-527`, `docs/audio.md:153-161`, `core.state.trace_cleared`).
+- Stale prose: 19-05-SUMMARY still narrates the pre-refresh 762 / a036c80 figures in its provides, E3 and decisions text while its frontmatter and headline name d8e0de2 / 763 / run 48511202080.
+- Requirement text: HOST-03 says `savestate_features = "serialized"` while the shipped `.info` claims `deterministic` (an intentional ordinal superset, every claim still mapped to a test); HOST-05 says run-ahead gives frame and audio equal to the straight run, while real-host single-instance PCM is two frames ahead (documented honestly in `docs/hosted.md`).
+- Info only: the `libretro.state.*` timeout comments name the hosted run ID, not its URL.
+
+---
+
 ## v2.2 Legacy video modes (Shipped: 2026-11-15)
 
 **Phases completed:** 2 phases, 13 plans, 35 tasks (the archive tool's count from summary front matter)

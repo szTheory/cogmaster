@@ -5,6 +5,10 @@ planted: 2026-12-09
 planted_during: owner-supplied cross-project advice (2026-12-09)
 trigger_when: the next milestone is scoped, or the owner next runs RetroArch
 scope: small
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-017: a human-visible play report

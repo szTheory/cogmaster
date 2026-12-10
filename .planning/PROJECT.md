@@ -13,13 +13,23 @@ collection of physical cartridges.
 
 ## Current State
 
-**v0.15.1 is shipped** (milestone v2.2 "Legacy video modes", phases 16 and 17, releases v0.15.0 and v0.15.1; before it
-v2.1 "Fewer failing cartridges", phases 13 to 15, releases v0.14.0 to v0.14.2, and v2.0 "The whole library", phases 5 to
-12, releases v0.5.0 to v0.13.0). The public surface is API 14, behaviour revision 19 and state format 17. The core plays
+**v0.18.0 is shipped** (milestone v3.0 "States and rewind", phases 18 to 20, releases v0.16.0, v0.17.0 and v0.18.0; before it
+v2.2 "Legacy video modes", phases 16 and 17, releases v0.15.0 and v0.15.1, v2.1 "Fewer failing cartridges", phases 13 to 15,
+releases v0.14.0 to v0.14.2, and v2.0 "The whole library", phases 5 to 12, releases v0.5.0 to v0.13.0). The public surface is
+API 15, behaviour revision 19 and state format 18. The core plays
 Sega, Codemasters and Korean-board cartridges (Korean `$A000`, Hicom, Zemina, Nemesis, `korean_nb` and 4 PAK), keeps
 battery and 93C46 EEPROM saves across restarts, supports the Sports Pad, Paddle, 3-D glasses and Light Phaser, boots from
 the user's own BIOS dump on request, and runs the PAL and Japanese FM profiles. The compatibility ledger holds a row with
 an honest status for every Master System and Game Gear entry at the MAME pin.
+v3.0 froze the saved state as format 18 and published it through API 15: a host sizes, saves and loads a state over its own
+buffer with no allocation, reaches the 8 KiB system RAM through a stable writable pointer, and the libretro core serializes
+at a size cached at load and constant from load to unload. A recorded 600-frame layout matrix chose layout G (293,510 bytes),
+one chained CRC authenticates the whole state with distinct size, version and corrupt refusals, a fork sweep and a
+byte-coverage proof with omission controls show no hidden state, and `fuzz.state` exercises the validator. A 16-state rewind
+ring and a run-ahead loop (single and second instance) equal the straight run in process, and an agent-run RetroArch 1.22.2
+session saves, loads, rewinds and runs ahead with equal picture and sound. The core info now claims `savestate = "true"` and
+`savestate_features = "deterministic"`, each tied to a registered test; netplay is not claimed. The v3.0 audit
+(`.planning/milestones/v3.0-MILESTONE-AUDIT.md`) found 22 of 22 requirements satisfied, status tech_debt and no blockers.
 v2.2 made the TMS9918 Graphics I and II modes draw on the Master System 1, Master System 2 and Game Gear in Master System
 video mode, with the legacy sprite rules (four per line, 8x8 and 16x16, magnification, the fifth-sprite flag and the
 coincidence flag). Text, multicolour, the mixed and invalid modes and native Game Gear video keep their fault, with the
@@ -29,20 +39,11 @@ lost, and the page reads pass 1116, fail 9, unknown 832, unsupported 5 and skipp
 rows, 5 are NTSC rows counted by cause in the diagnose and 4 are PAL rows. The v2.2 audit
 (`.planning/milestones/v2.2-MILESTONE-AUDIT.md`) found 16 of 16 requirements satisfied, status tech_debt and no blockers.
 
-## Current Milestone: v3.0 States and rewind
+## Next Milestone
 
-**Goal:** A player can save, load, rewind and run ahead in RetroArch, because the core exposes a deterministic,
-fully validated state through a public API.
-
-**Target features:**
-- A public `cogmaster_state_*` API (API 15) over the existing state visitor, with the state format validated in full before any byte is applied
-- Libretro `serialize` and `unserialize` with `savestate_features`, and the `SYSTEM_RAM` memory export
-- Rewind and run-ahead proven by an in-process harness
-- The open state-format review fixes (IN-07, IN-02, IN-06, IN-04) and a `fuzz.state` target, before the format is public
-- A spike on dropping the `field` buffers from the blob (a state measures about 317 KB)
-
-Scope settled 2026-11-15 by the owner (SEED-002 included). No movie format and no freeze of the state layout; tune-up
-debt rides in the first plan; every phase ends in a release. The SG-1000 machine stays v3.1.
+No milestone is active. v3.0 "States and rewind" shipped as v0.16.0, v0.17.0 and v0.18.0; the next milestone is defined at
+`/gsd-new-milestone`. The first candidate horizon is v3.1, the SG-1000 machine (`.planning/PRODUCT-ROADMAP.md`); the
+owner-supplied seeds SEED-017 to SEED-020 wait for that scope decision.
 
 ## Later Horizons
 
@@ -76,6 +77,10 @@ MIT-licensed C library that any host can embed.
 - ✓ The owner's library re-run merged through the unchanged ratchet (285 rows from `fail` to `pass`, none lost), the page equals its regeneration, and the asan, build, be32, bench and bench-wasm32 timeouts were re-derived from a fresh 40-run read in one workflow commit — v2.1 (Phase 15)
 - ✓ Graphics I and II draw on the Master System 1, Master System 2 and Game Gear in Master System video mode with the legacy sprite rules, closed-form oracles written before the renderer, a state format 17 and behaviour revision 19, the other legacy modes keeping their fault, no shipped pin moved and the per-frame gate green; the fault-vocabulary docs, the dirty-tree refusal and the download retry rode along — v2.2 (Phase 16)
 - ✓ The library re-run on `main` merged through the unchanged ratchet under a stamp that is an ancestor of `main` (87 rows from `fail` to `pass`, none lost, page equal to its regeneration), the dead diagnose vocabulary was pruned once (`diagnose 2`), the drifted timeouts were re-derived in one workflow commit, and `scripts/milestone-close.sh` reports the clean state of the repository — v2.2 (Phase 17)
+- ✓ The state format is frozen and public: a recorded 600-frame layout matrix chose layout G (293,510 bytes), API 15 sizes, saves and loads a state over a caller-owned buffer with no allocation, one chained CRC authenticates the whole state with distinct size, version and corrupt refusals, the 8 KiB system RAM is reachable through a stable writable pointer, a fork sweep and a byte-coverage proof with six omission controls show no hidden state, `fuzz.state` reseals and fuzzes the validator, and a 16-state rewind ring plus a run-ahead loop equal the straight run — v3.0 (Phase 18)
+- ✓ Save states in RetroArch: libretro serialize and unserialize at a size cached at load and constant from load to unload, `RETRO_MEMORY_SYSTEM_RAM` exported from the accessor with a host-write round trip, the presentation caches left alone by a load, and `.info` `savestate`/`savestate_features` claims each tied to a registered test — v3.0 (Phase 19)
+- ✓ Run-ahead and the deterministic claim: an agent-run RetroArch 1.22.2 session saves, loads, rewinds and runs ahead in single- and second-instance modes with equal picture and sound, and the core info claims `savestate_features = "deterministic"` only because that run and the in-process proof both pass; netplay is not claimed — v3.0 (Phase 20)
+- ✓ Tune-up debt cleared in the first plan: the saved-state offset comment is true, the download scripts time out on a stalled transfer while a permanent failure still fails, and the firmware scan skips a static library by its ar magic while still refusing a real firmware image — v3.0 (Phase 18)
 
 ### Active
 
@@ -95,7 +100,11 @@ scan thresholds on the owner's hardware), and text and multicolour modes (only i
 - GPL, LGPL or non-commercial code — MIT licence (`PROVENANCE.md`).
 - A fast or low-accuracy mode that changes timing — exact timing is the product.
 - Signed macOS builds — a Developer ID certificate puts a legal name in artifacts.
-- Later milestones: states and movies, measured accuracy, tools, ports, the browser and SG-1000 mode are seeds in `.planning/seeds/` and horizons in `.planning/PRODUCT-ROADMAP.md`.
+- Core-side rewind rings, state compression or thumbnails — rewind is the host's job; the core supplies exact save and load.
+- Cross-version state migration or BESS import — each behaviour revision refuses older states by design; no consumer.
+- A netplay claim — the core's integers are little-endian and untested over a network; documented as not claimed.
+- Freezing the state layout beyond format 18 — the format is internal until a consumer needs a stable file.
+- Later milestones: movies, measured accuracy, tools, ports, the browser and SG-1000 mode are seeds in `.planning/seeds/` and horizons in `.planning/PRODUCT-ROADMAP.md`.
 
 ## Context
 
@@ -131,6 +140,12 @@ scan thresholds on the owner's hardware), and text and multicolour modes (only i
   can leave (WR-02), no download timeout in `cmake/WlaDx.cmake` and `scripts/fetch-pin.sh` (WR-03), `milestone-close.sh`
   at 103 lines classed as operation, a firmware scan that can read a static library of exactly 262,656 bytes as a
   firmware image, and a stale reasoning comment on the `runner.diagnose` timeout.
+- **Shipped v3.0** (3 phases, 16 plans, 22 of 22 requirements; releases v0.16.0, v0.17.0 and v0.18.0 in one execution day):
+  10,239 lines of C in `src/` and `include/`, the `ci` inventory at 764 tests, API 15, behaviour revision 19, state format 18.
+  The milestone audit found no gaps and recorded tech debt (`.planning/milestones/v3.0-MILESTONE-AUDIT.md`): one missing
+  SUMMARY frontmatter line (STATE-06), stale pre-refresh prose in 19-05, and two REQUIREMENTS-text statements Phase 20
+  superseded or outgrew (HOST-03 `serialized` → `deterministic`; HOST-05 single-instance audio is two frames ahead, not
+  byte-identical).
 - **How releases are tried.** The owner installs the libretro core into RetroArch (Metal build) on an Apple
   Silicon Mac with the README's one line and plays a cartridge dump from their own collection.
 - **Reference material** (`.planning/preparation/`, index in `README.md` there): `SMS-SYSTEM.md` (clocks, memory,
@@ -194,6 +209,14 @@ scan thresholds on the owner's hardware), and text and multicolour modes (only i
 | Legacy TMS9918 video modes stay not emulated, so the rows that use them stay `fail` | The core renders mode 4 only; a pass would claim a rendering it does not do | ✓ Superseded for Graphics I and II by the next row; text, multicolour and the mixed modes keep this rule (v2.1, Phase 14; v2.2) |
 | Graphics I and II draw in their own module, chosen once per render call, with a fixed TMS palette, the four-slot legacy sprite engine and oracles written before the renderer | Mode 4 output must stay byte-identical and the instruction gate green; an oracle written after the code would only agree with it | ✓ Good — every shipped hash equal base versus head, the instruction gate 19.5 percent lower, revision 19 and state format 17, 87 ledger rows moved from `fail` to `pass` (v2.2, Phases 16 and 17) |
 | The clean-state check is a script that reports and never gates a release; ledger ancestry is a manual command | Rule 8: no invented ceremony; a check with no recurring value is run once and recorded | — Pending owner judgment on its size: 103 lines, classed as operation because counted as a check it would exceed the repository-check budget (v2.2, Phase 17) |
+| Freeze the state as format 18 and publish it through API 15 over a caller-owned buffer, no allocation | A host must size, save and load a state without the core owning memory, and the format must be stable once public | ✓ Good — `core.state.public_roundtrip`, `abi.api_v15`; exact size 293,510 bytes (Phase 18) |
+| Choose the saved pixel layout by a recorded 600-frame matrix, not by estimate | A layout that drops pixels can pass one frame and fail later; the matrix shows every candidate | ✓ Good — layout G exact, the two smaller candidates shown failing (Phase 18) |
+| One chained CRC over the whole state, `api_version` informational, three distinct refusal statuses | A host must say why a state was refused, and an API bump must not orphan saved states | ✓ Good — size/version/corrupt distinct; a format-17 state refused (Phase 18) |
+| The battery generation leaves the blob and only grows on changed bytes; a load clears pending trace | A load must never make a host skip a needed battery flush or break the per-source trace rule | ✓ Good — save/play/load/flush writes the new bytes; `core.state.trace_cleared` (Phase 18) |
+| The rewind ring is 16 caller-allocated states; run-ahead uses four instances on the public API | Rewind is the host's job; the core only needs exact save and load, proven in process | ✓ Good — rewind and run-ahead equal the straight run, allocator untouched (Phase 18) |
+| libretro caches the serialize size at load, accepts a padded unserialize buffer, and does not call `SET_SERIALIZATION_QUIRKS` | libretro forbids size growth after load; a padded buffer is what RetroArch passes | ✓ Good — size constant through 60 frames, a load and both resets; round trip equal (Phase 19) |
+| Claim `savestate_features = "deterministic"` as an ordinal level above `serialized`, backed by an in-process test and a real RetroArch run; do not claim netplay | The claim must be earned by evidence, and the levels are ordinal; netplay needs big-endian and network tests the core lacks | ✓ Good — `libretro.state.runahead` maps the claim; agent-run RetroArch 1.22.2 session; netplay documented as not claimed (Phase 20) |
+| Single-instance run-ahead audio is two frames ahead, not byte-identical; second-instance is byte-identical | The frontend's single-instance buffer advances the straight payload; claiming equality would be false | ✓ Good — documented honestly in `docs/hosted.md`; the in-process shown-frame equality proof passes (Phase 20) |
 
 The full list with sources is `.planning/preparation/DECISIONS.md`.
 
@@ -210,4 +233,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-11-15 after v3.0 milestone start*
+*Last updated: 2026-12-10 after v3.0 milestone*

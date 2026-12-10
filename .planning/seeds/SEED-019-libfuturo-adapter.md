@@ -5,6 +5,10 @@ planted: 2026-12-09
 planted_during: owner-supplied cross-project advice (2026-12-09)
 trigger_when: after the v3.0 states release, on the owner's scope decision
 scope: medium
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-019: a libfuturo adapter after API 15
