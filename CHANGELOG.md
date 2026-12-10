@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/szTheory/cogmaster/compare/v0.17.0...v0.18.0) (2026-12-10)
+
+
+### Features
+
+* **libretro:** run-ahead and the deterministic claim ([#59](https://github.com/szTheory/cogmaster/issues/59)) ([c0f8dce](https://github.com/szTheory/cogmaster/commit/c0f8dce951aed7f45dee63d3a5523fc5f9fab39f))
+
 ## [0.17.0](https://github.com/szTheory/cogmaster/compare/v0.16.0...v0.17.0) (2026-12-10)
 
 
