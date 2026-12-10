@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 19
 current_phase_name: Save states in RetroArch
 status: executing
-stopped_at: Completed 19-01-PLAN.md
-last_updated: "2026-12-10T07:55:44.686Z"
+stopped_at: Completed 19-02-PLAN.md
+last_updated: "2026-12-10T08:02:16.956Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 19 execution started
-state_head: 38c36be050c1cea21c5eeea450a96d833976d225
+state_head: aa988f5c19e86b91750fb05cf6151553779eff9c
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 14
-  completed_plans: 10
+  completed_plans: 11
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 19 (Save states in RetroArch) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 19 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
@@ -269,6 +269,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | Phase 18 P08 | 12min | 2 tasks | 7 files |
 | Phase 18 P09 | 48 | 3 tasks | 17 files |
 | Phase 19 P01 | 15min | 2 tasks | 5 files |
+| Phase 19 P02 | 2min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -342,6 +343,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293510 save_ir=4441116 load_ir=5334260 on run 48485898776 with no allow line; eight hash lanes are identical
 - [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
 - [Phase 19]: 19-01: serialize_size is cached from cogmaster_state_size after a successful load and refused when zero; a save zeroes the tail only after success; an unserialize loads exactly the cached size and accepts a longer buffer
+- [Phase 19]: 19-02: one roundtrip case covers every module; the size is asserted equal at load, after 60 frames, after an unserialize and after both reset kinds; the presentation case saves at the chosen-eye frame f-1, loads in place and requires ref[f]..ref[f+3], with a fresh-session negative control
 
 ### Pending Todos
 
@@ -537,6 +539,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Execute phase 18 plan 18-08 (gsd-execute-phase 18); fuzz.state with a body-field patch mode that reseals through cogmaster__state_seal and an exact-length raw mode, refusal and acceptance oracles, four short seeds, fuzz.regress.state on ci and wasm32 and report-only fuzz.libfuzzer.state in the fuzz lane, docs/perf-fuzz.md at seven targets with the state cost report; 2 tasks, 2 commits, cmake --preset ci and the asan state replay exit 0, fuzz preset lists Test #7 (wasm32 and clang-21 nightly not available locally) | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Ship phase 18 (gsd-ship 18); PR #55 marked ready with `feat(state): freeze and publish saved states in format 18`, auto squash merge, release PR #56 merged, v0.16.0 tagged; verifier 22/22, hosted run 48488167602 green | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Discuss phase 19 (gsd-autonomous); three advisor agents (libretro serialize, SYSTEM_RAM and claims, presentation caches and adapter tests), adversarial reconciliation; 13 decisions, no owner prompts; cache the size at load, accept a padded unserialize buffer, no SET_SERIALIZATION_QUIRKS, SYSTEM_RAM through the accessor, one test per `.info` claim, caches left alone; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
+| 2026-12-10 | Execute phase 19 plan 19-02 (gsd-execute-phase 19); size stable at load, 60 frames, an unserialize and both reset kinds on xrgb8888, rgb565 and GG with the 30-frame continuation equal; 3-D hysteresis and Light Phaser cursor left alone by an in-place load with the 3-D negative control; 2 tasks, 2 commits, cmake --workflow --preset ci 758 of 758 | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -569,8 +572,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T07:55:44.653Z
-Stopped at: Completed 19-01-PLAN.md
+Last session: 2026-12-10T08:02:11.387Z
+Stopped at: Completed 19-02-PLAN.md
 Resume file: None
 v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
