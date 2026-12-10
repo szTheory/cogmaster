@@ -68,7 +68,7 @@ release; the scope and its reasoning are in `.planning/research/v3.0-states/SUMM
 state flags (both deferred by the owner, STATE-16 and STATE-17).
 
 - [x] **Phase 18: The state format is frozen and public** - The pixel layout chosen by a recorded matrix, the review fixes in the blob, API 15 save, size and load with distinct refusals and the system RAM accessor, proven by forking, coverage, an in-process rewind and run-ahead and `fuzz.state`; the debt riders land as the first plan (release type `feat`) (completed 2026-12-10)
-- [ ] **Phase 19: Save states in RetroArch** - libretro serialize and unserialize over the public API, the `SYSTEM_RAM` export, the `savestate` and `serialized` claims tied to tests, and the presentation caches left alone by a load (release type `feat`)
+- [x] **Phase 19: Save states in RetroArch** - libretro serialize and unserialize over the public API, the `SYSTEM_RAM` export, the `savestate` and `serialized` claims tied to tests, and the presentation caches left alone by a load (release type `feat`) (completed 2026-12-10)
 - [ ] **Phase 20: Run-ahead and the deterministic claim** - A real RetroArch, run by the agent, saves, loads, rewinds and runs ahead with frame and audio equal to the straight run, and only then does the core info claim `deterministic` (release type `feat`)
 
 ## Phase Details
@@ -135,7 +135,7 @@ because the libretro core serializes through the public API at a size that never
   3. The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` too and fails on a claim with no test (negative control), and the README says in one line that save states work
   4. An unserialize leaves the 3-D eye choice and the Light Phaser cursor as they were, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, the adapter tests compare frame and audio hashes only, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -185,5 +185,5 @@ Phase 18 in-process proof both show it.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 18. The state format is frozen and public | 9/9 | Complete    | 2026-12-10 |
-| 19. Save states in RetroArch | 5/5 | In Progress | - |
+| 19. Save states in RetroArch | 5/5 | Complete    | 2026-12-10 |
 | 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
-current_phase: 19
-current_phase_name: Save states in RetroArch
-status: verifying
-stopped_at: Completed 19-05-PLAN.md
-last_updated: "2026-12-10T08:36:23.330Z"
+current_phase: 20
+current_phase_name: Run-ahead and the deterministic claim
+status: planning
+stopped_at: Phase 19 complete, ready to plan Phase 20
+last_updated: "2026-12-10T09:38:12.839Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 19 execution started
-state_head: a036c8068dce8ecdd9529351bba8763d279d9c1c
+last_activity_desc: Phase 19 complete, transitioned to Phase 20
+state_head: 7152c2a0df42cc0545b92c67d5041bd3d219b5e8
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 14
   completed_plans: 14
-  percent: 33
+  percent: 67
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 19 (Save states in RetroArch) — EXECUTING
-Plan: 5 of 5
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 19 execution started
+Phase: 20 — Run-ahead and the deterministic claim
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-10 — Phase 19 complete, transitioned to Phase 20
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 193
+- Total plans completed: 198
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -65,6 +65,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | 16 | 9 | - | - |
 | 17 | 4 | - | - |
 | 18 | 9 | - | - |
+| 19 | 5 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -584,7 +585,7 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 ## Session Continuity
 
 Last session: 2026-12-10T08:36:23.280Z
-Stopped at: Completed 19-05-PLAN.md
+Stopped at: Phase 19 complete, ready to plan Phase 20
 Resume file: None
 v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
