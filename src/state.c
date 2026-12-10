@@ -27,7 +27,9 @@
    never reach the bytes. The emitted field and render cursor are saved so a partially drawn
    field survives restoration. The cartridge
    image is the media, not state; its CRC-32 ties a state to it. The body
-   CRC-32 covers every byte after the header. */
+   CRC-32 is chained over header bytes 0 to 31, four zero bytes where the
+   checksum field itself sits, and body bytes 36 to the end; state_crc names
+   the exact ranges. */
 #include <string.h>
 
 #include "state.h"
