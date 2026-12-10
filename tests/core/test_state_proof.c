@@ -28,6 +28,7 @@
 #define FRAMES 600u
 #define EVAL_FRAME 60u
 #define REWIND_SLOTS 16u
+#define RUNAHEAD_FRAMES 32u
 #define FIELD_SAVED_ROWS (COGMASTER__FIELD_H + 1u) /* rows 0 to 192 */
 #define FIELD_PIXELS_SAVED (FIELD_SAVED_ROWS * COGMASTER__FIELD_W)
 #define COMPLETED_PIXELS (COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W)
@@ -94,6 +95,7 @@ static uint16_t pic_c[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
 static uint16_t pic_d[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
 static int16_t pcm_a[COGMASTER__AUDIO_MAX_FRAMES * 2u];
 static int16_t pcm_b[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+static int16_t pcm_c[COGMASTER__AUDIO_MAX_FRAMES * 2u];
 static uint64_t alloc_count;
 
 static void *proof_alloc(void *user, size_t size)
@@ -183,6 +185,26 @@ static void run_frame_drained(cogmaster *m, int16_t *pcm, uint32_t *written, uin
     a.samples = pcm;
     a.capacity = COGMASTER__AUDIO_MAX_FRAMES;
     run_frame_silent(m);
+    CHECK_EQ_U64(cogmaster_get_audio(m, &a), COGMASTER_STATUS_OK);
+    *written = a.written;
+    *channels = a.channels;
+}
+
+/* Runs one frame, reports its stop reason and drains its audio. A speculative
+   run-ahead frame is only bounded when the stop reason is the frame stop. */
+static void run_frame_drained_stop(cogmaster *m, int16_t *pcm, uint32_t *written,
+                                   uint32_t *channels, uint32_t *stop)
+{
+    cogmaster_audio a;
+    cogmaster_run_result r;
+    memset(&a, 0, sizeof a);
+    a.size = (uint32_t)sizeof a;
+    a.samples = pcm;
+    a.capacity = COGMASTER__AUDIO_MAX_FRAMES;
+    memset(&r, 0, sizeof r);
+    r.size = (uint32_t)sizeof r;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &r), COGMASTER_STATUS_OK);
+    *stop = r.stop;
     CHECK_EQ_U64(cogmaster_get_audio(m, &a), COGMASTER_STATUS_OK);
     *written = a.written;
     *channels = a.channels;
@@ -1339,6 +1361,93 @@ static void rewind_case(void)
     cogmaster_destroy(replay);
 }
 
+/* Run-ahead in both host modes. Each iteration runs the straight frame for
+   the reference, then in single-instance mode saves, runs one speculative
+   frame, loads back and runs the real frame, and in second-instance mode
+   loads the saved state into a second instance for the speculative frame. The
+   speculative step must stop at exactly one frame, its audio is drained, and
+   the real frame must equal the straight run on picture and PCM. */
+static void runahead_case(void)
+{
+    const struct scenario *sc = &scenarios[0]; /* sms2-testcard-192 */
+    cogmaster *straight = make_instance(sc, NULL, 0u);
+    cogmaster *single = make_instance(sc, NULL, 0u);
+    cogmaster *host = make_instance(sc, NULL, 0u);
+    cogmaster *second = make_instance(sc, NULL, 0u);
+    if (straight == NULL || single == NULL || host == NULL || second == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(single);
+        cogmaster_destroy(host);
+        cogmaster_destroy(second);
+        return;
+    }
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF ||
+        cogmaster_state_size(single) != size || cogmaster_state_size(host) != size ||
+        cogmaster_state_size(second) != size) {
+        require(0, sc, 0u, "the four instances do not share one state size");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(single);
+        cogmaster_destroy(host);
+        cogmaster_destroy(second);
+        return;
+    }
+
+    uint64_t alloc_loop_start = alloc_count;
+    for (uint32_t f = 0u; f < RUNAHEAD_FRAMES; f++) {
+        uint32_t written_a = 0u, channels_a = 0u;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        cogmaster_frame fa;
+        grab(straight, 0u, &fa, pic_a);
+        uint64_t want_crop = frame_hash(&fa, pic_a);
+        uint64_t want_pcm = pcm_hash(pcm_a, written_a, channels_a);
+
+        /* Single-instance: save, speculate, roll back, then run for real. */
+        CHECK_EQ_U64(cogmaster_state_save(single, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        uint32_t stop = UINT32_MAX;
+        uint32_t written_s = 0u, channels_s = 0u;
+        run_frame_drained_stop(single, pcm_c, &written_s, &channels_s, &stop);
+        require(stop == COGMASTER_STOP_FRAME, sc, f,
+                "a single-instance speculative step ran past one frame");
+        CHECK_EQ_U64(cogmaster_state_load(single, state_buf, size), COGMASTER_STATUS_OK);
+        uint32_t written_b = 0u, channels_b = 0u;
+        run_frame_drained(single, pcm_b, &written_b, &channels_b);
+        cogmaster_frame fb;
+        grab(single, 0u, &fb, pic_b);
+        require(frame_hash(&fb, pic_b) == want_crop, sc, f,
+                "the single-instance real frame showed a different picture");
+        require(pcm_hash(pcm_b, written_b, channels_b) == want_pcm, sc, f,
+                "the single-instance real frame produced different PCM");
+
+        /* Second-instance: the speculative frame runs on a second instance. */
+        CHECK_EQ_U64(cogmaster_state_save(host, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(second, control_buf, size), COGMASTER_STATUS_OK);
+        uint32_t stop2 = UINT32_MAX;
+        uint32_t written_s2 = 0u, channels_s2 = 0u;
+        run_frame_drained_stop(second, pcm_c, &written_s2, &channels_s2, &stop2);
+        require(stop2 == COGMASTER_STOP_FRAME, sc, f,
+                "a second-instance speculative step ran past one frame");
+        uint32_t written_h = 0u, channels_h = 0u;
+        run_frame_drained(host, pcm_b, &written_h, &channels_h);
+        cogmaster_frame fh;
+        grab(host, 0u, &fh, pic_b);
+        require(frame_hash(&fh, pic_b) == want_crop, sc, f,
+                "the second-instance real frame showed a different picture");
+        require(pcm_hash(pcm_b, written_h, channels_h) == want_pcm, sc, f,
+                "the second-instance real frame produced different PCM");
+    }
+
+    if (alloc_count != alloc_loop_start) {
+        fprintf(stderr, "runahead: the loop called the allocator %llu times\n",
+                (unsigned long long)(alloc_count - alloc_loop_start));
+        check_failures++;
+    }
+    cogmaster_destroy(straight);
+    cogmaster_destroy(single);
+    cogmaster_destroy(host);
+    cogmaster_destroy(second);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 4) {
@@ -1376,6 +1485,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "rewind") == 0) {
         rewind_case();
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "runahead") == 0) {
+        runahead_case();
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);

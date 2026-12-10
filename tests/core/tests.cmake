@@ -145,3 +145,11 @@ cogmaster_add_test(NAME core.state.resave_equal
 cogmaster_add_test(NAME core.state.rewind
   COMMAND cogmaster-test-state-proof rewind
   LABELS core portable TIMEOUT 60)
+
+# Fault prevented: a speculative frame whose audio or hidden side effect
+# survives the rollback and changes the shown frame, or a step that runs past
+# one frame.
+# Timeout: 60 s provisional; settled from the phase's hosted run.
+cogmaster_add_test(NAME core.state.runahead
+  COMMAND cogmaster-test-state-proof runahead
+  LABELS core portable TIMEOUT 60)
