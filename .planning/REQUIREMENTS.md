@@ -128,4 +128,4 @@ Acknowledged but not in this milestone's roadmap.
 
 ---
 *Requirements defined: 2026-12-10*
-*Last updated: 2026-12-10 after initial definition*
+*Last updated: 2026-12-10 after the v3.1 roadmap mapped all 23 requirements to phases 21 to 24*
