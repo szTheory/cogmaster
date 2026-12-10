@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/szTheory/cogmaster/compare/v0.16.0...v0.17.0) (2026-12-10)
+
+
+### Features
+
+* **libretro:** save states, system RAM and the serialized claim ([#57](https://github.com/szTheory/cogmaster/issues/57)) ([57c03fa](https://github.com/szTheory/cogmaster/commit/57c03fa2eaae44eaa6e94d3929155b4af5836533))
+
 ## [0.16.0](https://github.com/szTheory/cogmaster/compare/v0.15.1...v0.16.0) (2026-12-10)
 
 
