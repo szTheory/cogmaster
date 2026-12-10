@@ -625,8 +625,9 @@ static int state_runahead(const char *module_path)
         CHECK(p_serialize(saved, size));
         delivered = run_one_counted();
         if (delivered != 801u && delivered != 802u) {
-            fprintf(stderr, "runahead frame %lu: speculative step delivered %lu stereo frames, "
-                            "expected 801 or 802\n",
+            fprintf(stderr,
+                    "runahead frame %lu: speculative step delivered %lu stereo frames, "
+                    "expected 801 or 802\n",
                     (unsigned long)i, (unsigned long)delivered);
             check_failures++;
         }
@@ -667,8 +668,9 @@ static int state_runahead(const char *module_path)
         CHECK(q_unserialize(saved, size));
         delivered = run_second_counted();
         if (delivered != 801u && delivered != 802u) {
-            fprintf(stderr, "runahead frame %lu: second-instance speculative step delivered %lu "
-                            "stereo frames, expected 801 or 802\n",
+            fprintf(stderr,
+                    "runahead frame %lu: second-instance speculative step delivered %lu "
+                    "stereo frames, expected 801 or 802\n",
                     (unsigned long)i, (unsigned long)delivered);
             check_failures++;
         }

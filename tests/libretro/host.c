@@ -287,7 +287,8 @@ static int second_open(const char *path)
     size_t n;
     int ok = 0;
 
-    if ((size_t)snprintf(second_path, sizeof second_path, "%s.second", path) >= sizeof second_path) {
+    if ((size_t)snprintf(second_path, sizeof second_path, "%s.second", path) >=
+        sizeof second_path) {
         return 0;
     }
     in = fopen(path, "rb");
