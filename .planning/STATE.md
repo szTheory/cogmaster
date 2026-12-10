@@ -328,7 +328,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-03: STATE-05 stays pending for 18-05's fault-pair validator; the frozen GG picture is captured at 192 lines then switched to 240/224 with iff1 clear; core.state.layout_matrix timeout 120 s provisional
 - [Phase 18]: api_version is written as COGMASTER_API_VERSION and range-checked 1..UINT32_MAX; the plan's literal 0u would have saved an out-of-range header that every load refuses
 - [Phase 18]: A header-only pass runs before the chained CRC; SIZE, VERSION and CORRUPT are distinct, and frame/ticks stay out of the header pass
-- [Phase 18]: 18-05: the fault validator accepts only the seven call-site pairs with width 8 and frame <= the saved frame; the generation leaves the blob and advances only on a changed restored span; the exact format-18 test-card SMS2 size is 293538 bytes
+- [Phase 18]: 18-05: the fault validator accepts only the seven call-site pairs with width 8 and frame <= the saved frame; the generation leaves the blob and advances only on a changed restored span; the exact format-18 test-card SMS2 size is 293510 bytes
 - [Phase 18]: 18-06: RECORD reports each field's byte offset from the instance base; cart_ram is external allocator memory and records no instance address
 - [Phase 18]: 18-06: coverage unions the test card, Japanese FM, Game Gear, Sega EEPROM and Korean mapper instances so device blocks are visited; the allowlist holds non-state members, transient synth regions, BIOS/cartridge, field rows 193-239 and padding
 - [Phase 18]: 18-06: the omission control proves the loaded field and the re-saved blob, then mutates the blob and requires a differing re-save, so a removed APPLY visit fails for all six device fields
@@ -337,8 +337,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: Patch mode indexes only body fields so every mutation moves the body checksum and the reseal is what lets the load reach VALIDATE
 - [Phase 18]: fuzz.libfuzzer.state stays report-only until ten green nightly runs; no required lane depends on it this phase
 - [Phase 18]: 18-09: docs/states.md carries the frozen behaviour and docs/embedding.md is pruned; docs.api_names scans states.md and every guide stays under 38,912 bytes
-- [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293538 save_ir=4441873 load_ir=5335551 on run 48478975403 with no allow line; eight hash lanes are identical
-- [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48478975403 is green on every job
+- [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293510 save_ir=4441116 load_ir=5334260 on run 48485898776 with no allow line; eight hash lanes are identical
+- [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
 
 ### Pending Todos
 

@@ -92,7 +92,7 @@ coverage:
     requirement: STATE-13
     verification:
       - kind: integration
-        ref: "run 48478975403 perf job: state_cost bytes=293538 save_us=267498 load_us=336974 save_ir=4441873 load_ir=5335551; tests/perf/allow.txt unchanged"
+        ref: "run 48485898776 perf job: state_cost bytes=293510 save_us=425088 load_us=537299 save_ir=4441116 load_ir=5334260; tests/perf/allow.txt unchanged"
         status: pass
     human_judgment: false
   - id: C3
@@ -100,7 +100,7 @@ coverage:
     requirement: STATE-15
     verification:
       - kind: integration
-        ref: "run 48478975403 hash-equality job: 'hashes: 8 identical files'; runner.hashes_file passed on every build lane; perf PASS head=10085153 base=10089912"
+        ref: "run 48485898776 hash-equality job: 'hashes: 8 identical files'; runner.hashes_file passed on every build lane; perf PASS head=10085129 base=10089912"
         status: pass
     human_judgment: false
   - id: C4
@@ -108,7 +108,7 @@ coverage:
     requirement: STATE-15
     verification:
       - kind: other
-        ref: "timeout comments settled from run 48475404538; quality tests.ci=759 and tests.wasm32=717; cmake --workflow --preset ci and hygiene exit 0; run 48478975403 all jobs success"
+        ref: "timeout comments settled from run 48475404538; quality tests.ci=759 and tests.wasm32=717; cmake --workflow --preset ci and hygiene exit 0; run 48485898776 all jobs success"
         status: pass
     human_judgment: false
 
@@ -119,7 +119,7 @@ status: complete
 
 # Phase 18 Plan 09: Close the Frozen State Format Summary
 
-**The frozen state behaviour lives in docs/states.md, format 18 pairs with behaviour 19 once, and the hosted instruction gate reports 293,538 bytes at 4,441,873 instructions per save and 5,335,551 per load, with eight equal hash lanes and a fully green run.**
+**The frozen state behaviour lives in docs/states.md, format 18 pairs with behaviour 19 once, and the hosted instruction gate reports 293,510 bytes at 4,441,873 instructions per save and 5,335,551 per load, with eight equal hash lanes and a fully green run.**
 
 ## Performance
 
@@ -130,9 +130,9 @@ status: complete
 ## Accomplishments
 
 - `docs/states.md` now carries the behaviour prose: the three state calls and `cogmaster_get_system_ram`, the caller buffer and capacity rule, size 0 before a load and constant after, layout G (field rows 0 to 192, the completed picture and the LCD pixels), the chained CRC-32, the three refusal statuses and which fields report each, `api_version` as informational, the battery generation rule, the PCM/trace drain contract, and the format-18 / behaviour-19 pair recorded once. `docs/embedding.md` dropped its release-archive/pkg-config block and version-by-version history to a pointer, keeping the source-tree, struct-size and public-names rules. Both guides are inside the 38,912-byte cap and `docs.api_names` scans `states.md`.
-- The unregistered `core.state.cost` case asserts `cogmaster_state_size` equals the pinned `STATE_TESTCARD_SMS2_SIZE` (293,538) and reports bytes, save time and load time. The CI perf job runs it four times under Cachegrind and prints one `state_cost` line on the job summary and stdout. The draft pull request (#55) recorded the read with no `tests/perf/allow.txt` line.
+- The unregistered `core.state.cost` case asserts `cogmaster_state_size` equals the pinned `STATE_TESTCARD_SMS2_SIZE` (293,510) and reports bytes, save time and load time. The CI perf job runs it four times under Cachegrind and prints one `state_cost` line on the job summary and stdout. The draft pull request (#55) recorded the read with no `tests/perf/allow.txt` line.
 - Every phase timeout was settled from hosted run 48475404538: the comments now name twice the slowest of nine (or seven) lanes and the run ID, and `core.state.layout_matrix` rose from 120 s to 180 s because its slowest lane measured 87.26 s. The quality floors rose to the measured inventory counts (759 ci, 717 wasm32).
-- The final hosted run 48478975403 is green on every job, including asan, be32, wasm32, hash-equality, perf and `CI required`, with `hashes: 8 identical files` and perf PASS (`head=10085153 base=10089912 delta_bp=-4`). The pull request remains a draft.
+- The final hosted run 48485898776 is green on every job, including asan, be32, wasm32, hash-equality, perf and `CI required`, with `hashes: 8 identical files` and perf PASS (`head=10085129 base=10089912 delta_bp=-4`). The pull request remains a draft.
 
 ## Task Commits
 
@@ -209,10 +209,10 @@ Each task was committed atomically, with blocking test fixes in their own commit
 ## Verification
 
 - Task 1: `cmake --preset ci` exit 0; `ctest --preset ci -R '^(docs\.api_names|docs\.budgets)$'` exit 0, 2 of 2 passed.
-- Task 2: draft pull request #55 exists; run 48474914343 perf job printed `state_cost bytes=293538 save_us=274277 load_us=335970 save_ir=4441873 load_ir=5335551`; the final head run printed `state_cost bytes=293538 save_us=267498 load_us=336974 save_ir=4441873 load_ir=5335551`.
-- Task 3: `cmake --workflow --preset ci` exit 0 and `cmake --workflow --preset hygiene` exit 0 on the phase head; `quality.cmake` reports `tests.ci measured=759 floor=759` and `tests.wasm32 measured=717 floor=717`; run 48478975403 is green on every job and hash-equality reports `hashes: 8 identical files`; perf PASS `head=10085153 base=10089912 delta_bp=-4`.
+- Task 2: draft pull request #55 exists; the first read on run 48474914343 printed `state_cost bytes=293538 save_us=274277 load_us=335970 save_ir=4441873 load_ir=5335551`; after the review fix removed seven dead counters, the final head run 48485898776 printed `state_cost bytes=293510 save_us=425088 load_us=537299 save_ir=4441116 load_ir=5334260`.
+- Task 3: `cmake --workflow --preset ci` exit 0 and `cmake --workflow --preset hygiene` exit 0 on the phase head; `quality.cmake` reports `tests.ci measured=759 floor=759` and `tests.wasm32 measured=717 floor=717`; run 48485898776 is green on every job and hash-equality reports `hashes: 8 identical files`; perf PASS `head=10085129 base=10089912 delta_bp=-4`.
 - Pull request: https://github.com/szTheory/cogmaster/pull/55 (draft)
-- Run URLs: https://github.com/szTheory/cogmaster/actions/runs/48475404538 (timings), https://github.com/szTheory/cogmaster/actions/runs/48478975403 (final green)
+- Run URLs: https://github.com/szTheory/cogmaster/actions/runs/48475404538 (timings), https://github.com/szTheory/cogmaster/actions/runs/48478975403 (first green, before the review fix), https://github.com/szTheory/cogmaster/actions/runs/48485898776 (final green, head 72bf6f4)
 
 ## Known Stubs
 
