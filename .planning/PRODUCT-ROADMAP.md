@@ -49,12 +49,13 @@ Shipped 2026-11-15 with 16 of 16 requirements, audit status tech_debt and no gap
 
 **Unresolved debt carried into the next milestone** (none blocking; SEED-015 holds the tooling items): a false comment about saved-state offsets in `src/internal.h` and `src/state.c`; the legacy overflow record the loader accepts; no download timeout in the assembler and tool fetch; `release.firmware_scan` reading a static library of exactly 262,656 bytes as firmware; `milestone-close.sh` at 103 lines classed as operation (owner judgment); the reducer covered end to end only for `vdpmode=text`; the owner's batched hand-offs (SEED-010 judges, SEED-009 thresholds); the reg-0 board question.
 
-## Immediate — none
+## Immediate — v3.0 "States and rewind" (owner-approved 2026-11-15, phases 18 to 20)
 
-Nothing is owner-approved. The recommended next scope is unchanged from the 2026-11-13 fan-out
-(`.planning/research/NEXT-MILESTONE.md`): v3.0 "States and rewind", below. The trigger it named ("v2.2 shipped") has
-fired. The scope needs the owner's approval at `/gsd-new-milestone`; the fan-out can be refreshed there if the owner
-wants current evidence, since the ledger now reads pass 1116 and fail 9.
+Approved at `/gsd-new-milestone` after a refreshed four-lens research pass (`research/v3.0-states/SUMMARY.md`). Phase 18 freezes
+the state format once (the pixel layout chosen by a recorded matrix, the four review fixes, an informational `api_version`,
+the battery counter) and ships API 15 (`cogmaster_state_*` and the system RAM accessor) with the fork, coverage, in-process
+rewind and run-ahead proofs and `fuzz.state`; phase 19 wires libretro serialize and `SYSTEM_RAM`; phase 20 proves run-ahead
+in a real RetroArch before the core claims `deterministic`. Deferred by the owner: runner state flags and movies.
 
 ## Mid — v3.0 "States and rewind", v3.1 "SG-1000", v4.0 "Measured accuracy" (SEED-002, SEED-006, SEED-003)
 
@@ -91,3 +92,4 @@ a met instructions-per-frame budget; each seed names its own.
 | 2026-11-13 | v2.1 shipped and archived; SEED-006 becomes the preferred next step, nothing moved into Immediate | The Phase 14 outcomes show 46 of the 49 remaining failing rows need the legacy modes, which is the trigger SEED-006 names ("already needed for an SMS title in the ledger"); the other horizons were not re-ranked and the next scope needs owner approval at `/gsd-new-milestone` |
 | 2026-11-13 | v2.2 "Legacy video modes" recommended for Immediate; v3.0 re-scoped to "States and rewind" and pre-committed as the milestone after it; the SG-1000 machine moved to v3.1; movies and the browser moved to Long | A nine-lens fan-out and an adversarial pass ranked Graphics I and II first on hard evidence and low risk. Player value alone favours states, so the order is the owner's to swap. Movies have no named consumer, and the owner settled the browser question as DEC.68 (the library as wasm here, the page in a sibling repo). Awaiting owner approval at `/gsd-new-milestone` |
 | 2026-11-15 | v2.2 shipped and archived; v3.0 "States and rewind" stays the preferred next scope, nothing moved into Immediate | Graphics I and II moved 87 rows from `fail` to `pass` (fail 9 left, 5 of them NTSC rows counted by cause), so the legacy-mode evidence that ranked modes first is spent and the v3.0 trigger fired; the SG-1000 machine stays promotable ahead of v3.0 at low rework cost; the next scope needs owner approval at `/gsd-new-milestone` |
+| 2026-11-15 | v3.0 "States and rewind" approved and moved into Immediate | Owner chose the recommended scope and asked for refreshed research; it moved the in-process proof and the `SYSTEM_RAM` accessor into the format phase and left the pixel layout to a measured gate; runner state flags and movies stay deferred |

@@ -29,15 +29,24 @@ lost, and the page reads pass 1116, fail 9, unknown 832, unsupported 5 and skipp
 rows, 5 are NTSC rows counted by cause in the diagnose and 4 are PAL rows. The v2.2 audit
 (`.planning/milestones/v2.2-MILESTONE-AUDIT.md`) found 16 of 16 requirements satisfied, status tech_debt and no blockers.
 
-## Next Milestone
+## Current Milestone: v3.0 States and rewind
 
-Not started. The recommended order is v3.0 States and rewind, then v3.1 the SG-1000 machine
-(`.planning/PRODUCT-ROADMAP.md`); the owner approves the scope at `/gsd-new-milestone`.
+**Goal:** A player can save, load, rewind and run ahead in RetroArch, because the core exposes a deterministic,
+fully validated state through a public API.
+
+**Target features:**
+- A public `cogmaster_state_*` API (API 15) over the existing state visitor, with the state format validated in full before any byte is applied
+- Libretro `serialize` and `unserialize` with `savestate_features`, and the `SYSTEM_RAM` memory export
+- Rewind and run-ahead proven by an in-process harness
+- The open state-format review fixes (IN-07, IN-02, IN-06, IN-04) and a `fuzz.state` target, before the format is public
+- A spike on dropping the `field` buffers from the blob (a state measures about 317 KB)
+
+Scope settled 2026-11-15 by the owner (SEED-002 included). No movie format and no freeze of the state layout; tune-up
+debt rides in the first plan; every phase ends in a release. The SG-1000 machine stays v3.1.
 
 ## Later Horizons
 
-In order, none of it a gate (`.planning/PRODUCT-ROADMAP.md` holds triggers and reasons): v3.0 States and rewind (public
-state API, libretro save states, rewind, run-ahead and a `SYSTEM_RAM` export); v3.1 the SG-1000 machine; then the browser
+In order, none of it a gate (`.planning/PRODUCT-ROADMAP.md` holds triggers and reasons): v3.1 the SG-1000 machine; then the browser
 module, movies (only with a named consumer), measured accuracy (needs the owner's hardware), tools and ports. The pad,
 Light Phaser and BIOS judges (SEED-010) and the scan thresholds (SEED-009) can ride in any owner sitting.
 
@@ -201,4 +210,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-11-15 after v2.2 milestone*
+*Last updated: 2026-11-15 after v3.0 milestone start*

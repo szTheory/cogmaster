@@ -1,20 +1,21 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.2
-milestone_name: Legacy video modes
-status: Awaiting next milestone
-stopped_at: Milestone v2.2 complete and archived; next /gsd-ship for milestone/v2.2-close, then /gsd-new-milestone
-last_updated: "2026-11-15T13:40:58.626Z"
-last_activity: 2026-11-15
-last_activity_desc: Milestone v2.2 completed and archived
-state_head: 2582035592d988587c9e24d78e00883124c5ad25
+milestone: v3.0
+milestone_name: States and rewind
+current_phase: 18
+current_phase_name: The state format is frozen and public
+status: planning
+stopped_at: Session resumed, proceeding to resume
+last_updated: "2026-12-10T00:29:31.108Z"
+last_activity: 2026-12-09
+last_activity_desc: "Milestone v3.0 start shipped as PR #54"
+state_head: 803db154a285822dbfd48367555cf0200cfd4b0a
 progress:
-  total_phases: 2
-  completed_phases: 2
-  total_plans: 13
-  completed_plans: 13
-  percent: 100
-current_phase: 17
+  total_phases: 3
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,14 +25,15 @@ current_phase: 17
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Planning next milestone (v2.2 shipped as v0.15.0 and v0.15.1; recommended next: v3.0 States and rewind)
+**Current focus:** Phase 18, the state format is frozen and public (v3.0 States and rewind, phases 18 to 20)
 
 ## Current Position
 
-Phase: Milestone v2.2 complete
+Phase: 18 of 18-20 (The state format is frozen and public) — not started
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-15 — Milestone v2.2 completed and archived
+Status: Ready to plan (roadmap created; next /gsd-discuss-phase 18)
+Last activity: 2026-12-09 -- Milestone v3.0 start shipped as PR #54
+Runtime and model: claude code, claude-sonnet-5-5 (new-milestone step)
 
 
 ## Performance Metrics
@@ -529,13 +531,13 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-11-15T02:07:27.115Z
-Stopped at: Milestone v2.2 complete and archived; next /gsd-ship for milestone/v2.2-close, then /gsd-new-milestone
+Last session: 2026-12-10T00:29:31.108Z
+Stopped at: Milestone v3.0 start shipped as PR #54 (docs-only, no release); awaiting merge, then /gsd-discuss-phase 18
 Resume file: None
-Milestone v2.2 pull requests: #47 and #49 (phases 16 and 17) and releases #48 and #50 (v0.15.0 and v0.15.1)
+Milestone v3.0 scope is on branch milestone/v3.0-states-and-rewind as PR #54; v2.2 shipped as v0.15.1
 
 ## Operator Next Steps
 
-
-
-- Start the next milestone with /gsd-new-milestone
+- Merge PR #54 once CI is green (`gh pr merge --auto --squash` is set)
+- After the merge, `/gsd-discuss-phase 18` on `phase/18-<slug>` branched off `origin/main`
+- Then phases 18, 19 and 20, each ending in a release
