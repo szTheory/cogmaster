@@ -245,7 +245,7 @@ static void state(void)
         cram(m, 33u, 6u);
         CHECK_EQ_HEX(cogmaster__vdp_backdrop(m), 0x645u);
         m->video_mode = COGMASTER_VIDEO_SMS;
-        CHECK_EQ_U64(cogmaster__state_load(m, b, n), COGMASTER_STATUS_ERR_ARGUMENT);
+        CHECK_EQ_U64(cogmaster__state_load(m, b, n), COGMASTER_STATUS_ERR_STATE_VERSION);
         free(b);
     }
     cogmaster_destroy(m);

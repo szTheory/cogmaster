@@ -682,13 +682,14 @@ static uint32_t windows_in(const uint8_t *img, const uint8_t *st, size_t n)
     return found;
 }
 
-/* A state that must be refused with ERR_ARGUMENT and change nothing. */
+/* A state that must be refused with ERR_STATE_VERSION and change nothing: a
+   different boot mode or BIOS is a header version key. */
 static void state_refused(cogmaster *target, const uint8_t *buf, size_t n, const char *what)
 {
     size_t before = save_to(target, state_c);
     cogmaster_status got = cogmaster__state_load(target, buf, n);
-    if (got != COGMASTER_STATUS_ERR_ARGUMENT) {
-        fprintf(stderr, "state %s: status %d, want ERR_ARGUMENT\n", what, (int)got);
+    if (got != COGMASTER_STATUS_ERR_STATE_VERSION) {
+        fprintf(stderr, "state %s: status %d, want ERR_STATE_VERSION\n", what, (int)got);
         check_failures++;
     }
     CHECK_EQ_U64(save_to(target, state_d), before);

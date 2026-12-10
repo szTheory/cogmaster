@@ -113,7 +113,8 @@ static void test_pause_history(void)
                 uint8_t old = state[off];
                 state[off] = 255u;
                 cogmaster__state_seal(state, n);
-                CHECK_EQ_U64(cogmaster__state_load(b, state, n), COGMASTER_STATUS_ERR_ARGUMENT);
+                CHECK_EQ_U64(cogmaster__state_load(b, state, n),
+                             COGMASTER_STATUS_ERR_STATE_CORRUPT);
                 CHECK(memcmp(snapshot, b, sizeof *b) == 0);
                 state[off] = old;
             }

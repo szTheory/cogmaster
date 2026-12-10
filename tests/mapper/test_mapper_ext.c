@@ -493,7 +493,7 @@ static void test_state(void)
             CHECK_EQ_U64(rec[i].max, 53);
             buf[rec[i].offset] = 255u;
             cogmaster__state_seal(buf, n);
-            CHECK_EQ_U64(cogmaster__state_load(r.m, buf, n), COGMASTER_STATUS_ERR_ARGUMENT);
+            CHECK_EQ_U64(cogmaster__state_load(r.m, buf, n), COGMASTER_STATUS_ERR_STATE_CORRUPT);
         }
     }
     CHECK_EQ_U64(found, 1);

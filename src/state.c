@@ -898,6 +898,52 @@ cogmaster_status cogmaster__state_save(const cogmaster *m, void *buf, size_t cap
     return COGMASTER_STATUS_OK;
 }
 
+/* A little-endian field of the fixed header, read straight from the bytes. */
+static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
+{
+    uint32_t v = 0u;
+    for (uint32_t i = 0u; i < width; i++) {
+        v |= (uint32_t)b[at + i] << (8u * i);
+    }
+    return v;
+}
+
+/* The header-only refusal pass, run before the checksum so a same-size buffer
+   of the wrong format reports a version error rather than corruption. The
+   frame and ticks bytes are not refusal keys here: the chained checksum and
+   the body's cross-checks own them. api_version at offset 20 is informational
+   and is not read. */
+static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size)
+{
+    if (size != cogmaster__state_size(m)) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
+    if (memcmp(b, state_magic, sizeof state_magic) != 0) {
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
+    }
+    uint32_t format = header_u32(b, 8u, 2u);
+    uint32_t header_size = header_u32(b, 10u, 2u);
+    uint32_t total = header_u32(b, 12u, 4u);
+    uint32_t behaviour = header_u32(b, 16u, 4u);
+    uint32_t machine = header_u32(b, 24u, 1u);
+    uint32_t region = header_u32(b, 25u, 1u);
+    uint32_t tv = header_u32(b, 26u, 1u);
+    uint32_t video_mode = header_u32(b, 27u, 1u);
+    uint32_t rom_crc = header_u32(b, 28u, 4u);
+    uint32_t fm_unit = header_u32(b, 52u, 1u);
+    uint32_t boot = header_u32(b, 53u, 1u);
+    uint32_t bios_crc = header_u32(b, 54u, 4u);
+    if (header_size != STATE_HEADER_SIZE || total != (uint32_t)size ||
+        format != COGMASTER_STATE_FORMAT_VERSION || behaviour != COGMASTER_BEHAVIOUR_REVISION ||
+        machine != m->machine || region != m->region || tv != m->tv ||
+        video_mode != m->video_mode || rom_crc != m->cart.crc32 || fm_unit != m->fm_unit ||
+        boot != (m->bios.size != 0u ? 1u : 0u) ||
+        bios_crc != (m->bios.size != 0u ? m->bios.crc32 : 0u)) {
+        return COGMASTER_STATUS_ERR_STATE_VERSION;
+    }
+    return COGMASTER_STATUS_OK;
+}
+
 cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size)
 {
     const uint8_t *b = (const uint8_t *)buf;
@@ -907,15 +953,16 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     if (!m->loaded) {
         return COGMASTER_STATUS_ERR_NO_CONTENT;
     }
-    if (size != cogmaster__state_size(m)) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+    cogmaster_status header = header_check(m, b, size);
+    if (header != COGMASTER_STATUS_OK) {
+        return header;
     }
     uint32_t crc = 0u;
     for (uint32_t i = 0; i < 4u; i++) {
         crc |= (uint32_t)b[H_BODY_CRC + i] << (8u * i);
     }
     if (crc != state_crc(b, size)) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
     }
     /* VALIDATE walks the same fields over the same bytes that APPLY reads
        and writes nothing, so a refused state has changed nothing. */
@@ -925,7 +972,7 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     io.r = b;
     state_io(&io, m, (uint32_t)size);
     if (io.bad) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+        return COGMASTER_STATUS_ERR_STATE_CORRUPT;
     }
     /* APPLY cannot fail. */
     io.mode = COGMASTER__SIO_APPLY;

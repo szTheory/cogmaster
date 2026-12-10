@@ -558,7 +558,7 @@ static void load_and_judge(const char *what, cogmaster *target, const struct lay
     }
     cogmaster_status st = cogmaster__state_load(target, bad, size);
     if (st != COGMASTER_STATUS_OK) {
-        if (st != COGMASTER_STATUS_ERR_ARGUMENT || expect_ok) {
+        if (st != COGMASTER_STATUS_ERR_STATE_CORRUPT || expect_ok) {
             fprintf(stderr, "%s: refused (status %u) a state the checker holds\n", what,
                     (unsigned)st);
             check_failures++;
