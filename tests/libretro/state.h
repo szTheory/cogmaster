@@ -27,6 +27,12 @@
 
 static cogmaster__sha256 st_pcm;
 static int st_pcm_on;
+/* Stereo frames delivered, counted whether the digest is on or off: a
+   speculative frame's audio is drained but must still count as one frame. */
+static size_t st_delivered;
+/* Non-zero samples hashed while the digest is on, so a fixture that is silent
+   cannot back a PCM equality assertion. */
+static size_t st_pcm_nonzero;
 static char st_pcm_a[65], st_pcm_b[65];
 static char st_frames_a[STATE_FRAMES][65];
 static char st_frames_b[STATE_FRAMES][65];
@@ -51,6 +57,7 @@ static void st_put(int16_t left, int16_t right)
 {
     uint16_t l = (uint16_t)left, r = (uint16_t)right;
     uint8_t b[4];
+    st_delivered++;
     if (!st_pcm_on) {
         return;
     }
@@ -59,6 +66,9 @@ static void st_put(int16_t left, int16_t right)
     b[2] = (uint8_t)(r & 0xFFu);
     b[3] = (uint8_t)(r >> 8);
     cogmaster__sha256_update(&st_pcm, b, sizeof b);
+    if (l != 0u || r != 0u) {
+        st_pcm_nonzero++;
+    }
 }
 
 static void RETRO_CALLCONV st_sample(int16_t left, int16_t right)
@@ -85,6 +95,40 @@ static void state_audio(void)
         p_set_audio_sample_batch(st_batch);
         p_set_audio_sample(NULL);
     }
+}
+
+/* Runs one frame and returns the stereo frames delivered, from the digest's
+   own counter. run_one()'s return reads the host callbacks, which state_audio()
+   replaces, so it is zero here; this count does not depend on the digest. */
+static size_t run_one_counted(void)
+{
+    size_t before = st_delivered;
+    (void)run_one();
+    return st_delivered - before;
+}
+
+/* The second instance's callbacks, the same ones state_audio() gives the
+   primary, so a second-instance frame counts and hashes the same way. */
+static void second_callbacks(void)
+{
+    q_set_environment(env);
+    q_set_video_refresh(video);
+    q_set_input_poll(on_poll);
+    q_set_input_state(input);
+    if (rgb565) {
+        q_set_audio_sample(st_sample);
+        q_set_audio_sample_batch(NULL);
+    } else {
+        q_set_audio_sample_batch(st_batch);
+        q_set_audio_sample(NULL);
+    }
+}
+
+static size_t run_second_counted(void)
+{
+    size_t before = st_delivered;
+    run_second();
+    return st_delivered - before;
 }
 
 static int state_roundtrip(void)
@@ -528,7 +572,220 @@ static int state_system_ram(void)
     return check_failures != 0 ? 1 : 0;
 }
 
-static int state_test(const char *mode)
+/* ---- state.runahead: the run-ahead order through the adapter ---- */
+
+#define RUNAHEAD_FRAMES 16u
+
+static char ra_ref_frame[RUNAHEAD_FRAMES][65];
+static char ra_ref_pcm[RUNAHEAD_FRAMES][65];
+static uint8_t ra_content[32768];
+
+/* A fresh session on owned content whose picture and sound both change every
+   frame: each vblank it rewrites all 32 CRAM entries from a counter and
+   reprograms PSG tone 0 from it. A restore that misses either half of the
+   emulated state therefore shows a different frame, which the built-in test
+   card (a static picture and silence) could not prove. The program is gun-free
+   and 3-D-free, so a speculative frame advances no presentation cache. */
+static void state_load_motion(void)
+{
+    /* DI; SP=$DFF0; reg0=$04 (mode 4); reg7=$00 (backdrop palette 0); reg1=$40
+       (display on); JP $0080. */
+    static const uint8_t boot[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3,
+                                   0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x87, 0xD3, 0xBF, 0x3E, 0x40,
+                                   0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0xC3, 0x80, 0x00};
+    /* At $0080: wait for the frame flag, bump a counter, rewrite all 32 CRAM
+       entries from it so any palette index changes, reprogram tone 0 from it,
+       then loop. */
+    static const uint8_t loop[] = {
+        0xDB, 0xBF, 0xB7, 0xF2, 0x80, 0x00, /* IN A,($BF); OR A; JP P,$0080 */
+        0x21, 0x00, 0xC3, 0x34, 0x7E, 0x47, /* LD HL,$C300; INC (HL); LD A,(HL); LD B,A */
+        0xAF, 0xD3, 0xBF,                   /* XOR A; OUT ($BF),A */
+        0x3E, 0xC0, 0xD3, 0xBF,             /* LD A,$C0; OUT ($BF),A (CRAM write) */
+        0x0E, 32,   0x78,                   /* LD C,32; LD A,B */
+        0xD3, 0xBE, 0x3C, 0x0D, 0x20, 0xFA, /* OUT ($BE),A; INC A; DEC C; JR NZ,-6 */
+        0x7E, 0xE6, 0x0F, 0xF6, 0x01, 0xF6, 0x80, 0xD3, 0x7F, /* tone 0 low latch */
+        0x3E, 0x0F, 0xD3, 0x7F,                               /* tone 0 high bits */
+        0x3E, 0x90, 0xD3, 0x7F,                               /* channel 0 volume 0 */
+        0xC3, 0x80, 0x00};                                    /* JP $0080 */
+    struct retro_game_info game = {0};
+
+    memset(ra_content, 0, sizeof ra_content);
+    memcpy(ra_content, boot, sizeof boot);
+    memcpy(ra_content + 0x80u, loop, sizeof loop);
+    memcpy(ra_content + 0x7FF0u, "TMR SEGA", 8u);
+    ra_content[0x7FFFu] = 0x4Cu;
+
+    option_machine = "sms2";
+    option_mode = "auto";
+    option_region = "ntsc-u";
+    option_view = "native";
+    option_aspect = "6:5";
+    option_fm = NULL;
+    option_3d = NULL;
+    option_port1 = NULL;
+    option_port2 = NULL;
+    option_crosshair = NULL;
+    option_colour = NULL;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    state_audio();
+    game.data = ra_content;
+    game.size = sizeof ra_content;
+    CHECK(p_load_game(&game));
+}
+
+/* The adapter's run-ahead order: save, run one speculative frame, restore,
+   then run the shown frame. The speculative frame's audio is drained but left
+   out of the digest, as a frontend discards run-ahead sound; the shown frame's
+   picture and PCM must be the straight run's, frame by frame. The same is then
+   proved with an independently loaded second module, where the speculative
+   frame runs beside the primary. */
+static int state_runahead(const char *module_path)
+{
+    unsigned char *saved = NULL;
+    size_t size = 0u, i;
+    char want[128], got_frame[65], got_pcm[65];
+    struct retro_game_info game = {0};
+
+    /* Reference: the straight run. */
+    state_load_motion();
+    size = p_serialize_size();
+    CHECK(size != 0u);
+    st_pcm_nonzero = 0u;
+    for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
+        st_pcm_begin();
+        (void)run_one();
+        hash_frame(ra_ref_frame[i]);
+        st_pcm_hex(ra_ref_pcm[i]);
+    }
+    p_unload_game();
+    p_deinit();
+
+    /* The fixture must move and sound, or the equality checks below pass
+       vacuously; a repeated picture, a repeated PCM or silence fails here. */
+    for (i = 1u; i < RUNAHEAD_FRAMES; i++) {
+        if (strcmp(ra_ref_frame[i], ra_ref_frame[i - 1u]) == 0) {
+            fprintf(stderr, "runahead fixture: frame %lu repeats the previous picture\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+        if (strcmp(ra_ref_pcm[i], ra_ref_pcm[i - 1u]) == 0) {
+            fprintf(stderr, "runahead fixture: frame %lu repeats the previous PCM\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+    }
+    if (st_pcm_nonzero == 0u) {
+        fprintf(stderr, "runahead fixture: the delivered PCM is silent\n");
+        check_failures++;
+    }
+
+    saved = (unsigned char *)malloc(size);
+    CHECK(saved != NULL);
+    if (saved == NULL || size == 0u) {
+        free(saved);
+        return check_failures != 0 ? 1 : 0;
+    }
+
+    /* Single instance: save, speculate with the digest off, restore, show. */
+    state_load_motion();
+    for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
+        size_t delivered;
+        CHECK(p_serialize(saved, size));
+        delivered = run_one_counted();
+        if (delivered != 801u && delivered != 802u) {
+            fprintf(stderr,
+                    "runahead frame %lu: speculative step delivered %lu stereo frames, "
+                    "expected 801 or 802\n",
+                    (unsigned long)i, (unsigned long)delivered);
+            check_failures++;
+        }
+        CHECK(p_unserialize(saved, size));
+        (void)snprintf(want, sizeof want, "cogmaster: unserialize len=%zu size=%zu\n", size, size);
+        CHECK(strcmp(last_log, want) == 0);
+        st_pcm_begin();
+        (void)run_one();
+        hash_frame(got_frame);
+        st_pcm_hex(got_pcm);
+        if (strcmp(got_frame, ra_ref_frame[i]) != 0) {
+            fprintf(stderr, "runahead frame %lu: the shown picture differs from the straight run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+        if (strcmp(got_pcm, ra_ref_pcm[i]) != 0) {
+            fprintf(stderr, "runahead frame %lu: the shown PCM differs from the straight run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+    }
+    CHECK_EQ_U64(p_serialize_size(), size);
+    p_unload_game();
+    p_deinit();
+
+    /* Second instance: an independently loaded module restores the primary's
+       state and runs the speculative frame, while the primary's shown frame
+       still equals the straight run. */
+    state_load_motion();
+    CHECK(second_open(module_path));
+    if (module2 == NULL) {
+        fprintf(stderr, "runahead: the second module copy did not open\n");
+        p_unload_game();
+        p_deinit();
+        free(saved);
+        return 1;
+    }
+    second_callbacks();
+    q_init();
+    game.data = ra_content;
+    game.size = sizeof ra_content;
+    CHECK(q_load_game(&game));
+    CHECK_EQ_U64(q_serialize_size(), size);
+    for (i = 0u; i < RUNAHEAD_FRAMES; i++) {
+        size_t delivered;
+        CHECK(p_serialize(saved, size));
+        CHECK(q_unserialize(saved, size));
+        delivered = run_second_counted();
+        if (delivered != 801u && delivered != 802u) {
+            fprintf(stderr,
+                    "runahead frame %lu: second-instance speculative step delivered %lu "
+                    "stereo frames, expected 801 or 802\n",
+                    (unsigned long)i, (unsigned long)delivered);
+            check_failures++;
+        }
+        st_pcm_begin();
+        (void)run_one();
+        hash_frame(got_frame);
+        st_pcm_hex(got_pcm);
+        if (strcmp(got_frame, ra_ref_frame[i]) != 0) {
+            fprintf(stderr,
+                    "runahead frame %lu: the second-instance shown picture differs from the "
+                    "straight run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+        if (strcmp(got_pcm, ra_ref_pcm[i]) != 0) {
+            fprintf(stderr,
+                    "runahead frame %lu: the second-instance shown PCM differs from the straight "
+                    "run\n",
+                    (unsigned long)i);
+            check_failures++;
+        }
+    }
+    CHECK_EQ_U64(p_serialize_size(), size);
+    CHECK_EQ_U64(q_serialize_size(), size);
+    q_unload_game();
+    q_deinit();
+    second_close();
+    p_unload_game();
+    p_deinit();
+    free(saved);
+    return check_failures != 0 ? 1 : 0;
+}
+
+static int state_test(const char *mode, const char *module_path)
 {
     if (strcmp(mode, "roundtrip") == 0) {
         return state_roundtrip();
@@ -539,6 +796,10 @@ static int state_test(const char *mode)
     if (strcmp(mode, "system_ram") == 0) {
         return state_system_ram();
     }
+    if (strcmp(mode, "runahead") == 0) {
+        return state_runahead(module_path);
+    }
+    (void)module_path;
     fprintf(stderr, "unknown state mode %s\n", mode);
     return 2;
 }

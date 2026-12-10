@@ -69,7 +69,7 @@ state flags (both deferred by the owner, STATE-16 and STATE-17).
 
 - [x] **Phase 18: The state format is frozen and public** - The pixel layout chosen by a recorded matrix, the review fixes in the blob, API 15 save, size and load with distinct refusals and the system RAM accessor, proven by forking, coverage, an in-process rewind and run-ahead and `fuzz.state`; the debt riders land as the first plan (release type `feat`) (completed 2026-12-10)
 - [x] **Phase 19: Save states in RetroArch** - libretro serialize and unserialize over the public API, the `SYSTEM_RAM` export, the `savestate` and `serialized` claims tied to tests, and the presentation caches left alone by a load (release type `feat`) (completed 2026-12-10)
-- [ ] **Phase 20: Run-ahead and the deterministic claim** - A real RetroArch, run by the agent, saves, loads, rewinds and runs ahead with frame and audio equal to the straight run, and only then does the core info claim `deterministic` (release type `feat`)
+- [x] **Phase 20: Run-ahead and the deterministic claim** - A real RetroArch, run by the agent, saves, loads, rewinds and runs ahead with frame and audio equal to the straight run, and only then does the core info claim `deterministic` (release type `feat`) (completed 2026-12-10)
 
 ## Phase Details
 
@@ -168,7 +168,14 @@ Phase 18 in-process proof both show it.
   3. The run settles the length RetroArch passes to unserialize and what each `savestate_features` level changes, written into the documentation; any round trip kept in CI stays inside the 300-line RetroArch budget that its test checks
   4. The core info file claims `savestate_features = "deterministic"` only with the in-process proof (STATE-11, STATE-13) and the RetroArch run (HOST-05) passing, the repository check ties that claim to a test, the documentation says netplay is not claimed, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: TBD
+**Plans**: 2/2 plans complete
+
+Plans:
+**Wave 1**
+- [x] 20-01-PLAN.md — In-process adapter run-ahead (single and second instance), the unserialize-length log, and the agent-run RetroArch session (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 20-02-PLAN.md — The `deterministic` claim backed by its test, the docs and the netplay limitation, and a green phase head (wave 2)
 
 **Note**: RetroArch's run-ahead call order, second-instance copy and the effect of the `savestate_features` levels rest on low-confidence forum sources until this run; the RetroArch source is GPL and stays closed (rule 1), so only the released binary answers. A check with no recurring value is run once and recorded (rule 6); only a round trip that would catch a recurring regression goes to CI.
 
@@ -186,4 +193,4 @@ Phase 18 in-process proof both show it.
 |-------|----------------|--------|-----------|
 | 18. The state format is frozen and public | 9/9 | Complete    | 2026-12-10 |
 | 19. Save states in RetroArch | 5/5 | Complete    | 2026-12-10 |
-| 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |
+| 20. Run-ahead and the deterministic claim | 2/2 | Complete    | 2026-12-10 |

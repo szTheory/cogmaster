@@ -5,7 +5,7 @@ libretro core for RetroArch. One core covers the Mark III, both Master System re
 the Game Gear.
 
 **Status.** Runs Master System and Game Gear cartridges with sound in RetroArch. Save states work in RetroArch:
-save, load and rewind through the frontend. The runner has no window or speaker;
+save, load, rewind and run-ahead through the frontend. The runner has no window or speaker;
 it reports picture and audio hashes that are the same on every platform. It makes no promise about any single game:
 the core has checked results for hundreds of cartridges and publishes them, failures included, and a title with no
 checked result is listed unknown; the checks are narrow (a game boots, a frame matches, a value appears), never

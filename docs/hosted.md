@@ -46,6 +46,31 @@ origin (48,24) with the shared coordinate oracle.
 session the same steps run locally from the job's commands, with `-DRETROARCH` pointing at an installed
 `RetroArch.app/Contents/MacOS/RetroArch`.
 
+**The state and run-ahead session.** Beyond the CI job, the agent ran one session by hand against the pinned
+RetroArch 1.22.2 binary, the local production core and the owned fixtures, through `tests/retroarch/run_retroarch.cmake`
+with config fragments under `build/`. Each check is a command and an exit status, and no log or recording is
+committed:
+
+- `ra.state.roundtrip` (auto-save at frame 60, auto-load in a fresh session): auto-save exit 0, auto-load exit 0,
+  then `./build/compare` over the loaded picture and straight frame 61 exit 0.
+- `ra.rewind.serialized` (a 14-frame input replay with rewind ticks): record exit 0, replay exit 0, the replay log
+  carries the adapter's `cogmaster: unserialize` line, and `./build/compare` against straight frames 9 through 14
+  exit 0.
+- `ra.runahead.single` and `ra.runahead.second` (60 frames, `--record`): each run exit 0, and no
+  run-ahead-disabled or not-supported line is present. The single-instance log carried 60 `unserialize` lines
+  across the 60-frame run (one per frame), so run-ahead engaged on every frame; the second-instance log carried 2
+  (one per instance start), so its per-frame traffic is not visible. The second-instance PCM payload is
+  byte-identical to the straight run (`cmp` exit 0). The single-instance PCM equals the straight payload advanced
+  by 1,602 stereo frames (two emulated frames; `cmp` exit 1 at byte 3217, then `cmp` exit 0 after the 6,408-byte
+  advance); single-instance audio is not byte-identical, and the guide does not say it is.
+- `ra.level.matrix` (`basic`, `serialized`, `deterministic` at 8 frames, with the core copied into
+  `<RA_DIR>/cores` so RetroArch reads each modified `.info`): `basic` reports rewind and run-ahead unavailable,
+  `serialized` reports run-ahead only, `deterministic` reports neither, and `core_info_savestate_bypass` makes
+  `serialized` behave like `deterministic`. Every run exit 0.
+
+On every path the log held `cogmaster: unserialize len=293510 size=293510`, so the frontend asked for exactly the
+cached state size. That observed pair is the one recorded in [states.md](states.md).
+
 ## Content rendering and input
 
 `fixtures.boot_to_play` compares every native crop coordinate with a hand-expanded
