@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: States and rewind
 current_phase: 19
 current_phase_name: Save states in RetroArch
-status: planning
-stopped_at: Phase 18 complete, ready to plan Phase 19
-last_updated: "2026-12-10T07:52:19.201Z"
+status: executing
+stopped_at: Completed 19-01-PLAN.md
+last_updated: "2026-12-10T07:55:44.686Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 18 complete, transitioned to Phase 19
-state_head: aabde113f1520a155a443ee5780d72d451eae4f9
+last_activity_desc: Phase 19 execution started
+state_head: 38c36be050c1cea21c5eeea450a96d833976d225
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 14
-  completed_plans: 9
+  completed_plans: 10
   percent: 33
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 ## Current Position
 
-Phase: 19 (Save states in RetroArch) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to plan (CONTEXT and DISCUSSION-LOG written; next /gsd-plan-phase 19)
-Last activity: 2026-12-10 — Phase 19 smart discuss under /gsd-autonomous
+Phase: 19 (Save states in RetroArch) — EXECUTING
+Plan: 2 of 5
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 19 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
@@ -268,6 +268,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | Phase 18 P07 | 25min | 2 tasks | 4 files |
 | Phase 18 P08 | 12min | 2 tasks | 7 files |
 | Phase 18 P09 | 48 | 3 tasks | 17 files |
+| Phase 19 P01 | 15min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -340,6 +341,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-09: docs/states.md carries the frozen behaviour and docs/embedding.md is pruned; docs.api_names scans states.md and every guide stays under 38,912 bytes
 - [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293510 save_ir=4441116 load_ir=5334260 on run 48485898776 with no allow line; eight hash lanes are identical
 - [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
+- [Phase 19]: 19-01: serialize_size is cached from cogmaster_state_size after a successful load and refused when zero; a save zeroes the tail only after success; an unserialize loads exactly the cached size and accepts a longer buffer
 
 ### Pending Todos
 
@@ -567,8 +569,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Phase 19 smart discuss complete under /gsd-autonomous; next /gsd-plan-phase 19
+Last session: 2026-12-10T07:55:44.653Z
+Stopped at: Completed 19-01-PLAN.md
 Resume file: None
 v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 

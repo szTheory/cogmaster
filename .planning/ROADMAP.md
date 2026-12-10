@@ -135,11 +135,11 @@ because the libretro core serializes through the public API at a size that never
   3. The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` too and fails on a claim with no test (negative control), and the README says in one line that save states work
   4. An unserialize leaves the 3-D eye choice and the Light Phaser cursor as they were, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, the adapter tests compare frame and audio hashes only, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: 0/5 plans complete
+**Plans**: 1/5 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 19-01-PLAN.md — Tracer: cached serialize size, real serialize/unserialize and the first in-process round trip (wave 1)
+- [x] 19-01-PLAN.md — Tracer: cached serialize size, real serialize/unserialize and the first in-process round trip (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 19-02-PLAN.md — Size stability and round trip on every module, presentation caches left alone (wave 2)
@@ -185,5 +185,5 @@ Phase 18 in-process proof both show it.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 18. The state format is frozen and public | 9/9 | Complete    | 2026-12-10 |
-| 19. Save states in RetroArch | 0/TBD | Not started | - |
+| 19. Save states in RetroArch | 1/5 | In Progress | - |
 | 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |
