@@ -878,8 +878,11 @@ static cogmaster_battery lr_battery(unsigned id)
    the inline array, so its address is stable across a state load and both
    resets. It is fetched on every call and never cached: an achievements host
    may hold the pointer across frames, and an unload or reload must not leave
-   it with a stale address. The outputs stay NULL/0 unless a game is loaded
-   and the accessor returns OK. */
+   it with a stale address. The adapter's `loaded` is not the accessor's:
+   `lr_unload` forgets the frontend game without unloading the core instance,
+   so the accessor still reports its RAM and this flag must gate the export.
+   The outputs stay NULL/0 unless the adapter has a game and the accessor
+   returns OK; the accessor also zeroes them on its own refusals. */
 static int lr_system_ram(uint8_t **data, size_t *length)
 {
     *data = NULL;
