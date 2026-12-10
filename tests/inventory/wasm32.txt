@@ -115,6 +115,7 @@ core.load.sizes	core,portable
 core.no_alloc_after_load	perf,portable
 core.peek.args	core,portable
 core.peek.no_side_effects	core,portable
+core.state.fault_table	core,portable
 core.state.frame_counter	core,portable
 core.state.layout_matrix	core,portable
 core.state.legacy_roundtrip	core,portable

@@ -1257,15 +1257,41 @@ static void test_fault_state_round_trip(void)
 {
     cogmaster *a = make(COGMASTER_MACHINE_GG);
     run_frames(a, 4u);
+    /* A record the core can produce: the $ED opcode's width-8 CPU fault, stamped
+       at the saved frame (the instance has run 4 frames). */
     struct cogmaster__fault f = sample_fault(0u);
+    f.frame = a->frame;
+    f.width = 8u;
+    f.device = COGMASTER__DEVICE_CPU;
+    f.kind = COGMASTER__FAULT_ED_UNDEFINED;
     cogmaster__fault_record(a, &f);
     cogmaster *b = make(COGMASTER_MACHINE_GG);
     size_t size = save(a, good);
+    size_t n = record(a);
     if (size != 0u) {
         CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
         expect_fault(b, &f);
         CHECK_EQ_U64(save(b, after), size);
         CHECK(memcmp(good, after, size) == 0);
+        /* The legacy overflow record (width 1, the RAM device, a frame past the
+           saved one) is refused even when resealed, and changes nothing. */
+        const struct cogmaster__state_field *width = field(n, "fault_width");
+        const struct cogmaster__state_field *device = field(n, "fault_device");
+        const struct cogmaster__state_field *kind = field(n, "fault_kind");
+        const struct cogmaster__state_field *fframe = field(n, "fault_frame");
+        if (width != NULL && device != NULL && kind != NULL && fframe != NULL) {
+            memcpy(bad, good, size);
+            put_le(bad + width->offset, 1u, width->width);
+            put_le(bad + device->offset, COGMASTER__DEVICE_RAM, device->width);
+            put_le(bad + kind->offset, COGMASTER__FAULT_ED_UNDEFINED, kind->width);
+            put_le(bad + fframe->offset, get_le(good + fframe->offset, fframe->width) + 1u,
+                   fframe->width);
+            cogmaster__state_seal(bad, size);
+            CHECK_EQ_U64(save(b, before), size);
+            CHECK_EQ_U64(cogmaster__state_load(b, bad, size), COGMASTER_STATUS_ERR_STATE_CORRUPT);
+            CHECK_EQ_U64(save(b, after), size);
+            CHECK(memcmp(before, after, size) == 0);
+        }
     }
     cogmaster *clean = make(COGMASTER_MACHINE_GG);
     size = save(clean, good);
@@ -1274,8 +1300,8 @@ static void test_fault_state_round_trip(void)
         CHECK_EQ_U64(fault_of(b).present, 0);
         /* A fault field set while no fault is present is refused, though the
            value is inside the field's own bounds. */
-        size_t n = record(clean);
-        const struct cogmaster__state_field *line = field(n, "fault_line");
+        size_t nn = record(clean);
+        const struct cogmaster__state_field *line = field(nn, "fault_line");
         if (line != NULL) {
             memcpy(bad, good, size);
             put_le(bad + line->offset, 5u, line->width);
@@ -1286,6 +1312,84 @@ static void test_fault_state_round_trip(void)
     cogmaster_destroy(a);
     cogmaster_destroy(b);
     cogmaster_destroy(clean);
+}
+
+/* The seven recordable (device, kind) fault pairs load with width 8 and a
+   frame at or before the saved one; another pair, a width other than 8 and a
+   frame past the saved one are refused, and an equal frame is accepted. */
+static void test_fault_table(void)
+{
+    static const struct {
+        uint8_t device, kind;
+    } pairs[] = {
+        {COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED},
+        {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE},
+        {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_WRITE},
+        {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_READ},
+        {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_READ},
+        {COGMASTER__DEVICE_MAPPER, COGMASTER__FAULT_MAPPER_RANGE},
+        {COGMASTER_FAULT_DEVICE_VDP, COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE},
+    };
+    cogmaster *src = make(COGMASTER_MACHINE_SMS2);
+    run_frames(src, 4u);
+    cogmaster *target = make(COGMASTER_MACHINE_SMS2);
+    run_frames(target, 1u);
+    size_t size = save(src, good);
+    size_t target_size = save(target, before);
+    size_t n = record(src);
+    const struct cogmaster__state_field *present = field(n, "fault_present");
+    const struct cogmaster__state_field *width = field(n, "fault_width");
+    const struct cogmaster__state_field *device = field(n, "fault_device");
+    const struct cogmaster__state_field *kind = field(n, "fault_kind");
+    const struct cogmaster__state_field *fframe = field(n, "fault_frame");
+    const struct cogmaster__state_field *frame = field(n, "frame");
+    if (size == 0u || target_size == 0u || present == NULL || width == NULL || device == NULL ||
+        kind == NULL || fframe == NULL || frame == NULL) {
+        cogmaster_destroy(src);
+        cogmaster_destroy(target);
+        return;
+    }
+    uint64_t saved_frame = get_le(good + frame->offset, frame->width);
+    CHECK(saved_frame > 0u);
+    /* Refusals run first, against the unchanged target: a pair the core can
+       never record, widths 7 and 9, and a fault frame one past the saved one. */
+    static const struct {
+        uint64_t width, frame_extra, device, kind;
+        const char *what;
+    } refused[] = {
+        {8u, 0u, COGMASTER__DEVICE_CART, COGMASTER__FAULT_MAPPER_RANGE, "outside pair"},
+        {7u, 0u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "width 7"},
+        {9u, 0u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "width 9"},
+        {8u, 1u, COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED, "frame past"},
+    };
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        memcpy(bad, good, size);
+        put_le(bad + present->offset, 1u, present->width);
+        put_le(bad + width->offset, refused[i].width, width->width);
+        put_le(bad + fframe->offset, saved_frame + refused[i].frame_extra, fframe->width);
+        put_le(bad + device->offset, refused[i].device, device->width);
+        put_le(bad + kind->offset, refused[i].kind, kind->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused(refused[i].what, COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
+                       target_size);
+    }
+    for (size_t i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
+        memcpy(bad, good, size);
+        put_le(bad + present->offset, 1u, present->width);
+        put_le(bad + width->offset, 8u, width->width);
+        put_le(bad + fframe->offset, saved_frame, fframe->width);
+        put_le(bad + device->offset, pairs[i].device, device->width);
+        put_le(bad + kind->offset, pairs[i].kind, kind->width);
+        cogmaster__state_seal(bad, size);
+        CHECK_EQ_U64(cogmaster__state_load(target, bad, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(target->fault_present, 1u);
+        CHECK_EQ_U64(target->fault.width, 8u);
+        CHECK_EQ_U64(target->fault.frame, saved_frame);
+        CHECK_EQ_U64(target->fault.device, pairs[i].device);
+        CHECK_EQ_U64(target->fault.kind, pairs[i].kind);
+    }
+    cogmaster_destroy(src);
+    cogmaster_destroy(target);
 }
 
 /* The loaded instance's saved bytes and field equal the snapshot taken by
@@ -1945,6 +2049,7 @@ static const struct {
     {"fault.first_wins", test_fault_first_wins},
     {"fault.reset_clears", test_fault_reset_clears},
     {"fault.state_round_trip", test_fault_state_round_trip},
+    {"state.fault_table", test_fault_table},
     {"state.frame_counter", test_frame_counter},
     {"state.legacy_roundtrip", test_legacy_roundtrip},
     {"state.legacy_sprite_bounds", test_legacy_sprite_bounds},

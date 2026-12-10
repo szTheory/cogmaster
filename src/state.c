@@ -171,7 +171,23 @@ static void counters_io(struct cogmaster__sio *io, struct cogmaster__counters *c
 #define FAULT_LINE_MAX 312u
 #define FAULT_DOT_MAX 341u
 
-static void fault_io(struct cogmaster__sio *io, cogmaster *m)
+/* The (device, kind) pairs a running core can record: the call sites of
+   cogmaster__bus_fault and cogmaster__bus_ed_undefined. ROM_WRITE has no call
+   site and is not here. A re-sealed hostile state cannot name another pair,
+   however valid its checksum. */
+static const struct state_fault_pair {
+    uint8_t device, kind;
+} state_fault_pairs[] = {
+    {COGMASTER__DEVICE_CPU, COGMASTER__FAULT_ED_UNDEFINED},
+    {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE},
+    {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_WRITE},
+    {COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_READ},
+    {COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_READ},
+    {COGMASTER__DEVICE_MAPPER, COGMASTER__FAULT_MAPPER_RANGE},
+    {COGMASTER_FAULT_DEVICE_VDP, COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE},
+};
+
+static void fault_io(struct cogmaster__sio *io, cogmaster *m, struct state_time time)
 {
     struct cogmaster__fault *f = &m->fault;
     uint32_t present = cogmaster__sio_u32(io, "fault_present", &m->fault_present, 0u, 1u);
@@ -184,9 +200,22 @@ static void fault_io(struct cogmaster__sio *io, cogmaster *m)
     uint8_t width = cogmaster__sio_u8(io, "fault_width", &f->width, 0u, UINT8_MAX);
     uint8_t device = cogmaster__sio_u8(io, "fault_device", &f->device, 0u, UINT8_MAX);
     uint8_t kind = cogmaster__sio_u8(io, "fault_kind", &f->kind, 0u, UINT8_MAX);
-    /* With no fault recorded every field is zero. */
+    /* With no fault recorded every field is zero. A recorded fault is one the
+       core can produce: a table pair, a byte-wide access and a frame at or
+       before the saved one. */
     cogmaster__sio_check(io, present != 0u || (frame | line | dot | pc | addr | opcode | width |
                                                device | kind) == 0u);
+    if (present != 0u) {
+        int known = 0;
+        for (uint32_t i = 0u; i < sizeof state_fault_pairs / sizeof state_fault_pairs[0]; i++) {
+            if (state_fault_pairs[i].device == device && state_fault_pairs[i].kind == kind) {
+                known = 1;
+            }
+        }
+        cogmaster__sio_check(io, width == 8u);
+        cogmaster__sio_check(io, frame <= time.frame);
+        cogmaster__sio_check(io, known);
+    }
 }
 
 /* Returns /INT as saved, for the VDP's cross check. */
@@ -751,7 +780,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
 {
     struct state_time time = header_io(io, m, total);
     counters_io(io, &m->counters);
-    fault_io(io, m);
+    fault_io(io, m, time);
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
     uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m));
