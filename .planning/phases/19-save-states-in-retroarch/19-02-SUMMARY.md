@@ -51,9 +51,9 @@ key-files:
 
 key-decisions:
   - "The size-stability checks live in one roundtrip case that every module runs, so the pixel format and machine come from the loaded module rather than a literal"
-  - "The 3-D case saves at the chosen-eye frame f - 1 so the first compared frame is opposite the chosen view; an unserialize that reset stereo or last_eye fails there"
-  - "The negative control loads the saved state into a fresh session whose caches were zeroed, proving the main assertion catches a cache reset"
-  - "Both presentation cases compare delivered frame and PCM hashes only; no cache field or raw state byte is read"
+  - "The 3-D case saves at the chosen-eye frame f - 1 so the first compared frame is opposite the chosen view; an unserialize that zeroed the held-eye countdown (`stereo`) fails there"
+  - "The negative control loads the saved state into a fresh session whose caches were both zeroed, proving the main assertion catches that full cache reset; a reset of `last_eye` alone is not observable in this alternating-eye fixture"
+  - "Both presentation cases compare delivered frame and PCM hashes only; no presentation cache field is read"
 
 requirements-completed:
   - HOST-01
@@ -77,7 +77,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D3
-    description: "An in-place unserialize leaves the 3-D hysteresis alone: ref[f] through ref[f+3] are unchanged, and a fresh-session negative control delivers a different picture at frame f"
+    description: "An in-place unserialize leaves the 3-D hysteresis alone: ref[f] through ref[f+3] are unchanged; a fresh-session negative control with both caches zeroed delivers a different picture at frame f (a reset of last_eye alone is not observable in this alternating-eye fixture)"
     requirement: HOST-04
     verification:
       - kind: integration
@@ -93,7 +93,7 @@ coverage:
         status: pass
     human_judgment: false
   - id: D5
-    description: "The adapter state tests read no presentation cache field and no raw state byte; every comparison is a delivered frame or PCM hash"
+    description: "The adapter state tests read no presentation cache field; behavioural comparisons use delivered frame or PCM hashes, and the save tail and two-saves-equal checks compare the saved endpoint bytes only"
     requirement: HOST-04
     verification:
       - kind: other
@@ -122,7 +122,7 @@ status: complete
 
 - `tests/libretro/state.h` now asserts the cached size at load, after 60 frames, after an unserialize and after two `p_reset()` calls (SOFT on the SMS, POWER on the Game Gear module), and again while a padded `size + 64` buffer is loaded. The second-session round trip records 30 delivered frame hashes and a PCM hash and requires the straight and loaded continuations to match.
 - The `roundtrip` case runs on three modules: `cogmaster_libretro` (xrgb8888), `cogmaster_libretro_rgb565` (rgb565) and `cogmaster_libretro_gg` (160x144). The GG module exercises the POWER reset path.
-- A new `presentation` case builds the alternating shutter-eye image and finds the first frame `f` where the right-eye view differs from raw delivery. It saves at `f - 1`, delivers `f`, loads in place and requires `ref[f]` through `ref[f + 3]` unchanged; the fresh-session negative control proves the assertion fails when the caches are zeroed at load.
+- A new `presentation` case builds the alternating shutter-eye image and finds the first frame `f` where the right-eye view differs from raw delivery. It saves at `f - 1`, delivers `f`, loads in place and requires `ref[f]` through `ref[f + 3]` unchanged; the fresh-session negative control proves the assertion fails when both caches are zeroed at load. A reset of `last_eye` alone is not observable here, so that case remains unproved.
 - The Light Phaser case moves the cursor from the pad, releases the D-pad and every axis, saves, then loads in place; the next delivered frame and PCM hash equal the straight continuation, so the crosshair stays put.
 - `libretro.state.roundtrip.rgb565`, `libretro.state.roundtrip.gg` and `libretro.state.presentation` are registered with `libretro,portable` labels and listed in sorted inventory order.
 
@@ -144,8 +144,8 @@ Each task was committed atomically:
 ## Decisions Made
 
 - One roundtrip case covers every module; the pixel format and machine come from the loaded module, so no size or hash is hardcoded.
-- The 3-D case saves at the chosen-eye frame so the first compared frame is the opposite view, making a reset of `stereo` or `last_eye` visible as a different picture.
-- The negative control is the proof that the main assertion is not vacuous: a fresh session restores the same state and fails the frame check.
+- The 3-D case saves at the chosen-eye frame so the first compared frame is the opposite view, making a reset of the held-eye countdown (`stereo`) visible as a different picture. A reset of `last_eye` alone is not visible in this alternating-eye fixture.
+- The negative control is the proof that the main assertion is not vacuous: a fresh session with both caches zeroed restores the same state and fails the frame check.
 
 ## Deviations from Plan
 
@@ -169,7 +169,7 @@ None. The tests add no network, auth, file-access or schema surface.
 
 ## Next Phase Readiness
 
-- HOST-01 size stability and the multi-module round trip are proved; HOST-04's presentation-cache rule is proved with a positive and a negative control.
+- HOST-01 size stability and the multi-module round trip are proved; HOST-04's presentation-cache rule is proved for a full reset of both 3-D caches (positive and negative control) and for the Light Phaser cursor, while a `last_eye`-only reset is not observable in this fixture.
 - Plan 19-03 can add the `RETRO_MEMORY_SYSTEM_RAM` export and its host-write round trip on the same harness.
 
 ## Verification

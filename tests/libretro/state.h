@@ -358,9 +358,10 @@ static int state_presentation(void)
     p_unload_game();
     p_deinit();
 
-    /* Negative control: a fresh load zeroes the caches as an unload does;
-       restoring the saved state there delivers the raw opposite-eye frame,
-       so the assertion above would fail if the load reset a cache. */
+    /* Negative control: a fresh load zeroes both caches as an unload does;
+       restoring the saved state there delivers the raw opposite-eye frame, so
+       the assertion above fails if the load zeroed the hold countdown. A reset
+       of `last_eye` alone is not observable in this alternating-eye fixture. */
     state_load_stereo("right");
     CHECK(p_unserialize(saved, size));
     state_frame_hash(frame_b, pcm_b);
