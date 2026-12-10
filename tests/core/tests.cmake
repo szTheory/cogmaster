@@ -108,7 +108,10 @@ cogmaster_add_test(NAME core.state.trace_cleared
   COMMAND cogmaster-test-state-proof trace_cleared ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 60)
-# Timeout: 60 s floor; 2 x 2.92 s, slowest of 9 runs, run 48475404538.
+# Fault prevented: a save/load/re-save that changes the blob, or an APPLY
+# visit an omission control would miss.
+# Timeout: 120 s; 2 x 2.92 s, slowest of 9 runs, run 48475404538, with room
+# for the save file's filesystem flush and removal.
 cogmaster_add_test(NAME core.state.battery_flush
   COMMAND cogmaster-test-state-proof battery_flush ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
@@ -128,8 +131,8 @@ cogmaster_add_test(NAME core.state.fork
   COMMAND cogmaster-test-state-proof fork ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 300)
 
-# A save, load and re-save is byte-equal on every profile and board, and each
-# device's omission control is overwritten by a load and survives blob mutation.
+# Fault prevented: a save/load/re-save that changes the blob, or an APPLY
+# visit an omission control would miss.
 # Timeout: 60 s floor; 2 x 0.87 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.resave_equal
   COMMAND cogmaster-test-state-proof resave_equal ${PROJECT_BINARY_DIR}/fixtures
