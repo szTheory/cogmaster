@@ -6,11 +6,13 @@
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
      body    the counters, the first-fault record, the Z80, the beam and the
-             frame deadline, the VDP with its 16 KiB of VRAM and, appended
-             after it, the sprite class, the sprite size and the latched
-             fifth sprite, the 8 KiB of work RAM, then the board, the mapper
-             registers, on the Sega EEPROM board the chip's command state,
-             and the cartridge RAM
+             frame deadline, the VDP with its 16 KiB of VRAM and, after it, the
+             sprite class, the sprite size and the latched fifth sprite. Each
+             sprite slot carries attr before cram, so the fields after vram are
+             the appended tail and cram, vram and every later offset moved when
+             state format 17 landed. Then the 8 KiB of work RAM, the board, the
+             mapper registers, on the Sega EEPROM board the chip's command
+             state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
              then the I/O ports, the synthesiser (cadence phase, ring
              slots, integrator, DC estimate, levels) and the PSG (step
@@ -308,17 +310,16 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
     uint8_t legacy = cogmaster__sio_u8(io, "sprite_legacy", &v->sprite_legacy, 0u, 1u);
     uint8_t size = cogmaster__sio_u8(io, "sprite_size", &v->sprite_size, 0u, 1u);
     uint8_t fifth = cogmaster__sio_u8(io, "vdp_fifth_index", &v->fifth_index, 0u, 31u);
-    /* The class the last scan ran in picks the bounds: Graphics I and II hold at most 4 slots of
-       8 or 16 rows, 32 SAT reads and a colour byte of the early clock and a colour; mode 4 holds 8
-       slots of 8 rows, 64 reads and no colour byte. An overflow needs the slots full and one read
-       beyond them in either class. With bit 6 clear nothing is latched (SMS-VDP section 7). */
+    /* A legacy fifth match is only recorded by the read that found it, and the scan stops there, so
+       overflow (SAT index plus 1) equals scanned; mode 4 still needs the slots full and one read
+       beyond them. With bit 6 clear nothing is latched (SMS-VDP section 7). */
     cogmaster__sio_check(io, count <= (legacy ? 4u : 8u));
     cogmaster__sio_check(io, scanned <= (legacy ? 32u : 64u));
     cogmaster__sio_check(io, row_max <= (legacy && size ? 15u : 7u));
     cogmaster__sio_check(io, legacy ? (attr_or & 0x70u) == 0u : attr_or == 0u);
     cogmaster__sio_check(io, overflow <= (legacy ? 32u : 1u));
     cogmaster__sio_check(
-        io, !overflow || (legacy ? count == 4u && scanned >= 5u : count == 8u && scanned >= 9u));
+        io, !overflow || (legacy ? count == 4u && overflow == scanned : count == 8u && scanned >= 9u));
     cogmaster__sio_check(io, (status & 0x40u) != 0u || fifth == 31u);
     cogmaster__sio_check(io, (status & ~STATE_VDP_FLAGS) == 0u);
     cogmaster__sio_check(io, int_line ==

@@ -121,11 +121,13 @@ struct cogmaster__vdp {
     uint8_t cram[COGMASTER__CRAM_SIZE];
     uint8_t cram_latch;
     uint8_t vram[COGMASTER__VRAM_SIZE];
-    /* Appended after vram so the colour and video RAM offsets of a saved state stay where they
-       were. sprite_legacy is the mode class at scan time (1 for Graphics I and II) and sprite_size
-       the Graphics I and II sprite size then (0 for 8x8, 1 for 16x16), so a save after a mid-line
-       switch still loads. fifth_index is the SAT index of the first fifth sprite latched since the
-       last status read, 31 when nothing is latched. */
+    /* Each selected sprite slot carries attr before cram: the colour byte of a Graphics I or II
+       sprite. When state format 17 added it, attr moved cram, vram and every later saved field, so
+       the fields after vram are the appended tail rather than the only additions. sprite_legacy
+       is the mode class at scan time (1 for Graphics I and II) and sprite_size the Graphics I and
+       II sprite size then (0 for 8x8, 1 for 16x16), so a save after a mid-line switch still
+       loads. fifth_index is the SAT index of the first fifth sprite latched since the last status
+       read, 31 when nothing is latched. */
     uint8_t sprite_legacy, sprite_size, fifth_index;
 };
 
