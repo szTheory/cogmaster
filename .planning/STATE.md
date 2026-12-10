@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
+current_phase: 18
+current_phase_name: The state format is frozen and public
 status: planning
-last_updated: "2026-11-15T14:11:33.687Z"
+stopped_at: Session resumed, proceeding to resume
+last_updated: "2026-12-10T00:27:00.946Z"
 last_activity: 2026-11-15
+last_activity_desc: v3.0 roadmap created (3 phases, 22 of 22 requirements mapped)
+state_head: 061419f5aa10203582bfc54ede4026741bf6df4f
 progress:
   total_phases: 3
   completed_phases: 0
@@ -526,8 +531,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-11-15T02:07:27.115Z
-Stopped at: Milestone v2.2 complete and archived; next /gsd-ship for milestone/v2.2-close, then /gsd-new-milestone
+Last session: 2026-12-10T00:27:00.907Z
+Stopped at: Session resumed, proceeding to resume
 Resume file: None
 Milestone v2.2 pull requests: #47 and #49 (phases 16 and 17) and releases #48 and #50 (v0.15.0 and v0.15.1)
 
