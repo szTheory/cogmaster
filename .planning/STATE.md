@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
-status: executing
-stopped_at: Completed 18-08-PLAN.md
-last_updated: "2026-12-10T04:44:55.708Z"
+status: verifying
+stopped_at: Completed 18-09-PLAN.md
+last_updated: "2026-12-10T05:38:02.405Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: a6412402e22c654ac7299710df5c26d2c3232cf0
+state_head: 4c3e58ad12b70b427b2496545d8219ac27379841
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
 
@@ -266,6 +266,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P06 | 60min | 2 tasks | 8 files |
 | Phase 18 P07 | 25min | 2 tasks | 4 files |
 | Phase 18 P08 | 12min | 2 tasks | 7 files |
+| Phase 18 P09 | 48 | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -335,6 +336,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-07: run-ahead uses four instances (straight, single host, second host, speculative second) and asserts COGMASTER_STOP_FRAME on every speculative step with audio drained
 - [Phase 18]: Patch mode indexes only body fields so every mutation moves the body checksum and the reseal is what lets the load reach VALIDATE
 - [Phase 18]: fuzz.libfuzzer.state stays report-only until ten green nightly runs; no required lane depends on it this phase
+- [Phase 18]: 18-09: docs/states.md carries the frozen behaviour and docs/embedding.md is pruned; docs.api_names scans states.md and every guide stays under 38,912 bytes
+- [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293538 save_ir=4441873 load_ir=5335551 on run 48478975403 with no allow line; eight hash lanes are identical
+- [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48478975403 is green on every job
 
 ### Pending Todos
 
@@ -560,8 +564,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T04:44:55.670Z
-Stopped at: Completed 18-08-PLAN.md
+Last session: 2026-12-10T05:38:02.380Z
+Stopped at: Completed 18-09-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 

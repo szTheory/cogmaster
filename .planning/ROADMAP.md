@@ -90,7 +90,7 @@ firmware-scan debt rides in the first plan so the phase still ends in a release.
   4. `fuzz.state` reaches the validator through a patch mode that reseals the checksum and a raw mode for sizes zero, under 64 and the maximum, with a refusal leaving the instance byte-identical and an accepted state re-saving equal and running one bounded frame, replay legs in `ci` and the target report-only; state format 18 and its behaviour revision are recorded together once and the base-versus-head hashes comparison is equal for every shipped frame and audio pin; the bytes and instructions per save and per load are read from the hosted instruction gate in a draft pull request opened before the phase is complete, with no new allow line
   5. The saved-state offset comment in `src/internal.h` and `src/state.c` is true; the assembler and tool download scripts time out on a stalled download within the bound while a permanent failure still fails; `release.firmware_scan` skips a 262,656-byte static library and still refuses a real 262,656-byte firmware image; `docs/states.md`, `docs/saves.md`, `docs/audio.md` (drain before saving and after loading), the terse public declarations and `tests/api/v15.c` agree, the docs stay inside their byte caps after `docs/embedding.md` is pruned, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: 8/9 plans executed
+**Plans**: 9/9 plans executed
 
 Plans:
 **Wave 1**
@@ -118,7 +118,7 @@ Plans:
 - [x] 18-08-PLAN.md — `fuzz.state` patch and raw modes, replay legs on every lane, report-only libFuzzer target (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 18-09-PLAN.md — `docs/states.md`, pruned embedding, hosted cost read, settled timeouts and a green phase head (wave 9)
+- [x] 18-09-PLAN.md — `docs/states.md`, pruned embedding, hosted cost read, settled timeouts and a green phase head (wave 9)
 
 **Note**: Plans run in the research order: the debt riders first (TUNE-18, TUNE-19, TUNE-20; TUNE-18 touches `src/state.c`, so it cannot ride a later phase), then the layout gate, the blob changes, the public API, the proof, `fuzz.state` and the cost read. Because STATE-03 requires `get_frame` straight after a load to equal the straight run, the chosen layout must pass that case on its own, so RetroArch's paused-load display does not have to be measured before the freeze. The battery counter that a host compares stays out of the restored blob and only grows. The rewind ring is 16 states unless the fork proof needs more. Every new test is in the CI inventory and every gate names the fault it prevents. After this release no phase of the milestone touches `src/state.c`, the format revision or the behaviour revision.
 
@@ -168,6 +168,6 @@ Phase 18 in-process proof both show it.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 18. The state format is frozen and public | 8/9 | In Progress | - |
+| 18. The state format is frozen and public | 9/9 | In Progress | - |
 | 19. Save states in RetroArch | 0/TBD | Not started | - |
 | 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |
