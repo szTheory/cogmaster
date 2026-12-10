@@ -976,7 +976,7 @@ static void test_hostile(void)
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
 #define EQ_COMPARED_NAMES 87u
-#define EQ_EXCLUDED_NAMES 72u
+#define EQ_EXCLUDED_NAMES 65u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
 #define EQ_WINDOW_LAST 0x1FFu
