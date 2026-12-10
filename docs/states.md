@@ -64,7 +64,7 @@ error rather than corruption. Three distinct statuses say why a load was refused
 |---|---|---|
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | the buffer length is not the size this format expects for the instance |
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the header size, total size, format, behaviour revision, profile (machine, region, TV or video mode), ROM CRC-32, boot mode or BIOS CRC-32 does not match |
-| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | the magic, the chained checksum or any body field is out of range, or a cross-field check fails |
+| `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | the magic, the chained checksum, a body field or the header's `api_version` (zero is impossible) is out of range, or a cross-field check fails |
 
 `COGMASTER_STATUS_ERR_STATE_SIZE` is only the length. Wrong format, wrong header size, wrong total size,
 wrong behaviour revision, wrong profile, wrong ROM CRC-32, wrong boot mode or wrong BIOS CRC-32 report
