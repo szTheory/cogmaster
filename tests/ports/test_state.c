@@ -258,7 +258,7 @@ static size_t save(cogmaster *m, uint8_t *buf)
 static uint64_t get_le(const uint8_t *p, uint32_t width)
 {
     uint64_t v = 0u;
-    for (uint32_t i = 0u; i < width; i++) {
+    for (uint32_t i = 0u; i < width && i < 8u; i++) {
         v |= (uint64_t)p[i] << (8u * i);
     }
     return v;
@@ -267,7 +267,7 @@ static uint64_t get_le(const uint8_t *p, uint32_t width)
 static void put_le(uint8_t *p, uint64_t v, uint32_t width)
 {
     for (uint32_t i = 0u; i < width; i++) {
-        p[i] = (uint8_t)(v >> (8u * i));
+        p[i] = i < 8u ? (uint8_t)(v >> (8u * i)) : 0u;
     }
 }
 
