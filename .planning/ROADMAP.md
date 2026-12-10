@@ -135,7 +135,7 @@ because the libretro core serializes through the public API at a size that never
   3. The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` too and fails on a claim with no test (negative control), and the README says in one line that save states work
   4. An unserialize leaves the 3-D eye choice and the Light Phaser cursor as they were, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, the adapter tests compare frame and audio hashes only, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -151,7 +151,7 @@ Plans:
 - [x] 19-04-PLAN.md — `.info` claims with tests, user-facing prose, and the replay shim retired (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 19-05-PLAN.md — Timeouts settled from a hosted lane and a green phase head (wave 5)
+- [x] 19-05-PLAN.md — Timeouts settled from a hosted lane and a green phase head (wave 5)
 
 **Note**: The adapter is a thin client of `cogmaster_state_*`; no core state code changes here. `tests/retroarch/checkpoint.c` tests the shim rather than the adapter and goes. The open choice of calling `SET_SERIALIZATION_QUIRKS` is settled at the discuss step (low stakes, pick one). If the core's frame or audio after a load depends on anything outside the blob, that is a Phase 18 defect found too late, not a reason to reopen the format here.
 
@@ -185,5 +185,5 @@ Phase 18 in-process proof both show it.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 18. The state format is frozen and public | 9/9 | Complete    | 2026-12-10 |
-| 19. Save states in RetroArch | 4/5 | In Progress | - |
+| 19. Save states in RetroArch | 5/5 | In Progress | - |
 | 20. Run-ahead and the deterministic claim | 0/TBD | Not started | - |

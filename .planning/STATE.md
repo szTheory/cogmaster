@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: States and rewind
 current_phase: 19
 current_phase_name: Save states in RetroArch
-status: executing
-stopped_at: Completed 19-04-PLAN.md
-last_updated: "2026-12-10T08:10:57.224Z"
+status: verifying
+stopped_at: Completed 19-05-PLAN.md
+last_updated: "2026-12-10T08:36:23.330Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 19 execution started
-state_head: 2c3974213d21de7a2c9f851decf8ff5ef81c7f57
+state_head: a036c8068dce8ecdd9529351bba8763d279d9c1c
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 14
-  completed_plans: 13
+  completed_plans: 14
   percent: 33
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 
 Phase: 19 (Save states in RetroArch) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-10 — Phase 19 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
@@ -272,6 +272,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | Phase 19 P02 | 2min | 2 tasks | 3 files |
 | Phase 19 P19-03 | 1 | 2 tasks | 6 files |
 | Phase 19 P04 | 12min | 3 tasks | 15 files |
+| Phase 19 P05 | 6min | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -353,6 +354,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 19]: 19-04: the negative control uses savestate_features=deterministic, exercising the value path rather than the unknown-key path
 - [Phase 19]: 19-04: both hosted replay steps load build/libretro/cores/cogmaster_libretro.dylib, the production module the job already unzips
 - [Phase 19]: 19-04: tests.ci rises to the measured 762, so no reasons entry is needed
+- [Phase 19]: 19-05: the state tests keep their 60 s timeout because twice the measured hosted lane (1.00 to 1.62 s on be32) is below it and no timeout is lowered; quality.json stays at 762 and 717 where the final inventories measure
 
 ### Pending Todos
 
@@ -581,8 +583,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T08:10:50.021Z
-Stopped at: Completed 19-04-PLAN.md
+Last session: 2026-12-10T08:36:23.280Z
+Stopped at: Completed 19-05-PLAN.md
 Resume file: None
 v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
