@@ -532,12 +532,12 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 ## Session Continuity
 
 Last session: 2026-12-10T00:27:00.907Z
-Stopped at: Session resumed, proceeding to resume
+Stopped at: Session resumed; next /gsd-ship for milestone/v3.0-states-and-rewind (docs-only, no release), then /gsd-discuss-phase 18
 Resume file: None
-Milestone v2.2 pull requests: #47 and #49 (phases 16 and 17) and releases #48 and #50 (v0.15.0 and v0.15.1)
+Milestone v3.0 scope is committed locally on milestone/v3.0-states-and-rewind (six planning commits, not yet pushed); v2.2 shipped as v0.15.1
 
 ## Operator Next Steps
 
-
-
-- Start the next milestone with /gsd-new-milestone
+- `/gsd-ship` the milestone-start branch, then `gh pr merge --auto --squash` and confirm CI on the head commit
+- After the merge, `/gsd-discuss-phase 18` on `phase/18-<slug>` branched off `origin/main`
+- Then phases 18, 19 and 20, each ending in a release
