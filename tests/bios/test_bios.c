@@ -975,7 +975,7 @@ static void test_hostile(void)
 #define EQ_MAX_FIELDS 220000u
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
-#define EQ_COMPARED_NAMES 88u
+#define EQ_COMPARED_NAMES 87u
 #define EQ_EXCLUDED_NAMES 72u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
@@ -1032,7 +1032,6 @@ static const char *const eq_compared[] = {
     "active_y1",
     "active_y2",
     "api_version",
-    "battery_generation",
     "behaviour_revision",
     "cart_ram",
     "cram_latch",

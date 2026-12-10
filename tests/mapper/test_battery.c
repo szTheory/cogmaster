@@ -109,7 +109,10 @@ static void generations(cogmaster *m)
     cogmaster__bus_write(m, 0x8000u, 4u);
     CHECK_EQ_U64(battery(m).generation, 3u);
     CHECK_EQ_U64(cogmaster__state_load(m, saved, n), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(battery(m).generation, 2u);
+    /* The generation is not in the blob: it only grows across loads. The saved
+       span holds 0xff where the current span holds 4, so the load advances the
+       counter once, from 3 to 4. */
+    CHECK_EQ_U64(battery(m).generation, 4u);
     cogmaster_battery b = battery(m);
     b.size = sizeof b - 1u;
     CHECK_EQ_U64(cogmaster_get_battery(m, &b), COGMASTER_STATUS_ERR_STRUCT_SIZE);

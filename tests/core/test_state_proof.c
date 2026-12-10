@@ -17,6 +17,8 @@
 #include "cogmaster.h"
 #include "internal.h"
 #include "state.h"
+#include "path.h"
+#include "save.h"
 #include "../check.h"
 
 #define PROOF_BUF 400000u
@@ -81,6 +83,7 @@ static const int shape_drop[SHAPE_COUNT][3] = {
 static uint8_t image_buf[MAX_IMAGE];
 static uint8_t state_buf[PROOF_BUF];
 static uint8_t control_buf[PROOF_BUF];
+static uint8_t file_bytes[PROOF_BUF];
 static struct cogmaster__state_field recs[MAX_RECS];
 static uint16_t pic_a[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
 static uint16_t pic_b[COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W];
@@ -104,13 +107,15 @@ static void proof_free(void *user, void *ptr, size_t size)
     free(ptr);
 }
 
-static cogmaster *make_instance(const struct scenario *sc, const uint8_t *img, size_t n)
+static cogmaster *make_instance_trace(const struct scenario *sc, const uint8_t *img, size_t n,
+                                      uint32_t records)
 {
     cogmaster_config cfg;
     memset(&cfg, 0, sizeof cfg);
     cfg.size = (uint32_t)sizeof cfg;
     cfg.allocator.alloc = proof_alloc;
     cfg.allocator.free = proof_free;
+    cfg.trace_records = records;
     cogmaster *m = NULL;
     CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
     if (m == NULL) {
@@ -127,6 +132,11 @@ static cogmaster *make_instance(const struct scenario *sc, const uint8_t *img, s
     media.fm = COGMASTER_FM_AUTO;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
+}
+
+static cogmaster *make_instance(const struct scenario *sc, const uint8_t *img, size_t n)
+{
+    return make_instance_trace(sc, img, n, 0u);
 }
 
 static int read_image(const char *dir, const char *name, size_t *n)
@@ -577,14 +587,179 @@ static void layout_matrix(const char *dir)
     }
 }
 
+static cogmaster_battery get_battery(cogmaster *m)
+{
+    cogmaster_battery b;
+    memset(&b, 0, sizeof b);
+    b.size = (uint32_t)sizeof b;
+    CHECK_EQ_U64(cogmaster_get_battery(m, &b), COGMASTER_STATUS_OK);
+    return b;
+}
+
+static int read_span(const char *path, uint8_t *buf, size_t cap, size_t *n)
+{
+    FILE *f = cogmaster__path_open(path, "rb");
+    if (f == NULL) {
+        return 0;
+    }
+    *n = fread(buf, 1u, cap, f);
+    int ok = ferror(f) == 0;
+    if (fclose(f) != 0) {
+        ok = 0;
+    }
+    return ok;
+}
+
+/* A load discards the timeline the trace log describes: after it the host
+   drains nothing, so no record from the discarded run can reach it. */
+static void trace_cleared(void)
+{
+    cogmaster *m = make_instance_trace(&scenarios[0], NULL, 0u, 256u);
+    if (m == NULL) {
+        return;
+    }
+    /* A PSG attenuation write changes a source level, so a record is pending. */
+    cogmaster__bus_out(m, 0x7Fu, 0x90u);
+    run_frame_silent(m);
+    CHECK(m->synth.trace_pending > 0u);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 0u && size <= PROOF_BUF);
+    if (size == 0u || size > PROOF_BUF) {
+        cogmaster_destroy(m);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    /* More records from the timeline the load discards. */
+    cogmaster__bus_out(m, 0x7Fu, 0x9Fu);
+    run_frame_silent(m);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    static cogmaster_audio_record records[32];
+    cogmaster_audio_trace t;
+    memset(&t, 0, sizeof t);
+    t.size = (uint32_t)sizeof t;
+    t.records = records;
+    t.capacity = 32u;
+    CHECK_EQ_U64(cogmaster_get_audio_trace(m, &t), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(t.written, 0u);
+    CHECK_EQ_U64(t.dropped, 0u);
+    cogmaster_destroy(m);
+}
+
+static const struct scenario battery_scenario = {
+    "battery-save", "battery.sms", COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO,
+    COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0};
+
+/* A real save, play, load and flush: the file holds the restored bytes, a
+   changed span advances the generation and an identical rewind of 600 loads
+   moves neither the span, the counter nor the file. */
+static void battery_flush(const char *dir, const char *save_dir)
+{
+    size_t n = 0u;
+    if (!read_image(dir, battery_scenario.fixture, &n)) {
+        return;
+    }
+    cogmaster *m = make_instance(&battery_scenario, image_buf, n);
+    if (m == NULL) {
+        return;
+    }
+    char path[4096];
+    int written = snprintf(path, sizeof path, "%s/state.battery.srm", save_dir);
+    if (written < 0 || (size_t)written >= sizeof path) {
+        fprintf(stderr, "battery flush: save path too long\n");
+        check_failures++;
+        cogmaster_destroy(m);
+        return;
+    }
+    (void)cogmaster__path_remove(path);
+    cogmaster__save save;
+    memset(&save, 0, sizeof save);
+    CHECK_EQ_U64(cogmaster__save_load(&save, m, save_dir, "state.battery.sms"), 0u);
+    if (save.path == NULL) {
+        cogmaster_destroy(m);
+        return;
+    }
+    cogmaster_battery b = get_battery(m);
+    CHECK(b.length > 0u);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 0u && size <= PROOF_BUF);
+    if (b.length == 0u || size == 0u || size > PROOF_BUF) {
+        cogmaster__save_dispose(&save);
+        cogmaster_destroy(m);
+        return;
+    }
+    uint64_t g0 = b.generation;
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    /* Change byte 0 of the persistent span through the guest. */
+    uint8_t old0 = b.data[0];
+    cogmaster__bus_write(m, 0xFFFCu, 0x08u);
+    cogmaster__bus_write(m, 0x8000u, (uint8_t)(old0 ^ 0xFFu));
+    b = get_battery(m);
+    CHECK(b.data[0] != old0);
+    CHECK(b.generation > g0);
+    CHECK_EQ_U64(cogmaster__save_flush(&save, m), 0u);
+    size_t fn = 0u;
+    CHECK(read_span(save.path, file_bytes, sizeof file_bytes, &fn));
+    CHECK_EQ_U64(fn, b.length);
+    CHECK(memcmp(file_bytes, b.data, b.length) == 0);
+    uint64_t g1 = b.generation;
+    /* Restore the old bytes: the span differs, so the counter advances once. */
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    b = get_battery(m);
+    CHECK_EQ_U64(b.data[0], old0);
+    CHECK_EQ_U64(b.generation, g1 + 1u);
+    /* A different byte after the restored span, flushed again: the file holds
+       the restored-plus-new bytes and the counter grew. */
+    uint8_t restored0 = (uint8_t)(old0 ^ 0x5Au);
+    cogmaster__bus_write(m, 0xFFFCu, 0x08u);
+    cogmaster__bus_write(m, 0x8000u, restored0);
+    b = get_battery(m);
+    uint64_t g2 = b.generation;
+    CHECK_EQ_U64(cogmaster__save_flush(&save, m), 0u);
+    CHECK(read_span(save.path, file_bytes, sizeof file_bytes, &fn));
+    CHECK_EQ_U64(fn, b.length);
+    CHECK(memcmp(file_bytes, b.data, b.length) == 0);
+    CHECK_EQ_HEX(file_bytes[0], restored0);
+    CHECK(g2 > g1 + 1u);
+    /* Save once and load 600 times: an identical span moves nothing. */
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    const uint8_t *span = b.data;
+    size_t file_n = fn;
+    memcpy(control_buf, file_bytes, file_n);
+    for (uint32_t i = 0u; i < 600u; i++) {
+        CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    }
+    b = get_battery(m);
+    CHECK_EQ_U64(b.generation, g2);
+    CHECK(memcmp(b.data, span, b.length) == 0);
+    size_t fn2 = 0u;
+    CHECK(read_span(save.path, file_bytes, sizeof file_bytes, &fn2));
+    CHECK_EQ_U64(fn2, file_n);
+    CHECK(memcmp(file_bytes, control_buf, file_n) == 0);
+    cogmaster__save_dispose(&save);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 3) {
-        fprintf(stderr, "usage: cogmaster-test-state-proof <case> [fixture_dir]\n");
+    if (argc < 2 || argc > 4) {
+        fprintf(stderr, "usage: cogmaster-test-state-proof <case> [fixture_dir] [save_dir]\n");
         return 2;
     }
+    const char *fixture_dir = argc >= 3 ? argv[2] : ".";
     if (strcmp(argv[1], "layout_matrix") == 0) {
-        layout_matrix(argc == 3 ? argv[2] : ".");
+        layout_matrix(fixture_dir);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "trace_cleared") == 0) {
+        trace_cleared();
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "battery_flush") == 0) {
+        if (argc < 4) {
+            fprintf(stderr, "cogmaster-test-state-proof battery_flush needs a save directory\n");
+            return 2;
+        }
+        battery_flush(fixture_dir, argv[3]);
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);

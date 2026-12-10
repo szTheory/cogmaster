@@ -115,6 +115,7 @@ core.load.sizes	core,portable
 core.no_alloc_after_load	perf,portable
 core.peek.args	core,portable
 core.peek.no_side_effects	core,portable
+core.state.battery_flush	core,portable
 core.state.fault_table	core,portable
 core.state.frame_counter	core,portable
 core.state.layout_matrix	core,portable
@@ -126,6 +127,7 @@ core.state.record_sweep	core,portable
 core.state.rejects_header	core,portable
 core.state.round_trip	core,portable
 core.state.system_ram_persist	core,portable
+core.state.trace_cleared	core,portable
 core.testcard.all_colours	core,portable
 core.testcard.boundaries	core,portable
 core.testcard.full_field	core,portable

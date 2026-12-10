@@ -19,8 +19,11 @@ geometry. These three expose NULL, zero length and zero generation, never guesse
 The uint64 generation starts at zero and increments once modulo 2^64 per CPU-mapped persistent
 write, including a same-value write. Reads, mapper register writes, disabled cartridge writes,
 volatile writes and direct host writes do not increment it. Both resets preserve bytes and
-generation. Internal states include and validate the generation, allowing only zero without
-supported persistence. Hosts compare generations with their last successful flush snapshot;
+generation. Internal states do not include the generation: a load restores the old persistent
+bytes (in-game progress can roll back) and advances the generation once only when those restored
+bytes differ from the bytes they replace. A host that compares generations therefore flushes the
+restored bytes, while a rewind that restores identical bytes does not rewrite the save file.
+Hosts compare generations with their last successful flush snapshot;
 acknowledge only after replacement succeeds. File persistence belongs to the host.
 
 API version 7 adds `cogmaster_import_battery(m, data, length)`. With supported media,

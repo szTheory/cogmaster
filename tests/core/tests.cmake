@@ -52,7 +52,8 @@ cogmaster_warnings(cogmaster-test-state)
 # Fault prevented: a public save or load that allocates or writes past the caller's size, a
 # system-RAM write that does not survive save and load, or an accessor pointer that moves across
 # a load or a reset.
-foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header state.frame_counter
+foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header state.fault_table
+    state.frame_counter
     state.legacy_roundtrip state.legacy_sprite_bounds state.mapper
     state.public_roundtrip state.system_ram_persist
     fault.empty_after_create fault.first_wins fault.reset_clears fault.state_round_trip
@@ -74,8 +75,11 @@ endforeach()
 # frames, loaded into a fresh instance and compared with the straight run,
 # including get_frame straight after a load and before any run_frame, beside
 # the candidate layouts that drop one or more pixel buffers.
-add_executable(cogmaster-test-state-proof ${CMAKE_CURRENT_LIST_DIR}/test_state_proof.c)
-target_include_directories(cogmaster-test-state-proof PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_executable(cogmaster-test-state-proof ${CMAKE_CURRENT_LIST_DIR}/test_state_proof.c
+  ${PROJECT_SOURCE_DIR}/runner/save.c)
+target_include_directories(cogmaster-test-state-proof PRIVATE ${PROJECT_SOURCE_DIR}/src
+  ${PROJECT_SOURCE_DIR}/runner)
+target_compile_definitions(cogmaster-test-state-proof PRIVATE _POSIX_C_SOURCE=200809L)
 target_link_libraries(cogmaster-test-state-proof PRIVATE cogmaster::cogmaster)
 set_target_properties(cogmaster-test-state-proof PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
@@ -92,4 +96,22 @@ endif()
 # phase's hosted run.
 cogmaster_add_test(NAME core.state.layout_matrix
   COMMAND cogmaster-test-state-proof layout_matrix ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 120)
+
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/state-saves)
+
+# Fault prevented: a trace record or dropped audio from the discarded timeline
+# surviving a load, so a draining host sees records the restored machine never
+# made; or a restored battery span a host flush skips, so new save bytes are
+# lost.
+# Timeout: 60 s provisional; settled from the phase's hosted run.
+cogmaster_add_test(NAME core.state.trace_cleared
+  COMMAND cogmaster-test-state-proof trace_cleared ${PROJECT_BINARY_DIR}/fixtures
+          ${PROJECT_BINARY_DIR}/tests/state-saves
+  LABELS core portable TIMEOUT 60)
+# Timeout: 120 s provisional for the 600-load rewind, settled from the phase's
+# hosted run.
+cogmaster_add_test(NAME core.state.battery_flush
+  COMMAND cogmaster-test-state-proof battery_flush ${PROJECT_BINARY_DIR}/fixtures
+          ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 120)

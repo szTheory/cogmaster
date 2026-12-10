@@ -399,8 +399,6 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     struct cogmaster__mapper *p = &m->mapper;
     uint32_t board = m->cart.board;
     fixed(io, "mapper_board", board, 1u);
-    cogmaster__sio_u64(io, "battery_generation", &m->cart.generation, 0u,
-                       cogmaster__battery_length(m) != 0u ? UINT64_MAX : 0u);
     uint8_t ctrl_max = board == COGMASTER__BOARD_SEGA          ? UINT8_MAX
                        : board == COGMASTER__BOARD_CODEMASTERS ? 0x80u
                        : board == COGMASTER__BOARD_SEGA_EEPROM ? 0x88u
@@ -422,8 +420,21 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     if (board == COGMASTER__BOARD_SEGA_EEPROM) {
         eeprom_io(io, &m->eeprom);
     }
+    /* The generation is a host-visible counter, not state: a load restores the
+       old persistent bytes and advances it once only when those bytes differ
+       from the ones they replace. An identical rewind leaves it alone, so a
+       host flush does not rewrite the save file every frame. */
+    uint32_t span = cogmaster__battery_length(m);
+    int changed = 0;
     for (uint32_t i = 0; i < m->cart.ram_size; i++) {
+        uint8_t old = m->cart.ram[i];
         cogmaster__sio_u8(io, "cart_ram", &m->cart.ram[i], 0u, UINT8_MAX);
+        if (io->mode == COGMASTER__SIO_APPLY && i < span && m->cart.ram[i] != old) {
+            changed = 1;
+        }
+    }
+    if (io->mode == COGMASTER__SIO_APPLY && span != 0u && changed) {
+        m->cart.generation++;
     }
     cogmaster__sio_check(io, board != COGMASTER__BOARD_CODEMASTERS || (ctrl & 0x7Fu) == 0u);
     cogmaster__sio_check(io, board != COGMASTER__BOARD_SEGA_EEPROM || (ctrl & 0x77u) == 0u);
@@ -504,6 +515,10 @@ static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels
     if (io->mode == COGMASTER__SIO_APPLY) {
         s->pcm_frames = 0u;
         s->pcm_read = 0u;
+        /* A load discards the timeline the trace log describes, as it discards
+           the PCM: nothing from before the load may reach a draining host. */
+        s->trace_pending = 0u;
+        s->trace_dropped = 0u;
     }
 }
 

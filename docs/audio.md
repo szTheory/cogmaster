@@ -151,7 +151,9 @@ them. `cogmaster_config.trace_records` is the log's size in records; 0, the defa
   For sources 0 to 3 bit 4 is the channel's output and bits 3 to 0 its attenuation; for 4 and 6 it is the byte
   itself.
 - **Drain.** `cogmaster_get_audio_trace` copies the oldest records first, up to `capacity`, and empties the log.
-  Drain after every frame; a frame holds at most a few tens of thousands of records. An instance created with no
+  Drain after every frame; a frame holds at most a few tens of thousands of records. Drain both `cogmaster_get_audio`
+  and `cogmaster_get_audio_trace` before saving a state and after loading one: a load discards undrained PCM and
+  empties the trace log, so no record from the discarded timeline reaches the host. An instance created with no
   log answers `COGMASTER_STATUS_ERR_ARGUMENT`.
 - **dropped.** The records the full log refused, plus those that did not fit your `capacity`, since the last
   drain. A non-zero value means the trace has a gap; the library never drops a record without counting it.

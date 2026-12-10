@@ -9,6 +9,7 @@
 #include "cogmaster.h"
 #include "internal.h"
 #include "state.h"
+#include "state_size.h"
 #include "../check.h"
 
 #define BUF 393216u        /* includes the emitted RGB444 field and cartridge RAM */
@@ -1929,6 +1930,12 @@ static void test_legacy_sprite_bounds(void)
    path allocates. */
 static void test_public_roundtrip(void)
 {
+    /* The exact format-18 blob size of a fresh test-card Master System 2,
+       re-derived only if the format changes. */
+    cogmaster *pinned = make(COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_state_size(pinned), STATE_TESTCARD_SMS2_SIZE);
+    cogmaster_destroy(pinned);
+
     CHECK_EQ_U64(cogmaster_state_size(NULL), 0u);
     CHECK_EQ_U64(cogmaster_state_save(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(cogmaster_state_load(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
