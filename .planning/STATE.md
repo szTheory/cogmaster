@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-01-PLAN.md; next /gsd-execute-phase 18 (plan 18-02)
-last_updated: "2026-12-10T02:38:27.947Z"
+stopped_at: Completed 18-02-PLAN.md
+last_updated: "2026-12-10T02:50:55.957Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: 1b688b2f3b85e96586ad59eabe9fff625a5c9594
+state_head: d2d7a95d825f830151c4122446f6b74e446ce1d8
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -259,6 +259,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 17 P03 | 70min | 4 tasks | 6 files |
 | Phase 17 P04 | 29min | 2 tasks | 6 files |
 | Phase 18-the-state-format-is-frozen-and-public P01 | 8min | 2 tasks | 12 files |
+| Phase 18 P02 | 30min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -313,6 +314,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-01: public state calls forward to cogmaster__state_* and only reject a NULL instance; the system-RAM pointer is copied out of const with memcpy
 - [Phase 18]: 18-01: API 15 ships here while state format stays 17 and behaviour stays 19; plan 18-04 moves the v15 pin to format 18 and registers abi.api_v15
 - [Phase 18]: 18-01: a legacy fifth match loads only when sprite_overflow equals sprite_scanned; the old 32/5 accepted bounds case was retargeted to 32/32
+- [Phase 18]: TUNE-19: one constant block in fetch-pin.sh (connect 20, wall 120, stall 30, tries 3) and WLA-DX delegates to it, so one fake curl covers both download paths.
+- [Phase 18]: TUNE-20: the ar-magic bypass reads eight exact bytes before the copier rule and leaves digest tables scanning the whole file.
 
 ### Pending Todos
 
@@ -537,8 +540,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T02:38:27.891Z
-Stopped at: Completed 18-01-PLAN.md; next /gsd-execute-phase 18 (plan 18-02)
+Last session: 2026-12-10T02:50:55.928Z
+Stopped at: Completed 18-02-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 

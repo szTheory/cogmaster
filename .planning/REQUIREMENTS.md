@@ -38,8 +38,8 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 ### Debt and tooling
 
 - [x] **TUNE-18**: The false comment about saved-state offsets in `src/internal.h` and `src/state.c` is corrected, and the legacy overflow record the loader wrongly accepts is refused with a test and a negative control
-- [ ] **TUNE-19**: The assembler and tool download scripts time out instead of hanging, with a test that a stalled download fails within the bound and a permanent failure still fails
-- [ ] **TUNE-20**: `release.firmware_scan` no longer reads a static library of exactly 262,656 bytes as firmware, with a test that a real 262,656-byte firmware image is still refused
+- [x] **TUNE-19**: The assembler and tool download scripts time out instead of hanging, with a test that a stalled download fails within the bound and a permanent failure still fails
+- [x] **TUNE-20**: `release.firmware_scan` no longer reads a static library of exactly 262,656 bytes as firmware, with a test that a real 262,656-byte firmware image is still refused
 
 ## Future Requirements
 
@@ -99,8 +99,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOST-05 | Phase 20 | Pending |
 | HOST-06 | Phase 20 | Pending |
 | TUNE-18 | Phase 18 | Complete |
-| TUNE-19 | Phase 18 | Pending |
-| TUNE-20 | Phase 18 | Pending |
+| TUNE-19 | Phase 18 | Complete |
+| TUNE-20 | Phase 18 | Complete |
 
 **Coverage:**
 - v3.0 requirements: 22 total
