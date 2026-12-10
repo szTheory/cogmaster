@@ -1767,8 +1767,7 @@ static void test_public_roundtrip(void)
     CHECK_EQ_U64(cogmaster_state_load(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
     uint8_t *none = (uint8_t *)(uintptr_t)1u;
     size_t none_len = 1u;
-    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &none, &none_len),
-                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &none, &none_len), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK(none == NULL);
     CHECK_EQ_U64(none_len, 0u);
 

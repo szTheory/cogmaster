@@ -30,8 +30,7 @@ int main(void)
     CHECK_EQ_U64(cogmaster_state_load(NULL, NULL, 0u), COGMASTER_STATUS_ERR_ARGUMENT);
     uint8_t *ram = (uint8_t *)(uintptr_t)1u;
     size_t length = 1u;
-    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &ram, &length),
-                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_get_system_ram(NULL, &ram, &length), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK(ram == NULL);
     CHECK_EQ_U64(length, 0u);
 
