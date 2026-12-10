@@ -874,12 +874,40 @@ static cogmaster_battery lr_battery(unsigned id)
     return b;
 }
 
+/* L7826: the writable 8 KiB of work RAM. `cogmaster_get_system_ram` returns
+   the inline array, so its address is stable across a state load and both
+   resets. It is fetched on every call and never cached: an achievements host
+   may hold the pointer across frames, and an unload or reload must not leave
+   it with a stale address. The outputs stay NULL/0 unless a game is loaded
+   and the accessor returns OK. */
+static int lr_system_ram(uint8_t **data, size_t *length)
+{
+    *data = NULL;
+    *length = 0u;
+    if (!loaded || cogmaster_get_system_ram(inst, data, length) != COGMASTER_STATUS_OK) {
+        *data = NULL;
+        *length = 0u;
+        return 0;
+    }
+    return 1;
+}
+
 void *retro_get_memory_data(unsigned id)
 {
+    if (id == RETRO_MEMORY_SYSTEM_RAM) {
+        uint8_t *data = NULL;
+        size_t length = 0u;
+        return lr_system_ram(&data, &length) ? data : NULL;
+    }
     return lr_battery(id).data;
 }
 
 size_t retro_get_memory_size(unsigned id)
 {
+    if (id == RETRO_MEMORY_SYSTEM_RAM) {
+        uint8_t *data = NULL;
+        size_t length = 0u;
+        return lr_system_ram(&data, &length) ? length : 0u;
+    }
     return lr_battery(id).length;
 }
