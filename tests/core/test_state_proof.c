@@ -27,6 +27,7 @@
 #define MAX_RECS 240000u
 #define FRAMES 600u
 #define EVAL_FRAME 60u
+#define REWIND_SLOTS 16u
 #define FIELD_SAVED_ROWS (COGMASTER__FIELD_H + 1u) /* rows 0 to 192 */
 #define FIELD_PIXELS_SAVED (FIELD_SAVED_ROWS * COGMASTER__FIELD_W)
 #define COMPLETED_PIXELS (COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W)
@@ -237,6 +238,16 @@ static uint64_t frame_hash(const cogmaster_frame *f, const uint16_t *pixels)
         }
     }
     return h;
+}
+
+/* The FNV-1a hash of a frame's drained PCM, as written * channels samples. An
+   empty drain hashes the empty byte string. */
+static uint64_t pcm_hash(const int16_t *pcm, uint32_t written, uint32_t channels)
+{
+    if (written == 0u || channels == 0u) {
+        return fnv1a(NULL, 0u);
+    }
+    return fnv1a(pcm, (size_t)written * channels * sizeof pcm[0]);
 }
 
 static void put_le(uint8_t *p, uint64_t v, uint32_t width)
@@ -1248,6 +1259,86 @@ static void resave_equal(const char *dir)
     omission_controls(dir);
 }
 
+/* A host preallocates a 16-slot ring from the state size, saves at every
+   frame boundary, and replays 1 to 16 steps back from each checked frame.
+   The replay must land on the same picture and drained PCM as the straight
+   run, and the loop must call the allocator zero times. */
+static void rewind_case(void)
+{
+    const struct scenario *sc = &scenarios[0]; /* sms2-testcard-192 */
+    cogmaster *straight = make_instance(sc, NULL, 0u);
+    cogmaster *replay = make_instance(sc, NULL, 0u);
+    if (straight == NULL || replay == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF) {
+        require(0, sc, 0u, "the state size is unusable");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+    /* The ring is allocated once, before the measured loop, through the
+       caller's allocator, exactly as a host would allocate it. */
+    uint8_t *ring = proof_alloc(NULL, (size_t)REWIND_SLOTS * size);
+    if (ring == NULL) {
+        require(0, sc, 0u, "the rewind ring could not be allocated");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+
+    /* Run to frame 32, draining each frame as a host does. */
+    run_some(straight, 32u);
+
+    uint64_t alloc_loop_start = alloc_count;
+    /* Warm-up: save the boundary state at frame 32 to 47 so the ring holds a
+       full 16-slot window before the first checked replay. */
+    for (uint32_t f = 32u; f < 32u + REWIND_SLOTS; f++) {
+        uint8_t *slot = ring + (size_t)(f % REWIND_SLOTS) * size;
+        CHECK_EQ_U64(cogmaster_state_save(straight, slot, size), COGMASTER_STATUS_OK);
+        uint32_t written = 0u, channels = 0u;
+        run_frame_drained(straight, pcm_a, &written, &channels);
+    }
+
+    /* Checked frames: at frame `f` the ring holds boundaries f-15 to f. */
+    for (uint32_t f = 32u + REWIND_SLOTS; f < 32u + 2u * REWIND_SLOTS; f++) {
+        uint8_t *slot = ring + (size_t)(f % REWIND_SLOTS) * size;
+        CHECK_EQ_U64(cogmaster_state_save(straight, slot, size), COGMASTER_STATUS_OK);
+        uint32_t written_a = 0u, channels_a = 0u;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        cogmaster_frame fa;
+        grab(straight, 0u, &fa, pic_a);
+        uint64_t want_crop = frame_hash(&fa, pic_a);
+        uint64_t want_pcm = pcm_hash(pcm_a, written_a, channels_a);
+        for (uint32_t back = 1u; back <= REWIND_SLOTS; back++) {
+            const uint8_t *from = ring + (size_t)((f + 1u - back) % REWIND_SLOTS) * size;
+            CHECK_EQ_U64(cogmaster_state_load(replay, from, size), COGMASTER_STATUS_OK);
+            uint32_t written_b = 0u, channels_b = 0u;
+            for (uint32_t step = 0u; step < back; step++) {
+                run_frame_drained(replay, pcm_b, &written_b, &channels_b);
+            }
+            cogmaster_frame fb;
+            grab(replay, 0u, &fb, pic_b);
+            require(frame_hash(&fb, pic_b) == want_crop, sc, f,
+                    "a rewind replay showed a different picture");
+            require(pcm_hash(pcm_b, written_b, channels_b) == want_pcm, sc, f,
+                    "a rewind replay produced different PCM");
+        }
+    }
+
+    if (alloc_count != alloc_loop_start) {
+        fprintf(stderr, "rewind: the loop called the allocator %llu times\n",
+                (unsigned long long)(alloc_count - alloc_loop_start));
+        check_failures++;
+    }
+    proof_free(NULL, ring, (size_t)REWIND_SLOTS * size);
+    cogmaster_destroy(straight);
+    cogmaster_destroy(replay);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 4) {
@@ -1281,6 +1372,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "resave_equal") == 0) {
         resave_equal(fixture_dir);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "rewind") == 0) {
+        rewind_case();
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);

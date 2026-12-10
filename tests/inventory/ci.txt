@@ -126,6 +126,7 @@ core.state.public_roundtrip	core,portable
 core.state.record_sweep	core,portable
 core.state.rejects_header	core,portable
 core.state.resave_equal	core,portable
+core.state.rewind	core,portable
 core.state.round_trip	core,portable
 core.state.system_ram_persist	core,portable
 core.state.trace_cleared	core,portable

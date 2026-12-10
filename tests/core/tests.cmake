@@ -137,3 +137,11 @@ cogmaster_add_test(NAME core.state.fork
 cogmaster_add_test(NAME core.state.resave_equal
   COMMAND cogmaster-test-state-proof resave_equal ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
+
+# Fault prevented: a rewind step that replays to a different picture or sound,
+# or a ring that allocates per step instead of once before the loop.
+# Timeout: 60 s provisional; the 16-back replay is 2,176 replayed frames,
+# settled from the phase's hosted run.
+cogmaster_add_test(NAME core.state.rewind
+  COMMAND cogmaster-test-state-proof rewind
+  LABELS core portable TIMEOUT 60)
