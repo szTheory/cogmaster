@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 19
 current_phase_name: Save states in RetroArch
 status: executing
-stopped_at: Completed 19-02-PLAN.md
-last_updated: "2026-12-10T08:02:16.956Z"
+stopped_at: Completed 19-03-PLAN.md
+last_updated: "2026-12-10T08:06:22.647Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 19 execution started
-state_head: aa988f5c19e86b91750fb05cf6151553779eff9c
+state_head: c99f45c6b72a5b8b0708003c4d0fc825affbc0c7
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 14
-  completed_plans: 11
+  completed_plans: 12
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 19 (Save states in RetroArch) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 19 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
@@ -270,6 +270,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-
 | Phase 18 P09 | 48 | 3 tasks | 17 files |
 | Phase 19 P01 | 15min | 2 tasks | 5 files |
 | Phase 19 P02 | 2min | 2 tasks | 3 files |
+| Phase 19 P19-03 | 1 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -344,6 +345,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
 - [Phase 19]: 19-01: serialize_size is cached from cogmaster_state_size after a successful load and refused when zero; a save zeroes the tail only after success; an unserialize loads exactly the cached size and accepts a longer buffer
 - [Phase 19]: 19-02: one roundtrip case covers every module; the size is asserted equal at load, after 60 frames, after an unserialize and after both reset kinds; the presentation case saves at the chosen-eye frame f-1, loads in place and requires ref[f]..ref[f+3], with a fresh-session negative control
+- [Phase 19]: The system-RAM helper zeroes its outputs on failure so a host never sees a non-zero length with a NULL pointer
+- [Phase 19]: The system-RAM test derives the 8192-byte length from the library accessor for the same no-content card, never a literal
+- [Phase 19]: Pointer equality for SYSTEM_RAM is asserted across repeated adapter calls, since the adapter must never cache a separately created instance's address
 
 ### Pending Todos
 
@@ -572,8 +576,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T08:02:11.387Z
-Stopped at: Completed 19-02-PLAN.md
+Last session: 2026-12-10T08:06:22.614Z
+Stopped at: Completed 19-03-PLAN.md
 Resume file: None
 v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
