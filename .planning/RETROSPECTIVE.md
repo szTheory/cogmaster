@@ -258,6 +258,30 @@ From `.planning/milestones/v3.0-MILESTONE-AUDIT.md` (status tech_debt, no gaps):
 
 ---
 
+## Hands-on play reports
+
+Human evidence, kept separate from the automated gates (rule 6: never a gate; rule 3: no ROM bytes or private paths).
+
+### 2026-12-10 — v0.18.0, Steam Deck (Linux x64)
+
+**Host:** Steam Deck, ES-DE → RetroArch, wired Xbox controller. No original-hardware comparison and no clips.
+**Titles:** *Psycho Fox* (Master System, USA/Europe) and *Sylvan Tale* (Game Gear, Japan) — public catalog titles; no
+bytes recorded.
+
+- **Psycho Fox:** booted, accepted controller input, and played through the opening stretch with no issue observed.
+  The title screen starts with Master System Button 1 or 2. RetroPad Start is the console Pause button (the input
+  descriptor labels it "Pause / Start"), which is why Menu/Start initially seemed to do nothing.
+- **Sylvan Tale:** the intro completed, movement worked in the first playable area, and the first screen transition
+  looked clean. A slot-9 save state was written after the intro; **reloading it is untested**.
+- **Not judged:** colour accuracy against hardware, sound balance, long-session behaviour.
+- **Backlog:** Game Genie / cheat support would reach later regression scenes faster; the v0.18.0 cheat callbacks
+  are empty and `.info` says `cheats = "false"` (SEED-021).
+
+This is the first recorded human play report; it satisfies the SEED-017 ask. It does not change any gate, and a
+defect it found would become a seed or a phase input.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution

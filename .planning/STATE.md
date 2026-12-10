@@ -372,7 +372,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 - [v3.1]: owner decision pending — the libfuturo adapter route. Memo: `.planning/decisions/2026-12-10-libfuturo-adapter.md`. Recommendation: a read-only spike now, the real adapter in the libfuturo repo after v3.1 and after its open PR #1 merges.
 - [v3.1]: owner decision pending — saved-state compatibility across v0.19.0. Memo: `.planning/decisions/2026-12-10-state-format-compatibility.md`. Recommendation: refuse older states with the version status (the shipped rule), say so in the release notes, and reserve a device block in format 19 so Phase 24 does not need a second bump.
-- [v3.1]: the ten-minute play check (`.planning/PLAY-CHECK.md`) is proposed as a one-sentence ask at the Phase 21 release, not a gate; v3.0's RetroArch session was agent-run.
+- [v3.1]: the first play check ran 2026-12-10 on a Steam Deck (two titles, no defect observed); save-state reload is the one untested step. Recorded in `.planning/RETROSPECTIVE.md`; never a gate. SEED-021 (Game Genie / cheats) came from it.
 - [Phase 3]: Research retains sourced 607/608 interrupt edges; H-counter coordinate is an explicit inference. Fixtures test the selected model; binary oracles only locate differences, hardware measurements remain v4.0.
 - [Phase 3]: devkitSMS crt0 linking exception to be quoted and judged at the first third-party fixture admission.
 - [Phase 3]: SMS Power! timing and GG port references were accessible during planning research; Moldorian's 24 KiB metadata is confirmed, physical bank decoding remains unresolved and must not be guessed.
@@ -571,11 +571,12 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 ## Deferred Items
 
-Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..020, dormant libfuturo advice seeds, and one stale Phase 18 `hygiene.format` note resolved in substance by the shipped phase; v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
+Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..020, dormant libfuturo advice seeds, and one stale Phase 18 `hygiene.format` note resolved in substance by the shipped phase; SEED-017 is done — the first play report is recorded in RETROSPECTIVE.md on 2026-12-10 — and SEED-021 was planted from it; v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| seeds | SEED-017: a human-visible play report | carried owner hand-off (one sentence at the v3.1 release), never a gate | 2026-12-10 | v3.0 |
+| seeds | SEED-017: a human-visible play report | done 2026-12-10 (first report in RETROSPECTIVE.md: Steam Deck, two titles, no defect; save-state reload untested) | 2026-12-10 | v3.0 |
+| seeds | SEED-021: Game Genie and cheat support in the libretro core | dormant (testing backlog from the first play report) | 2026-12-10 | v3.1 |
 | seeds | SEED-018: stronger compatibility predicates than `boots` | dormant (v3.2 conditional) | 2026-12-10 | v3.0 |
 | seeds | SEED-019: a libfuturo adapter after API 15 | dormant (belongs in the libfuturo repo; owner decision) | 2026-12-10 | v3.0 |
 | seeds | SEED-020: a mechanical saved-layout comment check | closed 2026-12-10 by judgement (format 18 frozen; the RECORD sweep and coverage proof pin the layout; a prose checker is rule-7 ceremony) | 2026-12-10 | v3.0 |

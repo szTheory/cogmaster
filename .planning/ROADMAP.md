@@ -107,7 +107,8 @@ down. No `src/` change, so the state-format-18 freeze is untouched.
   3. A pull request whose file listing cannot be fetched is classified `unknown` so a release-pipeline change cannot merge without its rehearsal, and a null, empty or non-integer ceiling or floor in `quality.json` fails the gate instead of silently disabling it, each with a negative control
   4. The remaining tooling defects are fixed, each with a test that `cmake --workflow --preset ci` runs: release asset names compared literally, the digest's run-count spacing and list limits, and the screenshot helper's header and small-image control
   5. A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected head commit (the workflow's status is not taken as the request); the maintaining guide names the measured CI critical path and the planning docs name the shipped milestone state with no stale todo or roadmap line; and the phase's diff leaves `src/` and `include/` untouched
-**Owner hand-off (not a gate)**: at this release, ask for the ten-minute play check in `.planning/PLAY-CHECK.md` — one sentence with title, region, host version and any defect. It is the first release after v3.0's agent-run RetroArch session, and rule 6 keeps it out of verification.
+**Owner hand-off (not a gate)**: the first ten-minute play check ran on 2026-12-10 (Steam Deck, two titles, no defect observed; `.planning/PLAY-CHECK.md`). At this release, ask for the one untested step — save a state, play on, load it back — and a second session if wanted. Rule 6 keeps it out of verification.
+**Rider**: the README says that RetroPad Start is the console's Pause button (the input descriptor labels it "Pause / Start"; the README does not), and the cheat backlog is recorded as SEED-021.
 **Plans**: TBD
 
 ### Phase 22: The SG-1000 machine
