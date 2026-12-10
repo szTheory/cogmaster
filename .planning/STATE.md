@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-03-PLAN.md
-last_updated: "2026-12-10T03:24:11.704Z"
+stopped_at: Completed 18-04-PLAN.md
+last_updated: "2026-12-10T03:40:37.491Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: b31eeeb2cead2f7df677f3bc7d10ed3966b8b09a
+state_head: 093af3cb6729a3a45757a18f78d3b008daf6d863
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -261,6 +261,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18-the-state-format-is-frozen-and-public P01 | 8min | 2 tasks | 12 files |
 | Phase 18 P02 | 30min | 2 tasks | 8 files |
 | Phase 18 P03 | 30min | 2 tasks | 14 files |
+| Phase 18 P04 | 25min | 2 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -320,6 +321,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-03: layout G saves field rows 0 to 192, the full completed picture and the LCD pixels; candidate E measured 317,618 bytes and the new head 293,546, with the exact pin deferred to 18-05
 - [Phase 18]: 18-03: one cogmaster__crop(machine,height) serves frame, vdp, vdp_render and state; bus.vdp_at is gone and struct cogmaster__bus is 32 bytes
 - [Phase 18]: 18-03: STATE-05 stays pending for 18-05's fault-pair validator; the frozen GG picture is captured at 192 lines then switched to 240/224 with iff1 clear; core.state.layout_matrix timeout 120 s provisional
+- [Phase 18]: api_version is written as COGMASTER_API_VERSION and range-checked 1..UINT32_MAX; the plan's literal 0u would have saved an out-of-range header that every load refuses
+- [Phase 18]: A header-only pass runs before the chained CRC; SIZE, VERSION and CORRUPT are distinct, and frame/ticks stay out of the header pass
 
 ### Pending Todos
 
@@ -544,8 +547,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T03:24:11.651Z
-Stopped at: Completed 18-03-PLAN.md
+Last session: 2026-12-10T03:40:37.445Z
+Stopped at: Completed 18-04-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
