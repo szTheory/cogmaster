@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-05-PLAN.md
-last_updated: "2026-12-10T03:55:38.672Z"
+stopped_at: Completed 18-06-PLAN.md
+last_updated: "2026-12-10T04:16:53.240Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: 9c77d41b676512dbbc2c7d17f218cdad3a2f46bc
+state_head: b22fc48a7c44f866c60317d26d44985d1e2de359
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -263,6 +263,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P03 | 30min | 2 tasks | 14 files |
 | Phase 18 P04 | 25min | 2 tasks | 19 files |
 | Phase 18 P05 | 45min | 2 tasks | 11 files |
+| Phase 18 P06 | 60min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -325,6 +326,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: api_version is written as COGMASTER_API_VERSION and range-checked 1..UINT32_MAX; the plan's literal 0u would have saved an out-of-range header that every load refuses
 - [Phase 18]: A header-only pass runs before the chained CRC; SIZE, VERSION and CORRUPT are distinct, and frame/ticks stay out of the header pass
 - [Phase 18]: 18-05: the fault validator accepts only the seven call-site pairs with width 8 and frame <= the saved frame; the generation leaves the blob and advances only on a changed restored span; the exact format-18 test-card SMS2 size is 293538 bytes
+- [Phase 18]: 18-06: RECORD reports each field's byte offset from the instance base; cart_ram is external allocator memory and records no instance address
+- [Phase 18]: 18-06: coverage unions the test card, Japanese FM, Game Gear, Sega EEPROM and Korean mapper instances so device blocks are visited; the allowlist holds non-state members, transient synth regions, BIOS/cartridge, field rows 193-239 and padding
+- [Phase 18]: 18-06: the omission control proves the loaded field and the re-saved blob, then mutates the blob and requires a differing re-save, so a removed APPLY visit fails for all six device fields
 
 ### Pending Todos
 
@@ -549,8 +553,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T03:55:38.624Z
-Stopped at: Completed 18-05-PLAN.md
+Last session: 2026-12-10T04:16:53.205Z
+Stopped at: Completed 18-06-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 

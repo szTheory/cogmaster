@@ -20,8 +20,8 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 - [x] **STATE-08**: A state load never makes a host skip a needed battery flush: the generation a host compares only grows across loads, a test saves, plays, loads and flushes and gets the new save bytes, and `docs/saves.md` says what a load does to battery RAM
 - [x] **STATE-09**: A host can size, save and load a state through the public API (`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, API 15) over a caller-owned buffer with no allocation, the size is zero before a load and constant from load to unload, a refused load leaves the instance byte-identical, and `tests/api/v15.c`, `docs/states.md` and the terse header agree; the docs stay inside their byte caps (the over-full `docs/embedding.md` is pruned first)
 - [x] **STATE-10**: A host can reach the 8 KiB system RAM through a stable, writable pointer from the public API (named after `cogmaster_get_battery`), which is null and zero before a load, equal across state loads and resets, and covered by a test that a host write between frames survives a save and a load
-- [ ] **STATE-11**: Determinism is proved by forking: a save and load at every frame for 600 frames equals the straight run on every profile, the EEPROM board, the FM unit and the 224- and 240-line fixtures, with the full sweep native and a named subset on the big-endian and wasm32 lanes, and a state loaded, re-saved and compared is byte-equal
-- [ ] **STATE-12**: Hidden state cannot hide: a test shows every byte of every saved struct is visited or on a reviewed allowlist (padding included), and an omitted-field control per device must fail the fork test, so the size tripwires' blind spot is closed
+- [x] **STATE-11**: Determinism is proved by forking: a save and load at every frame for 600 frames equals the straight run on every profile, the EEPROM board, the FM unit and the 224- and 240-line fixtures, with the full sweep native and a named subset on the big-endian and wasm32 lanes, and a state loaded, re-saved and compared is byte-equal
+- [x] **STATE-12**: Hidden state cannot hide: a test shows every byte of every saved struct is visited or on a reviewed allowlist (padding included), and an omitted-field control per device must fail the fork test, so the size tripwires' blind spot is closed
 - [ ] **STATE-13**: A rewind ring of 16 states and a run-ahead loop (single instance and a second instance) run in process on the public API and give frame and audio hashes equal to the straight run; the bytes and instructions per save and per load are recorded from a hosted read of the instruction gate in a draft pull request opened before the phase is complete, and no new allow line is added
 - [ ] **STATE-14**: A `fuzz.state` target reaches the validator: a patch mode edits chosen fields and reseals the checksum, a raw mode covers sizes zero, under 64 and the maximum, a refusal leaves the instance byte-identical, an accepted state re-saves equal and runs one bounded frame, and replay legs run in `ci`; the target is report-only until it has been green for ten runs
 - [x] **STATE-15**: State format 18 and the matching behaviour revision are recorded together once, every shipped frame and audio pin is unchanged (the base-versus-head hashes comparison is equal for every pin), and the state refusal sweep refuses a format 17 state with the new status
@@ -87,8 +87,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STATE-08 | Phase 18 | Complete |
 | STATE-09 | Phase 18 | Complete |
 | STATE-10 | Phase 18 | Complete |
-| STATE-11 | Phase 18 | Pending |
-| STATE-12 | Phase 18 | Pending |
+| STATE-11 | Phase 18 | Complete |
+| STATE-12 | Phase 18 | Complete |
 | STATE-13 | Phase 18 | Pending |
 | STATE-14 | Phase 18 | Pending |
 | STATE-15 | Phase 18 | Complete |
