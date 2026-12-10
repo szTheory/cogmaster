@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.0
-milestone_name: States and rewind
-status: Awaiting next milestone
-stopped_at: Phase 20 complete — all phases complete
-last_updated: "2026-12-10T15:51:41.333Z"
+milestone: v3.1
+milestone_name: SG-1000 and SC-3000
+status: planning
+last_updated: "2026-12-10T16:37:33.629Z"
 last_activity: 2026-12-10
-last_activity_desc: Milestone v3.0 completed and archived
-state_head: 22ceb522ca35a00e86bcada922314a181c5598b7
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 16
-  completed_plans: 16
-  percent: 100
-current_phase: 20
+  total_phases: 4
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,14 +20,16 @@ current_phase: 20
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Planning the next milestone (`/gsd-new-milestone`)
+**Current focus:** Phase 21 — Tune-up (v3.1)
 
 ## Current Position
 
-Phase: Milestone v3.0 complete
+Phase: 21 — Tune-up (phase 1 of 4 in v3.1)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-10 — Milestone v3.0 completed and archived
+Status: Ready to plan
+Last activity: 2026-12-10 — Roadmap created; 23 requirements mapped to phases 21 to 24
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -364,6 +362,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 20]: 20-02: both info_claims negative controls use unclaimed; the token control holds deterministic,unclaimed so the mapped first token and unmapped second are distinguished
 - [Phase 20]: 20-02: docs/hosted.md states single-instance run-ahead audio is two frames ahead (not byte-identical) and second-instance is byte-identical, per 20-01
 - [Phase 20]: 20-02: the first hosted run failed only on hygiene.format from plan 20-01 files; clang-format-21 fixed it at the cause and run 48531963391 is green on every job
+- [v3.1 roadmap]: four phases approved — 21 tune-up (patch, no `src/` change), 22 the SG-1000 machine (API 16, behaviour 20, state format 19), 23 TMS text and multicolour, 24 ledger/boards/docs; the honest limits (209 of 214 is arithmetic, 0 verified; text/multicolour fault until 23; SC-3000 2 KiB and keyboard out of scope) are in ROADMAP.md
 
 ### Pending Todos
 
@@ -371,6 +370,13 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 ### Blockers/Concerns
 
+- [v3.1]: decided 2026-12-10 — the libfuturo adapter route is deferred to after v3.1 (no spike, no prototype now;
+  revisit when libfuturo's PR #1 merges and it tags a release). Memo:
+  `.planning/decisions/2026-12-10-libfuturo-adapter.md`.
+- [v3.1]: decided 2026-12-10 — saved-state compatibility keeps the exact format+behaviour pair refusal, adds the
+  release-note and `docs/states.md` lines, and reserves a bounded zero-filled device-state block in format 19 so
+  Phase 24 needs no second bump. Memo: `.planning/decisions/2026-12-10-state-format-compatibility.md`.
+- [v3.1]: the first play check ran 2026-12-10 on a Steam Deck (two titles, no defect observed); save-state reload is the one untested step. Recorded in `.planning/RETROSPECTIVE.md`; never a gate. SEED-021 (Game Genie / cheats) came from it.
 - [Phase 3]: Research retains sourced 607/608 interrupt edges; H-counter coordinate is an explicit inference. Fixtures test the selected model; binary oracles only locate differences, hardware measurements remain v4.0.
 - [Phase 3]: devkitSMS crt0 linking exception to be quoted and judged at the first third-party fixture admission.
 - [Phase 3]: SMS Power! timing and GG port references were accessible during planning research; Moldorian's 24 KiB metadata is confirmed, physical bank decoding remains unresolved and must not be guessed.
@@ -565,17 +571,19 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Execute phase 20 plan 20-02 (gsd-execute-phase 20); deterministic claim and the pair-to-runahead map, both negative controls on unclaimed, README/states/hosted prose with the 293510/293510 length and netplay limit, clang-format fix for plan 20-01 files, run-ahead timeout settled from run 48529907274, final hosted run 48531963391 green on every job; 3 tasks, 4 commits | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Audit milestone v3.0 (gsd-audit-milestone); 22 of 22 requirements satisfied, all three phases passed, integration checker WIRED with no blocker (5/5 links, 6/6 flows), status tech_debt (two requirement-text reconciliations, one missing SUMMARY frontmatter line, stale prose), report in .planning/v3.0-MILESTONE-AUDIT.md, 30/30 state/claims/ABI/fuzz tests green on main at 22ceb52 | Claude Code | preset/ivs-flash-sticky (integration checker claude-haiku-5-5) |
 | 2026-12-10 | Complete milestone v3.0 (gsd-complete-milestone v3.0; branch milestone/v3.0-close); 5 audit items acknowledged (SEED-017..020 and one stale Phase 18 hygiene.format note), closeout override_closeout (Phases 18 and 19 verification stale because later phases changed covered files on purpose, accepted as in v2.1 and v2.2), 22 of 22 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, retrospective updated, no tag (release-please owns tags) | Claude Code | preset/ivs-flash-sticky |
+| 2026-12-10 | New milestone v3.1 SG-1000 and SC-3000 (gsd-new-milestone; branch milestone/v3.1-sg-1000-and-sc-3000); four-lens fan-out (SG-1000 technical, SG-1000 evidence/licence, libfuturo, debt/tune-up) plus an adversarial pass against the code, owner approved four phases, 23 requirements mapped to phases 21 to 24, SEED-020 closed by judgement | Claude Code | preset/ivs-flash-sticky |
 
 ## Deferred Items
 
-Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..020, dormant libfuturo advice seeds, and one stale Phase 18 `hygiene.format` note resolved in substance by the shipped phase; v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
+Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..020, dormant libfuturo advice seeds, and one stale Phase 18 `hygiene.format` note resolved in substance by the shipped phase; SEED-017 is done — the first play report is recorded in RETROSPECTIVE.md on 2026-12-10 — and SEED-021 was planted from it; v2.2 acknowledged the three Phase 16 deferred-items entries, all listed as tech debt in its audit; v2.1 closed SEED-016 as done and acknowledged nothing new; v2.0 rows are owner hand-offs and follow-ups from the milestone audit; none is a gate):
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| seeds | SEED-017: a human-visible play report | dormant | 2026-12-10 | v3.0 |
-| seeds | SEED-018: stronger compatibility predicates than `boots` | dormant | 2026-12-10 | v3.0 |
-| seeds | SEED-019: a libfuturo adapter after API 15 | dormant | 2026-12-10 | v3.0 |
-| seeds | SEED-020: a mechanical saved-layout comment check | dormant | 2026-12-10 | v3.0 |
+| seeds | SEED-017: a human-visible play report | done 2026-12-10 (first report in RETROSPECTIVE.md: Steam Deck, two titles, no defect; save-state reload untested) | 2026-12-10 | v3.0 |
+| seeds | SEED-021: Game Genie and cheat support in the libretro core | dormant (testing backlog from the first play report) | 2026-12-10 | v3.1 |
+| seeds | SEED-018: stronger compatibility predicates than `boots` | dormant (v3.2 conditional) | 2026-12-10 | v3.0 |
+| seeds | SEED-019: a libfuturo adapter after API 15 | dormant (belongs in the libfuturo repo; owner decision) | 2026-12-10 | v3.0 |
+| seeds | SEED-020: a mechanical saved-layout comment check | closed 2026-12-10 by judgement (format 18 frozen; the RECORD sweep and coverage proof pin the layout; a prose checker is rule-7 ceremony) | 2026-12-10 | v3.0 |
 | deferred_items | 18/deferred-items.md: Pre-existing `hygiene.format` failure (out of scope for plan 18-02) | acknowledged (resolved in substance: Phase 18 shipped with green CI) | 2026-12-10 | v3.0 |
 | deferred_items | 16/deferred-items.md: 16-01 `hygiene.tree` exceeds its 60 s limit when the hygiene lane runs in parallel | acknowledged (limit re-derived to 75 s in Phase 17) | 2026-11-15 | v2.2 |
 | deferred_items | 16/deferred-items.md: 16-03 `hygiene.tree` took 58.1 s of its 60 s limit | acknowledged (same item as 16-01) | 2026-11-15 | v2.2 |
@@ -594,7 +602,7 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 | seeds | SEED-003 | dormant | 2026-11-10 | v1.0 |
 | seeds | SEED-004 | dormant | 2026-11-10 | v1.0 |
 | seeds | SEED-005 | dormant | 2026-11-10 | v1.0 |
-| seeds | SEED-006 | dormant | 2026-11-10 | v1.0 |
+| seeds | SEED-006 | promoted 2026-12-10 into v3.1 (phases 21 to 24) | 2026-11-10 | v1.0 |
 | seeds | SEED-007 | dormant | 2026-11-10 | v1.0 |
 | seeds | SEED-008 | dormant | 2026-11-10 | v1.0 |
 | deferred_items | 02/deferred-items.md: hygiene.format and hygiene.no_float findings found during 02-09 | acknowledged (resolved by commits 3834dff and 2cceac5) | 2026-11-10 | v1.0 |
@@ -603,11 +611,10 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 ## Session Continuity
 
 Last session: 2026-12-10
-Stopped at: Milestone v3.0 complete and archived — awaiting the next milestone
+Stopped at: Roadmap for v3.1 created — 4 phases, 23 requirements mapped, no orphans
 Resume file: None
-v3.0: phases 18 (v0.16.0), 19 (v0.17.0) and 20 (v0.18.0) shipped; milestone audit status tech_debt (no gaps) and the milestone archived to `.planning/milestones/`. Closeout override_closeout: 5 audit items acknowledged, Phases 18/19 verification accepted as stale. Next: `/gsd-new-milestone`.
+v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 
 ## Operator Next Steps
 
-
-- Start the next milestone with /gsd-new-milestone
+- Start phase 21: `/gsd-discuss-phase 21`

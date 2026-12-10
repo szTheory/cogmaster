@@ -11,6 +11,19 @@ researchers who need frame-exact, reproducible runs; and porters who need an int
 handhelds and in the browser. The owner tries every release on a Mac in RetroArch and tests with a large
 collection of physical cartridges.
 
+## Current Milestone: v3.1 SG-1000 and SC-3000
+
+**Goal:** SG-1000 and SC-3000 cartridges and cards run on the same core, as machine profiles, with the TMS9918
+colours, the discrete SN76489AN's 15-bit noise and text and multicolour screens.
+
+**Target features:**
+- A tune-up phase that clears the carried tooling and docs debt and unblocks the API-adding phases (Phase 21)
+- The SG-1000 machine profile: 1 KiB RAM and mirroring, the TMS VDP port map and power-on registers, the TMS
+  palette, the discrete SN76489AN, content detection, and Graphics I/II games running (Phase 22)
+- TMS9918 text and multicolour modes drawing instead of faulting (Phase 23)
+- The SG-1000 compatibility ledger, the RAM-window boards, a MAME `sg1000` nightly oracle, the docs and a hosted
+  screenshot (Phase 24)
+
 ## Current State
 
 **v0.18.0 is shipped** (milestone v3.0 "States and rewind", phases 18 to 20, releases v0.16.0, v0.17.0 and v0.18.0; before it
@@ -41,15 +54,19 @@ rows, 5 are NTSC rows counted by cause in the diagnose and 4 are PAL rows. The v
 
 ## Next Milestone
 
-No milestone is active. v3.0 "States and rewind" shipped as v0.16.0, v0.17.0 and v0.18.0; the next milestone is defined at
-`/gsd-new-milestone`. The first candidate horizon is v3.1, the SG-1000 machine (`.planning/PRODUCT-ROADMAP.md`); the
-owner-supplied seeds SEED-017 to SEED-020 wait for that scope decision.
+v3.1 "SG-1000 and SC-3000" is active, approved 2026-12-10 with four phases (21 to 24) and scoped in
+`.planning/REQUIREMENTS.md` and `.planning/ROADMAP.md`. The research and the adversarial check behind it are in
+`.planning/research/NEXT-MILESTONE.md`. After it, the rolling order is v3.2 stronger ledger evidence (SEED-018,
+conditional) and v4.0 measured accuracy (SEED-003); a libfuturo adapter stays a conditional owner decision because it
+belongs in the libfuturo repository, not this one.
 
 ## Later Horizons
 
-In order, none of it a gate (`.planning/PRODUCT-ROADMAP.md` holds triggers and reasons): v3.1 the SG-1000 machine; then the browser
-module, movies (only with a named consumer), measured accuracy (needs the owner's hardware), tools and ports. The pad,
-Light Phaser and BIOS judges (SEED-010) and the scan thresholds (SEED-009) can ride in any owner sitting.
+In order, none of it a gate (`.planning/PRODUCT-ROADMAP.md` holds triggers and reasons): v3.2 stronger ledger evidence
+(SEED-018, conditional); then measured accuracy (needs the owner's hardware), the browser module, movies (only with a
+named consumer), tools and ports. A libfuturo adapter is a conditional owner decision in that repository, not a
+deliverable here. The pad, Light Phaser and BIOS judges (SEED-010) and the scan thresholds (SEED-009) can ride in any
+owner sitting.
 
 ## Core Value
 
@@ -84,13 +101,16 @@ MIT-licensed C library that any host can embed.
 
 ### Active
 
-<!-- No milestone is active. The next milestone's requirements are defined at /gsd-new-milestone. -->
+<!-- v3.1 "SG-1000 and SC-3000". Full text and traceability: .planning/REQUIREMENTS.md. -->
 
-(None yet — defined at the next milestone.)
+- [ ] **TUNE-21** to **TUNE-27**: the tune-up (timeouts, docs budget and split, release-input classifier, quality gate integers, remaining tooling defects, Dependabot auto-merge, measured critical path and doc state) — Phase 21
+- [ ] **SGM-01** to **SGM-07**: the SG-1000 machine (content detection, 1 KiB mirrored RAM, TMS palette and port map, discrete SN76489AN, an owned fixture and closed-form oracle, API 16 / state 19) — Phase 22
+- [ ] **TMS-01** to **TMS-04**: TMS9918 text and multicolour modes with owned fixtures and oracles — Phase 23
+- [ ] **SGL-01** to **SGL-05**: the SG-1000 ledger, RAM-window boards, a MAME `sg1000` nightly oracle, a hosted screenshot and the docs — Phase 24
 
 Deferred candidates: LEDG-06 (a catalog `video` column for the 50 Game Gear entries MAME runs in Master System mode),
 LEDG-07 (per-alias `supported` and a reason for `partial` entries), PAD-08 (the pad, Light Phaser and BIOS judges and the
-scan thresholds on the owner's hardware), and text and multicolour modes (only if the diagnose shows 5 or more rows landing there).
+scan thresholds on the owner's hardware), and SEED-018 (stronger compatibility predicates).
 
 ### Out of Scope
 
@@ -217,6 +237,8 @@ scan thresholds on the owner's hardware), and text and multicolour modes (only i
 | libretro caches the serialize size at load, accepts a padded unserialize buffer, and does not call `SET_SERIALIZATION_QUIRKS` | libretro forbids size growth after load; a padded buffer is what RetroArch passes | ✓ Good — size constant through 60 frames, a load and both resets; round trip equal (Phase 19) |
 | Claim `savestate_features = "deterministic"` as an ordinal level above `serialized`, backed by an in-process test and a real RetroArch run; do not claim netplay | The claim must be earned by evidence, and the levels are ordinal; netplay needs big-endian and network tests the core lacks | ✓ Good — `libretro.state.runahead` maps the claim; agent-run RetroArch 1.22.2 session; netplay documented as not claimed (Phase 20) |
 | Single-instance run-ahead audio is two frames ahead, not byte-identical; second-instance is byte-identical | The frontend's single-instance buffer advances the straight payload; claiming equality would be false | ✓ Good — documented honestly in `docs/hosted.md`; the in-process shown-frame equality proof passes (Phase 20) |
+| v3.1 is the SG-1000 and SC-3000 in four phases, tune-up first, with TMS text and multicolour in their own release | It is the only player-visible candidate and reuses the Z80, the legacy renderer, the bus model and the cart path; the adversarial pass split the renderer risk and re-baselined "209 of 214" to ~190 plain + 19 RAM-window candidates, 0 verified | — Pending (v3.1) |
+| A libfuturo adapter is not a cogmaster deliverable; it belongs in the libfuturo repository after its real-core API merges | Rule 2 names three deliverables, and libfuturo's `main` is still synthetic-only with a closed compiled-in profile set | — Pending owner decision |
 
 The full list with sources is `.planning/preparation/DECISIONS.md`.
 
@@ -233,4 +255,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-12-10 after v3.0 milestone*
+*Last updated: 2026-12-10 after the v3.1 milestone start*

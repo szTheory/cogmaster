@@ -1,89 +1,87 @@
-# Next milestone recommendation: v2.2 "Legacy video modes"
+# Next milestone recommendation: v3.1 "SG-1000 and SC-3000"
 
-Written 2026-11-13 at the v2.2 `/gsd-new-milestone` step, from nine lens reports (product, TMS9918 modes, SG-1000
-machine, states and movies, browser/ports/tools, verification and CI, debt, sibling lessons, legal and security) and
-one adversarial pass. Status: recommendation, not owner-approved scope. The rolling order lives in
-`PRODUCT-ROADMAP.md`; the lessons are `CM-*` rows in `LESSONS.md`.
+Written 2026-12-10 at the v3.1 `/gsd-new-milestone` step, from four lens reports (SG-1000 technical, SG-1000
+evidence and licence, libfuturo, debt and tune-up) and one adversarial pass against the code at `b01695a`. Status:
+owner-approved scope (four phases). The rolling order lives in `PRODUCT-ROADMAP.md`; the lessons are `CM-*` rows
+in `LESSONS.md`.
 
 ## Recommendation
 
-v2.2 = Graphics I and II rendering (SEED-006 split), 2 phases plus a rider PR, then v3.0 States and rewind, then v3.1
-SG-1000. Phase sketch and out-of-scope list are in `PRODUCT-ROADMAP.md` (Immediate).
+v3.1 = the SG-1000 and SC-3000 as machine profiles, in four phases, each ending in a release: (21) tune-up, (22) the
+SG-1000 machine and Graphics I/II games, (23) TMS9918 text and multicolour, (24) the SG-1000 library, boards and
+docs. Deferred: SEED-018 stronger predicates, SEED-019 libfuturo, the absolute instructions-per-frame ceiling.
 
 ## Why this over the others
 
-- **Evidence.** 46 of the 49 remaining default-profile failing rows wait on legacy modes (graphics1 13, graphics2 33,
-  no M4=1, text or multicolour row), so one small isolated module (about 150 to 190 lines of C, about 900 to 1,000 with
-  tests and docs) addresses 94 percent of what still fails. SEED-006's own trigger has fired.
-- **Risk.** Lowest legal and security exposure of any candidate: the MAME `tms9928a`, `sg1000` and `sk1100` files carry
-  BSD-3 headers and the SG-1000 hash list is CC0, so no seed, dependency or owner consent is needed; only PROVENANCE
-  section 2 needs rows. Existing pins are all M4=1 and the renderer dispatches once per line, so the base-versus-head
-  hashes compare proves no pin moved (the v2.1 method).
-- **Cost.** About 10 to 40 s more on the be32 lane. No public API change, so the near-full docs stay untouched.
+- **Player value.** It is the only candidate that is a new behaviour a player can see (XFER-047). A libfuturo
+  adapter is a compatibility claim whose real-core API is still unmerged on libfuturo's `main` and whose only host
+  hard-codes Atari 7800 and Game Boy; SEED-018 is evidence work; SEED-017 is one owner sentence; SEED-020 is a prose
+  checker the format-18 freeze has made unnecessary.
+- **Reuse.** The Z80, the VDP legacy renderer shipped in v2.2, the bus/beam model, the pin-level controllers, the
+  no-mapper cart path and the deterministic frame timing all carry over. The 212 SG facts (`src/cartdb.inc`, public
+  flag set), the CC0 `hash/sg1000.xml`, the pin and the 214 catalog rows are already in the tree, and the library
+  already hash-identifies an SG-1000 ROM and refuses it at `src/cart.c:329-331`.
+- **Legal.** `sg1000.cpp`, `sk1100.cpp`, `tms9928a.cpp`, `sn76496.cpp` and `315_5124.cpp` carry BSD-3 headers at the
+  pin; `hash/sg1000.xml` is CC0. `PROVENANCE.md` §2 must add `sg1000.cpp` and `sk1100.cpp` before routine use.
 
-## Strongest case against, and the answer
+## What the adversarial pass corrected
 
-States (and rewind, run-ahead, achievements memory) are the largest gap for every player: the libretro core returns
-serialize size 0 and exports only the battery span. A pure audience view ships them first. They lose on order only: the
-trigger has not fired on evidence, the work is bigger (measured state about 317 KB, four open review items, no `fuzz.state`
-target, an API bump), and every behaviour revision already refuses older states, so modes first costs no migration.
-The order is the owner's to swap at no rework. Second objection: the flipped rows are about 2 to 3 percent of the
-ledger on the weakest predicate. Accepted; that is why acceptance rests on owned fixtures and oracles, not the count.
+- The evidence lens said the catalog loses the SG slot; it does not — column 4 keeps `castle`, `dahjee_typea` and
+  the rest, and only the seed's mapper field drops it.
+- The evidence lens said no SG fact rows exist; `src/cartdb.inc` holds 212 machine-0 facts with the public flag set.
+  Only the two compound records are absent. This makes the hash path cheaper than first reported.
+- The catalog is 1,676 data rows (821 gg), not 1,677 (822).
+- The TMS beam model is not reusable "exactly": the frame-interrupt origin is SMS-specific (`src/bus.c:22-23`).
+- The debt lens folded TMS modes 0-3 into the machine phase; the technical and evidence lenses split them out. The
+  split is the approved shape, because modes 0-3 are the main scope risk and deserve their own release.
 
-## Facts the adversarial pass verified against the code
+## The honest limits
 
-- State format 17 is needed: the saved sprite slots hold x, tile and row only, the row is bounded to 0..7 (legacy 16x16
-  sprites need 0..15), overflow is tied to count 8, and the VDP struct size is pinned.
-- The ledger predicate is `display && distinct >= 2 && !fault` with no input, so a correct static picture stays `fail`
-  and the claim is "most leave the unsupported-mode leaf", not "46 pass".
-- A currently passing row cannot regress within 600 frames: faults fire only with display on and an unsupported mode.
-  The only hazard is the mode-4 dispatch edit.
-- Four F-16 rows are `pass`; that they draw only the backdrop in play is an inference, so add a fixture that enters
-  Graphics II after frame 600.
-- Perf: 122,889 Ir per frame over 49,152 dots is about 2.5 Ir per dot; `docs/perf-fuzz.md` still shows a stale example.
-- `SYSTEM_RAM` is not libretro-only: the header has only the one-byte `cogmaster_peek`, so cheat writes need an accessor.
+- "209 of 214 boot" is board arithmetic, not evidence. A no-mapper profile reaches about 190 plain images plus 19
+  RAM-window candidates (Dahjee 16, Othello 2, Castle 1); the other 5 are two compound records, Level 3 ×2 and
+  Terebi ×1. **0 are verified**, and the 214 ledger rows would be `unknown` without the owner's dumps.
+- Text (`0001`) and multicolour (`0100`) still record `UNSUPPORTED_VIDEO_MODE` (`src/vdp_render.c:213-215`), so those
+  titles fail `boots` by construction until Phase 23. Static screens also fail `boots` (CM-VIDEO-001), and a wrong
+  palette still passes it.
+- 1 KiB RAM at `$C000` is sourced; SC-3000's 2 KiB is not in the preparation notes. The keyboard matrix, 8 KiB ROM
+  mirroring and the Megacart mappers need a document or the owner's hardware, so they come last and only where a
+  source exists.
 
-## Open model choices that need in-phase evidence
+## Phase sketch
 
-Graphics II R3 and R4 masks, the sprite Y threshold, collision for colour-0 sprites, R0 bit 3, the text-mode border;
-the prep note in `SMS-VDP.md` section 7 disagrees with MAME and must be rewritten in the phase. The TI manual is a scanned
-PDF and no permissively licensed TMS9918 test ROM exists, so fixtures are self-authored.
+1. **Phase 21 — tune-up (patch release).** The seven cheap tooling faults (`scripts/classify-changes.sh` sentinel,
+   `scripts/publish.sh:45` regex grep, `tests/cmake/quality.cmake` integer validation, `scripts/digest.sh` spacing,
+   the doc-cap split, `tests/retroarch/compare.c`, the digest list limits), the docs split that unblocks any
+   API-adding milestone (CM-DOCS-001), the 40-run timeout re-derivation, Dependabot PR #53, and the
+   `PRODUCT-ROADMAP`/`STATE.md` bookkeeping. No `src/` change, so the format-18 freeze is untouched.
+2. **Phase 22 — the SG-1000 machine (minor release).** A profile kind (the two-boolean profile cannot express a
+   TMS9918A machine), 1 KiB RAM and mirroring, no `$3E`/`$3F`, the TMS VDP port map and power-on registers, the TMS
+   palette and backdrop, the discrete SN76489AN (15-bit LFSR, taps `$0003`, reset `$4000`, period 0 `$400`, a fixed
+   documented power-on seed), content detection and `.sg`/`.sc`, an owned SG fixture and a closed-form oracle.
+   **Player sees:** an SG-1000 Graphics I/II cartridge runs at the right speed, with the right colours and controller
+   response. **Surface:** API 16, behaviour 20, state format 19.
+3. **Phase 23 — TMS9918 text and multicolour (minor release).** Modes `0001` and `0100` with the mixed and invalid
+   decisions stated, owned fixtures and closed-form oracles, the unsupported-mode fault removed on the SG profile
+   only. **Player sees:** SC-3000/BASIC text screens and multicolour titles draw instead of a backdrop and a fault.
+   **Surface:** behaviour 21; API and state unchanged unless new VDP fields are added.
+4. **Phase 24 — SG-1000 library, boards and docs (minor release).** The generator's real status and board for machine
+   0, the seed/whole-list/docs extension, 214 ledger rows (unknown unless the owner runs a local library), the
+   RAM-window boards (Dahjee 16, Othello 2, Castle 1), a MAME `sg1000` nightly report-only oracle, the docs and a
+   hosted RetroArch screenshot from an owned fixture. **Player sees:** a RAM-window cartridge boots and draws its
+   title screen. **Surface:** API 17 only if the SC-3000 keyboard lands; state format 20 only if cart-RAM or
+   keyboard state lands.
 
-## Missing items the phase plan must cover
+## Riders
 
-Mode-aware backdrop and `completed.backdrop`; keep the Light Phaser "would this fault" predicate in step with the
-supported-mode test; transient legacy dots during mode-4 bring-up now draw instead of fault; native Game Gear keeps
-faulting and the docs say so. Do not make a MAME screenshot a gate (no BIOS bytes, `mame` not installed here).
+- Phase 21: the seven tooling faults and the bookkeeping.
+- Phase 24: the SEED-017 owner play-report ask at the release (one sentence in `RETROSPECTIVE.md`, never a gate).
+- Close: the HOST-03/05 reconciliation in `RETROSPECTIVE.md`; SEED-020 closed with the rule-7 judgement (the size
+  tripwires, the RECORD sweep and the coverage proof already pin the layout).
 
-## Debt and CI riders
+## Primary sources used
 
-Riders (the first plan of phase 16, so the phase still ends in a release): false `docs/audio.md:77`, stale `docs/embedding.md` lines, dirty-tree refusal in the library
-run path, `curl --retry` on the assembler fetch. Phase 17: prune the dead diagnose vocabulary once, re-run the library
-on `main` so the ledger stamp is an ancestor, re-derive timeouts. Other findings: raise `quality.json` floors and an
-absolute `ir_per_frame` ceiling, trim `runner.diagnose` on the emulated lanes (3 to 5 min of wall time), and a
-`scripts/milestone-clean.sh` check (open PRs, main CI, latest release, clean tree on main) before each milestone-close
-docs PR. Doc headroom: `docs/runner.md` about 1 KB, `docs/embedding.md` about 2 KB, so split or prune before any
-API-adding milestone.
-
-## Roadmap rationale (after v2.2)
-
-- v3.0 States and rewind: highest player value, mostly built (state visitor, CRC, refusal sweep exist), needs the public
-  API, libretro plumbing, `fuzz.state` and a state-size spike. No movie format until a consumer is named.
-- v3.1 SG-1000: 209 of 214 pinned entries should boot (190 plain carts plus 19 RAM-window carts), ledger 1,986 to 2,200
-  rows; SC-3000 keyboard, tablet and multicarts stay out (no evidence; the "multicart" entries are Dahjee RAM pass-through).
-  Mk I RAM size (1 KB or 2 KB) and ROM mirroring are unresolved hardware choices.
-- Browser: ship the library as a zero-import wasm module with a hash test; the page belongs in a sibling repo unless
-  the owner amends rule 2 and DEC.01. Settled 2026-11-13 as DEC.68: rule 2 stays, the page lives in a sibling repo, after v3.0.
-- Movies: only with a named consumer; BizHawk import needs an inflate seed and zip-bomb caps, and BizHawk's source must
-  not be read (licence history); use the TASVideos format pages.
-- Tools: stdlib `ctypes` docs, no PyPI or npm packages. Ports: handhelds marginal (about 36 Ir per Z80 cycle estimate),
-  libretro buildbot listing only after save states exist and as an owner hand-off.
-- Measured accuracy stays parked until the owner has hardware.
-
-## Primary sources used by the lens agents
-
-MAME `tms9928a.cpp`, `315_5124.cpp`, `sg1000.cpp`, `sk1100.cpp` (BSD-3 headers checked at a pin) and `sg1000.xml` (CC0);
-ares `component/video/tms9918` (ISC); libretro documentation; Gearsystem and Genesis Plus GX wiki pages and release
-notes (documents only); TASVideos format pages. Several sources could not be verified (SMS Power! was down, the
-TMS9918A datasheet is a scan, RetroAchievements pages looped); the lens reports said so and those points are listed above
-as open.
+The code and `.planning/preparation/` (SMS-VDP §7, SMS-SYSTEM §3-4, SMS-CARTRIDGES §2-3, SMS-AUDIO §2.4 and the
+LFSR rows, HOSTS-AND-INTEGRATION, CONFORMANCE CF.10), the CC0 `hash/sg1000.xml` at the pin, and MAME's BSD-3 headers
+at `1d7a454ed79e`. libfuturo was read through the GitHub API: `main` at `fa1908a` is synthetic-only; the real-core
+API lives on the unmerged `automation/phase10-linux-player` branch. No GPL source was opened and no ROM or BIOS
+bytes were read.
