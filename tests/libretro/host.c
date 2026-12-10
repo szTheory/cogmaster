@@ -94,6 +94,49 @@ static void module_close(void)
 }
 #endif
 
+/* A second, independent module instance, as RetroArch's second-instance
+   run-ahead runs beside the first. It is a byte-for-byte copy of the module
+   file opened into its own handle, so the two share no static state. */
+static void *module2;
+
+#ifdef _WIN32
+static int module2_open(const char *path)
+{
+    module2 = LoadLibraryA(path);
+    return module2 != NULL;
+}
+static void *module2_sym(const char *name)
+{
+    FARPROC f = GetProcAddress(module2, name);
+    void *p = NULL;
+    memcpy(&p, &f, sizeof p);
+    return p;
+}
+static void module2_close(void)
+{
+    FreeLibrary(module2);
+}
+#else
+static int module2_open(const char *path)
+{
+    module2 = dlopen(path, RTLD_NOW);
+    if (module2 == NULL) {
+        fprintf(stderr, "dlopen second: %s\n", dlerror());
+    }
+    return module2 != NULL;
+}
+static void *module2_sym(const char *name)
+{
+    return dlsym(module2, name);
+}
+static void module2_close(void)
+{
+    (void)dlclose(module2);
+}
+#endif
+
+static char second_path[1024];
+
 /* The 25 entry points, typed as libretro.h declares them (L7511-7840). */
 static void(RETRO_CALLCONV *p_set_environment)(retro_environment_t);
 static void(RETRO_CALLCONV *p_set_video_refresh)(retro_video_refresh_t);
@@ -120,6 +163,33 @@ static void(RETRO_CALLCONV *p_unload_game)(void);
 static unsigned(RETRO_CALLCONV *p_get_region)(void);
 static void *(RETRO_CALLCONV *p_get_memory_data)(unsigned);
 static size_t(RETRO_CALLCONV *p_get_memory_size)(unsigned);
+
+/* The second module's 25 entry points, one for one with the primary's. */
+static void(RETRO_CALLCONV *q_set_environment)(retro_environment_t);
+static void(RETRO_CALLCONV *q_set_video_refresh)(retro_video_refresh_t);
+static void(RETRO_CALLCONV *q_set_audio_sample)(retro_audio_sample_t);
+static void(RETRO_CALLCONV *q_set_audio_sample_batch)(retro_audio_sample_batch_t);
+static void(RETRO_CALLCONV *q_set_input_poll)(retro_input_poll_t);
+static void(RETRO_CALLCONV *q_set_input_state)(retro_input_state_t);
+static void(RETRO_CALLCONV *q_init)(void);
+static void(RETRO_CALLCONV *q_deinit)(void);
+static unsigned(RETRO_CALLCONV *q_api_version)(void);
+static void(RETRO_CALLCONV *q_get_system_info)(struct retro_system_info *);
+static void(RETRO_CALLCONV *q_get_system_av_info)(struct retro_system_av_info *);
+static void(RETRO_CALLCONV *q_set_controller_port_device)(unsigned, unsigned);
+static void(RETRO_CALLCONV *q_reset)(void);
+static void(RETRO_CALLCONV *q_run)(void);
+static size_t(RETRO_CALLCONV *q_serialize_size)(void);
+static bool(RETRO_CALLCONV *q_serialize)(void *, size_t);
+static bool(RETRO_CALLCONV *q_unserialize)(const void *, size_t);
+static void(RETRO_CALLCONV *q_cheat_reset)(void);
+static void(RETRO_CALLCONV *q_cheat_set)(unsigned, bool, const char *);
+static bool(RETRO_CALLCONV *q_load_game)(const struct retro_game_info *);
+static bool(RETRO_CALLCONV *q_load_game_special)(unsigned, const struct retro_game_info *, size_t);
+static void(RETRO_CALLCONV *q_unload_game)(void);
+static unsigned(RETRO_CALLCONV *q_get_region)(void);
+static void *(RETRO_CALLCONV *q_get_memory_data)(unsigned);
+static size_t(RETRO_CALLCONV *q_get_memory_size)(unsigned);
 
 static const char *missing;
 
@@ -164,6 +234,120 @@ static void resolve_all(void)
     RESOLVE(p_get_region, "retro_get_region");
     RESOLVE(p_get_memory_data, "retro_get_memory_data");
     RESOLVE(p_get_memory_size, "retro_get_memory_size");
+}
+
+#define RESOLVE2(var, name)                                                                        \
+    do {                                                                                           \
+        void *p_ = module2_sym(name);                                                              \
+        if (p_ == NULL) {                                                                          \
+            if (missing == NULL) {                                                                 \
+                missing = name;                                                                    \
+            }                                                                                      \
+        } else {                                                                                   \
+            memcpy(&(var), &p_, sizeof(var));                                                      \
+        }                                                                                          \
+    } while (0)
+
+static void resolve_second(void)
+{
+    RESOLVE2(q_set_environment, "retro_set_environment");
+    RESOLVE2(q_set_video_refresh, "retro_set_video_refresh");
+    RESOLVE2(q_set_audio_sample, "retro_set_audio_sample");
+    RESOLVE2(q_set_audio_sample_batch, "retro_set_audio_sample_batch");
+    RESOLVE2(q_set_input_poll, "retro_set_input_poll");
+    RESOLVE2(q_set_input_state, "retro_set_input_state");
+    RESOLVE2(q_init, "retro_init");
+    RESOLVE2(q_deinit, "retro_deinit");
+    RESOLVE2(q_api_version, "retro_api_version");
+    RESOLVE2(q_get_system_info, "retro_get_system_info");
+    RESOLVE2(q_get_system_av_info, "retro_get_system_av_info");
+    RESOLVE2(q_set_controller_port_device, "retro_set_controller_port_device");
+    RESOLVE2(q_reset, "retro_reset");
+    RESOLVE2(q_run, "retro_run");
+    RESOLVE2(q_serialize_size, "retro_serialize_size");
+    RESOLVE2(q_serialize, "retro_serialize");
+    RESOLVE2(q_unserialize, "retro_unserialize");
+    RESOLVE2(q_cheat_reset, "retro_cheat_reset");
+    RESOLVE2(q_cheat_set, "retro_cheat_set");
+    RESOLVE2(q_load_game, "retro_load_game");
+    RESOLVE2(q_load_game_special, "retro_load_game_special");
+    RESOLVE2(q_unload_game, "retro_unload_game");
+    RESOLVE2(q_get_region, "retro_get_region");
+    RESOLVE2(q_get_memory_data, "retro_get_memory_data");
+    RESOLVE2(q_get_memory_size, "retro_get_memory_size");
+}
+
+/* Copies the primary module to "<path>.second" and opens that copy, so the
+   second instance shares no state with the first. Returns 0 on any failure
+   and leaves no handle or copy behind. */
+static int second_open(const char *path)
+{
+    FILE *in = NULL, *out = NULL;
+    unsigned char buf[4096];
+    size_t n;
+    int ok = 0;
+
+    if ((size_t)snprintf(second_path, sizeof second_path, "%s.second", path) >= sizeof second_path) {
+        return 0;
+    }
+    in = fopen(path, "rb");
+    if (in == NULL) {
+        return 0;
+    }
+    out = fopen(second_path, "wb");
+    if (out == NULL) {
+        fclose(in);
+        return 0;
+    }
+    while ((n = fread(buf, 1u, sizeof buf, in)) != 0u) {
+        if (fwrite(buf, 1u, n, out) != n) {
+            goto done;
+        }
+    }
+    if (!feof(in)) {
+        goto done;
+    }
+    if (fclose(out) != 0) {
+        out = NULL;
+        goto done;
+    }
+    out = NULL;
+    fclose(in);
+    in = NULL;
+    if (!module2_open(second_path)) {
+        goto done;
+    }
+    resolve_second();
+    if (missing != NULL) {
+        module2_close();
+        module2 = NULL;
+        goto done;
+    }
+    ok = 1;
+done:
+    if (in != NULL) {
+        fclose(in);
+    }
+    if (out != NULL) {
+        fclose(out);
+    }
+    if (!ok) {
+        remove(second_path);
+        second_path[0] = '\0';
+    }
+    return ok;
+}
+
+static void second_close(void)
+{
+    if (module2 != NULL) {
+        module2_close();
+        module2 = NULL;
+    }
+    if (second_path[0] != '\0') {
+        remove(second_path);
+        second_path[0] = '\0';
+    }
 }
 
 /* ---- frontend callbacks: record what the core does ---- */
@@ -453,6 +637,15 @@ static size_t run_one(void)
     p_run();
     running = false;
     return batch_frames + sample_frames - before;
+}
+
+/* Runs one frame on the second instance. Its delivered audio reaches the same
+   callbacks as the primary's, so the digest and counter see it too. */
+static void run_second(void)
+{
+    running = true;
+    q_run();
+    running = false;
 }
 
 /* Sets the frontend callbacks, as a frontend does after retro_init. */
@@ -768,7 +961,7 @@ int main(int argc, char **argv)
         if (!module_open(argv[1]))
             return 1;
         resolve_all();
-        int rc = missing != NULL ? 1 : state_test(argv[3]);
+        int rc = missing != NULL ? 1 : state_test(argv[3], argv[1]);
         module_close();
         return rc;
     }
