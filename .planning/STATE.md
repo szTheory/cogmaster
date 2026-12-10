@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.0
-milestone_name: States and rewind
-status: Awaiting next milestone
-stopped_at: Phase 20 complete — all phases complete
-last_updated: "2026-12-10T15:51:41.333Z"
+milestone: v3.1
+milestone_name: SG-1000 and SC-3000
+status: planning
+last_updated: "2026-12-10T16:37:33.629Z"
 last_activity: 2026-12-10
-last_activity_desc: Milestone v3.0 completed and archived
-state_head: 22ceb522ca35a00e86bcada922314a181c5598b7
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 16
-  completed_plans: 16
-  percent: 100
-current_phase: 20
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,11 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: Milestone v3.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-10 — Milestone v3.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-10 — Milestone v3.1 started
+
 
 ## Performance Metrics
 
