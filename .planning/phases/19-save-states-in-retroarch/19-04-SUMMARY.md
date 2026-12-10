@@ -71,7 +71,7 @@ key-decisions:
   - "The info_claims awk keys the table on key=value, normalising firmware[0-9]+ to firmware, so savestate_features=serialized cannot be satisfied by a later value such as deterministic"
   - "The negative control uses savestate_features = deterministic, which is a real key with an unregistered value, so it exercises the value path rather than the unknown-key path"
   - "Both hosted replay steps use build/libretro/cores/cogmaster_libretro.dylib, the module the build job already uploads and the job already unzips"
-  - "tests.ci rises from 759 to the measured 762, so no reasons entry is needed"
+  - "tests.ci rises from 759 to the measured 763 (762 before the fix-round tokens self-test), so no reasons entry is needed"
 
 requirements-completed:
   - HOST-03
@@ -83,7 +83,7 @@ coverage:
     requirement: HOST-03
     verification:
       - kind: integration
-        ref: "ctest --preset ci -R '^libretro\\.info_claims' exit 0 (3 of 3 passed)"
+        ref: "ctest --preset ci -R '^libretro\\.info_claims' exit 0 (4 of 4 passed after the fix round)"
         status: pass
     human_judgment: false
   - id: D2
@@ -163,8 +163,8 @@ status: complete
 ## Accomplishments
 
 - `libretro/cogmaster_libretro.info.in` now ships `savestate = "true"` and `savestate_features = "serialized"` beside `libretro_saves`, leaving `memory_descriptors = "false"`.
-- `tests/cmake/repository.sh`'s `info_claims` awk keys its table on `key=value`. Every line matching `^[a-z_0-9]+ = "[a-z_]+"$` with a `true` value or the `savestate_features` key is looked up as `key=value`; `firmware[0-9]+` normalises to `firmware`. The five existing claims keep their tests, and the new pairs map `savestate=true` to `libretro.state.roundtrip` and `savestate_features=serialized` to `libretro.state.system_ram`, both already registered and inventoried.
-- The `libretro.info_claims.self_test` fixture is now `supports_no_game = "true"\nsavestate_features = "deterministic"\n`, and its expected regex names the `deterministic` line, so an unmapped value fails rather than an unknown key.
+- `tests/cmake/repository.sh`'s `info_claims` awk keys its table on `key=value`. Every line with a quoted value is looked up; a `savestate_features` value is split on commas and whitespace and every token is validated, so `serialized,deterministic` fails on the unmapped `deterministic`. The five existing claims keep their tests, and the new pairs map `savestate=true` to `libretro.state.roundtrip` and `savestate_features=serialized` to `libretro.state.system_ram`, both already registered and inventoried.
+- The `libretro.info_claims.self_test` fixture is now `supports_no_game = "true"\nsavestate_features = "deterministic"\n`, and its expected regex names the `deterministic` line, so an unmapped value fails rather than an unknown key. The fix round added `libretro.info_claims.self_test.tokens` with `savestate_features = "serialized,deterministic"`, which must fail on the second token.
 - README drops save states from the not-supported list and states in one line that save, load and rewind work in RetroArch.
 - `docs/embedding.md` names `cogmaster_state_save`, `cogmaster_state_load`, `cogmaster_state_size` and the `RETRO_MEMORY_SYSTEM_RAM` descriptor. `docs/saves.md` distinguishes SAVE_RAM from SYSTEM_RAM. `docs/states.md` gains an In RetroArch section (cached size, tail zeroing, shorter-buffer refusal, padded-buffer acceptance, format 18 unchanged). `docs/controllers.md` adds the run-ahead cursor rule. `docs/hosted.md` and `docs/conformance.md` remove the replay-only module and say the production core serializes.
 - `tests/retroarch/checkpoint.c`, the `cogmaster_libretro_replay` target, the `libretro.host.replay` and `.replay.gg` inventory rows and the replay dylib upload are deleted. Both hosted replay steps load `build/libretro/cores/cogmaster_libretro.dylib`. `quality.json` `tests.ci` is the measured 762; `tests.wasm32` is unchanged at 717.

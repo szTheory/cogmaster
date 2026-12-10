@@ -1,61 +1,44 @@
 ---
 phase: 19-save-states-in-retroarch
-reviewed: 2026-12-10T08:46:15Z
+reviewed: 2026-12-10T09:10:00Z
 depth: standard
-files_reviewed: 18
+files_reviewed: 8
 files_reviewed_list:
-  - .github/workflows/ci.yml
-  - README.md
-  - docs/conformance.md
-  - docs/controllers.md
-  - docs/embedding.md
-  - docs/hosted.md
-  - docs/saves.md
-  - docs/states.md
-  - libretro/CMakeLists.txt
-  - libretro/cogmaster_libretro.info.in
-  - libretro/libretro.c
-  - quality.json
   - tests/cmake/repository.sh
-  - tests/inventory/ci.txt
-  - tests/libretro/battery.h
-  - tests/libretro/host.c
   - tests/libretro/state.h
   - tests/libretro/tests.cmake
+  - tests/inventory/ci.txt
+  - libretro/libretro.c
+  - .planning/phases/19-save-states-in-retroarch/19-02-PLAN.md
+  - .planning/phases/19-save-states-in-retroarch/19-02-SUMMARY.md
+  - .planning/phases/19-save-states-in-retroarch/19-04-SUMMARY.md
 findings:
   critical: 0
-  warning: 3
-  info: 3
-  total: 6
-  necessity: 1
+  warning: 1
+  info: 1
+  total: 2
+  necessity: 0
 status: issues_found
 ---
 
-# Phase 19: Code Review Report
+# Phase 19: Code Review Report (convergence re-review after fix round 1)
 
-**Reviewed:** 2026-12-10T08:46:15Z
+**Reviewed:** 2026-12-10T09:10:00Z
 **Depth:** standard
-**Files Reviewed:** 18 (plus `tests/retroarch/checkpoint.c`, confirmed deleted)
+**Files Reviewed:** 8 (the five source/inventory files in scope, plus the three phase documents whose claims the fix round touched or contradicted)
 **Status:** issues_found
 
 ## Summary
 
-The adapter's save-state and system-RAM work is functionally sound. `serialize_size` is cached only after a
-successful load, zeroed on unload, never hardcoded; `retro_serialize` refuses NULL/zero/short before any write and
-zeroes only the tail after a successful save; `retro_unserialize` refuses the same three cases and loads exactly
-the cached size from a longer buffer. Every early return refuses before a write, and the core save/load routines
-(`src/state.c`) fail before writing on all refusal paths, so no partial writes are reachable. `RETRO_MEMORY_SYSTEM_RAM`
-goes through one helper over `cogmaster_get_system_ram`, is NULL/0 before load and after unload, and the
-SAVE_RAM path is unchanged. An unserialize does not touch `stereo`, `last_eye`, the hysteresis, `phaser_cursor`,
-`phaser_aim` or `aim_rect`. The replay shim, its target, inventory rows and CI artifact are gone with no live
-references, the `.info` claims are each mapped, `quality.json` floors match the measured 762/717 inventories, and
-the core/header diff against `origin/main` is empty.
+All six findings from `19-REVIEW.md` are resolved in the shipped code, the adapter's behaviour is unchanged, and no regression was found in the code paths the fix round touched. I verified each fix against the source rather than the fix report:
 
-I built and ran the affected tests at this head. `libretro.state.roundtrip`, `.roundtrip.rgb565`, `.roundtrip.gg`,
-`libretro.state.presentation`, `libretro.state.system_ram`, the three `libretro.info_claims` cases and the
-docs/policy gates all passed (7/7 and 8/8 in two targeted `ctest --preset ci` runs). The findings below are about
-a claim-gate blind spot, two test-efficacy defects, and comment/coverage claims that overstate what the tests do;
-none is a production correctness or security defect.
+- **WR-01 fixed.** `tests/cmake/repository.sh:90-92` now matches `^[a-z_0-9]+ = "[^"]*"$`, strips the value, and for `savestate_features` splits on `/[ ,]+/` and validates every token against the `key=value` map. I ran the real check directly: `serialized,deterministic`, `serialized, deterministic`, `serialized\tdeterministic`, `SERIALIZED` and `serialized,serialized` all behave correctly (the first four exit 1 naming the line; the duplicate-token value exits 0), and the real `libretro/cogmaster_libretro.info.in` exits 0. No token is skipped for any non-empty value. `libretro.info_claims.self_test.tokens` is registered (`tests/libretro/tests.cmake:383-395`) and its inventory row (`tests/inventory/ci.txt:379`) is in correct sorted order (`LC_ALL=C sort -c` passes; the row only needs to exist in `ci.txt`, the sole inventory that registers libretro tests).
+- **WR-02 fixed.** `tests/libretro/state.h:327-332` returns 1 (after unload/deinit) before any `st_ref[f - 1u]` or `st_ref[i - 1u]` index. The guard `f < 2u || f + 3u > STATE_PRESENT_FRAMES` exactly covers the two indices used (max `f + 2`), so no fall-through remains.
+- **WR-03 fixed in the summary and the test.** `tests/libretro/state.h:19-22,362-364` and `19-02-SUMMARY.md:55,80,125,147,172` now state that only a full reset of both 3-D caches is proved and that a `last_eye`-only reset is unobservable in this alternating-eye fixture. See WR-04 for the residual in the plan.
+- **IN-01/IN-02 fixed.** The header (`state.h:9-15`) now distinguishes hash-based behavioural equivalence from the tail/two-saves endpoint byte checks, matching the tail scan (164-169) and `memcmp` (171). The system-RAM comment (`state.h:439-440`) now says the assertion pins the documented 8 KiB, matching `CHECK_EQ_U64(ref_len, 8192u)`.
+- **IN-03 fixed.** `libretro/libretro.c:877-896` keeps the adapter gate and documents why it is not redundant; the fix commit `feb39a5` is comment-only, so no adapter behaviour changed.
+
+I built/ran the affected tests at this head: `libretro.state.roundtrip`, `.roundtrip.rgb565`, `.roundtrip.gg`, `.state.presentation`, `.state.system_ram`, and all four `libretro.info_claims*` tests passed (9/9 in one targeted `ctest --preset ci` run). The remaining findings are documentation accuracy in the phase artifacts, not code defects.
 
 ## Critical Issues
 
@@ -63,100 +46,22 @@ None.
 
 ## Warnings
 
-### WR-01: The `.info` claims gate silently skips any claim whose value is not one bare lowercase token
+### WR-04: The plan still claims the presentation test catches a `last_eye`-only reset, which WR-03 established it does not
 
-**File:** `tests/cmake/repository.sh:90`
-**Issue:** The rewritten `info_claims` rule only inspects lines matching `^[a-z_0-9]+ = "[a-z_]+"$`. A claim line
-whose value is a token list (`savestate_features = "serialized,deterministic"`), contains a space, a digit, a
-hyphen or uppercase is skipped entirely, so an unbacked value can ship without failing the gate that
-`background` claims to enforce. I verified it: with a fixture containing
-`supports_no_game = "true"` plus `savestate_features = "serialized,deterministic"`, running
-`cmake -DINFO=<fixture> -DINVENTORY=tests/inventory/ci.txt -DCHECK=info_claims -P tests/cmake/repository.cmake`
-exits 0, though `savestate_features=deterministic` is mapped to no test. The self-test only exercises a
-single-token value, so it cannot catch this.
-**Fix:** Match any quoted value and validate every token, for example:
-```awk
-/^[a-z_0-9]+ = "[^"]*"$/ && $1!="is_experimental" {
-  k=$1; v=$0; sub(/^[a-z_0-9]+ = "/,"",v); sub(/"$/,"",v)
-  if (k=="savestate_features") { sub(/^firmware[0-9]+/,"firmware",k); n=split(v,t,/[ ,]+/)
-    for(i=1;i<=n;i++){ pair=k "=" t[i]; if(!(pair in claims)||!(claims[pair] in inventory)){print $0 " maps to no test"; bad=1} } }
-  else if (v=="true") { sub(/^firmware[0-9]+/,"firmware",k); ... }
-}
-```
-and add a self-test fixture with the comma-separated value.
-
-### WR-02: Bounds checks before the `st_ref` indexes do not stop execution, so a fixture regression reads out of bounds
-
-**File:** `tests/libretro/state.h:323-348`
-**Issue:** `CHECK` increments `check_failures` and continues (`tests/check.h:6-9`). `CHECK(f >= 2u)` and
-`CHECK(f + 3u <= STATE_PRESENT_FRAMES)` do not return, yet the code then evaluates `st_ref[f - 1u]` (line 340)
-and `st_ref[i - 1u]` (line 348). If the 3-D fixture ever stops producing a differing frame (`f` stays 0), the
-test reads `st_ref[SIZE_MAX]`; if the first difference moves to frame 14 or later (`f >= 14`), the loop reads
-`st_ref[16..18]` past the 16-entry array. The exact regression this test exists to catch therefore crashes with
-undefined behaviour instead of failing cleanly.
-**Fix:** Fail closed on the guard before any indexing:
-```c
-if (f < 2u || f + 3u > STATE_PRESENT_FRAMES) {
-    fprintf(stderr, "presentation fixture: no usable differing frame (f=%u)\n", f);
-    p_unload_game();
-    p_deinit();
-    return 1;
-}
-```
-
-### WR-03: The 3-D case does not actually detect a `last_eye`-only reset, contrary to the plan's coverage claim
-
-**File:** `tests/libretro/state.h:329-359` (delivered picture logic at `libretro/libretro.c:546-557`)
-**Issue:** `19-02-SUMMARY.md` states "an unserialize that reset stereo or last_eye fails there" and the negative
-control is said to prove it. The negative control (lines 353-359) zeroes a fresh session's caches, which proves
-only the *both-caches-zero* case. In this alternating-eye fixture a reset of `last_eye` alone is unobservable:
-after the reload, `stereo` is still greater than 0, so the held chosen-eye picture is still returned; only the
-re-arm is deferred one frame, and the eye changes again on the next frame, restoring the same picture. The
-delivered hashes therefore match and the test passes even though `last_eye` was reset. The production code is
-correct (it never resets either cache); the deficiency is that the test does not provide the regression
-protection the summary claims.
-**Fix:** Either add a case whose eye sequence makes a lost `last_eye` change the delivered picture (e.g. a
-repeated or skipped eye so `last_eye` participates in re-arming more than a single frame), or correct the
-coverage claim in the summary to state that only a full cache reset is proved.
+**File:** `.planning/phases/19-save-states-in-retroarch/19-02-PLAN.md:148` (also `:50`, `:182`)
+**Issue:** WR-03's root defect was the claim that the 3-D case catches a reset of `last_eye`. The fix corrected `19-02-SUMMARY.md` and the `state.h` comments, but the plan — the document a future maintainer most often reads to understand the test's intent — still says: "an unserialize that reset `stereo` or `last_eye` delivers the raw opposite-eye frame and fails here" (line 148), and both threat-table mitigations say the hash proof covers leaving `last_eye` untouched (lines 50 and 182). `19-02-PLAN.md` was already revised once in a fix round (`aabde11`), so plans are treated as editable here. The delivered test and the corrected summary now contradict the plan on exactly the point at issue, so the phase artifacts are internally inconsistent about what the test proves. Production code is untouched and correct; this is a documentation-accuracy defect.
+**Fix:** Revise line 148 and the T-19-03 mitigation (lines 50 and 182) to match the summary: an unserialize that zeroed the held-eye countdown (`stereo`) fails the frame check, while a reset of `last_eye` alone is not observable in this alternating-eye fixture. Alternatively, if full `last_eye` coverage is required, add an eye sequence where a lost `last_eye` changes the delivered picture before re-arming.
 
 ## Info
 
-### IN-01: `state.h` says the tests never compare raw state bytes, but they do
+### IN-04: `19-04-SUMMARY.md` describes the pre-fix single-token matcher and predates the new tokens self-test
 
-**File:** `tests/libretro/state.h:1-20,157-167`
-**Issue:** The header comment (and `19-02-SUMMARY.md` coverage D5: "no raw state byte; every comparison is a
-delivered frame or PCM hash") is contradicted by the tail scan at lines 160-165 and
-`CHECK(memcmp(buf, buf2, size) == 0)` at line 167. Those byte reads are legitimate (they prove the
-tail-zeroing and two-saves-equal properties required by HOST-01), but the comment and the coverage entry
-overstate the test and could lead a future maintainer to delete the checks or trust an unsupported claim.
-**Fix:** Reword the header comment to say behavioural equivalence is proved through hashes only, while the
-save-tail and equal-save properties are byte checks on endpoints, and correct coverage entry D5.
-
-### IN-02: "no byte count is written here" is contradicted by the literal 8192 on the next lines
-
-**File:** `tests/libretro/state.h:430-446`
-**Issue:** The comment says "The length and address come from the library's accessor for the same card; no byte
-count is written here," but line 446 asserts `ref_len == 8192u` (and `host.c:898` and `battery.h:55` assert the
-same literal). Asserting the library's documented 8 KiB is reasonable; the comment is what is wrong.
-**Fix:** Either drop the comment's "no byte count" clause or make the assertion derive from the accessor and keep
-the literal only as a named constant with a hardware citation.
-
-### IN-03: Already-defended-elsewhere — `lr_system_ram` repeats the accessor's guard and zeroing
-
-**File:** `libretro/libretro.c:883-893`
-**Category:** necessity
-**Issue:** `cogmaster_get_system_ram` (`src/instance.c:405-418`) already sets `*data = NULL` and `*length = 0`
-on entry, returns `COGMASTER_STATUS_ERR_ARGUMENT` for a NULL instance/outputs, and returns
-`COGMASTER_STATUS_ERR_NO_CONTENT` when `m->loaded` is false — all with the outputs zeroed. The helper's
-`!loaded` short-circuit and its second `*data = NULL; *length = 0` after a failed call therefore defend a state
-the public accessor fully owns. It is harmless, and the deliberate double-zero was called out in the plan, so
-this is an Info-level simplification rather than a warning: removing the post-call re-zero (keeping the
-pre-call zero) preserves the "never a length with a NULL pointer" invariant while shortening the helper.
-**Fix:** Drop the redundant reset inside the failure branch, or keep it and trim the comment to say it mirrors
-the accessor contract.
+**File:** `.planning/phases/19-save-states-in-retroarch/19-04-SUMMARY.md:166-167` (also `:74`, `:86`)
+**Issue:** The WR-01 rewrite changed the `info_claims` matcher from `^[a-z_0-9]+ = "[a-z_]+"$` to `[^"]*` with comma/space token splitting, and added `libretro.info_claims.self_test.tokens` (a fourth `info_claims*` test). The summary still says "Every line matching `^[a-z_0-9]+ = "[a-z_]+"$` … is looked up as `key=value`" and describes only the `deterministic` self-test; its key-decisions entry still says `tests.ci` is 762 (now 763 lines) and coverage D1 cites "3 of 3 passed" for a `-R '^libretro\.info_claims'` selection that now matches four tests. A reader would conclude multi-token values are silently skipped — the precise bug WR-01 fixed. This is stale documentation introduced by the fix round, not a behaviour defect; the shipped check and test are correct.
+**Fix:** Amend the summary (or append a fix-round note) to describe the any-quoted-value matcher with per-token validation, name the `libretro.info_claims.self_test.tokens` control, and update the test count references to 763 and "4 of 4".
 
 ---
 
-_Reviewed: 2026-12-10T08:46:15Z_
+_Reviewed: 2026-12-10T09:10:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
