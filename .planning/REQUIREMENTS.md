@@ -14,10 +14,10 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 
 - [x] **STATE-03**: The saved pixel layout is chosen by a recorded matrix, not by estimate: for each candidate layout, a state saved at every frame for 600 frames and loaded into a fresh instance gives frame and audio hashes equal to the straight run on 192-line pictures, on 224- and 240-line pictures saved mid-picture, on native Game Gear with the LCD frozen after a 240-line frame (with the display on and turned off after the load), with the Light Phaser aim moving, and for `get_frame` straight after a load; the layouts that must fail (all pixel buffers dropped, rows rebuilt without the LCD) are shown failing, and the chosen layout's size and per-state cost are recorded
 - [x] **STATE-04**: The state checksum covers the header with the checksum field read as zero, so a changed `frame` or `ticks` is refused, and a saved fault frame later than the saved frame is refused while equal is accepted; each tamper has a negative control
-- [ ] **STATE-05**: The saved `bus.vdp_at` is removed because nothing reads it, and a saved fault record is validated in full against the table of fault pairs the core records; a test proves every fault the core can record passes the validator and every other pair is refused
+- [x] **STATE-05**: The saved `bus.vdp_at` is removed because nothing reads it, and a saved fault record is validated in full against the table of fault pairs the core records; a test proves every fault the core can record passes the validator and every other pair is refused
 - [ ] **STATE-06**: A state load clears the pending and dropped trace records, so the per-source monotonic rule in `docs/audio.md` holds after a load; the documentation states that a host drains PCM and trace before saving and after loading, and a fork test with a draining host equals the straight run
 - [x] **STATE-07**: The state header's `api_version` is informational (an API bump no longer refuses every saved state), a state is refused only by its format revision, behaviour revision, profile or size, and a refusal reports a distinct status for each class (wrong size, wrong version or profile, corrupt) so a host can say why
-- [ ] **STATE-08**: A state load never makes a host skip a needed battery flush: the generation a host compares only grows across loads, a test saves, plays, loads and flushes and gets the new save bytes, and `docs/saves.md` says what a load does to battery RAM
+- [x] **STATE-08**: A state load never makes a host skip a needed battery flush: the generation a host compares only grows across loads, a test saves, plays, loads and flushes and gets the new save bytes, and `docs/saves.md` says what a load does to battery RAM
 - [x] **STATE-09**: A host can size, save and load a state through the public API (`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, API 15) over a caller-owned buffer with no allocation, the size is zero before a load and constant from load to unload, a refused load leaves the instance byte-identical, and `tests/api/v15.c`, `docs/states.md` and the terse header agree; the docs stay inside their byte caps (the over-full `docs/embedding.md` is pruned first)
 - [x] **STATE-10**: A host can reach the 8 KiB system RAM through a stable, writable pointer from the public API (named after `cogmaster_get_battery`), which is null and zero before a load, equal across state loads and resets, and covered by a test that a host write between frames survives a save and a load
 - [ ] **STATE-11**: Determinism is proved by forking: a save and load at every frame for 600 frames equals the straight run on every profile, the EEPROM board, the FM unit and the 224- and 240-line fixtures, with the full sweep native and a named subset on the big-endian and wasm32 lanes, and a state loaded, re-saved and compared is byte-equal
@@ -81,10 +81,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | STATE-03 | Phase 18 | Complete |
 | STATE-04 | Phase 18 | Complete |
-| STATE-05 | Phase 18 | Pending |
+| STATE-05 | Phase 18 | Complete |
 | STATE-06 | Phase 18 | Pending |
 | STATE-07 | Phase 18 | Complete |
-| STATE-08 | Phase 18 | Pending |
+| STATE-08 | Phase 18 | Complete |
 | STATE-09 | Phase 18 | Complete |
 | STATE-10 | Phase 18 | Complete |
 | STATE-11 | Phase 18 | Pending |

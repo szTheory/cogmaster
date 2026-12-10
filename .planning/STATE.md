@@ -5,16 +5,16 @@ milestone_name: States and rewind
 current_phase: 18
 current_phase_name: The state format is frozen and public
 status: executing
-stopped_at: Completed 18-04-PLAN.md
-last_updated: "2026-12-10T03:40:37.491Z"
+stopped_at: Completed 18-05-PLAN.md
+last_updated: "2026-12-10T03:55:38.672Z"
 last_activity: 2026-12-09
 last_activity_desc: Phase 18 execution started
-state_head: 093af3cb6729a3a45757a18f78d3b008daf6d863
+state_head: 9c77d41b676512dbbc2c7d17f218cdad3a2f46bc
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 9
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-15)
 ## Current Position
 
 Phase: 18 (The state format is frozen and public) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
 Last activity: 2026-12-09 — Phase 18 execution started
 Runtime and model: Claude Code, preset/ivs-flash-sail
@@ -262,6 +262,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P02 | 30min | 2 tasks | 8 files |
 | Phase 18 P03 | 30min | 2 tasks | 14 files |
 | Phase 18 P04 | 25min | 2 tasks | 19 files |
+| Phase 18 P05 | 45min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -323,6 +324,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-03: STATE-05 stays pending for 18-05's fault-pair validator; the frozen GG picture is captured at 192 lines then switched to 240/224 with iff1 clear; core.state.layout_matrix timeout 120 s provisional
 - [Phase 18]: api_version is written as COGMASTER_API_VERSION and range-checked 1..UINT32_MAX; the plan's literal 0u would have saved an out-of-range header that every load refuses
 - [Phase 18]: A header-only pass runs before the chained CRC; SIZE, VERSION and CORRUPT are distinct, and frame/ticks stay out of the header pass
+- [Phase 18]: 18-05: the fault validator accepts only the seven call-site pairs with width 8 and frame <= the saved frame; the generation leaves the blob and advances only on a changed restored span; the exact format-18 test-card SMS2 size is 293538 bytes
 
 ### Pending Todos
 
@@ -547,8 +549,8 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T03:40:37.445Z
-Stopped at: Completed 18-04-PLAN.md
+Last session: 2026-12-10T03:55:38.624Z
+Stopped at: Completed 18-05-PLAN.md
 Resume file: None
 Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
 
