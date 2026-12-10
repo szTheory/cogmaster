@@ -215,4 +215,5 @@ cogmaster_add_test(NAME abi.api_v14 COMMAND cogmaster-test-api-v14 LABELS abi po
 add_executable(cogmaster-test-api-v15 ${PROJECT_SOURCE_DIR}/tests/api/v15.c)
 target_link_libraries(cogmaster-test-api-v15 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v15)
+# Timeout: 10 s floor; 2 x 0.24 s, slowest of 10 runs, run 48475404538.
 cogmaster_add_test(NAME abi.api_v15 COMMAND cogmaster-test-api-v15 LABELS abi portable TIMEOUT 10)

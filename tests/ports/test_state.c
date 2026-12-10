@@ -1011,7 +1011,7 @@ static void test_sweep(void)
             }
             CHECK(fd->offset + fd->width <= pr.size);
             uint64_t type_max =
-                fd->width == 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;
+                fd->width >= 8u ? UINT64_MAX : (UINT64_C(1) << (8u * fd->width)) - 1u;
             const uint64_t outside[2] = {fd->max + 1u, fd->min - 1u};
             const int side[2] = {fd->max < type_max, fd->min > 0u};
             for (uint32_t s = 0u; s < 2u; s++) {

@@ -18,8 +18,7 @@ set(tooling_id GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=${tooling_mail} GIT_COMM
 # exits at once) and a wrong payload (a digest mismatch, refused once). The WLA-DX script and fetch-pin.sh share the
 # same downloader, so both drivers are exercised: the WLA-DX one through script-mode delegation. The throwaway pins row
 # is read by the shell, never file(WRITE).
-# Timeout: 30 s, provisional; a fake curl and a zero retry delay make a run take well under a second; local
-# measurement, no hosted run yet.
+# Timeout: 30 s; 2 x 1.98 s, slowest of 7 runs, run 48475404538.
 set(tooling_payload "tool payload\n")
 string(SHA256 tooling_digest "${tooling_payload}")
 set(tooling_curl_head [=[
@@ -109,8 +108,7 @@ tooling_fetch_case(policy.pins.permanent pins permanent 1 1 "download failed")
 # file and a tracked .planning file. The change is applied at test time after a reset, so a rerun is not polluted by what
 # an earlier run wrote. The controls pass when the run was not refused; it may fail later for lack of a real library,
 # which is not what they assert.
-# Timeout: 60 s, provisional; a run over an empty directory starts a handful of shell and cmake processes, which take
-# seconds on Windows; local measurement, no hosted run yet.
+# Timeout: 60 s; 2 x 2.06 s, slowest of 7 runs, run 48475404538.
 set(tooling_empty ${tooling}/empty)
 file(MAKE_DIRECTORY ${tooling_empty})
 file(STRINGS ${PROJECT_SOURCE_DIR}/tests/compat/ledger.csv tooling_header LIMIT_COUNT 1)
@@ -171,7 +169,7 @@ endforeach()
 # real gh applies are not run here, and refuses a request it does not know, so a request the script adds without an
 # answer turns the baseline into unknown. The driver resets the tree, applies one change, runs the script with the fake
 # first on PATH and asserts the exit status and the row by tolerant pattern.
-# Timeout: 60 s; eleven cases of a few git and sh processes each, seconds on Windows; local measurement, no hosted run yet.
+# Timeout: 60 s; 2 x 29.90 s, slowest of 7 runs, run 48475404538.
 set(tooling_close ${tooling}/close)
 set(tooling_close_gh [=[
 #!/bin/sh

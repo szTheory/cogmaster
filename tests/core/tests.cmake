@@ -58,9 +58,9 @@ foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header s
     state.public_roundtrip state.system_ram_persist
     fault.empty_after_create fault.first_wins fault.reset_clears fault.state_round_trip
     api.error_changes_nothing)
-  # Timeout: 10 s floor; 2 x 0.26 s, slowest of 2 runs, run 39376644025, provisional.
-  # The cases that run a whole sweep take 4.0 s, 1.6 s and 1.2 s here with sound on
-  # (macOS x64 timed out at 10 s, run 42713186331), so they get 60 s, provisional.
+  # Timeout: 10 s floor; 2 x 0.89 s, slowest of 9 runs, run 48475404538.
+  # The sweep cases take 11.24 s, 5.33 s and 2.40 s on the slowest lane, so they
+  # get 60 s: 2 x 11.24 s, slowest of 9 runs, run 48475404538.
   set(state_timeout 10)
   if(case STREQUAL "state.record_sweep" OR case STREQUAL "state.mapper"
       OR case STREQUAL "state.legacy_sprite_bounds")
@@ -92,11 +92,10 @@ endif()
 
 # Fault prevented: a saved layout that loses a mid-picture or frozen Game Gear
 # row, or a get_frame straight after a load that depends on instance history.
-# Timeout: 120 s provisional; 2 x 17 s measured locally, settled from the
-# phase's hosted run.
+# Timeout: 180 s; 2 x 87.26 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.layout_matrix
   COMMAND cogmaster-test-state-proof layout_matrix ${PROJECT_BINARY_DIR}/fixtures
-  LABELS core portable TIMEOUT 120)
+  LABELS core portable TIMEOUT 180)
 
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/state-saves)
 
@@ -104,13 +103,12 @@ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/state-saves)
 # surviving a load, so a draining host sees records the restored machine never
 # made; or a restored battery span a host flush skips, so new save bytes are
 # lost.
-# Timeout: 60 s provisional; settled from the phase's hosted run.
+# Timeout: 60 s floor; 2 x 0.05 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.trace_cleared
   COMMAND cogmaster-test-state-proof trace_cleared ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 60)
-# Timeout: 120 s provisional for the 600-load rewind, settled from the phase's
-# hosted run.
+# Timeout: 60 s floor; 2 x 2.92 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.battery_flush
   COMMAND cogmaster-test-state-proof battery_flush ${PROJECT_BINARY_DIR}/fixtures
           ${PROJECT_BINARY_DIR}/tests/state-saves
@@ -118,30 +116,28 @@ cogmaster_add_test(NAME core.state.battery_flush
 
 # Fault prevented: a saved struct byte that no pass visits and no reviewed
 # allowlist entry names, so a later field addition hides in padding.
-# Timeout: 60 s provisional, settled from the phase's hosted run.
+# Timeout: 60 s floor; 2 x 0.04 s, slowest of 7 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.coverage
   COMMAND cogmaster-test-state-proof coverage ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
 
 # Fault prevented: hidden in-flight state that survives a load and changes the
 # next frame or audio; a saved state that does not re-save to the same bytes.
-# Timeout: 300 s provisional; the fork sweep is the phase's heaviest native
-# test (12.8 s local) and settles from the phase's hosted run.
+# Timeout: 300 s; 2 x 61.71 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.fork
   COMMAND cogmaster-test-state-proof fork ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 300)
 
 # A save, load and re-save is byte-equal on every profile and board, and each
 # device's omission control is overwritten by a load and survives blob mutation.
-# Timeout: 60 s provisional, settled from the phase's hosted run.
+# Timeout: 60 s floor; 2 x 0.87 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.resave_equal
   COMMAND cogmaster-test-state-proof resave_equal ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
 
 # Fault prevented: a rewind step that replays to a different picture or sound,
 # or a ring that allocates per step instead of once before the loop.
-# Timeout: 60 s provisional; the 16-back replay is 2,176 replayed frames,
-# settled from the phase's hosted run.
+# Timeout: 60 s floor; 2 x 7.14 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.rewind
   COMMAND cogmaster-test-state-proof rewind
   LABELS core portable TIMEOUT 60)
@@ -149,7 +145,7 @@ cogmaster_add_test(NAME core.state.rewind
 # Fault prevented: a speculative frame whose audio or hidden side effect
 # survives the rollback and changes the shown frame, or a step that runs past
 # one frame.
-# Timeout: 60 s provisional; settled from the phase's hosted run.
+# Timeout: 60 s floor; 2 x 0.83 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.runahead
   COMMAND cogmaster-test-state-proof runahead
   LABELS core portable TIMEOUT 60)

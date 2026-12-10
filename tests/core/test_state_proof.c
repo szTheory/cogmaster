@@ -837,6 +837,10 @@ struct cover_allow {
    interval is reported. */
 static const struct cover_allow cover_allowlist[] = {
     {offsetof(struct cogmaster, allocator), sizeof(cogmaster_allocator), "the caller's allocator"},
+    {offsetof(struct cogmaster, allocator) + sizeof(cogmaster_allocator),
+     offsetof(struct cogmaster, frame) - offsetof(struct cogmaster, allocator) -
+         sizeof(cogmaster_allocator),
+     "padding between the allocator and the frame counter"},
     {offsetof(struct cogmaster, machine) + 1u, 3u, "the resolved machine's high bytes"},
     {offsetof(struct cogmaster, video_mode) + 1u, 3u, "the resolved video mode's high bytes"},
     {offsetof(struct cogmaster, region) + 1u, 3u, "the resolved region's high bytes"},

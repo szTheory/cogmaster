@@ -119,7 +119,7 @@ fw_scan(loose ok clean.txt "1 zips, [1-9][0-9]* files, 0 hits")
 # Fault prevented: a static library read as copier-headered firmware, a real image of the same size skipped with it,
 # and a listed digest hidden by the archive skip.
 file(SHA1 ${fw_src}/ar_library.bin fw_ar)
-# Timeout: 20 s floor; 2 x 0.10 s plus two files of a few hundred KB, local measurement, no hosted run yet.
+# Timeout: 20 s floor; 2 x 0.09 s, slowest of 7 runs, run 48475404538.
 fw_scan(ar_library ok ar_library.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(ar_absent ok image.bin "a\\.zip:image\\.bin:[ \\n]+copier-headered")
 fw_scan(ar_digest ok ar_library.bin "a\\.zip:ar_library\\.bin:[ \\n]+digest" -DEXTRA_DIGESTS=${fw_ar})

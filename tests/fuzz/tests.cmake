@@ -108,8 +108,7 @@ foreach(target IN ITEMS loader run save eeprom pad bios state)
     RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
   cogmaster_warnings(cogmaster-fuzz-replay-${target})
   add_dependencies(cogmaster-fuzz-replay-${target} cogmaster-seeds)
-  # Timeout: 10 s floor; 2 x 0.11 s, slowest of 2 runs, run 39376644025, provisional;
-  # the state target's replay over both modes is provisional.
+  # Timeout: 10 s floor; 2 x 3.82 s, slowest of 9 runs, run 48475404538.
   cogmaster_add_test(NAME fuzz.regress.${target}
     COMMAND cogmaster-fuzz-replay-${target} ${COGMASTER_FUZZ_INPUTS}
     LABELS fuzz portable TIMEOUT 10)
