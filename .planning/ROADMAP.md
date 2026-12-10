@@ -135,7 +135,23 @@ because the libretro core serializes through the public API at a size that never
   3. The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` too and fails on a claim with no test (negative control), and the README says in one line that save states work
   4. An unserialize leaves the 3-D eye choice and the Light Phaser cursor as they were, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, the adapter tests compare frame and audio hashes only, `src/state.c` and the format revision are unchanged base versus head, and `cmake --workflow --preset ci` exits 0 on the phase head
 
-**Plans**: TBD
+**Plans**: 0/5 plans complete
+
+Plans:
+**Wave 1**
+- [ ] 19-01-PLAN.md — Tracer: cached serialize size, real serialize/unserialize and the first in-process round trip (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 19-02-PLAN.md — Size stability and round trip on every module, presentation caches left alone (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 19-03-PLAN.md — `RETRO_MEMORY_SYSTEM_RAM` from the accessor and a host-write round trip (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 19-04-PLAN.md — `.info` claims with tests, user-facing prose, and the replay shim retired (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 19-05-PLAN.md — Timeouts settled from a hosted lane and a green phase head (wave 5)
 
 **Note**: The adapter is a thin client of `cogmaster_state_*`; no core state code changes here. `tests/retroarch/checkpoint.c` tests the shim rather than the adapter and goes. The open choice of calling `SET_SERIALIZATION_QUIRKS` is settled at the discuss step (low stakes, pick one). If the core's frame or audio after a load depends on anything outside the blob, that is a Phase 18 defect found too late, not a reason to reopen the format here.
 
