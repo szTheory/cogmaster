@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/szTheory/cogmaster/compare/v0.15.1...v0.16.0) (2026-12-10)
+
+
+### Features
+
+* **state:** freeze and publish saved states in format 18 ([#55](https://github.com/szTheory/cogmaster/issues/55)) ([048ac2e](https://github.com/szTheory/cogmaster/commit/048ac2eaee45f94fe9ea3f606572937cf6ef9aa8))
+
 ## [0.15.1](https://github.com/szTheory/cogmaster/compare/v0.15.0...v0.15.1) (2026-11-15)
 
 
