@@ -370,6 +370,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 ### Blockers/Concerns
 
+- [v3.1]: owner decision pending — the libfuturo adapter route. Memo: `.planning/decisions/2026-12-10-libfuturo-adapter.md`. Recommendation: a read-only spike now, the real adapter in the libfuturo repo after v3.1 and after its open PR #1 merges.
+- [v3.1]: owner decision pending — saved-state compatibility across v0.19.0. Memo: `.planning/decisions/2026-12-10-state-format-compatibility.md`. Recommendation: refuse older states with the version status (the shipped rule), say so in the release notes, and reserve a device block in format 19 so Phase 24 does not need a second bump.
+- [v3.1]: the ten-minute play check (`.planning/PLAY-CHECK.md`) is proposed as a one-sentence ask at the Phase 21 release, not a gate; v3.0's RetroArch session was agent-run.
 - [Phase 3]: Research retains sourced 607/608 interrupt edges; H-counter coordinate is an explicit inference. Fixtures test the selected model; binary oracles only locate differences, hardware measurements remain v4.0.
 - [Phase 3]: devkitSMS crt0 linking exception to be quoted and judged at the first third-party fixture admission.
 - [Phase 3]: SMS Power! timing and GG port references were accessible during planning research; Moldorian's 24 KiB metadata is confirmed, physical bank decoding remains unresolved and must not be guessed.
