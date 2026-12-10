@@ -369,8 +369,6 @@ libretro.host.gun.crosshair	libretro,portable
 libretro.host.gun.cursor	libretro,portable
 libretro.host.korean	libretro,portable
 libretro.host.korean_control	libretro,portable
-libretro.host.replay	libretro,portable
-libretro.host.replay.gg	libretro,portable
 libretro.host.rgb565	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
@@ -378,6 +376,7 @@ libretro.host.xrgb8888	libretro,portable
 libretro.info_claims	libretro
 libretro.info_claims.self_test	libretro
 libretro.info_claims.self_test.firmware	libretro
+libretro.info_claims.self_test.tokens	libretro
 libretro.presentation.rgb565	libretro,portable
 libretro.presentation.xrgb8888	libretro,portable
 libretro.screenshot.fixture	libretro,portable
@@ -388,6 +387,11 @@ libretro.span.battery	libretro,portable
 libretro.span.eeprom	libretro,portable
 libretro.span.plain	libretro,portable
 libretro.span.self_test	libretro,portable
+libretro.state.presentation	libretro,portable
+libretro.state.roundtrip	libretro,portable
+libretro.state.roundtrip.gg	libretro,portable
+libretro.state.roundtrip.rgb565	libretro,portable
+libretro.state.system_ram	libretro,portable
 libretro.vendored	libretro
 mapper.codemasters.banks	mapper,portable
 mapper.codemasters.ram	mapper,portable

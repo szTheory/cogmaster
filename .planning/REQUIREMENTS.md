@@ -28,10 +28,10 @@ has run. Every blob-affecting change lands in the first phase, so no later phase
 
 ### Libretro host
 
-- [ ] **HOST-01**: The libretro core serializes and unserializes: the size is cached at load, is constant from load to unload and equal after an unserialize, after 60 frames and after a soft and a power reset, the tail of a larger buffer is zeroed on save, a buffer shorter than the size is refused, and the in-process host test and the size-zero stubs are replaced by tests of the real behaviour
-- [ ] **HOST-02**: The libretro core exports the system RAM as `RETRO_MEMORY_SYSTEM_RAM` from the same accessor, null and zero before a load, with the pointer equal across a load, and a host write between frames round-trips through serialize and unserialize
-- [ ] **HOST-03**: The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` as well (a claim with no test fails), and the README says in one line that save states work
-- [ ] **HOST-04**: The adapter's presentation caches (the 3-D eye view and the Light Phaser cursor) are left alone by an unserialize, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, and the tests compare frame and audio hashes only
+- [x] **HOST-01**: The libretro core serializes and unserializes: the size is cached at load, is constant from load to unload and equal after an unserialize, after 60 frames and after a soft and a power reset, the tail of a larger buffer is zeroed on save, a buffer shorter than the size is refused, and the in-process host test and the size-zero stubs are replaced by tests of the real behaviour
+- [x] **HOST-02**: The libretro core exports the system RAM as `RETRO_MEMORY_SYSTEM_RAM` from the same accessor, null and zero before a load, with the pointer equal across a load, and a host write between frames round-trips through serialize and unserialize
+- [x] **HOST-03**: The core info file claims `savestate = "true"` and `savestate_features = "serialized"`, the repository check that ties each claim to a test maps `savestate_features` as well (a claim with no test fails), and the README says in one line that save states work
+- [x] **HOST-04**: The adapter's presentation caches (the 3-D eye view and the Light Phaser cursor) are left alone by an unserialize, the documentation says run-ahead advances the Light Phaser cursor once per speculative frame, and the tests compare frame and audio hashes only
 - [ ] **HOST-05**: A real RetroArch, run by the agent, saves and loads a state, rewinds at `serialized`, and runs ahead in single and second-instance modes with frame and audio equal to the straight run, and the run settles the length RetroArch passes to unserialize and the effect of each `savestate_features` level; each is recorded as a command and an exit status, and any recurring round trip stays inside the 300-line RetroArch budget
 - [ ] **HOST-06**: The core info file claims `savestate_features = "deterministic"` only after the in-process proof (STATE-11, STATE-13) and the RetroArch run (HOST-05) both pass, and the documentation says netplay is not claimed
 
@@ -92,10 +92,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | STATE-13 | Phase 18 | Complete |
 | STATE-14 | Phase 18 | Complete |
 | STATE-15 | Phase 18 | Complete |
-| HOST-01 | Phase 19 | Pending |
-| HOST-02 | Phase 19 | Pending |
-| HOST-03 | Phase 19 | Pending |
-| HOST-04 | Phase 19 | Pending |
+| HOST-01 | Phase 19 | Complete |
+| HOST-02 | Phase 19 | Complete |
+| HOST-03 | Phase 19 | Complete |
+| HOST-04 | Phase 19 | Complete |
 | HOST-05 | Phase 20 | Pending |
 | HOST-06 | Phase 20 | Pending |
 | TUNE-18 | Phase 18 | Complete |

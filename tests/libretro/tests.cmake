@@ -200,12 +200,9 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     # Fault prevented: the installed adapter refusing content or polling after a frame starts.
-    foreach(adapter content replay)
+    foreach(adapter content)
       foreach(machine sms gg)
         set(module cogmaster_libretro)
-        if(adapter STREQUAL "replay")
-          set(module cogmaster_libretro_replay)
-        endif()
         set(suffix "")
         set(name boot_to_play)
         set(input play.input)
@@ -333,6 +330,37 @@ if(TARGET cogmaster_libretro)
       ${COGMASTER_TESTCARD_SHA256_GG} 160 144 4 3
     LABELS libretro portable TIMEOUT 60)
 
+  # Fault prevented: a size that changes after load, after a frame, after an
+  # unserialize or after a reset, a tail that survives a save, or a continuation
+  # that diverges on a second module.
+  # Timeout: 60 s; 2 x 1.00 s (be32, roundtrip.rgb565), slowest of 8 runs, run 48502420947.
+  foreach(state_case IN ITEMS "roundtrip|xrgb8888|cogmaster_libretro"
+      "roundtrip.rgb565|rgb565|cogmaster_libretro_rgb565"
+      "roundtrip.gg|xrgb8888|cogmaster_libretro_gg")
+    string(REPLACE "|" ";" state_case "${state_case}")
+    list(GET state_case 0 state_name)
+    list(GET state_case 1 state_format)
+    list(GET state_case 2 state_module)
+    cogmaster_add_test(NAME libretro.state.${state_name}
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:${state_module}> state roundtrip ${state_format}
+      LABELS libretro portable TIMEOUT 60)
+  endforeach()
+
+  # Fault prevented: an unserialize that resets the 3-D hysteresis or the Light
+  # Phaser cursor, so run-ahead teleports the picture.
+  # Timeout: 60 s; 2 x 0.52 s (be32), slowest of 8 runs, run 48502420947.
+  cogmaster_add_test(NAME libretro.state.presentation
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state presentation xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
+  # Fault prevented: an achievements host holding a stale or wrong-size RAM
+  # pointer, or a host write that does not survive a state round trip.
+  # Timeout: 60 s; 2 x 0.05 s (be32), slowest of 8 runs, run 48502420947.
+  cogmaster_add_test(NAME libretro.state.system_ram
+    COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state system_ram xrgb8888
+    LABELS libretro portable TIMEOUT 60)
+
+
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)
   # Fault prevented: RetroArch turns on a feature the .info claims and no
@@ -344,13 +372,26 @@ if(TARGET cogmaster_libretro)
   # Fault prevented: a claims check that passes whatever the .info says. A
   # .info whose "true" claim maps to no test must fail, naming that claim.
   set(libretro_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_claim.info)
-  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate = \"true\"\n")
+  file(WRITE ${libretro_fixture} "supports_no_game = \"true\"\nsavestate_features = \"deterministic\"\n")
   set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_fixture}
     -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
   string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
   cogmaster_add_test(NAME libretro.info_claims.self_test
     COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
-      "-DREGEX=savestate = .true. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
+      "-DREGEX=savestate_features = .deterministic. maps to no test" -P ${libretro_scripts}/expect_fail.cmake
+    LABELS libretro TIMEOUT 10)
+  # Fault prevented: a multi-token savestate_features value where only the
+  # first token is backed. An unmapped second token must fail, naming the line.
+  set(libretro_tokens_fixture ${PROJECT_BINARY_DIR}/libretro/unmapped_token.info)
+  file(WRITE ${libretro_tokens_fixture}
+    "supports_no_game = \"true\"\nsavestate_features = \"serialized,deterministic\"\n")
+  set(libretro_cmd ${CMAKE_COMMAND} -DINFO=${libretro_tokens_fixture}
+    -DINVENTORY=${libretro_inventory} -DCHECK=info_claims -P ${libretro_scripts}/repository.cmake)
+  string(REPLACE ";" "$<SEMICOLON>" libretro_cmd "${libretro_cmd}")
+  cogmaster_add_test(NAME libretro.info_claims.self_test.tokens
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${libretro_cmd}" -DCODE=1
+      "-DREGEX=savestate_features = .serialized,deterministic. maps to no test"
+      -P ${libretro_scripts}/expect_fail.cmake
     LABELS libretro TIMEOUT 10)
   # Fault prevented: a firmware row in the .info that no test backs. A built .info claiming
   # firmware0_opt against an inventory without libretro.host.bios must fail naming the claim.

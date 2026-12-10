@@ -52,6 +52,16 @@ renderer rewrites it:
 The cartridge image itself is media, not state; its CRC-32 in the header ties a state to the image that
 made it. Padding, pointers, the allocator and the host's trace log and undrained PCM are never copied.
 
+## In RetroArch
+
+The adapter caches `cogmaster_state_size` after a successful load and returns it from `retro_serialize_size`,
+so the frontend allocates once and the size is the same after an unserialize, after a frame and after either
+reset. `retro_serialize` writes exactly the state and zeroes the tail of a larger buffer, so two saves of one
+state compare equal; it refuses a NULL buffer, a zero cached size or a buffer shorter than the state.
+`retro_unserialize` refuses the same three cases and loads exactly the cached size from a longer buffer,
+ignoring a padded tail a rewind host may pass. The cached size is zero before a load and after an unload.
+State format 18 remains the only format: this adapter path adds no format or behaviour revision.
+
 ## Validation and refusal
 
 The checksum is one chained CRC-32: header bytes 0 to 31, four zero bytes where the body checksum field

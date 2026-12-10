@@ -245,7 +245,7 @@ jobs:
           name: hashes-${{ matrix.os }}-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/hashes.txt
           if-no-files-found: error
-      - name: Owned fixture and replay-only checkpoint module
+      - name: Owned fixtures and inputs
         if: matrix.os == 'macos' && matrix.arch == 'arm64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -259,7 +259,6 @@ jobs:
             build/ci/fixtures/eeprom.gg
             build/ci/tests/play.input
             build/ci/tests/play-gg.input
-            build/ci/libretro/cogmaster_libretro_replay.dylib
           if-no-files-found: error
 
   asan:
@@ -453,7 +452,7 @@ jobs:
               replay="--play-replay=$PWD/build/input.bsv"
             fi
             cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
-              -DCORE=build/owned/libretro/cogmaster_libretro_replay.dylib \
+              -DCORE=build/libretro/cores/cogmaster_libretro.dylib \
               -DINFO=build/libretro/info/cogmaster_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in \
               "-DRA_DIR=$PWD/build/ra-$case" -DFRAMES=14 "-DSHOT=$PWD/build/frames/$case.png" \
               -DCONTENT=build/owned/fixtures/boot_to_play.sms "-DARGS=$replay" -P tests/retroarch/run_retroarch.cmake
@@ -478,7 +477,7 @@ jobs:
               replay="--play-replay=$PWD/build/gg-input.bsv"
             fi
             cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
-              -DCORE=build/owned/libretro/cogmaster_libretro_replay.dylib \
+              -DCORE=build/libretro/cores/cogmaster_libretro.dylib \
               -DINFO=build/libretro/info/cogmaster_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in \
               "-DRA_DIR=$PWD/build/ra-gg-$case" -DFRAMES=14 "-DSHOT=$PWD/build/frames/gg-$case.png" \
               -DCONTENT=build/owned/fixtures/boot_to_play.gg "-DARGS=$replay" -P tests/retroarch/run_retroarch.cmake

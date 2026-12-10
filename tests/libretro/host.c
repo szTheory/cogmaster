@@ -616,6 +616,8 @@ static void span_free(void *user, void *p, size_t n)
     free(p);
 }
 
+#include "state.h"
+
 /* The module's SAVE_RAM size must equal what the library reports for the same bytes, and the
    length the registration expects; the pointer is NULL exactly when the size is zero, and
    neither changes across frames. */
@@ -761,6 +763,16 @@ int main(int argc, char **argv)
         return rc;
     }
 
+    if (argc == 5 && strcmp(argv[2], "state") == 0) {
+        rgb565 = strcmp(argv[4], "rgb565") == 0;
+        if (!module_open(argv[1]))
+            return 1;
+        resolve_all();
+        int rc = missing != NULL ? 1 : state_test(argv[3]);
+        module_close();
+        return rc;
+    }
+
     if (argc == 4 && strcmp(argv[2], "presentation") == 0) {
         rgb565 = strcmp(argv[3], "rgb565") == 0;
         if (!module_open(argv[1]))
@@ -866,14 +878,24 @@ int main(int argc, char **argv)
     CHECK_EQ_DBL(av.timing.fps, 1640625.0 / 27379.0);
     CHECK_EQ_DBL(av.timing.sample_rate, 48000.0);
 
-    /* No save states and no memory regions in this release. */
-    CHECK_EQ_U64(p_serialize_size(), 0);
-    CHECK_EQ_U64(p_serialize(first, sizeof first), 0);
-    CHECK_EQ_U64(p_unserialize(first, sizeof first), 0);
-    CHECK_EQ_U64(p_unserialize(NULL, 0u), 0);
+    /* Save states and the system-RAM export both work after a load. The state
+       is larger than the frame buffer, so it gets its own buffer. */
+    size_t state_size = p_serialize_size();
+    CHECK(state_size != 0u);
+    unsigned char *state_buf = (unsigned char *)malloc(state_size);
+    CHECK(state_buf != NULL);
+    if (state_buf != NULL) {
+        CHECK_EQ_U64(p_serialize(NULL, state_size), 0u);
+        CHECK_EQ_U64(p_serialize(state_buf, state_size - 1u), 0u);
+        CHECK_EQ_U64(p_serialize(state_buf, state_size), 1u);
+        CHECK_EQ_U64(p_unserialize(state_buf, state_size - 1u), 0u);
+        CHECK_EQ_U64(p_unserialize(state_buf, state_size), 1u);
+        free(state_buf);
+    }
     CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SAVE_RAM), 0);
-    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0);
     CHECK(p_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL);
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 8192u);
     p_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     p_cheat_reset();
     p_cheat_set(0, true, "");

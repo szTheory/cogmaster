@@ -55,6 +55,7 @@ static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static cogmaster *inst;
 static int loaded;
+static size_t serialize_size;
 static cogmaster_info info;
 static uint16_t *native;
 static lr_pixel *pixels;
@@ -195,6 +196,7 @@ static void lr_unload(void)
     port_device[0] = port_device[1] = COGMASTER_DEVICE_PAD;
     status_logged = 0;
     loaded = 0;
+    serialize_size = 0u;
     memset(&info, 0, sizeof info);
     full_field = square_pixels = 0;
     memset(&geometry, 0, sizeof geometry);
@@ -653,24 +655,34 @@ void retro_run(void)
     }
 }
 
-/* L7707: no save states in this release; the size is 0 and nothing loads. */
+/* L7707: the size is cached from the public state call after a successful
+   load, so the frontend allocates once. A save writes exactly that many bytes
+   and zeroes the rest of the caller's buffer, so two saves compare equal; a
+   load reads exactly that many bytes and ignores a longer tail, so a padded
+   rewind buffer is not refused. */
 size_t retro_serialize_size(void)
 {
-    return 0u;
+    return serialize_size;
 }
 
 bool retro_serialize(void *data, size_t len)
 {
-    (void)data;
-    (void)len;
-    return false;
+    if (data == NULL || serialize_size == 0u || len < serialize_size) {
+        return false;
+    }
+    if (cogmaster_state_save(inst, data, serialize_size) != COGMASTER_STATUS_OK) {
+        return false;
+    }
+    memset((unsigned char *)data + serialize_size, 0, len - serialize_size);
+    return true;
 }
 
 bool retro_unserialize(const void *data, size_t len)
 {
-    (void)data;
-    (void)len;
-    return false;
+    if (data == NULL || serialize_size == 0u || len < serialize_size) {
+        return false;
+    }
+    return cogmaster_state_load(inst, data, serialize_size) == COGMASTER_STATUS_OK;
 }
 
 void retro_cheat_reset(void)
@@ -787,6 +799,14 @@ bool retro_load_game(const struct retro_game_info *game)
         lr_unload();
         return false;
     }
+    /* The frontend calls retro_serialize_size once and allocates once, so the
+       size is cached from the public call after a successful load and returned
+       unchanged until unload. */
+    serialize_size = cogmaster_state_size(inst);
+    if (serialize_size == 0u) {
+        lr_unload();
+        return false;
+    }
     if (env_cb == NULL || !env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
         lr_unload();
         return false;
@@ -854,12 +874,43 @@ static cogmaster_battery lr_battery(unsigned id)
     return b;
 }
 
+/* L7826: the writable 8 KiB of work RAM. `cogmaster_get_system_ram` returns
+   the inline array, so its address is stable across a state load and both
+   resets. It is fetched on every call and never cached: an achievements host
+   may hold the pointer across frames, and an unload or reload must not leave
+   it with a stale address. The adapter's `loaded` is not the accessor's:
+   `lr_unload` forgets the frontend game without unloading the core instance,
+   so the accessor still reports its RAM and this flag must gate the export.
+   The outputs stay NULL/0 unless the adapter has a game and the accessor
+   returns OK; the accessor also zeroes them on its own refusals. */
+static int lr_system_ram(uint8_t **data, size_t *length)
+{
+    *data = NULL;
+    *length = 0u;
+    if (!loaded || cogmaster_get_system_ram(inst, data, length) != COGMASTER_STATUS_OK) {
+        *data = NULL;
+        *length = 0u;
+        return 0;
+    }
+    return 1;
+}
+
 void *retro_get_memory_data(unsigned id)
 {
+    if (id == RETRO_MEMORY_SYSTEM_RAM) {
+        uint8_t *data = NULL;
+        size_t length = 0u;
+        return lr_system_ram(&data, &length) ? data : NULL;
+    }
     return lr_battery(id).data;
 }
 
 size_t retro_get_memory_size(unsigned id)
 {
+    if (id == RETRO_MEMORY_SYSTEM_RAM) {
+        uint8_t *data = NULL;
+        size_t length = 0u;
+        return lr_system_ram(&data, &length) ? length : 0u;
+    }
     return lr_battery(id).length;
 }

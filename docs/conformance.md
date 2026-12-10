@@ -499,10 +499,9 @@ full-decode uncertainty still need hardware measurement for stronger claims.
 
 The hosted RetroArch job preserves the no-content card comparison and adds the owned SMS game with frontend
 replay input. Its baseline and press/hold/release/repeated-press screenshots must equal runner pixels and the
-independent coordinate oracle at counter/scroll 0 and 2. A one-pixel mutation must fail. The replay-only module
-adds existing internal state visitor forwarding for the frontend's initial checkpoint, while compiling the
-same input and video adapter source; it is excluded from installation and archives. The in-process host runs
-the richer sequence against both production and replay modules. Two-pad, region,
+independent coordinate oracle at counter/scroll 0 and 2. A one-pixel mutation must fail. The production core
+serializes, so the hosted replay steps load it directly; the in-process host runs the callback and pixel
+sequence against that same module. Two-pad, region,
 reset and lag cases run through the public core/runner and in-process frontend tests;
 native GG Start and crop also have the hosted proof described below.
 

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: States and rewind
-current_phase: 19
-current_phase_name: Save states in RetroArch
+current_phase: 20
+current_phase_name: Run-ahead and the deterministic claim
 status: planning
-stopped_at: Phase 18 complete, ready to plan Phase 19
-last_updated: "2026-12-10T06:31:22.964Z"
+stopped_at: Phase 19 complete, ready to plan Phase 20
+last_updated: "2026-12-10T09:38:12.839Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 18 complete, transitioned to Phase 19
-state_head: b0c699bdec654867c781ee3ab10382fe6e3d9539
+last_activity_desc: Phase 19 complete, transitioned to Phase 20
+state_head: 7152c2a0df42cc0545b92c67d5041bd3d219b5e8
 progress:
   total_phases: 3
-  completed_phases: 1
-  total_plans: 9
-  completed_plans: 9
-  percent: 33
+  completed_phases: 2
+  total_plans: 14
+  completed_plans: 14
+  percent: 67
 ---
 
 # Project State
@@ -25,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-15)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 18 — The state format is frozen and public
+**Current focus:** Phase 19 — Save states in RetroArch
 
 ## Current Position
 
-Phase: 19 — Save states in RetroArch
+Phase: 20 — Run-ahead and the deterministic claim
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-10 — Phase 18 complete, transitioned to Phase 19
-Runtime and model: Claude Code, preset/ivs-flash-sail
+Last activity: 2026-12-10 — Phase 19 complete, transitioned to Phase 20
+Runtime and model: Claude Code, preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5)
 
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 193
+- Total plans completed: 198
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -65,6 +65,7 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | 16 | 9 | - | - |
 | 17 | 4 | - | - |
 | 18 | 9 | - | - |
+| 19 | 5 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -268,6 +269,11 @@ Runtime and model: Claude Code, preset/ivs-flash-sail
 | Phase 18 P07 | 25min | 2 tasks | 4 files |
 | Phase 18 P08 | 12min | 2 tasks | 7 files |
 | Phase 18 P09 | 48 | 3 tasks | 17 files |
+| Phase 19 P01 | 15min | 2 tasks | 5 files |
+| Phase 19 P02 | 2min | 2 tasks | 3 files |
+| Phase 19 P19-03 | 1 | 2 tasks | 6 files |
+| Phase 19 P04 | 12min | 3 tasks | 15 files |
+| Phase 19 P05 | 6min | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -340,6 +346,16 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 18]: 18-09: docs/states.md carries the frozen behaviour and docs/embedding.md is pruned; docs.api_names scans states.md and every guide stays under 38,912 bytes
 - [Phase 18]: 18-09: the hosted perf job reports state_cost bytes=293510 save_ir=4441116 load_ir=5334260 on run 48485898776 with no allow line; eight hash lanes are identical
 - [Phase 18]: 18-09: timeouts settled from run 48475404538 (layout_matrix 120 to 180 s), floors 759 and 717, and run 48485898776 is green on every job
+- [Phase 19]: 19-01: serialize_size is cached from cogmaster_state_size after a successful load and refused when zero; a save zeroes the tail only after success; an unserialize loads exactly the cached size and accepts a longer buffer
+- [Phase 19]: 19-02: one roundtrip case covers every module; the size is asserted equal at load, after 60 frames, after an unserialize and after both reset kinds; the presentation case saves at the chosen-eye frame f-1, loads in place and requires ref[f]..ref[f+3], with a fresh-session negative control
+- [Phase 19]: The system-RAM helper zeroes its outputs on failure so a host never sees a non-zero length with a NULL pointer
+- [Phase 19]: The system-RAM test derives the 8192-byte length from the library accessor for the same no-content card, never a literal
+- [Phase 19]: Pointer equality for SYSTEM_RAM is asserted across repeated adapter calls, since the adapter must never cache a separately created instance's address
+- [Phase 19]: 19-04: info_claims keys the table on key=value, so savestate_features=serialized cannot be satisfied by a later deterministic value
+- [Phase 19]: 19-04: the negative control uses savestate_features=deterministic, exercising the value path rather than the unknown-key path
+- [Phase 19]: 19-04: both hosted replay steps load build/libretro/cores/cogmaster_libretro.dylib, the production module the job already unzips
+- [Phase 19]: 19-04: tests.ci rises to the measured 762, so no reasons entry is needed
+- [Phase 19]: 19-05: the state tests keep their 60 s timeout because twice the measured hosted lane (1.00 to 1.62 s on be32) is below it and no timeout is lowered; quality.json stays at 762 and 717 where the final inventories measure
 
 ### Pending Todos
 
@@ -533,6 +549,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-09 | Discuss phase 18 (gsd-autonomous; owner amended rule 9 to permit this one chain); six advisor agents (layout, blob, API, proof/fuzz, debt, sibling lessons via gh api), adversarial pass against the code; 16 decisions, no owner prompts; layout G (about 293,546 B), format 18 with behaviour 19, API 15, three refusal statuses, generation bump only on changed bytes; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 18 plan 18-01 (gsd-execute-phase 18); API 15 public state size/save/load and system-RAM accessor as forwarders, refusal statuses 10 to 12, tests/api/v15.c pin file, core.state.public_roundtrip and core.state.system_ram_persist, TUNE-18 offset comments and the tightened legacy fifth-match rule; 2 tasks, 2 commits, cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 | 2026-12-10 | Execute phase 18 plan 18-08 (gsd-execute-phase 18); fuzz.state with a body-field patch mode that reseals through cogmaster__state_seal and an exact-length raw mode, refusal and acceptance oracles, four short seeds, fuzz.regress.state on ci and wasm32 and report-only fuzz.libfuzzer.state in the fuzz lane, docs/perf-fuzz.md at seven targets with the state cost report; 2 tasks, 2 commits, cmake --preset ci and the asan state replay exit 0, fuzz preset lists Test #7 (wasm32 and clang-21 nightly not available locally) | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Ship phase 18 (gsd-ship 18); PR #55 marked ready with `feat(state): freeze and publish saved states in format 18`, auto squash merge, release PR #56 merged, v0.16.0 tagged; verifier 22/22, hosted run 48488167602 green | Claude Code | preset/ivs-flash-sail |
+| 2026-12-10 | Discuss phase 19 (gsd-autonomous); three advisor agents (libretro serialize, SYSTEM_RAM and claims, presentation caches and adapter tests), adversarial reconciliation; 13 decisions, no owner prompts; cache the size at load, accept a padded unserialize buffer, no SET_SERIALIZATION_QUIRKS, SYSTEM_RAM through the accessor, one test per `.info` claim, caches left alone; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sail (advisors claude-sonnet-5-5 and claude-haiku-5-5) |
+| 2026-12-10 | Execute phase 19 plan 19-02 (gsd-execute-phase 19); size stable at load, 60 frames, an unserialize and both reset kinds on xrgb8888, rgb565 and GG with the 30-frame continuation equal; 3-D hysteresis and Light Phaser cursor left alone by an in-place load with the 3-D negative control; 2 tasks, 2 commits, cmake --workflow --preset ci 758 of 758 | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -565,13 +584,13 @@ Items acknowledged and deferred, most recent first (v2.2 acknowledged the three 
 
 ## Session Continuity
 
-Last session: 2026-12-10T05:38:02.380Z
-Stopped at: Phase 18 complete, ready to plan Phase 19
+Last session: 2026-12-10T08:36:23.280Z
+Stopped at: Phase 19 complete, ready to plan Phase 20
 Resume file: None
-Milestone v3.0 scope shipped as PR #54; v2.2 shipped as v0.15.1. Phase branch phase/18-state-format-frozen-and-public carries the rule 9 amendment.
+v3.0: phase 18 shipped as v0.16.0 (PR #55, release PR #56). Phase 19 branch phase/19-save-states-in-retroarch off origin/main.
 
 ## Operator Next Steps
 
-- Merge PR #54 once CI is green (`gh pr merge --auto --squash` is set)
-- After the merge, `/gsd-discuss-phase 18` on `phase/18-<slug>` branched off `origin/main`
-- Then phases 18, 19 and 20, each ending in a release
+- Phase 19: plan, execute, review, verify and ship; it ends in a release
+- Then phase 20: the real RetroArch run and the `deterministic` claim
+- The owner-supplied advice seeds SEED-017..020 wait for the milestone close or the owner's scope decision (libfuturo)

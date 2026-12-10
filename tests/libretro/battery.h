@@ -51,8 +51,8 @@ static int battery_test(const char *path, const char *machine)
     CHECK_EQ_U64(data[2], 9u);
     for (size_t i = 3u; i < sizeof saved; i++)
         CHECK_EQ_HEX(data[i], 0xffu);
-    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
-    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 0u);
+    CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 8192u);
     CHECK(p_get_memory_data(RETRO_MEMORY_RTC) == NULL);
     CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_RTC), 0u);
     p_unload_game();

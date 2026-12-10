@@ -17,7 +17,7 @@ so it never skips itself off macOS. On `macos-15` it:
    `sips`, builds `tests/retroarch/compare.c`, and requires equality;
 5. runs the comparator with `--flip` through `tests/cmake/expect_fail.cmake`: it inverts one channel of actual
    pixel (7,3) in memory and must exit 1 naming that pixel;
-6. downloads only the owned fixture, runner input and replay-only module from the same build. A 14-frame
+6. downloads only the owned fixture, the runner input and the production core from the same build. A 14-frame
    baseline records a replay in the released frontend. `replay.c` checks the observed v2 event layout and
    changes only port 0 RetroPad B: press, hold, release, press again. The frontend plays that stream into
    the adapter's normal input callback in a fresh session. The final released frames remain at counter 2;
@@ -36,10 +36,8 @@ run, so equality after the second pass shows RetroArch handed the first save bac
 
 The shared driver, helpers, checker, synthetic comparator fixture and pixel oracle total at most 300 physical
 lines; `policy.e2e_budget` counts them. The BMP reader accepts the uncompressed RGB24 output from `sips`.
-The test-only replay module compiles the production adapter unchanged and forwards only its three state
-entrypoints to the core state visitor, which enables the frontend's mandatory initial checkpoint; it supplies
-no input and is never packaged. The production module still refuses save states.
-`libretro.host.content` and `libretro.host.replay` run the same callback/pixel sequence against both modules.
+The production core serializes, so the hosted replay steps load it directly, and the test-only checkpoint
+module is gone. `libretro.host.content` runs the callback and pixel sequence against the production module.
 The portable screenshot tests prove that matching pixels pass and that wrong scroll or a changed pixel fails. The replay layout was measured from the released 1.22.2 binary; no emulator source was read.
 The hosted Game Gear case holds Start on frames 5, 6 and 8 and compares the native 160×144 crop at field
 origin (48,24) with the shared coordinate oracle.
