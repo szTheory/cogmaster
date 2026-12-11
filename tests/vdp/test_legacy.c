@@ -511,7 +511,7 @@ static uint32_t mismatches(const cogmaster *m, enum profile p, int g2, uint32_t 
 static void g1(void)
 {
     static const uint32_t layout[2][3] = {{0x0Eu, 0x80u, 0x00u}, {0x03u, 0xFFu, 0x03u}};
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         for (size_t k = 0u; k < 2u; k++) {
             cogmaster *m = make(p);
             scene_g1(m, layout[k][0], layout[k][1], layout[k][2]);
@@ -561,7 +561,7 @@ static cogmaster *g2_frame(enum profile p, uint32_t r3, uint32_t r4)
 
 static void g2(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         cogmaster *m = g2_frame(p, 0xFFu, 0x03u);
         /* Adjacency: line 63 ends the first third and line 64 starts the second, line 127 and line
            128 the second and third. The oracle matched above; here the lines are also shown not to
@@ -598,7 +598,7 @@ static void g2(void)
    cell n of line 0 is a solid tile whose colour byte is n in both nibbles. */
 static void palette(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         cogmaster *m = make(p);
         for (uint32_t n = 0u; n < 16u; n++)
             CHECK_EQ_HEX(cogmaster__legacy_colour(m, n), oracle_palette(p, n));
@@ -623,7 +623,8 @@ static void palette(void)
 
 /* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in Graphics I
    or II, the colour RAM entry 16 + (R7 & 15) with the display off, in mode 4 and in a mode that
-   faults. Both the function and the frame descriptor value take the same colour. */
+   faults. The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the
+   function and the frame descriptor value take the same colour. */
 static void backdrop(void)
 {
     struct config {
@@ -635,7 +636,7 @@ static void backdrop(void)
                                             {0x04u, 0x40u, 0u},
                                             {0x00u, 0x50u, 0u}};
     static const uint32_t r7s[] = {BACKDROP_NIBBLE, 0xA3u, 0x00u};
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         for (size_t k = 0u; k < sizeof configs / sizeof configs[0]; k++) {
             for (size_t j = 0u; j < sizeof r7s / sizeof r7s[0]; j++) {
                 cogmaster *m = make(p);
@@ -643,8 +644,11 @@ static void backdrop(void)
                 m->vdp.reg[7] = (uint8_t)r7s[j];
                 run(m);
                 uint32_t n = r7s[j] & 15u;
-                uint16_t want =
-                    configs[k].legacy != 0u ? oracle_palette(p, n) : rgb444(cram_value(16u + n));
+                uint16_t want = p == PROFILE_SG
+                                    ? oracle_palette(PROFILE_SG, n)
+                                    : configs[k].legacy != 0u
+                                          ? oracle_palette(p, n)
+                                          : rgb444(cram_value(16u + n));
                 CHECK_EQ_HEX(cogmaster__vdp_backdrop(m), want);
                 CHECK_EQ_HEX(m->completed.backdrop, want);
                 CHECK(m->completed.backdrop <= 0xFFFu);
@@ -1510,13 +1514,16 @@ static void sprites_status_low(void)
 
 /* ---- the modes that still record the unsupported-video-mode fault ---- */
 
-/* Master System 1, Master System 2, Game Gear in Master System video mode and native Game Gear. */
+/* Master System 1, Master System 2, Game Gear in Master System video mode, native Game Gear and the
+   SG-1000. The TMS mode select nibble maps M4 M3 M2 M1 to R0 bit 2, R1 bit 3, R0 bit 1 and R1 bit 4
+   (docs/hardware/video.md): Graphics II is R0 bit 1, text is R1 bit 4 and multicolour is R1 bit 3. */
 static const struct {
     uint32_t machine, video;
-} unsupported_profiles[4] = {{COGMASTER_MACHINE_SMS1, COGMASTER_VIDEO_AUTO},
+} unsupported_profiles[5] = {{COGMASTER_MACHINE_SMS1, COGMASTER_VIDEO_AUTO},
                              {COGMASTER_MACHINE_SMS2, COGMASTER_VIDEO_AUTO},
                              {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_SMS},
-                             {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_AUTO}};
+                             {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_AUTO},
+                             {COGMASTER_MACHINE_SG1000, COGMASTER_VIDEO_AUTO}};
 
 /* An instance in the mode select nibble M4 M3 M2 M1 (R0 bit 2, R1 bit 3, R0 bit 1, R1 bit 4) with
    the display on, before it has rendered anything. */
@@ -1549,19 +1556,21 @@ static void faults(uint32_t profile, uint32_t mode, uint32_t want)
         CHECK_EQ_U64(f.device, 6u);
         CHECK_EQ_U64(f.kind, 6u);
         CHECK_EQ_HEX(f.addr, mode);
+        /* The faulting field is the backdrop alone. */
+        CHECK_EQ_HEX(m->field[0][0], m->completed.backdrop);
     }
     cogmaster_destroy(m);
 }
 
 static void unsupported_text(void)
 {
-    for (uint32_t profile = 0u; profile < 4u; profile++)
+    for (uint32_t profile = 0u; profile < 5u; profile++)
         faults(profile, 1u, 1u);
 }
 
 static void unsupported_multicolour(void)
 {
-    for (uint32_t profile = 0u; profile < 4u; profile++)
+    for (uint32_t profile = 0u; profile < 5u; profile++)
         faults(profile, 4u, 1u);
 }
 
