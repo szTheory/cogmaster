@@ -70,6 +70,12 @@ static cogmaster *export_sms(void)
     return make(COGMASTER_MACHINE_SMS2, COGMASTER_REGION_EXPORT, COGMASTER_VIDEO_SMS);
 }
 
+/* The SG-1000 runs the discrete SN76489AN (SMS-AUDIO section 2.4). */
+static cogmaster *export_sg(void)
+{
+    return make(COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_VIDEO_SMS);
+}
+
 /* The records waiting in the log, oldest first; empties the log. */
 static uint32_t drain_trace(cogmaster *m)
 {
@@ -306,6 +312,33 @@ static void test_reset_soft(void)
     uint32_t after = frame_peak(m);
     CHECK(after * 2u >= before);
     cogmaster_destroy(m);
+
+    /* The SG-1000's discrete chip powers on silent: tone and noise registers 0,
+       every attenuation off, register 3 latched, counters 0 and the 15-bit
+       shift register at $4000 (SMS-AUDIO section 2.4). With no period-below-2
+       override the tone channels present the flip-flop's 0 at their volume. */
+    cogmaster *sg = export_sg();
+    CHECK_EQ_U64(sg->psg.latch, 3u);
+    CHECK_EQ_HEX(sg->psg.lfsr, 0x4000u);
+    for (uint32_t ch = 0u; ch < 3u; ch++) {
+        CHECK_EQ_U64(sg->psg.period[ch], 0u);
+    }
+    CHECK_EQ_U64(sg->psg.noise, 0u);
+    for (uint32_t ch = 0u; ch < 4u; ch++) {
+        CHECK_EQ_U64(sg->psg.att[ch], 15u);
+        CHECK_EQ_U64(sg->psg.counter[ch], 0u);
+        CHECK_EQ_U64(sg->psg.out[ch], 0u);
+        CHECK_EQ_U64(cogmaster__psg_level(sg, ch), 0x0Fu);
+        CHECK_EQ_U64(sg->synth.level[ch], 0x0Fu);
+    }
+    CHECK_EQ_U64(cogmaster_reset(sg, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(sg->psg.lfsr, 0x4000u);
+    CHECK_EQ_U64(sg->psg.latch, 3u);
+    for (uint32_t ch = 0u; ch < 4u; ch++) {
+        CHECK_EQ_U64(sg->psg.att[ch], 15u);
+        CHECK_EQ_U64(cogmaster__psg_level(sg, ch), 0x0Fu);
+    }
+    cogmaster_destroy(sg);
 }
 
 /* Poked into a copy, a field the state refuses leaves the target as it was. */
@@ -563,6 +596,32 @@ static void check_period(cogmaster *m, uint32_t ch, uint32_t n)
     }
 }
 
+/* An SG-1000 tone of period n at full volume, written before the first step.
+   A period of 1 toggles every step; period 0 reloads $400, so it toggles on
+   the first step and then every $400. The level follows the flip-flop, so a
+   low period is not forced high and the two levels alternate. */
+static void check_period_sg(cogmaster *m, uint32_t ch, uint32_t n)
+{
+    power_on(m);
+    put_period(m, 0u, ch, n);
+    put(m, 0u, latch(ch, 1u, 0u));
+    uint32_t span = n == 0u ? 0x400u : n;
+    cogmaster__psg_catch_up(m, 48u * (5u * span + 4u));
+    uint32_t count = drain_trace(m);
+    uint32_t bad = 0u;
+    uint32_t seen = spaced(count, ch, 0u, 48u * span, &bad);
+    CHECK(seen >= 4u);
+    CHECK_EQ_U64(bad, 0u);
+    uint32_t low = 0u;
+    for (uint32_t i = 0u; i < count; i++) {
+        if (log_record[i].source == ch && log_record[i].tick > 0u &&
+            log_record[i].level == 0u) {
+            low++;
+        }
+    }
+    CHECK(low > 0u);
+}
+
 /* All 1,024 periods on tone 0, and a spread of them on tones 1 and 2. */
 static void test_periods(void)
 {
@@ -577,6 +636,21 @@ static void test_periods(void)
         }
     }
     cogmaster_destroy(m);
+
+    /* An SG-1000 tone of period n at full volume: period 1 toggles every step,
+       period 0 reloads $400 and so toggles on the first step and then every
+       $400, and the level follows the flip-flop rather than being held high for
+       a low period (SMS-AUDIO section 2.2). */
+    cogmaster *sg = export_sg();
+    for (uint32_t n = 0u; n < 1024u; n++) {
+        check_period_sg(sg, 0u, n);
+    }
+    for (uint32_t ch = 1u; ch < 3u; ch++) {
+        for (uint32_t i = 0u; i < sizeof spread / sizeof spread[0]; i++) {
+            check_period_sg(sg, ch, spread[i]);
+        }
+    }
+    cogmaster_destroy(sg);
 }
 
 /* round(32767 x 10^(-i / 10)) for i below 15 and 0 at 15: the step ratio is
@@ -660,6 +734,31 @@ static void run_noise(cogmaster *m, uint32_t control, uint32_t tone2, uint32_t s
     CHECK_EQ_U64(found, SHIFTS);
 }
 
+/* Steps an SG-1000 chip from power-on one step at a time with noise control
+   control (and, for control 3, a tone 2 period of tone2), noting the step of
+   the first want shifts and the register after each. */
+static void run_noise_sg(cogmaster *m, uint32_t control, uint32_t tone2, uint32_t want,
+                         uint32_t steps[SHIFTS], uint16_t after[SHIFTS])
+{
+    power_on(m);
+    put_period(m, 0u, 2u, tone2);
+    put(m, 0u, latch(3u, 1u, 0u));
+    put(m, 0u, latch(3u, 0u, control));
+    CHECK_EQ_HEX(m->psg.lfsr, 0x4000u);
+    uint32_t found = 0u;
+    uint16_t seen = m->psg.lfsr;
+    for (uint32_t k = 1u; found < want && k < 200000u; k++) {
+        cogmaster__psg_catch_up(m, 48u * k);
+        if (m->psg.lfsr != seen) {
+            seen = m->psg.lfsr;
+            steps[found] = k;
+            after[found] = seen;
+            found++;
+        }
+    }
+    CHECK_EQ_U64(found, want);
+}
+
 /* The shift register after n shifts from $8000. Shifted right, a 1 enters at
    the top when the bit shifted out is 1 (periodic noise), or when bit 0 and bit
    3 differ (white noise): so the lone bit walks down, and white noise first
@@ -674,6 +773,26 @@ static uint16_t lfsr_after(uint32_t n, int white)
     }
     static const uint16_t tail[3] = {0x8004u, 0x4002u, 0x2001u};
     return tail[n - 13u];
+}
+
+/* The SG-1000's discrete register from $4000: 15 bits, shifted right, with a
+   1 entering at bit 14 when the bit shifted out is 1 (periodic noise) or when
+   bit 0 and bit 1 differ (white noise's $0003 taps). Periodic noise is the
+   lone bit walking down, closed after 15 shifts. */
+static uint16_t sg_periodic_after(uint32_t n)
+{
+    return (uint16_t)(0x4000u >> (n % 15u));
+}
+
+static uint16_t sg_white_after(uint32_t n)
+{
+    uint16_t r = 0x4000u;
+    for (uint32_t i = 0u; i < n; i++) {
+        uint32_t bit = r & 1u;
+        uint32_t feedback = (bit ^ ((r >> 1) & 1u)) & 1u;
+        r = (uint16_t)((r >> 1) | feedback << 14);
+    }
+    return r;
 }
 
 /* The eight noise controls: bits 1 and 0 pick the shift interval (32, 64 or 128
@@ -714,6 +833,27 @@ static void check_noise(cogmaster *m, uint32_t control, uint32_t tone2)
     CHECK_EQ_U64(high, 1u);
 }
 
+/* The discrete chip's noise: the shift steps and register follow the closed
+   forms, and the last noise-control write puts the register back to $4000. */
+static void check_noise_sg(cogmaster *m, uint32_t control, uint32_t tone2, uint32_t want)
+{
+    static uint32_t steps[SHIFTS];
+    static uint16_t after[SHIFTS];
+    uint32_t mode = control & 3u;
+    int white = (control & 4u) != 0u;
+    uint32_t interval = mode < 3u ? 32u << mode : 2u * (tone2 != 0u ? tone2 : 0x400u);
+    run_noise_sg(m, control, tone2, want, steps, after);
+    for (uint32_t j = 0u; j < want; j++) {
+        CHECK_EQ_U64(steps[j], 1u + j * interval);
+        uint16_t want_after = white ? sg_white_after(j + 1u) : sg_periodic_after(j + 1u);
+        CHECK_EQ_HEX(after[j], want_after);
+        CHECK(after[j] <= 0x7FFFu);
+    }
+    CHECK(m->psg.lfsr != 0x4000u);
+    put(m, m->psg.at, latch(3u, 0u, control));
+    CHECK_EQ_HEX(m->psg.lfsr, 0x4000u);
+}
+
 static void test_noise_controls(void)
 {
     cogmaster *m = export_sms();
@@ -728,6 +868,24 @@ static void test_noise_controls(void)
         }
     }
     cogmaster_destroy(m);
+
+    /* The discrete chip shifts every 32, 64 or 128 steps for controls 0 to 2,
+       and on a counter loaded from tone 2 for control 3, so intervals are twice
+       that period; a zero tone 2 period reads as $400, giving shifts at steps
+       1, 2,049 and 4,097 (SMS-AUDIO section 2.4). A noise-control write resets
+       the register to $4000. */
+    cogmaster *sg = export_sg();
+    for (uint32_t control = 0u; control < 8u; control++) {
+        if ((control & 3u) != 3u) {
+            check_noise_sg(sg, control, 0u, SHIFTS);
+        } else {
+            static const uint16_t clock[] = {0u, 1u, 3u, 10u};
+            for (uint32_t i = 0u; i < sizeof clock / sizeof clock[0]; i++) {
+                check_noise_sg(sg, control, clock[i], clock[i] == 0u ? 3u : SHIFTS);
+            }
+        }
+    }
+    cogmaster_destroy(sg);
 }
 
 /* From $8000 the 16 bit register with taps on bits 0 and 3 comes back to
@@ -758,6 +916,28 @@ static void test_lfsr_period(void)
     CHECK_EQ_U64(shifts_to_return(m, 7u), 57337u);
     CHECK_EQ_U64(shifts_to_return(m, 3u), 16u);
     cogmaster_destroy(m);
+
+    /* The SG-1000's 15-bit register starts at $4000, shifts on the same noise
+       clock, and uses the $0003 taps into bit 14. Its periodic loop is 15
+       shifts long; white noise follows the same register with bit 1 in the
+       feedback and never leaves 15 bits (SMS-AUDIO section 2.4). */
+    static uint32_t steps[SHIFTS];
+    static uint16_t after[SHIFTS];
+    cogmaster *sg = export_sg();
+    power_on(sg);
+    CHECK_EQ_HEX(sg->psg.lfsr, 0x4000u);
+    run_noise_sg(sg, 0u, 0u, SHIFTS, steps, after);
+    for (uint32_t j = 0u; j < SHIFTS; j++) {
+        CHECK_EQ_U64(steps[j], 1u + 32u * j);
+        CHECK_EQ_HEX(after[j], sg_periodic_after(j + 1u));
+    }
+    run_noise_sg(sg, 4u, 0u, SHIFTS, steps, after);
+    for (uint32_t j = 0u; j < SHIFTS; j++) {
+        CHECK_EQ_U64(steps[j], 1u + 32u * j);
+        CHECK_EQ_HEX(after[j], sg_white_after(j + 1u));
+        CHECK(after[j] <= 0x7FFFu);
+    }
+    cogmaster_destroy(sg);
 }
 
 /* The write protocol (SMS-AUDIO section 2.1): a latch byte names a register and
@@ -947,6 +1127,29 @@ static void test_frame_flush(void)
     CHECK(memcmp(&bus->psg, &hand->psg, sizeof bus->psg) == 0);
     cogmaster_destroy(bus);
     cogmaster_destroy(hand);
+
+    /* The SG-1000's silent power-on frame is a zero-level stream. It has the
+       same tick schedule as a silent Master System frame, so the two PCM
+       buffers are identical (SMS-AUDIO section 2.4). */
+    cogmaster *sg = export_sg();
+    cogmaster *sms = export_sms();
+    (void)drain_trace(sg);
+    (void)drain_trace(sms);
+    CHECK_EQ_U64(cogmaster_run_frame(sg, NULL), COGMASTER_STATUS_OK);
+    uint32_t nsg = take_pcm(sg);
+    static int16_t silent_sg[COGMASTER__AUDIO_MAX_FRAMES * 2u];
+    memcpy(silent_sg, pcm, (size_t)nsg * sizeof pcm[0]);
+    uint32_t nonzero = 0u;
+    for (uint32_t i = 0u; i < nsg; i++) {
+        nonzero += pcm[i] != 0;
+    }
+    CHECK_EQ_U64(nonzero, 0u);
+    CHECK_EQ_U64(cogmaster_run_frame(sms, NULL), COGMASTER_STATUS_OK);
+    uint32_t nsms = take_pcm(sms);
+    CHECK_EQ_U64(nsg, nsms);
+    CHECK(memcmp(silent_sg, pcm, (size_t)nsg * sizeof pcm[0]) == 0);
+    cogmaster_destroy(sg);
+    cogmaster_destroy(sms);
 }
 
 /* Runs one frame of a stereo instance and returns the largest sample magnitude
