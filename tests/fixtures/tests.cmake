@@ -976,6 +976,21 @@ foreach(sg_variant IN ITEMS g1 g2)
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
 
+# The SG-1000 wrong-hash control: the g1 comparison with a digest that no frame has must be refused,
+# so a comparator that accepts anything does not pass. The image digest itself is still checked.
+set(sg_wrong_cmd ${CMAKE_COMMAND} -DCASE=legacy -DNAME=sg_modes_g1 -DVARIANT=g1 -DPROFILE=sg
+  -DFRAMES=20 -DRUNNER=1 -DWRONG=1
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/sg_modes_g1.sg
+  -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DORACLE=$<TARGET_FILE:cogmaster-test-legacy-fixture> -DRUN=$<TARGET_FILE:cogmaster-run>
+  "-DEMULATOR=${fixtures_inner_emulator}" -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" sg_wrong_cmd "${sg_wrong_cmd}")
+# Fault prevented: an SG-1000 digest comparator accepting a digest that no frame has.
+cogmaster_add_test(NAME fixtures.sg_modes.wrong_hash
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${sg_wrong_cmd}" -DCODE=1 "-DREGEX=legacy runner hash mismatch"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 # Fault prevented: a fixture assembled to different bytes than the ones
 # pinned (another assembler, a changed source, CRLF line endings), or a
 # header checksum the runner's probe disagrees with.
