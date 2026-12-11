@@ -22,7 +22,7 @@
 #   MAME_COMPARE          comparator binary (default build/mame_compare)
 #   MAME_REPORT_CONVERT   ImageMagick convert (default convert)
 #   MAME_REPORT_ZIP       zip (default zip)
-#   MAME_REPORT_TIMEOUT   seconds one MAME run may take (default 60)
+#   MAME_REPORT_TIMEOUT   seconds one MAME run may take (default 45)
 set -eu
 
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
@@ -130,7 +130,7 @@ run_one() {
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
     if have timeout; then
-        TO="timeout ${MAME_REPORT_TIMEOUT:-60}"
+        TO="timeout -k 5 ${MAME_REPORT_TIMEOUT:-45}"
     fi
     # The released binary is a Windows program: a Unix absolute path reaches it
     # as a drive-relative one, so run from the scratch directory and name every

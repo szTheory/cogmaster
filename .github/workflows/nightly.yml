@@ -170,7 +170,7 @@ jobs:
   # is an artifact and this job is not a required check.
   mame-sg1000:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 68 s, slowest of 1 runs, run 48846722814
+    timeout-minutes: 15  # 2 x 110 s, slowest of 1 run, run 48844523738
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,7 +197,7 @@ jobs:
           printf '#!/bin/sh\nexec xvfb-run -a wine "%s/mame.exe" "$@"\n' "$PWD" > wine-mame.sh
           chmod +x wine-mame.sh
           wine --version
-          if ! WINEDEBUG=-all xvfb-run -a wine "$PWD/mame.exe" -version > note.out 2> note.err; then
+          if ! WINEDEBUG=-all timeout -k 5 60 xvfb-run -a wine "$PWD/mame.exe" -version > note.out 2> note.err; then
             { echo "MAME under Wine did not start:"; cat note.err; } > wine-note.txt
           fi
       - name: Compare every owned SG-1000 fixture
