@@ -819,7 +819,9 @@ bool retro_load_game(const struct retro_game_info *game)
            still loads. */
         if (lr_option("cogmaster_fm", "off"))
             media.fm = COGMASTER_FM_OFF;
-        if (lr_option("cogmaster_fm", "on") && media.machine != COGMASTER_MACHINE_GG)
+        if (lr_option("cogmaster_fm", "on") &&
+            media.machine != COGMASTER_MACHINE_GG &&
+            media.machine != COGMASTER_MACHINE_SG1000)
             media.fm = COGMASTER_FM_ON;
         media.image = game->data;
         media.image_size = game->size;
