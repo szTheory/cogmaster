@@ -1,10 +1,10 @@
-/* Graphics I, text and Graphics II: the mode select nibbles 0000, 0001 and 0010 (SMS-VDP section 7,
-   docs/hardware/video.md), their backgrounds and their sprites. The table addresses are those of
-   the TI TMS9918A data manual, sections 2.4.1, 2.4.2 and table 3-2, which the Master System video
-   chips keep. The three modes are 192 lines with no scroll and no left-column mask, so R0 bits 5 to
-   7, R8 and R9 change nothing. Every address is a 32-bit value masked to 14 bits here; the mode 4
-   address helpers are never used, because their 315-5124 masks apply register bits that mean
-   something else in these modes. */
+/* Graphics I, text, Graphics II and multicolour: the mode select nibbles 0000, 0001, 0010 and 0100
+   (SMS-VDP section 7, docs/hardware/video.md), their backgrounds and their sprites. The table
+   addresses are those of the TI TMS9918A data manual, sections 2.4.1, 2.4.2, 2.4.3 and table 3-2,
+   which the Master System video chips keep. The four modes are 192 lines with no scroll and no
+   left-column mask, so R0 bits 5 to 7, R8 and R9 change nothing. Every address is a 32-bit value
+   masked to 14 bits here; the mode 4 address helpers are never used, because their 315-5124 masks
+   apply register bits that mean something else in these modes. */
 #include "internal.h"
 
 #define LEGACY_LINES 192u
@@ -244,16 +244,37 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
         m->vdp.fifth_index = (uint8_t)(v->sprite_overflow - 1u);
         m->vdp.status |= LEGACY_STATUS_FIFTH;
     }
+    /* Multicolour, mode select nibble 0100 (TI TMS9918A data manual sections 2.4.3 and 3-2;
+       preparation SMS-VDP section 7): 64 block columns by 48 block rows of 4 by 4 dots across the
+       whole 256-dot, 192-line field, so there is no border. The name table is as Graphics I,
+       (R2 & 15) << 10 with a 32-byte row stride, but the colour byte lives at the pattern base
+       (R4 & 7) << 11, at name * 8 plus the block row (line >> 2) & 7, not in a colour table. The
+       byte holds one nibble per 4-dot block, the high nibble the left block and the low nibble the
+       right, and nibble 0 shows the backdrop. A sprite dot replaces the block colour exactly as in
+       Graphics I and II, so the fifth-sprite flag and coincidence still work here. */
+    int multicolour = cogmaster__tms(m) && (v->reg[1] & 0x08u) != 0u;
     int graphics2 = (v->reg[0] & 2u) != 0u;
     uint32_t pattern = 0u, colour = 0u;
     uint16_t set = 0u, clear = 0u;
     for (uint32_t x = x0; x < x1; x++) {
-        if (x == x0 || (x & 7u) == 0u) {
-            legacy_cell(m, graphics2, x, line, &pattern, &colour);
-            set = legacy_dot(m, colour >> 4);
-            clear = legacy_dot(m, colour & 15u);
+        if (multicolour) {
+            if (x == x0 || (x & 7u) == 0u) {
+                uint32_t name_at =
+                    (((uint32_t)v->reg[2] & 15u) << 10) | ((line >> 3) << 5) | (x >> 3);
+                uint32_t name = v->vram[name_at & LEGACY_VRAM_MASK];
+                uint32_t colour_at =
+                    (((uint32_t)v->reg[4] & 7u) << 11) | (name << 3) | ((line >> 2) & 7u);
+                colour = v->vram[colour_at & LEGACY_VRAM_MASK];
+            }
+            dots[x] = legacy_dot(m, (x & 4u) != 0u ? (colour & 15u) : (colour >> 4));
+        } else {
+            if (x == x0 || (x & 7u) == 0u) {
+                legacy_cell(m, graphics2, x, line, &pattern, &colour);
+                set = legacy_dot(m, colour >> 4);
+                clear = legacy_dot(m, colour & 15u);
+            }
+            dots[x] = ((pattern >> (7u - (x & 7u))) & 1u) != 0u ? set : clear;
         }
-        dots[x] = ((pattern >> (7u - (x & 7u))) & 1u) != 0u ? set : clear;
         if (v->sprite_count != 0u) {
             uint32_t hits = 0u, sprite = legacy_sprite_dot(m, x, &hits);
             if (hits > 1u) {
