@@ -10,6 +10,11 @@
 ;   V_G2_LATE     mode 4 for 600 frames, then Graphics II (counted in RAM by the frame handler)
 ;   V_G2_SWITCH   mode 4 each frame, Graphics II from a line interrupt, mode 4 again in vertical
 ;                 blank: the register write lands in the middle of a line
+;   V_SG_G1       Graphics I on the headerless SG-1000 (sg_modes.asm defines HEADERLESS)
+;   V_SG_G2       Graphics II on the SG-1000, R0 $02 and R1 $C0
+;
+; A headerless image (HEADERLESS) has no TMR SEGA header and no colour RAM: the SG-1000's
+; TMS9918A has no colour RAM, so writing a control code $C0 there would land in a register.
 ;
 ; Fault prevented: a legacy background drawn from the wrong table address, the wrong colour
 ; nibble, the wrong third of the screen or the wrong backdrop, which an oracle written from the
@@ -48,7 +53,23 @@
 ;   V_G2_SWITCH draws mode 4 names only for rows 0 to 11 ($3800 to $3AFF), so the switch line
 ;   must be before line 96. V_G2_LATE puts the mode 4 names at $1800 (R2 $06) and the zero tile
 ;   at $1E00 (tile $F0), then writes R2 $0F and R0 $02 in vertical blank.
+.IFNDEF HEADERLESS
 .INCLUDE "header.inc"
+.ENDIF
+.IFDEF V_SG_G1
+.DEFINE LEGACY_G1 1
+.DEFINE NAMES_AT $3800
+.DEFINE R0_VALUE $00
+.DEFINE R1_VALUE $C0
+.ENDIF
+.IFDEF V_SG_G2
+.DEFINE LEGACY_G2 1
+.DEFINE NAMES_AT $3800
+.DEFINE PATTERNS_AT $0000
+.DEFINE COLOURS_AT $2000
+.DEFINE R0_VALUE $02
+.DEFINE R1_VALUE $C0
+.ENDIF
 .IFDEF V_G1
 .DEFINE LEGACY_G1 1
 .DEFINE NAMES_AT $3800
@@ -104,6 +125,7 @@
 .ORG $66
     retn
 main:
+.IFNDEF HEADERLESS
     ; Colour RAM: 32 entries, the generated table. In the Master System video mode the SMS and
     ; the Game Gear read the six-bit values the same way.
     xor a
@@ -120,6 +142,7 @@ cram_loop:
     add a,13
     ld e,a
     djnz cram_loop
+.ENDIF
 
     ; Names: the counter 0 to 255 three times.
     ld hl,NAMES_AT
@@ -440,6 +463,12 @@ vram_write_at:
 ; R2 to R10. R7 low nibble 11 is the backdrop colour; R6 is unused here. R8 and R9 scroll nothing.
 ; R10 is the line interrupt counter: $FF never fires in the active picture, 47 fires on line 47.
 registers:
+.IFDEF V_SG_G1
+    .DB $0E,$80,$00,$7E,$03,$0B,$00,$00,$FF
+.ENDIF
+.IFDEF V_SG_G2
+    .DB $0E,$FF,$03,$7E,$03,$0B,$00,$00,$FF
+.ENDIF
 .IFDEF V_G1
     .DB $0E,$80,$00,$7E,$03,$0B,$00,$00,$FF
 .ENDIF

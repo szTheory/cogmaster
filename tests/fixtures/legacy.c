@@ -25,7 +25,7 @@
 #include "sha256.h"
 #include "../check.h"
 
-enum profile { PROFILE_SMS1, PROFILE_SMS2, PROFILE_GG, PROFILE_COUNT };
+enum profile { PROFILE_SMS1, PROFILE_SMS2, PROFILE_GG, PROFILE_SG, PROFILE_COUNT };
 enum variant {
     VARIANT_G1,
     VARIANT_G2,
@@ -37,7 +37,7 @@ enum variant {
     VARIANT_COUNT
 };
 
-static const char *const profile_names[PROFILE_COUNT] = {"sms1", "sms2", "gg"};
+static const char *const profile_names[PROFILE_COUNT] = {"sms1", "sms2", "gg", "sg"};
 static const char *const variant_names[VARIANT_COUNT] = {
     "g1", "g2", "g2_masked", "g2_late", "g2_late_before", "g2_switch", "sprites"};
 
@@ -67,11 +67,34 @@ static uint32_t cram_value(uint32_t i)
 
 /* Palette entry n. Master System 1 and 2: the fixed table. Game Gear in Master System video
    mode: colour RAM entry 16 + n (msvdp section 14; a model, ares uses the fixed table
-   everywhere). The images write entries 16 to 31 with a table that differs from the fixed
-   one, so the two oracles give different digests. */
+   everywhere). SG-1000: the TMS9918A's own 16-entry RGB444 table. The images write entries 16 to
+   31 with a table that differs from the fixed one, so the Game Gear oracle gives another digest. */
+
+/* The TMS9918A palette, independent of src/: the sixteen RGB triples copied as facts from MAME's
+   BSD-3 src/devices/video/tms9928a.cpp at pin 1d7a454ed79e, encoded here as
+   (B >> 4) << 8 | (G >> 4) << 4 | (R >> 4). Entries 0 (transparent) and 1 (black) are both
+   0x000; the known colours pin the channel order. The triples are covered by the PROVENANCE and
+   THIRD-PARTY-NOTICES entry for the MAME pin. */
+struct tms_rgb {
+    uint8_t r, g, b;
+};
+static const struct tms_rgb tms_triples[16] = {
+    {0, 0, 0},     {0, 0, 0},       {33, 200, 66},  {94, 220, 120}, {84, 85, 237},
+    {125, 118, 252}, {212, 82, 77}, {66, 235, 245}, {252, 85, 84},  {255, 121, 120},
+    {212, 193, 84}, {230, 206, 128}, {33, 176, 59}, {201, 91, 186}, {204, 204, 204},
+    {255, 255, 255},
+};
+static uint16_t tms444(uint32_t n)
+{
+    const struct tms_rgb *c = &tms_triples[n & 15u];
+    return (uint16_t)(((c->b >> 4) << 8) | ((c->g >> 4) << 4) | (c->r >> 4));
+}
+
 static uint16_t palette(enum profile p, uint32_t n)
 {
     n &= 15u;
+    if (p == PROFILE_SG)
+        return tms444(n);
     return p == PROFILE_GG ? rgb444(cram_value(16u + n)) : rgb444(fixed_palette[n]);
 }
 
@@ -114,7 +137,8 @@ static uint16_t pixel_g1(enum profile p, uint32_t x, uint32_t y)
    and R3 (colour) that the TI manual says must be set to all ones (Sean Young's TMS9918A notes
    describe the AND), so the index becomes idx & (((R4 & 3) << 8) | 255) for the pattern and
    idx & (((R3 & 127) << 3) | 7) for the colour. Master System 2 and Game Gear in Master System
-   mode do not mask (msvdp, a model with about 60 percent confidence). */
+   mode do not mask (msvdp, a model with about 60 percent confidence). The SG-1000's TMS9918A
+   applies the same masks through its legacy_masks path. */
 static uint32_t g2_pattern(uint32_t idx, uint32_t r)
 {
     return (7u * (idx & 255u) + 101u * (idx >> 8) + 29u * r) & 255u;
@@ -130,7 +154,7 @@ static uint16_t pixel_g2(enum profile p, uint32_t r3, uint32_t r4, uint32_t x, u
     uint32_t row = y >> 3;
     uint32_t idx = (row >> 3) << 8 | scene_name(x >> 3, row);
     uint32_t pidx = idx, cidx = idx;
-    if (p == PROFILE_SMS1) {
+    if (p == PROFILE_SMS1 || p == PROFILE_SG) {
         pidx &= ((r4 & 3u) << 8) | 255u;
         cidx &= ((r3 & 127u) << 3) | 7u;
     }
@@ -164,7 +188,10 @@ static uint16_t pixel_mode4(void)
 static const char *const switch_line_hash[PROFILE_COUNT] = {
     "dfdc6a00897d85e8ab4a5904eb5b30849d4609298563de08844d654c453433a2",
     "dfdc6a00897d85e8ab4a5904eb5b30849d4609298563de08844d654c453433a2",
-    "9b8d29f272ba049c8050a4744bf88f14a3cd78d4447a8387281d50bf4b400036"};
+    "9b8d29f272ba049c8050a4744bf88f14a3cd78d4447a8387281d50bf4b400036",
+    /* The SG-1000 switch image is not built: the mode 4 half of the switch faults on the TMS9918A,
+       so no SG comparison ever reads this entry. */
+    "0000000000000000000000000000000000000000000000000000000000000000"};
 
 /* The sprite scenarios of legacy_sprites. The image clears and loads video memory with the display
    off (the first eight frames), then shows one scenario for two frames and reads the status once at
@@ -527,6 +554,22 @@ static const struct literal literals[] = {
     {VARIANT_G2, PROFILE_SMS2, 0u, 0u, 128u, 0xFF0},
     {VARIANT_G2, PROFILE_GG, 0u, 0u, 128u, 0xF00},
 
+    /* SG-1000, TMS palette. Graphics I (0, 0) is the backdrop nibble 11 (0x8CE); tile 1 row 0 dot
+       13 sets the high nibble 1, black; row 9 column 3 dot 24 sets the high nibble 5 (0xF77). Tile
+       8 row 0: dot 66 sets the high nibble 6 (0x45D), dot 64 clears to the low nibble 3 (0x7D5);
+       tile 24 dot 192 sets the high nibble 0, so the backdrop. */
+    {VARIANT_G1, PROFILE_SG, 0u, 0u, 0u, 0x8CE},
+    {VARIANT_G1, PROFILE_SG, 0u, 13u, 0u, 0x000},
+    {VARIANT_G1, PROFILE_SG, 0u, 24u, 72u, 0xF77},
+    {VARIANT_G1, PROFILE_SG, 0u, 66u, 0u, 0x45D},
+    {VARIANT_G1, PROFILE_SG, 0u, 64u, 0u, 0x7D5},
+    {VARIANT_G1, PROFILE_SG, 0u, 192u, 0u, 0x8CE},
+    /* SG-1000 Graphics II (R3 FF, R4 03): line 63 is idx 224 row 7, high nibble 6 (0x45D); line 64
+       is idx 256 row 0, low nibble 5 (0xF77); line 128 is idx 512 row 0, high nibble 7 (0xFE4). */
+    {VARIANT_G2, PROFILE_SG, 0u, 0u, 63u, 0x45D},
+    {VARIANT_G2, PROFILE_SG, 0u, 0u, 64u, 0xF77},
+    {VARIANT_G2, PROFILE_SG, 0u, 0u, 128u, 0xFE4},
+
     /* R3 9F, R4 00: both masks bite on the Master System 1. At (0, 64) idx 256 becomes 0 for the
        pattern and for the colour, so the dot is the backdrop on the Master System 1 and the
        third-two data on the others. (0, 128) idx 512 also becomes 0. The last dot, idx 767,
@@ -760,6 +803,22 @@ static int check_literals(const char *csv)
     digest_of(VARIANT_G2, PROFILE_SMS1, 0u, a);
     digest_of(VARIANT_G2, PROFILE_SMS2, 0u, b);
     CHECK(strcmp(a, b) == 0);
+    /* The SG-1000 picture is not an SMS or Game Gear one: its TMS palette differs from both, so
+       the same scene gives another digest. */
+    digest_of(VARIANT_G1, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G1, PROFILE_SMS2, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    digest_of(VARIANT_G1, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G1, PROFILE_GG, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    /* The TMS palette's known colours pin the channel order (ASSUMPTIONS item 1): entries 0 and 1
+       are both black, medium green, dark blue, light red and white are the cited literals. */
+    CHECK_EQ_HEX(palette(PROFILE_SG, 0u), 0x000);
+    CHECK_EQ_HEX(palette(PROFILE_SG, 1u), 0x000);
+    CHECK_EQ_HEX(palette(PROFILE_SG, 2u), 0x4C2);
+    CHECK_EQ_HEX(palette(PROFILE_SG, 4u), 0xE55);
+    CHECK_EQ_HEX(palette(PROFILE_SG, 9u), 0x77F);
+    CHECK_EQ_HEX(palette(PROFILE_SG, 15u), 0xFFF);
     if (csv != NULL)
         check_csv(csv);
     return check_failures;
@@ -843,6 +902,7 @@ static int compare(const char *path, enum variant v, enum profile p, uint32_t sc
     media.image_size = sizeof image;
     media.machine = p == PROFILE_SMS1   ? COGMASTER_MACHINE_SMS1
                     : p == PROFILE_SMS2 ? COGMASTER_MACHINE_SMS2
+                    : p == PROFILE_SG   ? COGMASTER_MACHINE_SG1000
                                         : COGMASTER_MACHINE_GG;
     media.region = COGMASTER_REGION_EXPORT;
     media.tv = COGMASTER_TV_NTSC;

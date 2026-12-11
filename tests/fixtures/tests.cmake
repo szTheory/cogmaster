@@ -227,6 +227,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
     elseif(PROFILE STREQUAL "gg_sms")
       set(oracle_profile gg)
       set(machine gg)
+    elseif(PROFILE STREQUAL "sg")
+      set(oracle_profile sg)
+      set(machine sg1000)
     else()
       message(FATAL_ERROR "legacy: unknown PROFILE '${PROFILE}'")
     endif()
@@ -737,6 +740,27 @@ fixtures_legacy_image(legacy_modes_g2_masked legacy_modes V_G2_MASKED=1)
 fixtures_legacy_image(legacy_modes_g2_late legacy_modes V_G2_LATE=1)
 fixtures_legacy_image(legacy_modes_g2_switch legacy_modes V_G2_SWITCH=1)
 fixtures_legacy_image(legacy_sprites legacy_sprites V_SPRITES=1)
+# The headerless SG-1000 images build from sg_modes.asm, which defines HEADERLESS, its own bank map
+# and one of V_SG_G1 or V_SG_G2, and includes legacy_modes.asm. The .sg extension is what tells the
+# runner and the library the machine, so no TMR SEGA header is written.
+function(fixtures_sg_image name define)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sg_modes.link)
+  file(READ ${fixtures_src}/sg_modes.link sg_link)
+  string(REPLACE "sg_modes.o" "${name}.o" sg_link "${sg_link}")
+  set(image ${COGMASTER_FIXTURES_DIR}/${name}.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/${name}.link CONTENT "${sg_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D ${define} -o ${COGMASTER_FIXTURES_DIR}/${name}.o sg_modes.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r ${name}.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sg_modes.asm ${fixtures_src}/sg_modes.link
+      ${fixtures_src}/legacy_modes.asm VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sg_image(sg_modes_g1 V_SG_G1=1)
+fixtures_sg_image(sg_modes_g2 V_SG_G2=1)
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
@@ -935,6 +959,22 @@ cogmaster_add_test(NAME fixtures.legacy_modes.wrong_hash
   COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=legacy runner hash mismatch"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: an SG-1000 Graphics I or II picture that disagrees with the closed-form oracle with
+# the TMS palette on any dot, or a runner hash over the headerless .sg that differs from the oracle
+# digest. Both variants are compared through the public API on the SG machine and rejudged by the
+# runner, so a renderer and the digest it prints are judged by one independent answer.
+# Timeout: 10 s floor; the headerless image is static from frame 17, provisionally twice a measured run.
+foreach(sg_variant IN ITEMS g1 g2)
+  cogmaster_add_test(NAME fixtures.sg_modes.${sg_variant}.sg
+    COMMAND ${CMAKE_COMMAND} -DCASE=legacy -DNAME=sg_modes_${sg_variant}
+      -DVARIANT=${sg_variant} -DPROFILE=sg -DFRAMES=20 -DRUNNER=1
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/sg_modes_${sg_variant}.sg
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DORACLE=$<TARGET_FILE:cogmaster-test-legacy-fixture> -DRUN=$<TARGET_FILE:cogmaster-run>
+      "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
 
 # Fault prevented: a fixture assembled to different bytes than the ones
 # pinned (another assembler, a changed source, CRLF line endings), or a
