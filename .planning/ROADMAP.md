@@ -112,12 +112,25 @@ down. No `src/` change, so the state-format-18 freeze is untouched.
 **Plans**: 7 plans
 
 Plans:
+**Wave 1**
 - [ ] 21-01-PLAN.md — CI job timeouts re-derived from a fresh 40-run read, raise-only
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 21-02-PLAN.md — measured critical path, README button mapping, planning state
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 21-03-PLAN.md — a failed listing classifies unknown and the merge gate fails closed
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 21-04-PLAN.md — a null, empty or non-integer quality limit fails the gate
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 21-05-PLAN.md — docs budget covers every guide; conformance split
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 21-06-PLAN.md — literal asset names, digest spacing and limits, compare helper
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 21-07-PLAN.md — Dependabot auto-merge bound to the inspected head
 
 ### Phase 22: The SG-1000 machine
