@@ -107,13 +107,6 @@ write_softlist() {
 # frame is the frame the runner's --png 60 writes.
 mame_detail() { tr -d '\r' | grep -viE 'ALSA lib|winediag|err:module' | clean; }
 
-# The first line of MAME's own output that says how the content loaded.
-mame_note() {
-    cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null |
-        grep -iE 'cart|rom|error|unsupported|warning|device' |
-        grep -viE 'ALSA lib|winediag|err:module' | sed -n '1p' | clean
-}
-
 # Compare one fixture. KIND is plain (raw -cart path) or board (a slot device
 # named by SLOT).
 run_one() {
@@ -145,14 +138,14 @@ run_one() {
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath hash \
-            -rompath roms -verbose -video none -sound none -seconds_to_run 1 \
+            -rompath roms -video none -sound none -seconds_to_run 1 \
             -snapsize 256x192 -snapshot_directory "$snapname") >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
-        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$name.bin" -verbose -video none -sound none \
+        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$name.bin" -video none -sound none \
             -seconds_to_run 1 -snapsize 256x192 -snapshot_directory "$snapname") \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
@@ -189,9 +182,9 @@ run_one() {
     if [ "$rc" -eq 1 ]; then
         dot=$(printf '%s\n' "$out" | sed -n 's/^first difference at \([0-9]*,[0-9]*\).*/\1/p' | head -n 1)
         if [ -n "$dot" ]; then
-            emit "fixture=$name device=$device frame=60 result=diff first=$dot detail=$(printf '%s\n' "$out" | clean) mame-note=$(mame_note)"
+            emit "fixture=$name device=$device frame=60 result=diff first=$dot detail=$(printf '%s\n' "$out" | clean)"
         else
-            emit "fixture=$name device=$device frame=60 result=diff detail=$(printf '%s\n' "$out" | clean) mame-note=$(mame_note)"
+            emit "fixture=$name device=$device frame=60 result=diff detail=$(printf '%s\n' "$out" | clean)"
         fi
     else
         emit "fixture=$name device=$device frame=60 result=error reason=comparator detail=$(printf '%s\n' "$out" | clean)"
