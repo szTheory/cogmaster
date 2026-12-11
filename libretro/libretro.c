@@ -788,8 +788,10 @@ bool retro_load_game(const struct retro_game_info *game)
         }
         media.machine = cart.machine_guess;
         media.region = cart.region_guess;
-        /* A .sg or .sc content name selects the SG-1000 before the machine option overrides. */
-        if (lr_has_extension(game->path, ".sg") || lr_has_extension(game->path, ".sc"))
+        /* A .sg or .sc content name selects the SG-1000 when the probe and the
+           header named no machine; a positive guess wins, as in the runner. */
+        if (media.machine == COGMASTER_MACHINE_AUTO &&
+            (lr_has_extension(game->path, ".sg") || lr_has_extension(game->path, ".sc")))
             media.machine = COGMASTER_MACHINE_SG1000;
         if (lr_option("cogmaster_machine", "sms2"))
             media.machine = COGMASTER_MACHINE_SMS2;
