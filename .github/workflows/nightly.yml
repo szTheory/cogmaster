@@ -188,14 +188,16 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-            wine imagemagick libarchive-tools || true
+            wine imagemagick libarchive-tools xvfb || true
           scripts/fetch-pin.sh mame-windows-x64 build/pins/mame
           cd build/pins/mame
           bsdtar -xf mame0289b_x64.exe mame.exe
-          printf '#!/bin/sh\nexec wine "%s/mame.exe" "$@"\n' "$PWD" > wine-mame.sh
+          # Wine needs an X display even for MAME's null video output; Xvfb
+          # supplies one headlessly.
+          printf '#!/bin/sh\nexec xvfb-run -a wine "%s/mame.exe" "$@"\n' "$PWD" > wine-mame.sh
           chmod +x wine-mame.sh
           wine --version
-          if ! WINEDEBUG=-all wine "$PWD/mame.exe" -version > note.out 2> note.err; then
+          if ! WINEDEBUG=-all xvfb-run -a wine "$PWD/mame.exe" -version > note.out 2> note.err; then
             { echo "MAME under Wine did not start:"; cat note.err; } > wine-note.txt
           fi
       - name: Compare every owned SG-1000 fixture

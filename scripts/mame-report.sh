@@ -22,6 +22,7 @@
 #   MAME_COMPARE          comparator binary (default build/mame_compare)
 #   MAME_REPORT_CONVERT   ImageMagick convert (default convert)
 #   MAME_REPORT_ZIP       zip (default zip)
+#   MAME_REPORT_TIMEOUT   seconds one MAME run may take (default 60)
 set -eu
 
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
@@ -116,16 +117,22 @@ run_one() {
         return 0
     fi
     mng=$SCRATCH/$name.mng
+    # Each MAME run is bounded, so one jammed run cannot hold the lane open.
+    TO=
+    if have timeout; then
+        TO="timeout ${MAME_REPORT_TIMEOUT:-60}"
+    fi
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
-        "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video none -seconds_to_run 1 -mngwrite "$mng" \
+        $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
+            -rompath "$SCRATCH/roms" -video none -sound none -seconds_to_run 1 -mngwrite "$mng" \
             >/dev/null 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
         }
     else
-        "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video none -seconds_to_run 1 \
+        # shellcheck disable=SC2086 # fixed option words
+        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video none -sound none -seconds_to_run 1 \
             -mngwrite "$mng" >/dev/null 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
