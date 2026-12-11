@@ -1579,6 +1579,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
+      expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
+      file(COPY_FILE "${cart}" "${OUT}/bios.sg")
+      expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} "${OUT}/bios.sg")
       # Control: the Game Gear image does run without a BIOS, so it is the BIOS the refusal is about.
       expect_exit(0 "^$" --frames 1 ${SEEDS}/di-halt.gg)
       # Exit 1: a BIOS path that is a directory, and a missing cartridge, as for a cartridge today.

@@ -107,7 +107,8 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 - a controller the machine and region cannot take: `--port1 paddle` without `--region ntsc-j`, or any `paddle`, `sports` or `lphaser` choice on the Game Gear; the message names the fix;
 - a BIOS asked for with `--boot bios` that is absent (no `--bios`, or no file at that path), whose size is not 8,192
   bytes (the message gives the size and, for a known dump of another size, its name), or that would start a Game Gear
-  cartridge (`--machine gg`, or a `.gg` image under `auto`). The messages never print the path.
+  or SG-1000 cartridge (`--machine gg`/`sg1000`, a `.gg` image, or a `.sg`/`.sc` image under `auto`). The messages
+  never print the path.
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
 does not exist is a refusal and exits 77. A missing cartridge is still exit 1.
