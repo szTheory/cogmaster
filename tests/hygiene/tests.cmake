@@ -224,8 +224,9 @@ cogmaster_add_test(NAME policy.title.self_test
 # the release pipeline merging unrehearsed. heavy=false only for a non-empty
 # list wholly under .planning/, both names of a rename included, from a pull
 # request of at most 3000 files, the most the files API lists;
-# release_inputs=true for any of the five release inputs and for any list
-# that cannot be trusted.
+# release_inputs=true for any of the five release inputs and for an empty list
+# or a bad count; release_inputs=unknown for the (listing failed) sentinel,
+# which outranks both.
 set(hygiene_classify [=[
 script=$1
 n=0
@@ -242,7 +243,7 @@ check true false '.planning/STATE.md\nsrc/core.c\n'
 check true false 'src/core.c\n.planning/core.c\n'
 check true true ''
 check true true '\n\n'
-check true false '(listing failed)\n'
+check true unknown '(listing failed)\n'
 check true false '.planning-notes/a.md\n'
 check true false 'docs/.planning/a.md\n'
 check false false '.planning/STATE.md\n.planning/phases/01/a.md\n'

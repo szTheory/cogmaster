@@ -10,20 +10,20 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### Tune-up
 
-- [ ] **TUNE-21**: Every CI job timeout is twice its slowest live run from a fresh 40-run read, with the run ID
+- [x] **TUNE-21**: Every CI job timeout is twice its slowest live run from a fresh 40-run read, with the run ID
       recorded beside it, and no timeout is lowered.
-- [ ] **TUNE-22**: The docs budget covers every guide, `docs/hardware/*.md` included, and `docs/conformance.md` is
+- [x] **TUNE-22**: The docs budget covers every guide, `docs/hardware/*.md` included, and `docs/conformance.md` is
       split so every guide sits under one cap with headroom.
-- [ ] **TUNE-23**: A pull request whose file listing cannot be fetched is classified `unknown`, so a
+- [x] **TUNE-23**: A pull request whose file listing cannot be fetched is classified `unknown`, so a
       release-pipeline change cannot merge without its rehearsal.
-- [ ] **TUNE-24**: A null, empty or non-integer ceiling or floor in `quality.json` fails the gate instead of
+- [x] **TUNE-24**: A null, empty or non-integer ceiling or floor in `quality.json` fails the gate instead of
       silently disabling it.
-- [ ] **TUNE-25**: The remaining tooling defects are fixed, each with a test: release asset names compared
+- [x] **TUNE-25**: The remaining tooling defects are fixed, each with a test: release asset names compared
       literally, the digest's run-count spacing and list limits, and the screenshot helper's header and small-image
       control.
-- [ ] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
+- [x] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
       head commit, and the workflow's status is not taken as the request.
-- [ ] **TUNE-27**: The maintaining guide names the measured CI critical path, and the planning docs name the shipped
+- [x] **TUNE-27**: The maintaining guide names the measured CI critical path, and the planning docs name the shipped
       milestone state without stale todo or roadmap lines.
 
 ### SG-1000 machine
@@ -97,13 +97,13 @@ Acknowledged but not in this milestone's roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TUNE-21 | Phase 21 | Pending |
-| TUNE-22 | Phase 21 | Pending |
-| TUNE-23 | Phase 21 | Pending |
-| TUNE-24 | Phase 21 | Pending |
-| TUNE-25 | Phase 21 | Pending |
-| TUNE-26 | Phase 21 | Pending |
-| TUNE-27 | Phase 21 | Pending |
+| TUNE-21 | Phase 21 | Complete |
+| TUNE-22 | Phase 21 | Complete |
+| TUNE-23 | Phase 21 | Complete |
+| TUNE-24 | Phase 21 | Complete |
+| TUNE-25 | Phase 21 | Complete |
+| TUNE-26 | Phase 21 | Complete |
+| TUNE-27 | Phase 21 | Complete |
 | SGM-01 | Phase 22 | Pending |
 | SGM-02 | Phase 22 | Pending |
 | SGM-03 | Phase 22 | Pending |

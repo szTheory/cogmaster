@@ -25,16 +25,22 @@ dependabot)
     if(ing && t ~ /^      [A-Za-z0-9_-]+:$/) { if(g=="minor-and-patch") ok=1; else bad(f, "group " g " is not named minor-and-patch") }
     if(ing && t ~ /^ +- (major|minor|patch)$/) { seen[u]=1; if(u=="major") bad(f, "update-types lists major") } }
   f=="dependabot-automerge.yml" { if(t ~ /(pull_request_target|workflow_run)/) bad(f, "trigger " (t ~ /workflow_run/ ? "workflow_run" : "pull_request_target") " runs with a privileged token")
-    if(t ~ /actions\/checkout/) bad(f, "uses actions/checkout"); if(t ~ /the minor-and-patch group/) title=1; if(t ~ /if:.*dependabot\[bot\]/) guard=1; if(t ~ /gh pr diff .*--name-only/) diff=1 }
+    if(t ~ /actions\/checkout/) bad(f, "uses actions/checkout"); if(t ~ /the minor-and-patch group/) title=1; if(t ~ /if:.*dependabot\[bot\]/) guard=1; if(t ~ /gh pr diff .*--name-only/) diff=1
+    if(t ~ /--match-head-commit/) bound=1; if(t ~ /autoMergeRequest/) reread=1
+    if(t ~ /^ *permission-/ && t !~ /permission-(contents|pull-requests): write/) bad(f, "the App token grants an unexpected permission: " t)
+    if(t ~ /permission-contents: write/) contents=1; if(t ~ /permission-pull-requests: write/) prwrite=1; if(t ~ /COGMASTER_APP_PRIVATE_KEY/) secret=1 }
   END { d="dependabot.yml"; a="dependabot-automerge.yml"
     if(iv!="weekly") bad(d, "interval " iv " is not weekly"); if(px!="ci") bad(d, "prefix " px " is not ci"); if(cd!=7) bad(d, "cooldown " cd " is not 7 days")
     if(!ok || !seen["minor"] || !seen["patch"]) bad(d, "no group named minor-and-patch holding minor and patch")
     if(!title) bad(a, "the title match lacks the text the minor-and-patch group"); if(!guard) bad(a, "the job guard does not name dependabot[bot]"); if(!diff) bad(a, "the merge does not first list the changed files with gh pr diff --name-only")
+    if(!bound) bad(a, "the merge request is not bound to the inspected head with --match-head-commit"); if(!reread) bad(a, "the merge request is not re-read through autoMergeRequest")
+    if(!contents) bad(a, "the App token lacks the contents write permission enablePullRequestAutoMerge needs"); if(!prwrite) bad(a, "the App token lacks the pull-requests write permission"); if(!secret) bad(a, "the Dependabot App secret is not guarded")
     exit(n!=0) }' "$DIR/dependabot.yml" "$DIR/workflows/dependabot-automerge.yml" ;;
 digest)
   # A reporter that gains write access or a token beyond the four it needs, or runs on a schedule nobody asked for.
   awk 'function bad(m) { print "digest: " m; n++ }
   { t=$0; sub(/(^|[ \t]+)#.*$/,"",t); e=t; sub(/^ +/,"",e); match(t,/^ */); i=RLENGTH; if(e!="" && blk!="" && i<=bi) blk="" }
+  (t ~ /(^|[^A-Za-z0-9_-])gh (issue|pr) list /) && t !~ /--limit [0-9]+/ { bad("list line without --limit: " e) }
   e=="permissions:" { blk=(i ? "job" : "top"); bi=i; next }
   blk=="top" && e!="" && e!="contents: read" { bad("workflow permission " e " is not contents: read") }
   blk=="job" && e!="" { if(e ~ /^((actions|pull-requests): read|issues: write)$/) seen[e]=1; else if(e!="contents: read") bad("job permission " e " is outside actions: read, pull-requests: read, issues: write") }

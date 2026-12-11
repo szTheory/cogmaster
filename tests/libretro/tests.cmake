@@ -145,6 +145,14 @@ if(TARGET cogmaster_libretro)
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS libretro portable TIMEOUT 10)
   set_tests_properties(libretro.screenshot.pixel_control PROPERTIES DEPENDS libretro.screenshot.fixture)
+  # Fault prevented: --flip on an image too small to hold the pixel it flips reporting equality after changing
+  # nothing, and the helper relying on play.h to declare its fixed-width types.
+  add_executable(cogmaster-test-compare ${PROJECT_SOURCE_DIR}/tests/retroarch/compare.c)
+  cogmaster_warnings(cogmaster-test-compare)
+  include(${CMAKE_CURRENT_LIST_DIR}/compare_cases.cmake)
+  cogmaster_add_test(NAME retroarch.compare.small_image
+    COMMAND ${COGMASTER_SH} ${compare_small_script} $<TARGET_FILE:cogmaster-test-compare> ${compare_small_files}
+    LABELS libretro TIMEOUT 10)
   # The in-process frontend. It hashes the delivered frame with the runner's
   # SHA-256 and compares it with the same pinned card hash the runner's test
   # uses.

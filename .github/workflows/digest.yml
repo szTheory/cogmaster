@@ -24,7 +24,7 @@ defaults:
 jobs:
   digest:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 55 s, slowest of 1 run, run 42769805382
+    timeout-minutes: 5  # 5-minute floor; 2 x 55 s, slowest of 4 runs, run 42769805382
     # A job's permissions replace the workflow's, so contents is named again.
     permissions:
       contents: read
@@ -70,8 +70,8 @@ jobs:
       # Checks read and Commit statuses read, and this workflow has neither.
       - name: Read nightly issues and pull requests
         run: |
-          gh issue list --label nightly --state open --json number,title,url > digest/nightly.json
-          gh pr list --state open --json number,title,updatedAt,headRefOid > digest/open-pulls.json
+          gh issue list --label nightly --state open --limit 200 --json number,title,url > digest/nightly.json
+          gh pr list --state open --limit 200 --json number,title,updatedAt,headRefOid > digest/open-pulls.json
           : > digest/pulls.ndjson
           jq -r '.[] | "\(.number) \(.headRefOid)"' digest/open-pulls.json > digest/heads.txt
           while read -r number sha; do
@@ -96,7 +96,7 @@ jobs:
       - name: Write the digest issue
         if: ${{ !inputs.dry_run }}
         run: |
-          issue=$(gh issue list --label digest --state open --json number --jq '.[0].number // empty')
+          issue=$(gh issue list --label digest --state open --limit 200 --json number --jq '.[0].number // empty')
           if [ -n "$issue" ]; then
             gh issue edit "$issue" --body-file digest/digest.md
           else

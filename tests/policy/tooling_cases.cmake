@@ -253,3 +253,364 @@ file(CONFIGURE OUTPUT ${tooling_close}/run.sh CONTENT "${tooling_close_run}" @ON
 cogmaster_add_test(NAME policy.milestone_close
   COMMAND ${tooling_sh} ${tooling_close}/run.sh ${tooling_close_repo} ${tooling_close}/shim
   LABELS policy TIMEOUT 60)
+
+# Fault prevented: a failed pull-request file listing read as a non-release path, so a change to the release pipeline
+# skips its rehearsal and merges anyway. The driver feeds the classifier five listings: the sentinel alone, beside
+# planning-only paths and beside a release-input path (all unknown), then two fetch-ok listings that stay false and
+# true. Unknown takes precedence even when a release-input path was also listed.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_classify_run [=[
+script=$1
+n=0
+check() {
+  got=$(printf '%b' "$3" | sh "$script" "${4-2}" | tr '\n' ' ')
+  if [ "$got" != "heavy=$1 release_inputs=$2 " ]
+  then
+    echo "policy.classify: want heavy=$1 release_inputs=$2, got $got for: $3"
+    exit 1
+  fi
+  n=$((n + 1))
+}
+check true unknown '(listing failed)\n'
+check true unknown '.planning/STATE.md\n(listing failed)\n'
+check true unknown '.github/workflows/ci.yml\n(listing failed)\n'
+check false false '.planning/STATE.md\n.planning/phases/01/a.md\n'
+check true true '.github/workflows/ci.yml\n'
+echo "policy.classify.unknown: $n lists"
+]=])
+set(tooling_classify ${tooling}/classify)
+file(MAKE_DIRECTORY ${tooling_classify})
+file(CONFIGURE OUTPUT ${tooling_classify}/run.sh CONTENT "${tooling_classify_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.classify.unknown
+  COMMAND ${tooling_sh} ${tooling_classify}/run.sh ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a release asset name holding a regex metacharacter passing the canonical check, and a leading-dash
+# name read as a grep option, so the refusal is a usage error instead of a named refusal. Three throwaway dist trees
+# hold the 18 canonical zips and six commit files; one carries an extra canonical-looking name with a character class,
+# one a leading-dash name, and the third proves the canonical set still passes and writes SHA256SUMS.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_publish ${tooling}/publish_names)
+file(REMOVE_RECURSE ${tooling_publish})
+foreach(publish_case IN ITEMS meta dash clean)
+  foreach(c IN ITEMS library runner libretro)
+    foreach(o IN ITEMS linux macos windows)
+      foreach(a IN ITEMS x64 arm64)
+        file(WRITE ${tooling_publish}/${publish_case}/cogmaster-${c}-${o}-${a}.zip "")
+      endforeach()
+    endforeach()
+  endforeach()
+  foreach(leg RANGE 1 6)
+    file(WRITE ${tooling_publish}/${publish_case}/legs/${leg}/commit.txt "fixture\n")
+  endforeach()
+endforeach()
+file(WRITE "${tooling_publish}/meta/cogmaster-library-linux-x64[.]zip" "")
+file(WRITE "${tooling_publish}/dash/-cogmaster-library-linux-x64.zip" "")
+set(tooling_publish_run [=[
+set -u
+script=$1
+dir=$2
+fail=0
+run_case() {
+  title=$1
+  d=$2
+  want=$3
+  want_name=${4-}
+  out=$(EXPECTED_SHA=fixture sh "$script" prepare "$d" 2>&1)
+  rc=$?
+  if [ "$rc" -ne "$want" ]
+  then
+    echo "policy.publish.names_literal: $title exited $rc, want $want"
+    printf '%s\n' "$out"
+    fail=1
+    return
+  fi
+  if [ -n "$want_name" ] && ! printf '%s\n' "$out" | grep -Fq -- "publish: unexpected $want_name"
+  then
+    echo "policy.publish.names_literal: $title did not name $want_name unexpected"
+    printf '%s\n' "$out"
+    fail=1
+  fi
+  if [ "$title" = dash ] && printf '%s\n' "$out" | grep -Eqi 'invalid option|usage:'
+  then
+    echo "policy.publish.names_literal: the leading-dash name reached grep as an option"
+    printf '%s\n' "$out"
+    fail=1
+  fi
+}
+run_case metacharacter "$dir/meta" 1 'cogmaster-library-linux-x64[.]zip'
+run_case dash "$dir/dash" 1 '-cogmaster-library-linux-x64.zip'
+run_case clean "$dir/clean" 0
+if [ ! -f "$dir/clean/SHA256SUMS" ]
+then
+  echo "policy.publish.names_literal: the canonical set wrote no SHA256SUMS"
+  fail=1
+fi
+[ "$fail" -ne 0 ] || echo "policy.publish.names_literal: both hostile names refused by name, the canonical set passes"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_publish}/run.sh CONTENT "${tooling_publish_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.publish.names_literal
+  COMMAND ${tooling_sh} ${tooling_publish}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_publish}
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
+# input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_digest ${tooling}/digest)
+file(MAKE_DIRECTORY ${tooling_digest})
+file(CONFIGURE OUTPUT ${tooling_digest}/duration.json NEWLINE_STYLE UNIX @ONLY CONTENT [=[
+{
+  "runs": [
+    {"id": 1, "workflow": "CI", "run_attempt": 1},
+    {"id": 2, "workflow": "CI", "run_attempt": 1},
+    {"id": 3, "workflow": "CI", "run_attempt": 1},
+    {"id": 4, "workflow": "Nightly", "run_attempt": 1}
+  ],
+  "jobs": [
+    {"run_id": 1, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-02T10:00:00Z", "completed_at": "2026-11-02T10:03:36Z"},
+    {"run_id": 2, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-03T10:00:00Z", "completed_at": "2026-11-03T10:03:36Z"},
+    {"run_id": 3, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-04T10:00:00Z", "completed_at": "2026-11-04T10:03:36Z"},
+    {"run_id": 4, "name": "bench (linux-x64)", "conclusion": "success", "started_at": "2026-11-05T04:00:00Z", "completed_at": "2026-11-05T04:13:00Z"}
+  ],
+  "failed_attempts": [],
+  "timeouts": {},
+  "nightly_issues": [],
+  "pulls": []
+}
+]=])
+set(tooling_digest_duration_run [=[
+set -u
+sh "$1" < "$2" > "$3" || exit 1
+if ! grep -Fq '3 runs, 10.8 job minutes' "$3"
+then
+  echo "policy.digest.duration: no '3 runs, 10.8 job minutes'"
+  cat "$3"
+  exit 1
+fi
+if ! grep -Fq '1 run, 13 job minutes' "$3"
+then
+  echo "policy.digest.duration: no '1 run, 13 job minutes'"
+  cat "$3"
+  exit 1
+fi
+echo "policy.digest.duration: 648 s over three runs prints 10.8, 780 s over one run prints 13"
+]=])
+file(CONFIGURE OUTPUT ${tooling_digest}/duration_run.sh CONTENT "${tooling_digest_duration_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.digest.duration
+  COMMAND ${tooling_sh} ${tooling_digest}/duration_run.sh ${PROJECT_SOURCE_DIR}/scripts/digest.sh
+    ${tooling_digest}/duration.json ${tooling_digest}/duration.md
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a job key carrying a trailing comment read as no key, so its timeout margin is never checked. The
+# display name must still win over the key, so a commented key with a name is asserted too.
+# Timeout: 60 s floor; new test, no runs yet.
+find_program(tooling_jq jq REQUIRED)
+file(CONFIGURE OUTPUT ${tooling_digest}/comment.yml NEWLINE_STYLE UNIX @ONLY CONTENT [=[
+name: Sample
+on: push
+jobs:
+  plain:  # note
+    timeout-minutes: 9
+  ci-required:  # the key differs from the name
+    name: CI required
+    timeout-minutes: 4
+]=])
+set(tooling_digest_timeouts_run [=[
+set -u
+sh "$1" timeouts "$2" > "$3" || exit 1
+"$4" -e '."CI required" == 4 and .plain == 9' "$3" || {
+  echo "policy.digest.timeouts: a commented job key or its display name was not read"
+  cat "$3"
+  exit 1
+}
+echo "policy.digest.timeouts: a commented key gives plain 9 and the display name gives CI required 4"
+]=])
+file(CONFIGURE OUTPUT ${tooling_digest}/timeouts_run.sh CONTENT "${tooling_digest_timeouts_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.digest.timeouts
+  COMMAND ${tooling_sh} ${tooling_digest}/timeouts_run.sh ${PROJECT_SOURCE_DIR}/scripts/digest.sh
+    ${tooling_digest}/comment.yml ${tooling_digest}/timeouts.json ${tooling_jq}
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a list call silently truncated at the default page size. The scan is fed the real digest.yml with
+# its first --limit 200 removed, so a scan that accepts every line fails here.
+# Timeout: 60 s floor; new test, no runs yet.
+file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/digest.yml tooling_digest_yml)
+string(FIND "${tooling_digest_yml}" "--limit 200" tooling_limit_at)
+if(tooling_limit_at EQUAL -1)
+  message(FATAL_ERROR "policy.digest.limit: digest.yml holds no --limit 200 to remove")
+endif()
+string(LENGTH "--limit 200" tooling_limit_len)
+math(EXPR tooling_limit_end "${tooling_limit_at} + ${tooling_limit_len}")
+string(SUBSTRING "${tooling_digest_yml}" 0 ${tooling_limit_at} tooling_limit_head)
+string(SUBSTRING "${tooling_digest_yml}" ${tooling_limit_end} -1 tooling_limit_tail)
+file(CONFIGURE OUTPUT ${tooling_digest}/no-limit.yml NEWLINE_STYLE UNIX @ONLY
+  CONTENT "${tooling_limit_head}${tooling_limit_tail}")
+set_property(DIRECTORY ${PROJECT_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/.github/workflows/digest.yml)
+set(tooling_cmd ${CMAKE_COMMAND} -DDOC=${tooling_digest}/no-limit.yml -DCHECK=digest
+  -P ${PROJECT_SOURCE_DIR}/tests/cmake/repository.cmake)
+string(REPLACE ";" "$<SEMICOLON>" tooling_cmd "${tooling_cmd}")
+cogmaster_add_test(NAME policy.digest.limit
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${tooling_cmd}" -DCODE=1 "-DREGEX=list line without --limit"
+    -P ${tooling_expect}
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: an auto-merge job that reports success without requesting a merge, requests one against a head it
+# did not inspect, merges a major-zero update or a release input, proceeds against a draft or unmergeable pull
+# request, loses a pull request whose mergeability is transiently UNKNOWN, fails a request GitHub already merged at
+# the head, or mints an App token without both the contents and pull-requests write permissions auto-merge needs. A
+# fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records every merge
+# argument list. The merge step body is extracted by its name (the workflow has more than one run block), found
+# between its run: line and the first line indented less, and run with the fake first on PATH.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_dependabot ${tooling}/dependabot)
+file(MAKE_DIRECTORY ${tooling_dependabot}/shim)
+set(tooling_dependabot_gh [=[
+#!/bin/sh
+case "$1 $2" in
+"pr view")
+  case " $* " in
+  *autoMergeRequest*) cat "$AUTOMERGE_FILE" ;;
+  *)
+    if [ -n "$VIEW_FILE_2" ]; then
+      n=0; [ ! -f "$VIEW_COUNT" ] || n=$(cat "$VIEW_COUNT")
+      n=$((n + 1)); printf '%s\n' "$n" > "$VIEW_COUNT"
+      if [ "$n" -eq 1 ]; then cat "$VIEW_FILE"; else cat "$VIEW_FILE_2"; fi
+    else
+      cat "$VIEW_FILE"
+    fi ;;
+  esac ;;
+"pr diff") cat "$DIFF_FILE" ;;
+"pr merge") printf '%s\n' "$*" >> "$MERGE_LOG" ;;
+*) echo "fake gh: unexpected $*" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_dependabot_run [=[
+set -u
+workflow=$1
+shim=$2
+work=$3
+fail=0
+rm -rf "$work"
+mkdir -p "$work"
+# The step name anchors the block because the workflow holds more than one run: |.
+awk '/- name: Merge the minor-and-patch group or a non-major update/ { seen=1; next }
+seen==1 && /^[ ]*run: \|$/ { match($0,/[^ ]/); runindent=RSTART-1; inblock=1; next }
+inblock==1 {
+  if ($0 ~ /^[ ]*$/) { print ""; next }
+  match($0,/[^ ]/); ind=RSTART-1
+  if (ind <= runindent) { exit }
+  print substr($0, runindent+3)
+}' "$workflow" > "$work/step.sh"
+[ -s "$work/step.sh" ] || { echo "policy.dependabot.automerge: the merge step was not found"; exit 1; }
+# enablePullRequestAutoMerge needs Contents write as well as Pull requests
+# write; the token step must grant both and nothing else (repository.sh rejects
+# an unexpected permission).
+awk '/^      - id: app$/ { seen=1; next }
+seen && /^      - / { exit }
+seen { print }' "$workflow" > "$work/app-step.txt"
+for perm in 'permission-contents: write' 'permission-pull-requests: write'
+do
+  grep -Fq "$perm" "$work/app-step.txt" ||
+    { echo "policy.dependabot.automerge: the App token step lacks $perm"; fail=1; }
+done
+run_case() {
+  name=$1
+  title=$2
+  state=$3
+  draft=$4
+  mergeable=$5
+  mstate=$6
+  head=$7
+  expected=$8
+  diff=$9
+  wantrc=${10}
+  wantmerge=${11}
+  retry=${12:-}
+  merged=${13:-}
+  rt=$work/$name
+  mkdir -p "$rt"
+  printf '{"title":"%s","headRefOid":"%s","mergeable":"%s","mergeStateStatus":"%s","isDraft":%s,"state":"%s"}\n' \
+    "$title" "$head" "$mergeable" "$mstate" "$draft" "$state" > "$rt/view.json"
+  view2=
+  if [ "$retry" = yes ]
+  then
+    view2="$rt/view2.json"
+    printf '{"title":"%s","headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","isDraft":false,"state":"OPEN"}\n' \
+      "$title" "$head" > "$view2"
+  fi
+  if [ "$expected" = null ] && [ -n "$merged" ]
+  then printf '{"autoMergeRequest":null,"state":"%s","headRefOid":"%s"}\n' "$merged" "$head" > "$rt/auto.json"
+  elif [ "$expected" = null ]
+  then printf '{"autoMergeRequest":null}\n' > "$rt/auto.json"
+  else printf '{"autoMergeRequest":{"expectedHeadOid":"%s"}}\n' "$expected" > "$rt/auto.json"
+  fi
+  printf '%b' "$diff" > "$rt/diff.txt"
+  : > "$rt/merges"
+  SHIM="$shim" STEP="$work/step.sh" \
+    GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
+    VIEW_FILE="$rt/view.json" VIEW_FILE_2="$view2" VIEW_COUNT="$rt/viewcount" \
+    AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
+    bash -e -c 'gh() { sh "$SHIM/gh" "$@"; }; jq() { sh "$SHIM/jq" "$@"; }; . "$STEP"' > "$rt/out" 2>&1
+  rc=$?
+  if [ "$rc" -ne "$wantrc" ]
+  then echo "policy.dependabot.automerge: $name exited $rc, want $wantrc"; cat "$rt/out"; fail=1; return
+  fi
+  n=$(wc -l < "$rt/merges" | tr -d ' ')
+  if [ "$wantmerge" = yes ]
+  then
+    if [ "$n" -eq 0 ]
+    then echo "policy.dependabot.automerge: $name recorded no merge"; cat "$rt/out"; fail=1; return
+    fi
+    if ! grep -Fq -- "--match-head-commit $head" "$rt/merges"
+    then echo "policy.dependabot.automerge: $name did not bind the request to $head"; cat "$rt/merges"; fail=1; return
+    fi
+    if ! grep -Fq -- "--auto" "$rt/merges"
+    then echo "policy.dependabot.automerge: $name did not request --auto"; fail=1; return
+    fi
+  else
+    if [ "$n" -ne 0 ]
+    then echo "policy.dependabot.automerge: $name recorded a merge"; cat "$rt/merges"; fail=1; return
+    fi
+  fi
+}
+head=abc123
+group='ci: bump actions/create-github-app-token from 3.3.0 to 3.4.0 in the minor-and-patch group'
+run_case group "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.planning/STATE.md\n' 0 yes
+run_case same_major 'Bump foo from 1.2 to 1.3' OPEN false MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 yes
+run_case major_zero 'Bump foo from 0.5 to 0.6' OPEN false MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case release_input "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.github/workflows/release.yml\n' 0 no
+run_case draft "$group" OPEN true MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case unmergeable "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case retry_unknown "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 yes yes
+run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0 no
+run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
+run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
+run_case merged_immediately "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 0 yes '' MERGED
+run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; a pull request GitHub merged immediately at the head is success; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability retried then merged or, if still UNKNOWN, refused; null and moved heads exit 1"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_dependabot}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+# The step calls bare jq; the configured binary may not be the one on PATH.
+# A shim beside the fake gh resolves it to the one CMake found.
+set(tooling_dependabot_jq [=[
+#!/bin/sh
+exec "@TOOLING_JQ@" "$@"
+]=])
+set(TOOLING_JQ ${tooling_jq})
+file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/jq CONTENT "${tooling_dependabot_jq}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_dependabot}/shim/jq PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_dependabot}/run.sh CONTENT "${tooling_dependabot_run}" @ONLY NEWLINE_STYLE UNIX)
+# 180 s: twelve cases each spawn bash and the sh-driven fake gh, and the
+# workflow's UNKNOWN retry sleeps 2 s; windows-arm64 exceeded the old 60 s floor
+# in run 48701642469 (job 149702721071) while windows-x64 passed in 9 s.
+cogmaster_add_test(NAME policy.dependabot.automerge
+  COMMAND ${tooling_sh} ${tooling_dependabot}/run.sh
+    ${PROJECT_SOURCE_DIR}/.github/workflows/dependabot-automerge.yml ${tooling_dependabot}/shim ${tooling_dependabot}/work
+  LABELS policy TIMEOUT 180)
+

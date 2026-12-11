@@ -21,7 +21,7 @@ if [ "${1-}" = timeouts ]; then
     FNR == 1 { flush(); key = ""; injobs = 0 }
     /^jobs:/ { injobs = 1; next }
     /^[^ #]/ { flush(); key = ""; injobs = 0 }
-    injobs && /^  [A-Za-z0-9_-]+:[ \t]*$/ { flush(); key = $1; sub(/:$/, "", key); name = ""; t = ""; next }
+    injobs && /^  [A-Za-z0-9_-]+:[ \t]*(#.*)?$/ { flush(); key = $1; sub(/:$/, "", key); name = ""; t = ""; next }
     injobs && /^    name:/ { name = $0; sub(/^    name:[ \t]*/, "", name); gsub(/^["\047]|["\047]$/, "", name); sub(/ \(.*\)$/, "", name) }
     injobs && /^    timeout-minutes:/ { t = $2 + 0 }
     END { flush() }
@@ -57,7 +57,7 @@ jq -r --rawfile slowest "$work/slowest.tsv" '
   | "## CI digest", "",
     "### CI duration",
     ($runs | group_by(.workflow)[] | map(.id) as $ids
-      | "- \(.[0].workflow): \(length) run\(if length == 1 then "" else "s" end),\([$jobs[] | select(.started_at != null and .completed_at != null and (.run_id | IN($ids[]))) | secs] | add // 0 | . / 60 | tenth) job minutes"),
+      | "- \(.[0].workflow): \(length) run\(if length == 1 then "" else "s" end), \([$jobs[] | select(.started_at != null and .completed_at != null and (.run_id | IN($ids[]))) | secs] | add // 0 | . / 60 | tenth) job minutes"),
     "",
     (if ($rows | length) > 0 then "Slowest job: \($rows[0][0]), \($rows[0][2]) s, run \($rows[0][3])" else "Slowest job: none" end),
     (if ($flaky | length) > 0 then $flaky[] else "Flaky: none" end),

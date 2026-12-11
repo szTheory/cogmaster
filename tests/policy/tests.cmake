@@ -85,6 +85,8 @@ quality_control(missing_key "{\"ceilings\": {}, \"floors\": {}}\n"
   "tests.absent=lines:${quality_dir}/three.txt" "quality:[ \n]+tests\\.absent.*3")
 quality_control(malformed "{\"ceilings\": "
   "tests.fixture=lines:${quality_dir}/three.txt" "malformed\\.json[ \n]+is[ \n]+not[ \n]+valid")
+quality_control(floor_null "{\"floors\": {\"tests.fixture\": null}}\n"
+  "tests.fixture=lines:${quality_dir}/three.txt" "quality:[ \n]+floor[ \n]+tests\\.fixture:[ \n]+.*is[ \n]+not[ \n]+a[ \n]+non-negative[ \n]+integer")
 
 # The ratchet compares the file with the one on the base branch: a limit that
 # loosens needs a reasons entry for its key that the base does not already
@@ -119,6 +121,48 @@ quality_ratchet(new_reason 0 "${quality_5_grew}" "${quality_4}" "tests\\.fixture
 quality_ratchet(loosened 1 "${quality_5}" "${quality_4}"
   "quality:[ \n]+tests\\.fixture:[ \n]+loosened[ \n]+from[ \n]+4[ \n]+to[ \n]+5")
 quality_ratchet(reused_reason 1 "${quality_5_grew}" "${quality_4_grew}" "quality:[ \n]+tests\\.fixture")
+quality_ratchet(base_null 1 "${quality_5}" "{\"ceilings\": {\"tests.fixture\": null}}\n"
+  "quality:[ \n]+ceiling[ \n]+tests\\.fixture:[ \n]+.*is[ \n]+not[ \n]+a[ \n]+non-negative[ \n]+integer")
+
+# A value that is not a non-negative integer must fail the gate, as both a
+# ceiling and a floor: a null or empty limit compares as zero, so without the
+# check the limit silently disappears. The null floor is already registered
+# above, so the loop covers the other thirteen combinations.
+function(quality_value_control section type value)
+  if(section STREQUAL "ceilings")
+    set(kind ceiling)
+  else()
+    set(kind floor)
+  endif()
+  set(json "{\"${section}\": {\"tests.fixture\": ${value}}}\n")
+  quality_control(${kind}_${type} "${json}"
+    "tests.fixture=lines:${quality_dir}/three.txt"
+    "quality:[ \n]+${kind}[ \n]+tests\\.fixture:[ \n]+.*is[ \n]+not[ \n]+a[ \n]+non-negative[ \n]+integer")
+endfunction()
+quality_value_control(ceilings null null)
+quality_value_control(ceilings empty "\"\"")
+quality_value_control(ceilings abc "\"abc\"")
+quality_value_control(ceilings float "1.5")
+quality_value_control(ceilings true "true")
+quality_value_control(ceilings array "[]")
+quality_value_control(ceilings object "{}")
+quality_value_control(floors empty "\"\"")
+quality_value_control(floors abc "\"abc\"")
+quality_value_control(floors float "1.5")
+quality_value_control(floors true "true")
+quality_value_control(floors array "[]")
+quality_value_control(floors object "{}")
+
+# A valid integer still passes, so a validator that rejects every value fails.
+function(quality_ok name json regex)
+  file(WRITE ${quality_dir}/${name}.json "${json}")
+  set(command ${CMAKE_COMMAND} -DQUALITY=${quality_dir}/${name}.json
+    "-DMEASURED=tests.fixture=lines:${quality_dir}/three.txt" -P ${policy_scripts}/quality.cmake)
+  cogmaster_add_test(NAME policy.quality.${name} COMMAND ${command} LABELS policy TIMEOUT 10)
+  set_tests_properties(policy.quality.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
+endfunction()
+quality_ok(valid_ceiling "{\"ceilings\": {\"tests.fixture\": 3}}\n" "tests\\.fixture measured=3 ceiling=3")
+quality_ok(valid_floor "{\"floors\": {\"tests.fixture\": 3}}\n" "tests\\.fixture measured=3 floor=3")
 
 # Every public name in the header appears in the embedding guide, and the
 # guide names nothing the header, the version header or the build lacks. The

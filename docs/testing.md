@@ -15,7 +15,7 @@ No library build directory is uploaded. Local per-file results stay in ignored `
 The run path refuses, with exit status 2, a tree with tracked changes outside `.planning`, so the ledger's `core=`
 stamp always names a commit.
 
-`sh scripts/library.sh diagnose` groups the failing carts by cause (see [conformance.md](conformance.md)). It reads
+`sh scripts/library.sh diagnose` groups the failing carts by cause (see [ledger.md](ledger.md)). It reads
 `COGMASTER_ROM_DIR` as above, writes only `build/library/diag/diagnose.txt` (`COGMASTER_LIBRARY_OUT` moves that
 directory, but only inside `build/`) and keeps its scratch files in one directory that traps remove on exit, on
 SIGINT, SIGTERM and SIGHUP; only `SIGKILL` leaves that directory behind. CI runs the `library.diagnose` tests over owned or generated
@@ -303,7 +303,7 @@ lane's inventory and labels. Every action is pinned by full commit SHA.
 
 | Job | Runner | Runs |
 |---|---|---|
-| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` |
+| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` (`true`, `false`, or `unknown` when the file listing could not be read, which still rehearses) |
 | `hygiene` | `ubuntu-26.04` | preset `hygiene` |
 | `title` | `ubuntu-26.04` | pull requests only: `scripts/check-title.sh` on the live title and body |
 | `build` ×6 | Linux, macOS and Windows, x64 and arm64 | preset `ci` (`ci-msvc` on Windows); uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>`; macOS arm64 also runs the README install line |
@@ -321,15 +321,17 @@ lane's inventory and labels. Every action is pinned by full commit SHA.
 needs succeeded, except: the heavy jobs may be skipped when `changes` says `heavy=false`, which happens only when
 every changed path is under `.planning/`; `title`, `perf`, `rehearsal` and `cleanup` may be skipped outside pull
 requests; `perf`, `rehearsal` and `cleanup` in a nested call that passes `ref`; and `rehearsal` and `cleanup`
-when no release input changed or the pull request's author is `dependabot[bot]`, whose read-only token cannot run
-the rehearsal.
+only when `changes` says `release_inputs=false` (an empty or `unknown` value fails closed) or the pull request's
+author is `dependabot[bot]`, whose read-only token cannot run the rehearsal.
 
 **Tests of CI itself** (hygiene lane). `policy.ci_required` runs the roll-up's `jq` program from `ci.yml` on
 synthetic job results, and fails when any job is missing from its needs. `ci.classify` runs the
 classifier on mixed, renamed, empty, planning-only and over-long path lists. `policy.action_pins` rejects an
 action not pinned by SHA. `hygiene.timeout_comments` requires each `timeout-minutes` comment to read `2 x S s,
 slowest of N runs, run <id>` with the timeout at least twice S, or `5-minute floor; no runs yet` at 5 minutes or
-more, and rejects the word `provisional`. A timeout is twice the slowest of the last 40 successful runs, or all of
+more, and rejects the word `provisional`. A network-bound or roll-up job may open with `5-minute floor (<label>);`
+before the `2 x` clause, provided the timeout is at least 5 minutes and twice the measured value. A timeout is twice
+the slowest of the last 40 successful runs, or all of
 them if fewer, rounded up to minutes, with N stated (matrix lanes of one run count once). Get the numbers from
 `sh scripts/ci-durations.sh <workflow>`, which lists the jobs slowest first and needs `gh` and `jq`. Network-bound
 and roll-up jobs have a 5-minute floor. A workflow with no runs yet uses `5-minute floor; no runs yet` until its
@@ -375,13 +377,13 @@ library's version numbers, the core's `display_version` and `cogmaster-run --ver
 
 ## Budgets
 
-`docs.budgets` keeps `README.md` under 12 KB, `include/cogmaster.h` under 24 KB, each `docs/*.md` under the
+`docs.budgets` keeps `README.md` under 12 KB, `include/cogmaster.h` under 24 KB, each `docs/*.md` and `docs/hardware/*.md` under the
 `docs.max_bytes` ceiling in `quality.json` and `tests/fuzz` at most 512 KiB.
 `policy.quality` checks the two test-count floors in that file against the inventories, with controls for each
 failure and for the base-file ratchet; `policy.lessons_unique` fails a lesson ID that appears twice or not at all.
 The zip and wasm size ceilings are checked by the build legs and the `wasm32` lane, see [maintaining.md](maintaining.md).
 `docs.api_names` requires every public name in the header to appear in at least one of
-[embedding.md](embedding.md), [saves.md](saves.md) and [boards.md](boards.md), and those guides to name nothing the
+[embedding.md](embedding.md), [saves.md](saves.md), [boards.md](boards.md) and [states.md](states.md), and those guides to name nothing the
 header lacks.
 
 ## Reproducing a CI failure locally

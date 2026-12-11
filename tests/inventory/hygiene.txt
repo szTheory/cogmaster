@@ -23,6 +23,7 @@ digest.format	hygiene
 digest.timeouts	hygiene
 docs.budgets	hygiene,policy
 docs.budgets.doc_over	hygiene,policy
+docs.budgets.hardware_over	hygiene,policy
 docs.budgets.helper	hygiene,policy
 docs.budgets.helper_unclassified	hygiene,policy
 docs.budgets.no_quality	hygiene,policy

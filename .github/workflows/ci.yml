@@ -46,10 +46,11 @@ defaults:
 jobs:
   # heavy=false only for a pull request whose every changed path, old and new
   # name, is under .planning/; then the heavy jobs are skipped.
-  # release_inputs=true when a path the release pipeline reads changed.
+  # release_inputs=true when a path the release pipeline reads changed,
+  # unknown when the file listing could not be fetched; both rehearse.
   changes:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (API); 2 x 13 s, slowest of 40 runs, run 43460716508
+    timeout-minutes: 5  # 5-minute floor (API); 2 x 27 s, slowest of 40 runs, run 48490193011
     permissions:
       contents: read
       pull-requests: read
@@ -61,8 +62,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      # A failed listing adds a path outside .planning/, so it counts as heavy;
-      # CHANGED catches a listing cut short at the API's 3000 files.
+      # A failed listing prints the (listing failed) sentinel, which the
+      # classifier turns into heavy=true and release_inputs=unknown: the
+      # rehearsal still runs. CHANGED catches a listing cut short at the
+      # API's 3000 files.
       - id: classify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,7 +83,7 @@ jobs:
   # The image has clang-format-21, clang-tidy-21 and jq; configure finds them.
   hygiene:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 67 s, slowest of 40 runs, run 43169796348
+    timeout-minutes: 5  # 5-minute floor; 2 x 63 s, slowest of 40 runs, run 48550686319
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,7 +98,7 @@ jobs:
   title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 17 s, slowest of 19 runs, run 43460716508
+    timeout-minutes: 5  # 5-minute floor; 2 x 17 s, slowest of 25 runs, run 43671060373
     permissions:
       contents: read
       pull-requests: read
@@ -118,7 +121,7 @@ jobs:
     if: needs.changes.outputs.heavy == 'true'
     name: build (${{ matrix.os }}-${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12  # 2 x 360 s, slowest of 36 runs, run 43525961902
+    timeout-minutes: 19  # 2 x 557 s, slowest of 36 runs, run 48511202080
     strategy:
       fail-fast: false
       matrix:
@@ -265,7 +268,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 9  # 2 x 248 s, slowest of 36 runs, run 43513035368
+    timeout-minutes: 10  # 2 x 299 s, slowest of 36 runs, run 48518897504
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -286,7 +289,7 @@ jobs:
     if: needs.changes.outputs.heavy == 'true'
     name: nofp (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 2  # 2 x 53 s (worst lane), slowest of 36 runs, run 43158408243
+    timeout-minutes: 2  # 2 x 47 s, slowest of 36 runs, run 48548903493
     strategy:
       fail-fast: false
       matrix:
@@ -306,7 +309,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 21  # 2 x 609 s, slowest of 36 runs, run 43458609482
+    timeout-minutes: 22  # 2 x 632 s, slowest of 36 runs, run 48586507541
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -331,7 +334,7 @@ jobs:
     needs: [changes, build, be32, wasm32]
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 18 s, slowest of 36 runs, run 43232709477
+    timeout-minutes: 5  # 5-minute floor; 2 x 14 s, slowest of 36 runs, run 46329731404
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -350,7 +353,7 @@ jobs:
     needs: [changes, build]
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (download); 2 x 141 s, slowest of 36 runs, run 43341636921
+    timeout-minutes: 5  # 5-minute floor (download); 2 x 146 s, slowest of 36 runs, run 48666312765
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,7 +389,7 @@ jobs:
     needs: [changes, build]
     if: needs.changes.outputs.heavy == 'true'
     runs-on: macos-15
-    timeout-minutes: 5  # 5-minute floor (download); 2 x 62 s, slowest of 36 runs, run 43232709477
+    timeout-minutes: 5  # 5-minute floor (download); 2 x 83 s, slowest of 36 runs, run 48552643104
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -573,7 +576,7 @@ jobs:
     needs: changes
     if: ${{ !inputs.ref && needs.changes.outputs.heavy == 'true' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 6  # 2 x 106 s, slowest of 21 runs, run 43334476928
+    timeout-minutes: 6  # 2 x 102 s, slowest of 24 runs, run 48504137347
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
@@ -719,9 +722,9 @@ jobs:
       github.event_name == 'pull_request' && !inputs.ref &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      needs.changes.outputs.release_inputs == 'true'
+      needs.changes.outputs.release_inputs != 'false'
     runs-on: ubuntu-26.04
-    timeout-minutes: 14  # 2 x 393 s, slowest of 2 runs, run 43513035368
+    timeout-minutes: 14  # 2 x 382 s, slowest of 10 runs, run 48504137347
     permissions:
       contents: write
       id-token: write
@@ -803,7 +806,7 @@ jobs:
     needs: rehearsal
     if: always() && needs.rehearsal.result != 'skipped'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (API); 2 x 15 s, slowest of 2 runs, run 43164256628
+    timeout-minutes: 5  # 5-minute floor (API); 2 x 12 s, slowest of 10 runs, run 48516692434
     permissions:
       contents: write
     steps:
@@ -826,16 +829,17 @@ jobs:
   # result to be success, except: a heavy job skipped when changes said
   # heavy=false; title, perf, rehearsal and cleanup skipped outside pull
   # requests; perf, rehearsal and cleanup skipped in a nested call that
-  # passes ref (release.yml's); and rehearsal and cleanup skipped when no
-  # release input changed, or the pull request's author is dependabot[bot],
-  # whose read-only token cannot run the rehearsal (a rehearsal that runs must
-  # still succeed).
+  # passes ref (release.yml's); and rehearsal and cleanup skipped only when
+  # changes explicitly said release_inputs=false, or the pull request's author
+  # is dependabot[bot], whose read-only token cannot run the rehearsal (a
+  # rehearsal that runs must still succeed). An empty or unknown
+  # release_inputs fails closed: that skip is allowed only on false.
   ci-required:
     name: CI required
     if: always()
     needs: [changes, hygiene, title, build, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 5 s, slowest of 40 runs, run 43460663238
+    timeout-minutes: 5  # 5-minute floor; 2 x 7 s, slowest of 40 runs, run 48586270502
     steps:
       - name: Every job succeeded or was skipped as allowed
         env:
@@ -851,5 +855,5 @@ jobs:
             or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
             or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true"))
             or ((.key | IN("rehearsal", "cleanup")) and .value.result == "skipped"
-              and ($release_inputs != "true" or $event != "pull_request" or $called == "true" or $actor == "dependabot[bot]"))
+              and ($release_inputs == "false" or $event != "pull_request" or $called == "true" or $actor == "dependabot[bot]"))
             or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene", "title") | not)))'

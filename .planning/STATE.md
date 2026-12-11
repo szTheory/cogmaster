@@ -2,15 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: SG-1000 and SC-3000
+current_phase: 22
+current_phase_name: The SG-1000 machine
 status: planning
-last_updated: "2026-12-10T16:37:33.629Z"
+stopped_at: Phase 21 complete, ready to plan Phase 22
+last_updated: "2026-12-11T02:33:01.008Z"
 last_activity: 2026-12-10
+last_activity_desc: Phase 21 complete, transitioned to Phase 22
+state_head: a90bd7557941779a104bf9b4f94f9f5633fcfdd5
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 7
+  completed_plans: 7
+  percent: 25
 ---
 
 # Project State
@@ -20,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Tune-up (v3.1)
+**Current focus:** Phase 21 — Tune-up
 
 ## Current Position
 
-Phase: 21 — Tune-up (phase 1 of 4 in v3.1)
-Plan: —
+Phase: 22 — The SG-1000 machine
+Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-10 — Roadmap created; 23 requirements mapped to phases 21 to 24
+Last activity: 2026-12-10 — Phase 21 complete, transitioned to Phase 22
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 200
+- Total plans completed: 207
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -62,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | 18 | 9 | - | - |
 | 19 | 5 | - | - |
 | 20 | 2 | - | - |
+| 21 | 7 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -272,6 +278,13 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 19 P05 | 6min | 1 tasks | 1 files |
 | Phase 20 P01 | 40min | 3 tasks | 6 files |
 | Phase 20 P02 | about 35min | 3 tasks | 8 files |
+| Phase 21 P01 | 10min | 2 tasks | 5 files |
+| Phase 21 P02 | 2min | 3 tasks | 4 files |
+| Phase 21 P03 | 14min | 2 tasks | 8 files |
+| Phase 21 P04 | 12min | 2 tasks | 4 files |
+| Phase 21 P05 | 10 | 2 tasks | 9 files |
+| Phase 21 P06 | 15 | 3 tasks | 10 files |
+| Phase 21 P07 | 10min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -363,10 +376,20 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 20]: 20-02: docs/hosted.md states single-instance run-ahead audio is two frames ahead (not byte-identical) and second-instance is byte-identical, per 20-01
 - [Phase 20]: 20-02: the first hosted run failed only on hygiene.format from plan 20-01 files; clang-format-21 fixed it at the cause and run 48531963391 is green on every job
 - [v3.1 roadmap]: four phases approved — 21 tune-up (patch, no `src/` change), 22 the SG-1000 machine (API 16, behaviour 20, state format 19), 23 TMS text and multicolour, 24 ledger/boards/docs; the honest limits (209 of 214 is arithmetic, 0 verified; text/multicolour fault until 23; SC-3000 2 KiB and keyboard out of scope) are in ROADMAP.md
+- [Phase 21]: TUNE-21 fresh read matched the discuss list: raises only at ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14; every other integer held and every comment re-cited to its own run, count and seconds
+- [Phase 21]: TUNE-21 floor phrases stay only where the five-minute floor still sets or meets the value; fuzz left the floor for the measured 6
+- [Phase 21]: TUNE-27: the maintaining guide states the 751 s normal-PR and 985 s release-input needs-chains from the fresh read; README scopes Select to the Master System; the stale todo path and v2.1 debt line are corrected
+- [Phase 21]: Extend the classifier's release_inputs vocabulary with unknown via the exact (listing failed) sentinel; unknown outranks true and false
+- [Phase 21]: Rehearsal runs on release_inputs != 'false'; ci-required allows a skipped rehearsal or cleanup only on release_inputs == "false", so empty and unknown fail closed
+- [Phase 21]: quality.cmake requires ^[0-9]+$ after every ceiling and floor GET, in both the measured loop and the base ratchet loop
+- [Phase 21]: The base value and the head value are validated before the ratchet compares them, so a null base cannot disable the ratchet
+- [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
+- [Phase 21]: Asset names compare with grep -Fqx --; the digest reads a commented job key and every gh list call carries --limit 200; the compare helper includes <stdint.h> and refuses a small-image --flip
+- [Phase 21]: Bind the Dependabot merge to the inspected head with --match-head-commit and prove it by re-reading autoMergeRequest
 
 ### Pending Todos
 
-- [ci] Post-merge ci follow-ups (perf gate arming, nightly forced failure, Dependabot, wasm32 promotion): `.planning/todos/pending/post-merge-ci-follow-ups.md`
+- [ci] Post-merge ci follow-ups (done; perf gate arming, nightly forced failure, Dependabot, wasm32 promotion): `.planning/todos/done/post-merge-ci-follow-ups.md`
 
 ### Blockers/Concerns
 
@@ -572,6 +595,11 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Audit milestone v3.0 (gsd-audit-milestone); 22 of 22 requirements satisfied, all three phases passed, integration checker WIRED with no blocker (5/5 links, 6/6 flows), status tech_debt (two requirement-text reconciliations, one missing SUMMARY frontmatter line, stale prose), report in .planning/v3.0-MILESTONE-AUDIT.md, 30/30 state/claims/ABI/fuzz tests green on main at 22ceb52 | Claude Code | preset/ivs-flash-sticky (integration checker claude-haiku-5-5) |
 | 2026-12-10 | Complete milestone v3.0 (gsd-complete-milestone v3.0; branch milestone/v3.0-close); 5 audit items acknowledged (SEED-017..020 and one stale Phase 18 hygiene.format note), closeout override_closeout (Phases 18 and 19 verification stale because later phases changed covered files on purpose, accepted as in v2.1 and v2.2), 22 of 22 requirements, PROJECT.md evolved, roadmap and requirements archived under .planning/milestones, retrospective updated, no tag (release-please owns tags) | Claude Code | preset/ivs-flash-sticky |
 | 2026-12-10 | New milestone v3.1 SG-1000 and SC-3000 (gsd-new-milestone; branch milestone/v3.1-sg-1000-and-sc-3000); four-lens fan-out (SG-1000 technical, SG-1000 evidence/licence, libfuturo, debt/tune-up) plus an adversarial pass against the code, owner approved four phases, 23 requirements mapped to phases 21 to 24, SEED-020 closed by judgement | Claude Code | preset/ivs-flash-sticky |
+| 2026-12-10 | Discuss phase 21 (gsd-autonomous); four advisor agents (CI timeouts and critical path, docs budget and conformance split, classifier and quality gate, tooling defects and Dependabot) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/21-tune-up cut from origin/main after the milestone docs PR #62 merged; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
+| 2026-12-10 | Plan phase 21 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven sequential plans, three checker passes (2 blockers then 11 warnings then 1 warning) and two revisions plus one narrow fix, 7 of 7 requirements covered, decision gate skipped (smart-discuss CONTEXT has no D-NN IDs), post-planning gaps 0 | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
+| 2026-12-10 | Execute phase 21 (gsd-execute-phase); seven sequential plans, one provider 429 resumed from its partial tree, post-merge `cmake --workflow --preset ci` exit 0, code review found CR-01 (contents write dropped, breaking the App token's auto-merge) and 4 warnings, all fixed and re-reviewed clean, verifier passed 28 of 28 must-haves, phase marked complete | Claude Code | preset/ivs-flash-sticky (executors claude-sonnet-5-5, reviewer/fixer/verifier claude-sonnet-5-5) |
+| 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
+| 2026-12-11 | Execute phase 21 plan 21-06 (gsd-execute-phase 21); resumed an interrupted run, verified and committed atomically: literal asset names with grep -Fqx --, digest comma spacing and comment-tolerant job key, --limit 200 on all three gh list calls, compare helper's direct <stdint.h> and small-image exit 2; four policy tests and one libretro control, policy tests in ci and wasm32; cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -610,8 +638,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Roadmap for v3.1 created — 4 phases, 23 requirements mapped, no orphans
+Last session: 2026-12-11T01:52:16.869Z
+Stopped at: Phase 21 complete, ready to plan Phase 22
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 

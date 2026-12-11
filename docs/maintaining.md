@@ -140,7 +140,9 @@ its own pull request and waits for review.
 
 `.github/workflows/dependabot-automerge.yml` runs on `pull_request` only, never checks code out, and acts only
 for `dependabot[bot]`. It enables squash auto-merge for the `minor-and-patch` group and for a single update whose
-old and new versions share a major; any other title is left for review, and the log says why. A required check
+old and new versions share a non-zero major; any other title is left for review, and the log says why. It refuses an
+open draft, a pull request that is not yet `MERGEABLE`, and a conflicting one, and the request is bound to the
+inspected head with `--match-head-commit`; the re-read of `autoMergeRequest` is the evidence. A required check
 still has to pass before the merge. It reuses the release App key and client ID described above, so the owner has
 nothing to set up. `policy.dependabot` fails a group that holds majors or is renamed, and a workflow that uses a
 privileged trigger or a checkout.
@@ -168,13 +170,25 @@ schedule other than one Monday cron, a missing `dry_run` input, an App token or 
 
 ## CI speed
 
-The macOS builds, then the release rehearsal, are the critical path of a pull request run. The static analyzer and the tree scan cost runner minutes, not wall time.
+The critical path of a pull request run is the longest `needs:` chain, not the longest single job. From a fresh read
+of 40 successful runs, the normal-pull-request chain is changes (27 s), build (557 s), wasm32 (146 s), hash-equality
+(14 s) and CI required (7 s), 751 s end to end; a pull request that changes a release input adds the rehearsal, so its
+chain is changes (27 s), build (557 s), rehearsal (382 s), cleanup (12 s) and CI required (7 s), 985 s. be32 is the
+longest single job at 632 s, but it runs beside build and does not lengthen the path. Run 48511202080, which held the
+557 s build, took 997 s of wall clock.
+
+Those numbers come from `sh scripts/ci-durations.sh <workflow file> 40`, which reads the last 40 successful runs of
+each job; a conditional job with fewer successes is read over the runs it has. The static analyzer and the tree scan
+cost runner minutes, not wall time.
+
+`release.yml`'s `release-ci` job is a `uses:` reusable-workflow call, so it has no job timeout of its own; the jobs it
+calls carry their own, and none is invented for the wrapper.
 
 Never run two macOS-using workflows at once (CI and Nightly).
 
-Open a pull request once, at the end, because every push to an open pull request and every edit of its title or body reruns the matrix. An edit of `ci.yml`, a release script or a release config also runs the release rehearsal, about six more minutes per run. A change to `nightly.yml`, the fuzz, z80 or vector tests or the bench sources also runs Nightly, macOS bench included; a later push cancels the earlier Nightly run. A hand dispatch of CI compares the ledger with itself, because the protected comparison takes its base from the dispatched commit, so prove the base judge locally against `origin/main` as [conformance.md](conformance.md#whole-list-ledger) describes.
+Open a pull request once, at the end, because every push to an open pull request and every edit of its title or body reruns the matrix. An edit of `ci.yml`, a release script or a release config also runs the release rehearsal, about six more minutes per run. A change to `nightly.yml`, the fuzz, z80 or vector tests or the bench sources also runs Nightly, macOS bench included; a later push cancels the earlier Nightly run. A hand dispatch of CI compares the ledger with itself, because the protected comparison takes its base from the dispatched commit, so prove the base judge locally against `origin/main` as [ledger.md](ledger.md#whole-list-ledger) describes.
 
-Whenever CI runs or finishes, look for a cheap speed-up that costs no quality; measured jobs and open items are in the whole-list follow-up seed under `.planning/seeds/`. The ledger and its exit command are in [conformance.md](conformance.md#whole-list-ledger).
+Whenever CI runs or finishes, look for a cheap speed-up that costs no quality; measured jobs and open items are in the whole-list follow-up seed under `.planning/seeds/`. The ledger and its exit command are in [ledger.md](ledger.md#whole-list-ledger).
 
 A job that fails at an `apt` step with "Temporary failure resolving" hit a runner DNS fault: `gh run rerun <id> --failed`
 reruns only the failed jobs and spends no macOS minutes.
