@@ -109,11 +109,16 @@ unless a board replaces it:
 
 The board is chosen hash-first: a whole-image SHA-1 in the table selects its slot, and a registered image is
 never probed. With no hash match the documented probes decide: The Castle by the ten ASCII bytes `ASCII 1986` at
-body `$1CC3`; Dahjee A by `$2000`-`$3FFF` reading all `$FF` and more than ten stores to `$2000` or `$3000`;
-Dahjee B by more than ten stores to `$D000`-`$F000`. Two or more matches are refused with
-`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`; a doubtful image never plays. All four report
-`COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG1000`, so the public board list, the API
-and the state layout do not change.
+body `$1CC3`; Dahjee A by `$2000`-`$3FFF` reading all `$FF` and more than ten absolute stores into that span;
+Dahjee B by at least 64 absolute stores into `$D000`-`$F000` in the first 32 KiB, each at an instruction
+boundary. A store is `LD (nn),A` (`$32`), `LD (nn),HL` (`$22`) or an ED-prefixed `LD (nn),rr`; a store through
+a pointer (`LD (HL),r`) is not counted. Two or more matches are refused with
+`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`; a doubtful image never plays. These counts are a heuristic, not a
+guarantee: a body carrying enough instruction-shaped data can still select a board, and a genuine Dahjee image
+that fills its window only through a pointer keeps the machine's 1 KiB mirror. The all-`$FF` fill and the
+ten-byte signature make the Castle and Dahjee A probes far harder to spoof than the Dahjee B count. All four
+report `COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG1000`, so the public board list, the
+API and the state layout do not change.
 
 The SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not modelled. The other three
 SG-1000 boards remain unsupported, below. Sources: preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and

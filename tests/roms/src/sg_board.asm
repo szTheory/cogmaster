@@ -10,8 +10,8 @@
 ; Each image programs the TMS9918A for a deterministic visible frame (Graphics I, display on, a
 ; fixed backdrop) and then idles. The RAM-window boards and their signatures are documented in
 ; SMS-CARTRIDGES-AND-PERIPHERALS section 2.2; the slot devices are MAME
-; src/devices/bus/sega8/rom.cpp at the pinned commit. The scan counts LD (nn),A stores in the
-; first 32 KiB, so the Dahjee variants carry exactly eleven such stores below $2000.
+; src/devices/bus/sega8/rom.cpp at the pinned commit. These images are selected by their hashes; the
+; unregistered fallback scan counts absolute stores in the first 32 KiB.
 .IFNDEF V_SG_BOARD_CASTLE
 .IFNDEF V_SG_BOARD_OTHELLO
 .IFNDEF V_SG_BOARD_DAHJEE_A

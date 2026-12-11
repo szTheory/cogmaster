@@ -234,6 +234,107 @@ static void test_tie(const char *dir)
     cogmaster_destroy(m);
 }
 
+/* A deterministic pseudo-random body: the control that arbitrary data must not
+   select a RAM-window board. */
+static void fill_random(uint32_t seed)
+{
+    uint32_t s = seed;
+    for (size_t i = 0; i < IMAGE_SIZE; i++) {
+        s = s * 1664525u + 1013904223u;
+        image[i] = (uint8_t)(s >> 24);
+    }
+}
+
+/* Loads the prepared body as SG-1000 and checks the window it selected. */
+static void expect_window(uint32_t kind, uint32_t ram)
+{
+    cogmaster_media media = sg_media(IMAGE_SIZE);
+    cogmaster *m = make_sg();
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cart.sg_window, kind);
+    CHECK_EQ_U64(m->cart.ram_size, ram);
+    cogmaster_destroy(m);
+}
+
+/* An arbitrary body must keep the machine's 1 KiB mirror: the Dahjee B probe's
+   threshold is far above the count a random 32 KiB body produces. */
+static void test_random_control(void)
+{
+    for (uint32_t seed = 1u; seed <= 64u; seed++) {
+        fill_random(seed * 2654435761u);
+        expect_window(COGMASTER__SG_WINDOW_NONE, 0u);
+    }
+}
+
+/* Eleven data triples that decode as LD (nn),A into $D000 are data, not a
+   program: a low store count alone must not select Dahjee B. */
+static void test_data_triples_control(void)
+{
+    memset(image, 0, sizeof image);
+    for (size_t k = 0; k < 11u; k++) {
+        image[0x3000u + 3u * k] = 0x32u;
+        image[0x3000u + 3u * k + 1u] = 0x00u;
+        image[0x3000u + 3u * k + 2u] = 0xD0u;
+    }
+    expect_window(COGMASTER__SG_WINDOW_NONE, 0u);
+}
+
+/* The same data plus The Castle signature selects Castle, not a tie: the weak
+   Dahjee B count is not corroborated and must not refuse the image. */
+static void test_data_triples_castle_control(void)
+{
+    static const char sig[10] = {'A', 'S', 'C', 'I', 'I', ' ', '1', '9', '8', '6'};
+    memset(image, 0, sizeof image);
+    for (size_t k = 0; k < 11u; k++) {
+        image[0x3000u + 3u * k] = 0x32u;
+        image[0x3000u + 3u * k + 1u] = 0x00u;
+        image[0x3000u + 3u * k + 2u] = 0xD0u;
+    }
+    memcpy(image + 0x1CC3u, sig, sizeof sig);
+    expect_window(COGMASTER__SG_WINDOW_CASTLE, WINDOW_8K);
+}
+
+/* A bounded run of 64 absolute stores into $D000 is the corroboration the
+   Dahjee B probe asks for, so the tightened count still selects the board. */
+static void test_store_run_selects_b(void)
+{
+    memset(image, 0, sizeof image);
+    for (size_t k = 0; k < 64u; k++) {
+        image[0x100u + 3u * k] = 0x32u;
+        image[0x100u + 3u * k + 1u] = 0x00u;
+        image[0x100u + 3u * k + 2u] = 0xD0u;
+    }
+    expect_window(COGMASTER__SG_WINDOW_DAHJEE_B, WINDOW_8K);
+}
+
+/* The Dahjee span counters read every absolute store form, not only $32: a
+   bounded run of LD (nn),HL and ED LD (nn),rr stores counts too. */
+static void test_scan_store_opcodes(void)
+{
+    struct cogmaster__scan scan;
+    size_t i = 0u;
+    memset(image, 0, sizeof image);
+    for (size_t k = 0; k < 4u; k++) {
+        image[i++] = 0x32u;
+        image[i++] = 0x00u;
+        image[i++] = 0xD0u;
+    }
+    for (size_t k = 0; k < 4u; k++) {
+        image[i++] = 0x22u;
+        image[i++] = 0x00u;
+        image[i++] = 0xE0u;
+    }
+    for (size_t k = 0; k < 4u; k++) {
+        image[i++] = 0xEDu;
+        image[i++] = 0x63u;
+        image[i++] = 0x00u;
+        image[i++] = 0xF0u;
+    }
+    cogmaster__cart_scan(image, i, &scan);
+    CHECK_EQ_U64(scan.dahjee_b, 12u);
+    CHECK_EQ_U64(scan.dahjee_a, 0u);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) {
@@ -246,5 +347,10 @@ int main(int argc, char **argv)
     test_dahjee_b(argv[1]);
     test_scan(argv[1]);
     test_tie(argv[1]);
+    test_random_control();
+    test_data_triples_control();
+    test_data_triples_castle_control();
+    test_store_run_selects_b();
+    test_scan_store_opcodes();
     CHECK_DONE();
 }
