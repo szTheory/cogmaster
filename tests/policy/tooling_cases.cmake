@@ -606,8 +606,11 @@ file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/jq CONTENT "${tooling_dependabo
 file(CHMOD ${tooling_dependabot}/shim/jq PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
   WORLD_READ WORLD_EXECUTE)
 file(CONFIGURE OUTPUT ${tooling_dependabot}/run.sh CONTENT "${tooling_dependabot_run}" @ONLY NEWLINE_STYLE UNIX)
+# 180 s: twelve cases each spawn bash and the sh-driven fake gh, and the
+# workflow's UNKNOWN retry sleeps 2 s; windows-arm64 exceeded the old 60 s floor
+# in run 48701642469 (job 149702721071) while windows-x64 passed in 9 s.
 cogmaster_add_test(NAME policy.dependabot.automerge
   COMMAND ${tooling_sh} ${tooling_dependabot}/run.sh
     ${PROJECT_SOURCE_DIR}/.github/workflows/dependabot-automerge.yml ${tooling_dependabot}/shim ${tooling_dependabot}/work
-  LABELS policy TIMEOUT 60)
+  LABELS policy TIMEOUT 180)
 
