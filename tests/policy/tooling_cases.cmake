@@ -5,7 +5,6 @@
 # file(CONFIGURE ... NEWLINE_STYLE UNIX) or by the shell, never file(WRITE), which writes CRLF on Windows. Scripts
 # handed to a shell through -c hold no semicolon, which the command list would split.
 find_program(tooling_sh sh REQUIRED)
-find_program(tooling_jq jq REQUIRED)
 set(tooling ${PROJECT_BINARY_DIR}/policy/tooling)
 file(REMOVE_RECURSE ${tooling})
 file(MAKE_DIRECTORY ${tooling})

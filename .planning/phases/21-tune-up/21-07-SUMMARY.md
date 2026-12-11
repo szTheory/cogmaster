@@ -12,8 +12,8 @@ requires:
 provides:
   - .github/workflows/dependabot-automerge.yml inspecting state/isDraft/mergeable/mergeStateStatus/headRefOid/title in one call
   - the merge request bound with --match-head-commit and re-read through autoMergeRequest.expectedHeadOid
-  - the contents write permission dropped and the Dependabot App secret guarded
-  - tests/cmake/repository.sh requiring the bound flag, the re-read, no contents write and the secret guard
+  - the contents and pull-requests write permissions granted and the Dependabot App secret guarded
+  - tests/cmake/repository.sh requiring the bound flag, the re-read, both write permissions and the secret guard
   - tests/policy/tooling_cases.cmake policy.dependabot.automerge over a ten-case fake-gh matrix
   - the live bound request on Dependabot pull request #53, merged at its inspected head
 
@@ -79,8 +79,8 @@ status: complete
 ## Accomplishments
 
 - `.github/workflows/dependabot-automerge.yml` reads `title`, `headRefOid`, `mergeable`, `mergeStateStatus`, `isDraft` and `state` in one `gh pr view --json` call. It refuses unless the pull request is OPEN, not a draft, MERGEABLE, and neither DIRTY nor CONFLICTING, and it refuses a major-zero single update such as `0.5` to `0.6`. It keeps the release-input and unreadable-list refusals with the `scripts/classify-changes.sh` list.
-- The merge is requested with `--match-head-commit "$head"` regardless of check state, then the job re-reads `autoMergeRequest` and exits 1 naming both values when it is null or the head moved. The App token keeps only `permission-pull-requests: write`, and the configuration step fails when `COGMASTER_APP_PRIVATE_KEY` is empty.
-- `tests/cmake/repository.sh` requires `--match-head-commit`, `autoMergeRequest`, no `permission-contents: write` and the `COGMASTER_APP_PRIVATE_KEY` guard, keeping every existing check.
+- The merge is requested with `--match-head-commit "$head"` regardless of check state, then the job re-reads `autoMergeRequest` and exits 1 naming both values when it is null or the head moved (or accepts a pull request GitHub already merged at that head). The App token keeps `permission-contents: write` and `permission-pull-requests: write`, the pair GitHub's `enablePullRequestAutoMerge` requires, and the configuration step fails when `COGMASTER_APP_PRIVATE_KEY` is empty.
+- `tests/cmake/repository.sh` requires `--match-head-commit`, `autoMergeRequest`, both `permission-contents: write` and `permission-pull-requests: write`, and the `COGMASTER_APP_PRIVATE_KEY` guard, keeping every existing check.
 - `tests/policy/tooling_cases.cmake` adds `policy.dependabot.automerge`, extracting the merge step by its name, running it under a fake `gh` with `GITHUB_REPOSITORY`, `RUNNER_TEMP` and `PR` exported, and asserting the recorded merge arguments and exit status across ten cases.
 - `tests/inventory/ci.txt` and `tests/inventory/wasm32.txt` list the new test, sorted.
 
@@ -143,6 +143,7 @@ $ gh api repos/szTheory/cogmaster/pulls/53 --jq '{state:.state, merged:.merged, 
 The phase branch was pushed and draft pull request #63 opened before the live action, so the phase state was recorded first.
 
 Ship-time confirmation: the post-merge re-read shows `autoMergeRequest` null because the request was consumed by an immediate merge at the inspected head (`9cfe46ea9fe7dfb9906829b77eb590ef804b318e`); the binding is confirmed by `pulls/53` reporting `head.sha` equal to the inspected head and `merged: true`, with squash merge commit `00e7ccb79ef439b87b9d249dd62ccb96ab6b019f`.
+Ship-time confirmation: the App-token path itself is exercised by the next Dependabot pull request after this workflow reaches `main`; that run must leave `autoMergeRequest.expectedHeadOid` equal to the inspected head (or merge at that head). The live command above used the operator's personal `gh` token and does not prove the App-token path.
 
 ## Evidence
 
