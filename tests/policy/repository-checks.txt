@@ -17,6 +17,7 @@ check|scripts/check-title.sh|Conventional title, release classification and CI s
 operation|scripts/classify-changes.sh|Routes CI jobs for changed input rather than asserting repository content
 operation|scripts/ci-durations.sh|Reads remote run data to size timeouts and never fails on repository content
 operation|scripts/milestone-close.sh|Reads open pull requests, check runs and releases with gh and the local work tree, and prints one row per milestone-close check; exits 1 on an off row and changes nothing
+operation|scripts/planning.sh|Drives the private .planning submodule (init, status, commit, sync, pointer) with git only and asserts nothing about repository content
 check|.githooks/pre-commit|Shared staged-tree policy entry point
 check|.githooks/pre-push|Shared history policy entry point
 build|cmake/WlaDx.cmake|Pinned external assembler bootstrap and fixture assembly operations
