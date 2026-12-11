@@ -111,7 +111,7 @@ mame_detail() { tr -d '\r' | grep -viE 'ALSA lib|winediag|err:module' | clean; }
 # named by SLOT).
 run_one() {
     name=$1 kind=$2 slot=$3
-    device=$kind
+    device=cart
     [ "$kind" = board ] && device="slot-$slot"
     if [ ! -x "$MAME" ]; then
         emit "fixture=$name device=$device frame=60 result=soft reason=no-mame"
@@ -180,7 +180,7 @@ run_one() {
     if [ "$rc" -eq 1 ]; then
         dot=$(printf '%s\n' "$out" | sed -n 's/^first difference at \([0-9]*,[0-9]*\).*/\1/p' | head -n 1)
         if [ -n "$dot" ]; then
-            emit "fixture=$name device=$device frame=60 result=diff first=$dot"
+            emit "fixture=$name device=$device frame=60 result=diff first=$dot detail=$(printf '%s\n' "$out" | clean)"
         else
             emit "fixture=$name device=$device frame=60 result=diff detail=$(printf '%s\n' "$out" | clean)"
         fi
