@@ -20,12 +20,26 @@
 static const uint8_t legacy_palette[16] = {0x00, 0x00, 0x08, 0x0C, 0x10, 0x30, 0x01, 0x3C,
                                            0x02, 0x03, 0x05, 0x0F, 0x04, 0x33, 0x15, 0x3F};
 
-/* Palette entry nibble 0 to 15. The Game Gear in Master System video mode reads colour RAM entry
-   16 + n instead of the fixed table (msvdp section 14, SMS Power Game Gear notes). Model: the
-   sources disagree, ares uses the fixed table there. */
+/* The TMS9918A's sixteen RGB444 colours, copied as facts from MAME's BSD-3
+   src/devices/video/tms9928a.cpp at pin 1d7a454ed79e (the R. Nabet table), each encoded
+   (B >> 4) << 8 | (G >> 4) << 4 | (R >> 4). Entries 0 (transparent) and 1 (black) are both 0x000;
+   the known colours pin the channel order: medium green 0x4C2, dark blue 0xE55, light red 0x77F and
+   white 0xFFF. The source triples in order: (0,0,0), (0,0,0), (33,200,66), (94,220,120),
+   (84,85,237), (125,118,252), (212,82,77), (66,235,245), (252,85,84), (255,121,120),
+   (212,193,84), (230,206,128), (33,176,59), (201,91,186), (204,204,204), (255,255,255). */
+static const uint16_t tms_palette[16] = {0x000, 0x000, 0x4C2, 0x7D5, 0xE55, 0xF77, 0x45D, 0xFE4,
+                                         0x55F, 0x77F, 0x5CD, 0x8CE, 0x3B2, 0xB5C, 0xCCC, 0xFFF};
+
+/* Palette entry nibble 0 to 15. The SG-1000's TMS9918A reads its own RGB444 table. The Game Gear
+   in Master System video mode reads colour RAM entry 16 + n instead of the fixed table (msvdp
+   section 14, SMS Power Game Gear notes). Model: the sources disagree, ares uses the fixed table
+   there. */
 uint16_t cogmaster__legacy_colour(const cogmaster *m, uint32_t nibble)
 {
     nibble &= 15u;
+    if (cogmaster__profile(m).tms) {
+        return tms_palette[nibble];
+    }
     if (m->machine == COGMASTER_MACHINE_GG && !cogmaster__native_gg(m)) {
         return cogmaster__vdp_rgb444(m->vdp.cram[16u + nibble]);
     }
@@ -49,7 +63,7 @@ static void legacy_cell(const cogmaster *m, int graphics2, uint32_t x, uint32_t 
     if (graphics2) {
         uint32_t index = ((line >> 6) << 8) | name;
         uint32_t pattern_index = index, colour_index = index;
-        if (cogmaster__profile(m).vdp_masks) {
+        if (cogmaster__profile(m).legacy_masks) {
             pattern_index &= (((uint32_t)v->reg[4] & 3u) << 8) | 0xFFu;
             colour_index &= (((uint32_t)v->reg[3] & 0x7Fu) << 3) | 7u;
         }

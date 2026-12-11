@@ -22,6 +22,16 @@
 #define BUS_ORIGIN_LINE 192u
 #define BUS_ORIGIN_TICK 607u
 
+/* The SG-1000's TMS9918A raises its frame interrupt on the last tick of line 192; the bus origin
+   is that same tick, so a frame is still one whole frame long. Model: SMS-SYSTEM section 2 and
+   MAME tms9928a.cpp. */
+#define BUS_ORIGIN_TICK_TMS 683u
+
+static uint32_t bus_origin_tick(const cogmaster *m)
+{
+    return cogmaster__profile(m).tms ? BUS_ORIGIN_TICK_TMS : BUS_ORIGIN_TICK;
+}
+
 uint32_t cogmaster__frame_ticks(const cogmaster *m)
 {
     return m->tv == COGMASTER_TV_PAL ? COGMASTER__TICKS_PER_FRAME_PAL
@@ -39,7 +49,7 @@ void cogmaster__bus_origin(cogmaster *m)
     m->frame = 0u;
     m->bus.at = 0u;
     m->bus.line = BUS_ORIGIN_LINE;
-    m->bus.t = BUS_ORIGIN_TICK;
+    m->bus.t = bus_origin_tick(m);
     m->bus.op_pc = 0u;
     m->bus.op = 0u;
     m->bus.data = 0xFFu;
@@ -55,7 +65,7 @@ uint32_t cogmaster__bus_beam_at(const cogmaster *m, uint64_t frame, uint64_t at)
     uint32_t ft = cogmaster__frame_ticks(m);
     uint64_t start = frame * ft;
     uint32_t into = at >= start ? (uint32_t)(at - start) : ft - (uint32_t)(start - at);
-    return (BUS_ORIGIN_LINE * BUS_LINE_TICKS + BUS_ORIGIN_TICK + into) % ft;
+    return (BUS_ORIGIN_LINE * BUS_LINE_TICKS + bus_origin_tick(m) + into) % ft;
 }
 
 /* Brings the beam up to m->ticks, firing each VDP event the beam reaches

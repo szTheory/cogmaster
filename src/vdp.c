@@ -41,6 +41,16 @@
 #define VDP_LINE_INT_TICK 608u
 #define VDP_LATCH_TICK COGMASTER__VDP_WRAP_TICK
 
+/* The TMS9918A raises its frame interrupt at the end of the 192nd active line (MAME tms9928a.cpp
+   places it on the line after the display; model: line 192 tick 683, the line's last tick). It has
+   no line interrupt. */
+#define VDP_TMS_INT_TICK 683u
+
+static uint32_t vdp_int_tick(const cogmaster *m)
+{
+    return cogmaster__profile(m).tms ? VDP_TMS_INT_TICK : VDP_INT_TICK;
+}
+
 /* Status flags: bit 7 frame interrupt pending, 6 sprite overflow, 5 sprite
    collision. Bits 4-0 are undriven and read as 1s (SMS-VDP section 2.6,
    choice 2.A). */
@@ -80,9 +90,13 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     v->addr = 0u;
     v->vline = 193u; /* bus origin line 192, after the 604 V step */
     memset(v->reg, 0, sizeof v->reg);
-    /* The registers as the BIOS leaves them (ARCHITECTURE section 9). */
-    v->reg[2] = 0x0Eu;
-    v->reg[10] = 0xFFu;
+    /* The registers as the BIOS leaves them (ARCHITECTURE section 9). The TMS9918A powers on with
+       every register zero: Graphics I, display off, backdrop black, tables at $0000, IE0 clear
+       (SMS-VDP section 7; MAME tms9928a.cpp sets them all zero), so the SMS hand-off is gated off. */
+    if (!cogmaster__profile(m).tms) {
+        v->reg[2] = 0x0Eu;
+        v->reg[10] = 0xFFu;
+    }
     v->status = 0u;
     v->latch = 0u;
     v->first = 0u;
@@ -135,6 +149,9 @@ static void vdp_irq(cogmaster *m)
 static uint32_t vdp_pending_height(const cogmaster *m)
 {
     const uint8_t *r = m->vdp.reg;
+    if (cogmaster__profile(m).tms) {
+        return 192u;
+    }
     if (!cogmaster__profile(m).vdp_masks && (r[0] & 6u) == 6u) {
         if ((r[1] & 0x18u) == 0x10u) {
             return 224u;
@@ -148,14 +165,15 @@ static uint32_t vdp_pending_height(const cogmaster *m)
 
 static int vdp_rolling(const cogmaster *m)
 {
-    return m->tv == COGMASTER_TV_NTSC && m->vdp.height == 240u;
+    return !cogmaster__profile(m).tms && m->tv == COGMASTER_TV_NTSC && m->vdp.height == 240u;
 }
 
 /* The line /NMI is asserted on. The Game Gear has no Pause button: in its
-   own mode Start is a port bit (SMS-SYSTEM section 7), so it has none. */
+   own mode Start is a port bit (SMS-SYSTEM section 7), so it has none. The
+   SG-1000 likewise has no Pause NMI and no line interrupt. */
 static uint32_t vdp_nmi_line(const cogmaster *m)
 {
-    if (cogmaster__native_gg(m)) {
+    if (cogmaster__native_gg(m) || cogmaster__profile(m).tms) {
         return UINT32_MAX;
     }
     return cogmaster__frame_lines(m) - 2u;
@@ -163,22 +181,23 @@ static uint32_t vdp_nmi_line(const cogmaster *m)
 
 uint32_t cogmaster__vdp_next_event(const cogmaster *m, uint32_t line, uint32_t t)
 {
+    int tms = cogmaster__profile(m).tms;
     if (line < m->vdp.height && t < 512u) {
         return 512u;
     }
     if (t < VDP_LATCH_TICK) {
         return VDP_LATCH_TICK;
     }
-    if (vdp_rolling(m) && t < VDP_VCOUNT_TICK) {
+    if (!tms && vdp_rolling(m) && t < VDP_VCOUNT_TICK) {
         return VDP_VCOUNT_TICK;
     }
-    if (line == m->vdp.height && t < VDP_INT_TICK) {
-        return VDP_INT_TICK;
+    if (line == m->vdp.height && t < vdp_int_tick(m)) {
+        return vdp_int_tick(m);
     }
-    if (t < VDP_LINE_INT_TICK) {
+    if (!tms && t < VDP_LINE_INT_TICK) {
         return VDP_LINE_INT_TICK;
     }
-    if (line == vdp_nmi_line(m) && t < VDP_NMI_TICK) {
+    if (!tms && line == vdp_nmi_line(m) && t < VDP_NMI_TICK) {
         return VDP_NMI_TICK;
     }
     return VDP_LINE_TICKS;
@@ -186,10 +205,11 @@ uint32_t cogmaster__vdp_next_event(const cogmaster *m, uint32_t line, uint32_t t
 
 void cogmaster__vdp_event(cogmaster *m, uint32_t line, uint32_t t)
 {
+    int tms = cogmaster__profile(m).tms;
     /* The documented NTSC-240 counter rolls through 263 values while the
        host keeps a 262-line frame. This state never changes bus deadlines
        (SMS-VDP section 4.4; selected separation in video.md). */
-    if (t == VDP_VCOUNT_TICK && vdp_rolling(m)) {
+    if (!tms && t == VDP_VCOUNT_TICK && vdp_rolling(m)) {
         m->vdp.vline = m->vdp.vline == 262u ? 0u : (uint16_t)(m->vdp.vline + 1u);
     }
     if (line < m->vdp.height && t == 512u) {
@@ -224,15 +244,16 @@ void cogmaster__vdp_event(cogmaster *m, uint32_t line, uint32_t t)
             cogmaster__vdp_sprite_scan(m, next);
         }
     }
-    if (line == m->vdp.height && t == VDP_INT_TICK) {
+    if (line == m->vdp.height && t == vdp_int_tick(m)) {
         cogmaster__vdp_finish_field(m);
         m->vdp.status = (uint8_t)(m->vdp.status | VDP_STATUS_FRAME);
         vdp_irq(m);
     }
     /* Active lines plus the first postactive line decrement/test; all
        other lines reload without raising pending (SMS-VDP section 4.5).
-       R10 writes only affect the next reload. */
-    if (t == VDP_LINE_INT_TICK) {
+       R10 writes only affect the next reload. The TMS9918A has no line
+       interrupt, so this block never runs on the SG-1000. */
+    if (!tms && t == VDP_LINE_INT_TICK) {
         struct cogmaster__vdp *v = &m->vdp;
         if (line > m->vdp.height || v->line_counter == 0u) {
             if (line <= m->vdp.height) {
@@ -244,7 +265,7 @@ void cogmaster__vdp_event(cogmaster *m, uint32_t line, uint32_t t)
         }
         vdp_irq(m);
     }
-    if (line == vdp_nmi_line(m) && t == VDP_NMI_TICK && m->vdp.pause) {
+    if (!tms && line == vdp_nmi_line(m) && t == VDP_NMI_TICK && m->vdp.pause) {
         m->vdp.pause = 0u;
         m->z80.nmi_pending = 1u;
     }

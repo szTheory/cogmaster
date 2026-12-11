@@ -485,11 +485,15 @@ static inline uint32_t cogmaster__vdp_mode(const cogmaster *m)
 /* What the renderer does with the mode select nibble. Mode 4 is the nibble with M4 set; the
    315-5124 also treats the extended heights as invalid text, so only 8, 10 and 12 draw there
    (SMS-VDP section 2.5). The Graphics I and II nibbles, 0 and 2, are LEGACY everywhere except the
-   native Game Gear LCD, which has no such modes. Every other nibble is BLOCKED. */
+   native Game Gear LCD, which has no such modes. Every other nibble is BLOCKED. The TMS9918A has
+   only the two legacy nibbles: every other mode, mode 4 included, is BLOCKED (SMS-VDP section 7). */
 enum { COGMASTER__VDP_MODE4, COGMASTER__VDP_LEGACY, COGMASTER__VDP_BLOCKED };
 static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
 {
     uint32_t mode = cogmaster__vdp_mode(m);
+    if (cogmaster__profile(m).tms) {
+        return (mode == 0u || mode == 2u) ? COGMASTER__VDP_LEGACY : COGMASTER__VDP_BLOCKED;
+    }
     int mode4 = cogmaster__profile(m).vdp_masks ? (mode == 8u || mode == 10u || mode == 12u)
                                                 : (mode >= 8u && mode != 9u && mode != 13u);
     if (mode4) {

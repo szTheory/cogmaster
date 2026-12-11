@@ -117,6 +117,18 @@ static void expect_origin(const char *what, const cogmaster *m)
     }
 }
 
+/* A deterministic fold over the field a frame completed. */
+static uint32_t field_hash(const cogmaster *m)
+{
+    uint32_t h = 2166136261u;
+    const uint8_t *p = (const uint8_t *)m->completed.pixels;
+    size_t n = (size_t)m->completed.height * 256u * sizeof(uint16_t);
+    for (size_t i = 0; i < n; i++) {
+        h = (h ^ p[i]) * 16777619u;
+    }
+    return h;
+}
+
 /* A halted image runs ten frames: each stops at the frame with at most 69
    ticks over, the overshoot is charged to the next frame, so the total is
    ten frames plus the last overshoot, and the CPU is still halted. iff1 is
@@ -229,6 +241,25 @@ static void test_frame_origin(void)
     cogmaster_run_result r = run(m);
     CHECK_EQ_U64(m->ticks, TICKS_PER_FRAME + r.overshoot_ticks);
     cogmaster_destroy(m);
+
+    /* SG-1000: the TMS9918A's frame origin is line 192 tick 683, so a frame is still 179,208 ticks.
+       The frame interrupt fires at the end of that line and there is no line-interrupt tick. */
+    cogmaster *a = load_on(prog, sizeof prog, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO);
+    cogmaster *b = load_on(prog, sizeof prog, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO);
+    CHECK_EQ_U64(a->bus.line, 192u);
+    CHECK_EQ_U64(a->bus.t, 683u);
+    CHECK_EQ_U64(cogmaster__vdp_next_event(a, 192u, 600u), 683u);
+    CHECK_EQ_U64(cogmaster__vdp_next_event(a, 100u, 600u), 684u);
+    cogmaster_run_result ra = run(a);
+    (void)run(b);
+    CHECK(ra.overshoot_ticks <= MAX_OVERSHOOT);
+    CHECK_EQ_U64(a->ticks, TICKS_PER_FRAME + ra.overshoot_ticks);
+    CHECK_EQ_HEX(a->vdp.status & 0x80u, 0x80u);
+    CHECK_EQ_U64(field_hash(a), field_hash(b));
+    CHECK(memcmp(a->completed.pixels, b->completed.pixels,
+                 (size_t)a->completed.height * 256u * sizeof(uint16_t)) == 0);
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
 }
 
 /* An undefined ED opcode runs as a no-operation and records the first

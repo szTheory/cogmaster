@@ -83,8 +83,10 @@ frame, audio-transition, PCM and state hashes must match on all six platforms. T
 | Hash databases | MAME `hash/sms.xml`, `gamegear.xml`, `sg1000.xml` @`1d7a454ed79e`, converted by our own generator | CC0 | compact binary table of SHA-1 → mapper/region/size facts | notices section (CC0 asks nothing; attribution given anyway) | n/a | the generator's round-trip test |
 
 Read, never copied: ares `ms/vdp`, `ms/psg`, `ms/cartridge`, `component/video/tms9918`; MAME `315_5124.cpp`,
-`tms9928a.cpp`, `sn76496.cpp`, `sega8/*`, `sms_ctrl/*`. The legacy video renderer (`src/vdp_legacy.c`) is own code
-written from the TMS9918A documents and the disagreements recorded in `docs/hardware/video.md`; it has no seed row.
+`sn76496.cpp`, `sega8/*`, `sms_ctrl/*`. The legacy video renderer (`src/vdp_legacy.c`) is own code written
+from the TMS9918A documents and the disagreements recorded in `docs/hardware/video.md`; it has no seed row. The
+16 RGB444 TMS9918A palette triples are the one exception: they are copied as facts from MAME's BSD-3
+`src/devices/video/tms9928a.cpp` (§7, and the MAME section of `THIRD-PARTY-NOTICES.md`), not as code.
 
 ## 5. Notices
 **(a) Source files.** Own files carry no header; the repository LICENSE covers them. Code taken from muhtari or
@@ -120,7 +122,10 @@ file has a notices section, and that the libretro `.info` `license` field names 
 - **Hash lists.** MAME's three CC0 lists at `1d7a454ed79e` may be converted by our own generator and bundled in
   the core or runner (§4). SHA-256 of each file is recorded in `tests/built/expected.txt` when the generator lands.
 - **Palettes** are host helpers outside the determinism hash: the SMS 6-bit CRAM maps to RGB by the documented
-  2-bit-per-channel rule and the GG 12-bit CRAM by its 4-bit rule; no third-party palette table is needed.
+  2-bit-per-channel rule and the GG 12-bit CRAM by its 4-bit rule. The SG-1000's TMS9918A is the exception: its
+  16 RGB444 palette triples are copied as facts from MAME's BSD-3 `src/devices/video/tms9928a.cpp` at
+  `1d7a454ed79e`, covering both the table in `src/vdp_legacy.c` and the independent oracle tables in
+  `tests/vdp/test_legacy.c`; the triples are facts and their BSD-3 notice travels in `THIRD-PARTY-NOTICES.md`.
 - **Measured constants** (crystals, line and frame lengths, counter tables, PSG volume curve, LFSR taps) are
   facts. They are cited and restated in our own tables. A table copied verbatim from an MIT, ISC or BSD file is
   expression and becomes a §4 seed.
