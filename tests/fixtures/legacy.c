@@ -34,12 +34,14 @@ enum variant {
     VARIANT_G2_LATE_BEFORE,
     VARIANT_G2_SWITCH,
     VARIANT_SPRITES,
+    VARIANT_TEXT,
+    VARIANT_MULTI,
     VARIANT_COUNT
 };
 
 static const char *const profile_names[PROFILE_COUNT] = {"sms1", "sms2", "gg", "sg"};
 static const char *const variant_names[VARIANT_COUNT] = {
-    "g1", "g2", "g2_masked", "g2_late", "g2_late_before", "g2_switch", "sprites"};
+    "g1", "g2", "g2_masked", "g2_late", "g2_late_before", "g2_switch", "sprites", "text", "multi"};
 
 /* R7 low nibble: the backdrop colour the legacy_modes images program. */
 #define BACKDROP_NIBBLE 11u
@@ -159,6 +161,36 @@ static uint16_t pixel_g2(enum profile p, uint32_t r3, uint32_t r4, uint32_t x, u
         cidx &= ((r3 & 127u) << 3) | 7u;
     }
     return nibble_colour(p, g2_pattern(pidx, y & 7u), g2_colour(cidx, y & 7u), x);
+}
+
+/* Text (TI TMS9918A manual 2.4.1): 24 rows of 40 cells of 6 dots, with 6 dots of left border and
+   10 of right border. The cell of dot x is (x - 6) / 6 and the glyph bit 7 - ((x - 6) % 6). The
+   name is (40 * row + cell) & 255 and the pattern byte (7 * name + 29 * r) & 255. R7 $4B makes the
+   set-bit foreground nibble 4; a clear bit, the background and the border use the low nibble 11. */
+static uint16_t pixel_text(enum profile p, uint32_t x, uint32_t y)
+{
+    if (x < 6u || x >= 246u)
+        return palette(p, BACKDROP_NIBBLE);
+    uint32_t col = (x - 6u) / 6u, bit = 7u - ((x - 6u) % 6u);
+    uint32_t row = y >> 3, r = y & 7u;
+    uint32_t name = (40u * row + col) & 255u;
+    uint32_t pattern = (7u * name + 29u * r) & 255u;
+    uint32_t nibble = (pattern >> bit) & 1u ? 4u : BACKDROP_NIBBLE;
+    return palette(p, nibble);
+}
+
+/* Multicolour (TI TMS9918A manual 2.4.3): 64 by 48 blocks of 4 by 4 dots across the whole field.
+   The name is as Graphics I, (32 * (y >> 3) + (x >> 3)) & 255; the colour byte is read from the
+   pattern base with the block row (y >> 2) & 7, byte ((name + blockrow) & 15) << 4 |
+   ((name + 2 * blockrow) & 15). The high nibble is the left block (dots 0 to 3 of the cell) and the
+   low nibble the right; a zero nibble shows the backdrop, R7's low nibble 11. */
+static uint16_t pixel_multi(enum profile p, uint32_t x, uint32_t y)
+{
+    uint32_t name = scene_name(x >> 3, y >> 3);
+    uint32_t blockrow = (y >> 2) & 7u;
+    uint32_t byte = (((name + blockrow) & 15u) << 4) | ((name + 2u * blockrow) & 15u);
+    uint32_t nibble = (x & 4u) != 0u ? byte & 15u : byte >> 4;
+    return palette(p, nibble == 0u ? BACKDROP_NIBBLE : nibble);
 }
 
 /* Mode 4 with the zero tile everywhere shows colour RAM entry 0 on every dot. */
@@ -479,6 +511,10 @@ static uint16_t pixel(enum variant v, enum profile p, uint32_t scenario, uint32_
         return pixel_mode4();
     case VARIANT_G2_SWITCH:
         return y < SWITCH_LINE ? pixel_mode4() : pixel_g2(p, 0x7Fu, 7u, x, y);
+    case VARIANT_TEXT:
+        return pixel_text(p, x, y);
+    case VARIANT_MULTI:
+        return pixel_multi(p, x, y);
     default:
         return pixel_sprites(p, &scenarios[scenario], x, y);
     }
@@ -569,6 +605,35 @@ static const struct literal literals[] = {
     {VARIANT_G2, PROFILE_SG, 0u, 0u, 63u, 0x45D},
     {VARIANT_G2, PROFILE_SG, 0u, 0u, 64u, 0xF77},
     {VARIANT_G2, PROFILE_SG, 0u, 0u, 128u, 0xFE4},
+
+    /* SG-1000 text (R1 $50, R7 $4B: foreground nibble 4 is 0xE55, background and border nibble 11 is
+       0x8CE). Dots 0 to 5 are the left border and 246 to 255 the right. Dot 6 of row 0 is cell 0,
+       glyph bit 7 of pattern 0: clear, the background. Dot 245 of row 0 is cell 39, glyph bit 2 of
+       pattern 17 = 00010001: clear. Line 191 cell 0 is name 152, pattern F3, glyph bit 7: set. */
+    {VARIANT_TEXT, PROFILE_SG, 0u, 5u, 0u, 0x8CE},
+    {VARIANT_TEXT, PROFILE_SG, 0u, 6u, 0u, 0x8CE},
+    {VARIANT_TEXT, PROFILE_SG, 0u, 245u, 0u, 0x8CE},
+    {VARIANT_TEXT, PROFILE_SG, 0u, 246u, 0u, 0x8CE},
+    {VARIANT_TEXT, PROFILE_SG, 0u, 6u, 191u, 0xE55},
+
+    /* SG-1000 multicolour (R1 $48, R7 $0B: nibble 0 shows the backdrop 11 = 0x8CE). Row 0 name 0
+       gives colour byte 00, so the four-dot blocks at dots 0 and 4 are the backdrop. The line 3/4
+       edge makes block row 1: name 0, byte 12, dot 0 high nibble 1 (black) and dot 4 low nibble 2
+       (0x4C2). Name 1 at dot 8 gives byte 11: high nibble 1. Dots 252 and 255 are name 31, byte FF,
+       low nibble 15. Line 191 is block row 7, name 224: byte 7E, dot 0 high nibble 7 (0xFE4) and
+       dot 4 low nibble 14 (0xCCC). */
+    {VARIANT_MULTI, PROFILE_SG, 0u, 0u, 0u, 0x8CE},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 3u, 0u, 0x8CE},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 4u, 0u, 0x8CE},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 7u, 0u, 0x8CE},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 252u, 0u, 0xFFF},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 255u, 0u, 0xFFF},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 8u, 0u, 0x000},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 0u, 3u, 0x8CE},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 0u, 4u, 0x000},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 4u, 4u, 0x4C2},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 0u, 191u, 0xFE4},
+    {VARIANT_MULTI, PROFILE_SG, 0u, 4u, 191u, 0xCCC},
 
     /* R3 9F, R4 00: both masks bite on the Master System 1. At (0, 64) idx 256 becomes 0 for the
        pattern and for the colour, so the dot is the backdrop on the Master System 1 and the
@@ -810,6 +875,20 @@ static int check_literals(const char *csv)
     CHECK(strcmp(a, b) != 0);
     digest_of(VARIANT_G1, PROFILE_SG, 0u, a);
     digest_of(VARIANT_G1, PROFILE_GG, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    /* The text and multicolour pictures are not Graphics I or II ones: each digest differs from both
+       controls, so an oracle agreeing with the wrong renderer cannot pass. */
+    digest_of(VARIANT_TEXT, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G1, PROFILE_SG, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    digest_of(VARIANT_TEXT, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G2, PROFILE_SG, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    digest_of(VARIANT_MULTI, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G1, PROFILE_SG, 0u, b);
+    CHECK(strcmp(a, b) != 0);
+    digest_of(VARIANT_MULTI, PROFILE_SG, 0u, a);
+    digest_of(VARIANT_G2, PROFILE_SG, 0u, b);
     CHECK(strcmp(a, b) != 0);
     /* The TMS palette's known colours pin the channel order (ASSUMPTIONS item 1): entries 0 and 1
        are both black, medium green, dark blue, light red and white are the cited literals. */

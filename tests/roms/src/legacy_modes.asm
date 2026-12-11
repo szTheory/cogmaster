@@ -1,7 +1,7 @@
 ; Owned Graphics I and II scenes (MIT). A Z80 program that loads a generated picture into
 ; video memory, programs the registers and idles. It records nothing and judges nothing:
 ; tests/fixtures/legacy.c holds the closed form picture and the runner's frame hash must
-; equal its digest. One source builds five images, each selected by a -D define
+; equal its digest. One source builds nine images, each selected by a -D define
 ; (tests/fixtures/tests.cmake):
 ;   V_G1          Graphics I
 ;   V_G2          Graphics II, R3 $FF and R4 $03: no register bit limits the tables
@@ -12,6 +12,8 @@
 ;                 blank: the register write lands in the middle of a line
 ;   V_SG_G1       Graphics I on the headerless SG-1000 (sg_modes.asm defines HEADERLESS)
 ;   V_SG_G2       Graphics II on the SG-1000, R0 $02 and R1 $C0
+;   V_SG_TEXT     Text on the SG-1000, R1 $50 (M1); names at $3800, patterns at $0000
+;   V_SG_MULTI    Multicolour on the SG-1000, R1 $48 (M3); names at $3800, colour bytes at $0000
 ;
 ; A headerless image (HEADERLESS) has no TMR SEGA header and no colour RAM: the SG-1000's
 ; TMS9918A has no colour RAM, so writing a control code $C0 there would land in a register.
@@ -69,6 +71,18 @@
 .DEFINE COLOURS_AT $2000
 .DEFINE R0_VALUE $02
 .DEFINE R1_VALUE $C0
+.ENDIF
+.IFDEF V_SG_TEXT
+.DEFINE TEXT_MODE 1
+.DEFINE NAMES_AT $3800
+.DEFINE R0_VALUE $00
+.DEFINE R1_VALUE $50
+.ENDIF
+.IFDEF V_SG_MULTI
+.DEFINE MULTI_MODE 1
+.DEFINE NAMES_AT $3800
+.DEFINE R0_VALUE $00
+.DEFINE R1_VALUE $48
 .ENDIF
 .IFDEF V_G1
 .DEFINE LEGACY_G1 1
@@ -144,6 +158,22 @@ cram_loop:
     djnz cram_loop
 .ENDIF
 
+.IFDEF TEXT_MODE
+    ; Names: 960 bytes (24 rows of 40) as a cycling counter 0 to 255 in 15 groups of 64, so the
+    ; name at row, column is (row * 40 + column) & 255.
+    ld hl,NAMES_AT
+    call vram_write_at
+    ld c,15
+    xor a
+names_text_group:
+    ld b,64
+names_text_loop:
+    out ($BE),a
+    inc a
+    djnz names_text_loop
+    dec c
+    jr nz,names_text_group
+.ELSE
     ; Names: the counter 0 to 255 three times.
     ld hl,NAMES_AT
     call vram_write_at
@@ -157,6 +187,7 @@ names_loop:
     djnz names_loop
     dec c
     jr nz,names_third
+.ENDIF
 
 .IFDEF LEGACY_G1
     ; Patterns at $0000: 256 tiles of 8 rows, byte (7 t + 29 r) & 255.
@@ -296,6 +327,56 @@ colour_row:
     ld ($C003),a
     cp 3
     jr nz,colour_third
+.ENDIF
+
+.IFDEF TEXT_MODE
+    ; Patterns at $0000: 256 tiles of 8 rows, byte (7 t + 29 r) & 255.
+    ld hl,$0000
+    call vram_write_at
+    ld e,0
+    ld d,0
+pattern_tile_text:
+    ld a,e
+    ld b,8
+pattern_row_text:
+    out ($BE),a
+    add a,29
+    djnz pattern_row_text
+    ld a,e
+    add a,7
+    ld e,a
+    dec d
+    jr nz,pattern_tile_text
+.ENDIF
+
+.IFDEF MULTI_MODE
+    ; Colour bytes at $0000 (the pattern base): 256 names of 8 rows, byte
+    ; ((name + row) & 15) << 4 | ((name + 2 * row) & 15).
+    ld hl,$0000
+    call vram_write_at
+    ld c,0
+multi_name:
+    ld b,8
+    ld d,0
+multi_row:
+    ld a,c
+    add a,d
+    and 15
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    ld e,a
+    ld a,d
+    add a,d
+    add a,c
+    and 15
+    or e
+    out ($BE),a
+    inc d
+    djnz multi_row
+    inc c
+    jr nz,multi_name
 .ENDIF
 
 .IFDEF V_G2_SWITCH
@@ -468,6 +549,12 @@ registers:
 .ENDIF
 .IFDEF V_SG_G2
     .DB $0E,$FF,$03,$7E,$03,$0B,$00,$00,$FF
+.ENDIF
+.IFDEF V_SG_TEXT
+    .DB $0E,$80,$00,$7E,$03,$4B,$00,$00,$FF
+.ENDIF
+.IFDEF V_SG_MULTI
+    .DB $0E,$80,$00,$7E,$03,$0B,$00,$00,$FF
 .ENDIF
 .IFDEF V_G1
     .DB $0E,$80,$00,$7E,$03,$0B,$00,$00,$FF
