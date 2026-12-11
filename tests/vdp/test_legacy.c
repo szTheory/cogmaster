@@ -453,9 +453,11 @@ static void release(void *u, void *p, size_t n)
 }
 
 /* An instance with the oracle's colour RAM (entries 0 to 31, six-bit values; the Game Gear in
-   Master System video mode reads 16 + n from the same bytes), R7 low nibble 11 and a sprite table
-   at $3F00 whose first Y is $D0, so that no sprite exists. Every video memory byte is zero until a
-   case loads a scene. */
+   Master System video mode reads 16 + n from the same bytes), R7 low nibble 11 and an empty sprite
+   list at both bases: R5 $7F puts the legacy table at $3F80, and the mode 4 helper gates R5 bit 0
+   only on SMS1, so its table is $3F00. A first Y of $D0 ends each list before any entry. Every
+   video memory byte is zero until a case loads a scene; a scene may overwrite a table base, as the
+   hardware's overlapping tables do, and a sprite case writes its own list. */
 static cogmaster *make_video(uint32_t machine, uint32_t video)
 {
     cogmaster_config cfg = {0};
@@ -477,6 +479,7 @@ static cogmaster *make_video(uint32_t machine, uint32_t video)
     m->vdp.reg[5] = 0x7Fu;
     m->vdp.reg[7] = BACKDROP_NIBBLE;
     m->vdp.vram[0x3F00] = 0xD0u;
+    m->vdp.vram[0x3F80] = 0xD0u;
     return m;
 }
 static cogmaster *make(enum profile p)
@@ -758,6 +761,9 @@ static void palette(void)
         }
         regs(m, 0x00u, 0x40u, 0x0Eu, 0x80u, 0x00u);
         run(m);
+        /* The helper's $D0 at $3F80 ends the legacy list: no sprite, no fifth-sprite flag. */
+        CHECK_EQ_U64(m->vdp.sprite_count, 0u);
+        CHECK_EQ_U64(m->vdp.sprite_overflow, 0u);
         for (uint32_t n = 0u; n < 16u; n++)
             for (uint32_t x = 8u * n; x < 8u * n + 8u; x++)
                 CHECK_EQ_HEX(m->field[0][x], oracle_palette(p, n == 0u ? BACKDROP_NIBBLE : n));
