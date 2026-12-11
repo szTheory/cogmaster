@@ -1,7 +1,7 @@
 /* The internal state visitor over the instance (ARCHITECTURE section 7).
 
    Layout. A 64-byte header, then the body:
-     header  magic, format version, header size, total size, behaviour
+     header  magic, format version 19, header size, total size, behaviour
              revision, API version, profile (machine, region, TV and video
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
@@ -10,9 +10,10 @@
              sprite class, the sprite size and the latched fifth sprite. Each
              sprite slot carries attr before cram, so the fields after vram are
              the appended tail and cram, vram and every later offset moved when
-             state format 17 landed. Then the 8 KiB of work RAM, the board, the
-             mapper registers, on the Sega EEPROM board the chip's command
-             state, and the cartridge RAM
+             state format 17 landed. Then a u16 ram_length and exactly that
+             many work-RAM bytes (1 KiB on the SG-1000, 8 KiB otherwise), the
+             board, the mapper registers, on the Sega EEPROM board the chip's
+             command state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
              then the I/O ports, the synthesiser (cadence phase, ring
              slots, integrator, DC estimate, levels) and the PSG (step
@@ -21,7 +22,8 @@
              the YM2413 at a fixed size (registers, counters, noise, the
              last sum, the user instrument, each of 18 operator slots with
              its derived values and pending requests, the next sample's
-             tick)
+             tick), and last a 64-byte reserved device block, zero-filled, so
+             the format's tail offsets never move again.
    One field list drives every pass (state.h), so they cannot drift apart. A
    struct is never copied as a whole: padding, pointers and the allocator
    never reach the bytes. The emitted field and render cursor are saved so a partially drawn
@@ -280,15 +282,21 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
 #define STATE_VDP_CODE_MAX 3u
 
 static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8_t int_line,
-                      int native)
+                      int native, int tms)
 {
     uint8_t height = cogmaster__sio_u8(io, "vdp_height", &v->height, 192u, 240u);
     cogmaster__sio_check(io, height == 192u || height == 224u || height == 240u);
+    /* The TMS9918A is a 192-line part: it cannot name another geometry. */
+    cogmaster__sio_check(io, !tms || height == 192u);
     uint8_t r0 = 0u, r1 = 0u;
+    /* The masks a TMS9918A register write keeps (vdp.c; MAME tms9928a.cpp): R8-R10 do not exist. */
+    static const uint8_t tms_keeps[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu, 0x07u, 0x7Fu, 0x07u, 0xFFu};
     for (uint32_t i = 0; i < COGMASTER__VDP_REGS; i++) {
         uint8_t r = cogmaster__sio_u8(io, "vdp_reg", &v->reg[i], 0u, UINT8_MAX);
         r1 = i == 1u ? r : r1;
         r0 = i == 0u ? r : r0;
+        uint8_t keep = i < 8u ? tms_keeps[i] : 0u;
+        cogmaster__sio_check(io, !tms || (r & (uint8_t)~keep) == 0u);
     }
     uint8_t status = cogmaster__sio_u8(io, "vdp_status", &v->status, 0u, STATE_VDP_FLAGS);
     cogmaster__sio_u8(io, "vdp_latch", &v->latch, 0u, 1u);
@@ -357,7 +365,12 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
 
 static void ram_io(struct cogmaster__sio *io, cogmaster *m)
 {
-    for (uint32_t i = 0; i < COGMASTER__RAM_SIZE; i++) {
+    /* The length is fixed by the machine at load and saved in the body; the
+       visitor compares the saved value against the instance's and the loop uses
+       the instance's. VALIDATE refuses a body whose ram_length is not the target
+       profile's before APPLY copies any RAM. */
+    fixed(io, "ram_length", m->ram_length, 2u, NULL);
+    for (uint32_t i = 0; i < m->ram_length; i++) {
         cogmaster__sio_u8(io, "ram", &m->ram[i], 0u, UINT8_MAX);
     }
 }
@@ -445,13 +458,17 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 }
 
 /* The Game Gear in native mode decodes no $3E, so its enables stay as the
-   hand-off left them; its $05 keeps no status flag. */
+   hand-off left them; its $05 keeps no status flag. The SG-1000 decodes neither
+   $3E nor $3F and has no glasses latch, so its memory control, I/O control and
+   glasses stay at the values the hand-off and reset leave (MAME sg1000.cpp). */
 static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__io *p = &m->io;
     int gg = cogmaster__native_gg(m);
-    cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u, gg ? 0xA8u : UINT8_MAX);
-    cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
+    int sg = m->machine == COGMASTER_MACHINE_SG1000;
+    uint8_t mem_ctrl =
+        cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u, gg ? 0xA8u : UINT8_MAX);
+    uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
         uint8_t v = cogmaster__sio_u8(io, "io_gg", &p->gg[i], 0u, UINT8_MAX);
         cogmaster__sio_check(io, i != 4u || (v & 0x07u) == 0u);
@@ -464,7 +481,11 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
     uint8_t eye = cogmaster__sio_u8(io, "io_glasses", &p->glasses, 0u, 2u);
     uint8_t eye_frame = cogmaster__sio_u8(io, "io_glasses_frame", &p->glasses_frame, 0u, 2u);
     cogmaster__sio_check(io, eye_frame == 0u || eye != 0u);
-    cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_GG || (eye == 0u && eye_frame == 0u));
+    cogmaster__sio_check(io, (m->machine != COGMASTER_MACHINE_GG && !sg) ||
+                                 (eye == 0u && eye_frame == 0u));
+    /* The SG-1000's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
+    cogmaster__sio_check(io, !sg || mem_ctrl == 0xABu);
+    cogmaster__sio_check(io, !sg || io_ctrl == 0xFFu);
     return audio_ctrl;
 }
 
@@ -530,22 +551,30 @@ static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels
    the tick count; the chip runs lazily from it, so a loaded origin more than a
    frame (plus the longest instruction and a step) behind the tick count would
    make the next catch-up run far past one frame's steps and is refused. A tone
-   counter holds at most its period's 10 bits; the noise rate counter at most
-   64, the slowest reload. The shift register is never 0: it resets to $8000 and
-   feeds back from bit 0, so a zero register would stay silent for ever. The
-   latch names one of 8 registers (SMS-AUDIO section 2.1). */
+   period is at most its register's 10 bits (0 to 1023); the tone counter is at
+   most 1023 on the integrated SMS/GG chip and at most $400 on the SG-1000's
+   discrete SN76489AN, whose period-0 reload is $400; the noise rate counter is
+   at most 64 on the integrated chip and $400 on the discrete one, whose mode-3
+   reload is tone 2's period (0 -> $400); and the shift
+   register is at most UINT16_MAX on the integrated chip and 0x7FFF on the
+   discrete one's 15-bit register (SMS-AUDIO section 2.1; MAME sn76496.cpp). The
+   shift register is never 0: it resets to $8000 ($4000 on SG) and feeds back
+   from bit 0, so a zero register would stay silent for ever. The latch names
+   one of 8 registers. */
 #define STATE_PSG_STEP 48u
 static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time time)
 {
     struct cogmaster__psg *p = &m->psg;
+    int tms = cogmaster__tms(m);
     uint64_t at = cogmaster__sio_u64(io, "psg_at", &p->at, 0u, STATE_TICKS_MAX);
     for (uint32_t i = 0u; i < 3u; i++) {
         cogmaster__sio_u16(io, "psg_period", &p->period[i], 0u, 1023u);
     }
     for (uint32_t i = 0u; i < 4u; i++) {
-        cogmaster__sio_u16(io, "psg_counter", &p->counter[i], 0u, i < 3u ? 1023u : 64u);
+        uint16_t max = i < 3u ? (tms ? 0x400u : 1023u) : (tms ? 0x400u : 64u);
+        cogmaster__sio_u16(io, "psg_counter", &p->counter[i], 0u, max);
     }
-    uint16_t lfsr = cogmaster__sio_u16(io, "psg_lfsr", &p->lfsr, 0u, UINT16_MAX);
+    uint16_t lfsr = cogmaster__sio_u16(io, "psg_lfsr", &p->lfsr, 0u, tms ? 0x7FFFu : UINT16_MAX);
     for (uint32_t i = 0u; i < 4u; i++) {
         cogmaster__sio_u8(io, "psg_out", &p->out[i], 0u, 1u);
     }
@@ -802,7 +831,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     fault_io(io, m, time);
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
-    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m));
+    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m), cogmaster__tms(m));
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || height == 192u);
     ram_io(io, m);
     mapper_io(io, m);
@@ -835,6 +864,8 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
         cogmaster__sio_u32(io, "completed_height", &m->completed.height, 192u, 240u);
     cogmaster__sio_check(io, completed == 192u || completed == 224u || completed == 240u);
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || completed == 192u);
+    /* The TMS9918A completes 192-line fields only. */
+    cogmaster__sio_check(io, !cogmaster__tms(m) || completed == 192u);
     cogmaster__sio_u32(io, "completed_backdrop", &m->completed.backdrop, 0u, 0xFFFu);
     if (io->mode == COGMASTER__SIO_APPLY) {
         m->completed.crop = cogmaster__crop(
@@ -857,6 +888,9 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
                              (COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W, 0u, 0xFFFu);
     cogmaster__sio_u16_block(io, "completed_pixel", &m->completed.pixels[0][0],
                              COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W, 0u, 0xFFFu);
+    /* The 64-byte reserved tail ends the body so no later appended field moves
+       an existing offset. It is zero now and validated as zero. */
+    cogmaster__sio_u8_block(io, "reserved_device", NULL, 64u, 0u, 0u);
 }
 
 /* SIZE, WRITE and RECORD only read through the field pointers, and an
@@ -951,14 +985,17 @@ static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
     return v;
 }
 
-/* The header-only refusal pass, run before the checksum so a same-size buffer
-   of the wrong format reports a version error rather than corruption. The
-   frame and ticks bytes are not refusal keys here: the chained checksum and
-   the body's cross-checks own them. api_version at offset 20 is informational
-   and is not read. */
+/* The header-only refusal pass, run before the checksum so a blob of the wrong
+   format reports a version error rather than corruption. The format and
+   behaviour pair is checked before the length and the machine, so a real
+   format-18 blob of a different length is refused as a version error while a
+   same-format state of another machine or length is refused as a size error.
+   The frame and ticks bytes are not refusal keys here: the chained checksum
+   and the body's cross-checks own them. api_version at offset 20 is
+   informational and is not read. */
 static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size)
 {
-    if (size != cogmaster__state_size(m)) {
+    if (size < STATE_HEADER_SIZE) {
         return COGMASTER_STATUS_ERR_STATE_SIZE;
     }
     if (memcmp(b, state_magic, sizeof state_magic) != 0) {
@@ -966,9 +1003,16 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     }
     uint32_t format = header_u32(b, 8u, 2u);
     uint32_t header_size = header_u32(b, 10u, 2u);
-    uint32_t total = header_u32(b, 12u, 4u);
     uint32_t behaviour = header_u32(b, 16u, 4u);
+    if (header_size != STATE_HEADER_SIZE || format != COGMASTER_STATE_FORMAT_VERSION ||
+        behaviour != COGMASTER_BEHAVIOUR_REVISION) {
+        return COGMASTER_STATUS_ERR_STATE_VERSION;
+    }
     uint32_t machine = header_u32(b, 24u, 1u);
+    if (machine != m->machine || size != cogmaster__state_size(m)) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
+    uint32_t total = header_u32(b, 12u, 4u);
     uint32_t region = header_u32(b, 25u, 1u);
     uint32_t tv = header_u32(b, 26u, 1u);
     uint32_t video_mode = header_u32(b, 27u, 1u);
@@ -976,9 +1020,7 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     uint32_t fm_unit = header_u32(b, 52u, 1u);
     uint32_t boot = header_u32(b, 53u, 1u);
     uint32_t bios_crc = header_u32(b, 54u, 4u);
-    if (header_size != STATE_HEADER_SIZE || total != (uint32_t)size ||
-        format != COGMASTER_STATE_FORMAT_VERSION || behaviour != COGMASTER_BEHAVIOUR_REVISION ||
-        machine != m->machine || region != m->region || tv != m->tv ||
+    if (total != (uint32_t)size || region != m->region || tv != m->tv ||
         video_mode != m->video_mode || rom_crc != m->cart.crc32 || fm_unit != m->fm_unit ||
         boot != (m->bios.size != 0u ? 1u : 0u) ||
         bios_crc != (m->bios.size != 0u ? m->bios.crc32 : 0u)) {

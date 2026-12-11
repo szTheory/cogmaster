@@ -88,7 +88,14 @@ uint32_t cogmaster__auto_machine(const char *path, const uint8_t *image, size_t 
     if (info.machine_guess != COGMASTER_MACHINE_AUTO) {
         return info.machine_guess;
     }
-    return cogmaster__has_extension(path, ".gg") ? COGMASTER_MACHINE_GG : COGMASTER_MACHINE_SMS2;
+    if (cogmaster__has_extension(path, ".gg")) {
+        return COGMASTER_MACHINE_GG;
+    }
+    /* The SG-1000 and the SC-3000 share the cartridge format; .sc runs as SG. */
+    if (cogmaster__has_extension(path, ".sg") || cogmaster__has_extension(path, ".sc")) {
+        return COGMASTER_MACHINE_SG1000;
+    }
+    return COGMASTER_MACHINE_SMS2;
 }
 
 static void hex(char *out, const uint8_t *digest, size_t n)
@@ -204,7 +211,9 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
     print_field("version", info.version, header);
     print_field("region_code", info.region_code, header);
     print_field("rom_size_code", info.rom_size_code, header);
-    printf("machine_guess=%s\n", machine == COGMASTER_MACHINE_GG ? "gg" : "sms");
+    printf("machine_guess=%s\n", machine == COGMASTER_MACHINE_GG       ? "gg"
+                                 : machine == COGMASTER_MACHINE_SG1000 ? "sg1000"
+                                                                       : "sms");
     printf("region_guess=%s\n", info.region_guess == COGMASTER_REGION_JAPAN ? "ntsc-j" : "ntsc-u");
     printf("mapper_guess=%s\n", cogmaster__board_name(info.board));
     print_digests(image, n, "");

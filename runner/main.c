@@ -635,10 +635,15 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
     char text[41];
     const char *name;
     int rc;
-    if (opt->machine == COGMASTER_MACHINE_GG ||
-        (opt->machine == COGMASTER_MACHINE_AUTO &&
-         cogmaster__auto_machine(opt->file, image, image_size) == COGMASTER_MACHINE_GG)) {
+    uint32_t resolved = opt->machine == COGMASTER_MACHINE_AUTO
+                            ? cogmaster__auto_machine(opt->file, image, image_size)
+                            : opt->machine;
+    if (resolved == COGMASTER_MACHINE_GG) {
         fprintf(stderr, "cogmaster-run: unsupported: a BIOS cannot start a Game Gear cartridge\n");
+        return COGMASTER__EXIT_REFUSED;
+    }
+    if (resolved == COGMASTER_MACHINE_SG1000) {
+        fprintf(stderr, "cogmaster-run: unsupported: a BIOS cannot start an SG-1000 cartridge\n");
         return COGMASTER__EXIT_REFUSED;
     }
     rc = opt->bios != NULL ? cogmaster__bios_read(opt->bios, buf, &n) : COGMASTER_BIOS_READ_ABSENT;
@@ -679,12 +684,6 @@ static int start(const cogmaster__run_options *opt)
 {
     if (opt->file == NULL) {
         return run(opt, NULL, 0u, NULL);
-    }
-    /* SG-1000 and SC-3000 images are named .sg and .sc; their support is
-       planned, so they are refused before they are read. */
-    if (cogmaster__has_extension(opt->file, ".sg") || cogmaster__has_extension(opt->file, ".sc")) {
-        fprintf(stderr, "cogmaster-run: unsupported: SG-1000 (planned)\n");
-        return COGMASTER__EXIT_REFUSED;
     }
     uint8_t *image = NULL;
     size_t n = 0;

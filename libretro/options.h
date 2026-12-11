@@ -10,6 +10,7 @@ static struct retro_core_option_v2_definition lr_definitions[] = {
                 {"sms2", "Master System II"},
                 {"sms1", "Master System"},
                 {"gg", "Game Gear"},
+                {"sg1000", "SG-1000"},
                 {NULL, NULL}},
      .default_value = "auto"},
     {.key = "cogmaster_gg_mode",
@@ -47,7 +48,7 @@ static struct retro_core_option_v2_definition lr_definitions[] = {
      .desc = "FM sound unit (reload content)",
      .info =
          "Automatic enables the YM2413 for Japanese Master System content only. Takes effect on "
-         "content load; On is Automatic for Game Gear content.",
+         "content load; On is Automatic for Game Gear and SG-1000 content.",
      .values = {{"auto", "Automatic"}, {"off", "Off"}, {"on", "On"}, {NULL, NULL}},
      .default_value = "auto"},
     {.key = "cogmaster_port1",
@@ -122,7 +123,7 @@ static struct retro_core_options_v2 lr_options = {NULL, lr_definitions};
 
 static struct retro_core_option_definition lr_v1_definitions[LR_OPTION_COUNT + 1u];
 static struct retro_variable lr_variables[] = {
-    {"cogmaster_machine", "Machine (reload content); auto|sms2|sms1|gg"},
+    {"cogmaster_machine", "Machine (reload content); auto|sms2|sms1|gg|sg1000"},
     {"cogmaster_gg_mode", "Game Gear mode (reload content); auto|gg|sms"},
     {"cogmaster_gg_aspect", "Game Gear pixel aspect; 6:5|square"},
     {"cogmaster_gg_view", "Game Gear view; native|full"},

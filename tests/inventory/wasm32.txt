@@ -9,6 +9,7 @@ abi.api_v12	abi,portable
 abi.api_v13	abi,portable
 abi.api_v14	abi,portable
 abi.api_v15	abi,portable
+abi.api_v16	abi,portable
 abi.api_v2	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
@@ -57,6 +58,8 @@ bus.halt_bound.di_pal	bus,portable
 bus.halt_bound.ei_masked	bus,portable
 bus.halt_bound.ie_positive	bus,portable
 bus.hostile_vdp_loop	bus,portable
+bus.sg.ports	bus,portable
+bus.sg.ram	bus,portable
 bus.stamps	bus,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable
@@ -261,6 +264,9 @@ fixtures.ports.sms-japan	fixtures,portable
 fixtures.ports.sms-pal	fixtures,portable
 fixtures.psg_sweep	fixtures,portable,psg
 fixtures.psg_sweep.gg	fixtures,portable,psg
+fixtures.sg_modes.g1.sg	fixtures,portable
+fixtures.sg_modes.g2.sg	fixtures,portable
+fixtures.sg_modes.wrong_hash	fixtures,portable
 fixtures.sports_pad.control.dropped_delta	fixtures,portable
 fixtures.sports_pad.control.pad	fixtures,portable
 fixtures.sports_pad.default	fixtures,portable
@@ -574,6 +580,7 @@ runner.input.axes_grammar	portable,runner
 runner.lag	portable,runner
 runner.load.machine_auto	portable,runner
 runner.load.region	portable,runner
+runner.load.sg1000	portable,runner
 runner.load.video_override	portable,runner
 runner.mailbox.crc	portable,runner
 runner.mailbox.stop	portable,runner
@@ -585,7 +592,6 @@ runner.probe.headerless	portable,runner
 runner.probe.keys	portable,runner
 runner.probe.unsupported	portable,runner
 runner.refuse.profile	portable,runner
-runner.refuse.sg1000	portable,runner
 runner.refuse.size	portable,runner
 runner.save.clean_sigint	portable,runner
 runner.save.clean_sigterm	portable,runner

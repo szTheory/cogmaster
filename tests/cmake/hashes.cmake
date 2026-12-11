@@ -50,7 +50,7 @@ if(MODE STREQUAL "write")
     string(APPEND lines "${out}")
   endforeach()
   if(FIXTURES)
-    file(GLOB images "${FIXTURES}/*.sms" "${FIXTURES}/*.gg")
+    file(GLOB images "${FIXTURES}/*.sms" "${FIXTURES}/*.gg" "${FIXTURES}/*.sg")
     if(NOT images)
       message(FATAL_ERROR "hashes: no fixture image in ${FIXTURES}")
     endif()
@@ -145,6 +145,13 @@ if(MODE STREQUAL "write")
               ${legacy_frames})
           endforeach()
         endforeach()
+      endif()
+      # Fault prevented: an SG-1000 picture that differs between lanes, or a lane that stops drawing
+      # the headerless images. Each .sg is run for 20 frames on the export NTSC console, where its
+      # static picture is complete from frame 17. The pixels are judged against the closed-form
+      # oracle by tests/fixtures, so these rows only have to agree across lanes.
+      if(name MATCHES "^sg_modes_g[12]$")
+        hashes_playing(${filename} "${image}" sg sg1000 sms ntsc-u legacy 20)
       endif()
       # Fault prevented: a device frame that differs between lanes. A row is <file>|<script>|<arguments>;
       # the frames are the script's lines, since the runner takes one record per frame.

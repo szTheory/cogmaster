@@ -194,11 +194,14 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     case COGMASTER_MACHINE_SMS1:
         machine = COGMASTER_MACHINE_SMS1;
         break;
+    case COGMASTER_MACHINE_SG1000:
+        machine = COGMASTER_MACHINE_SG1000;
+        break;
     default:
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
-    /* The one BIOS supported is the Master System's; no Game Gear BIOS is booted. */
-    if (has_bios && machine == COGMASTER_MACHINE_GG) {
+    /* The one BIOS supported is the Master System's; no Game Gear or SG-1000 BIOS is booted. */
+    if (has_bios && (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* AUTO is an export console on an NTSC set. */
@@ -228,15 +231,19 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
        the export console takes one only on request (SMS-AUDIO section 9).
        A size tag at or below the previous struct reads fm as AUTO. */
     uint32_t fm = tagged_field(media, COGMASTER__FIRST_SIZE_MEDIA, offsetof(cogmaster_media, fm));
-    if (fm > COGMASTER_FM_ON || (fm == COGMASTER_FM_ON && machine == COGMASTER_MACHINE_GG)) {
+    if (fm > COGMASTER_FM_ON || (fm == COGMASTER_FM_ON && (machine == COGMASTER_MACHINE_GG ||
+                                                           machine == COGMASTER_MACHINE_SG1000))) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
-    uint32_t fm_unit =
-        fm == COGMASTER_FM_ON || (fm == COGMASTER_FM_AUTO && region == COGMASTER_REGION_JAPAN &&
-                                  machine != COGMASTER_MACHINE_GG);
-    /* No Game Gear and no Japanese console was made for PAL (SMS-SYSTEM C6). */
+    /* The SG-1000 has no YM2413 even on a Japanese console. */
+    uint32_t fm_unit = fm == COGMASTER_FM_ON ||
+                       (fm == COGMASTER_FM_AUTO && region == COGMASTER_REGION_JAPAN &&
+                        machine != COGMASTER_MACHINE_GG && machine != COGMASTER_MACHINE_SG1000);
+    /* No Game Gear and no Japanese console was made for PAL (SMS-SYSTEM C6);
+       the SG-1000 is NTSC and PAL is refused on it. */
     if (tv == COGMASTER_TV_PAL &&
-        (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
+        (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000 ||
+         region == COGMASTER_REGION_JAPAN)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* An 8 KiB image on a Game Gear is the X-Terminator cheat device, which
@@ -279,6 +286,11 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     m->tv = tv;
     m->fm_unit = fm_unit;
     m->fm_mask = fm_unit ? 3u : 0u; /* plain data: a unit alone would keep bit 0 only */
+    /* The SG-1000 has 1 KiB of work RAM mirrored through $FFFF (SMS-SYSTEM
+       section 3); every other profile keeps 8 KiB and its existing mirror. */
+    int sg = machine == COGMASTER_MACHINE_SG1000;
+    m->ram_mask = sg ? 0x3FFu : COGMASTER__RAM_SIZE - 1u;
+    m->ram_length = sg ? 0x400u : COGMASTER__RAM_SIZE;
     m->loaded = 1u;
     memset(&m->pending_input, 0, sizeof m->pending_input);
     memset(&m->input, 0, sizeof m->input);
@@ -424,6 +436,6 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     const uint8_t *base = m->ram;
     memcpy(&writable, &base, sizeof writable);
     *data = writable;
-    *length = COGMASTER__RAM_SIZE;
+    *length = m->ram_length;
     return COGMASTER_STATUS_OK;
 }

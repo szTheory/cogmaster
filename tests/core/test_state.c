@@ -294,15 +294,20 @@ static void expect_refused(const char *what, cogmaster_status want, cogmaster *t
     }
 }
 
-/* The status a state refused on field name reports. The header's version
-   keys are refused by the header pass as a version error; every other field,
-   a bad magic or a checksum mismatch is corruption. */
+/* The status a state refused on field name reports. The header's format pair
+   (format version, header size, behaviour revision) and the profile's other
+   keys are refused by the header pass as a version error; a wrong machine or
+   length is a size error; every other field, a bad magic or a checksum
+   mismatch is corruption. */
 static cogmaster_status refused_status(const char *name)
 {
+    if (strcmp(name, "machine") == 0) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
     static const char *const version_keys[] = {
         "format_version", "header_size", "total_size", "behaviour_revision",
-        "machine",        "region",      "tv",         "video_mode",
-        "rom_crc32",      "fm_unit",     "boot",       "bios_crc32"};
+        "region",         "tv",          "video_mode", "rom_crc32",
+        "fm_unit",        "boot",        "bios_crc32"};
     for (size_t i = 0; i < sizeof version_keys / sizeof version_keys[0]; i++) {
         if (strcmp(name, version_keys[i]) == 0) {
             return COGMASTER_STATUS_ERR_STATE_VERSION;
@@ -689,9 +694,10 @@ static void test_round_trip(void)
     round_trip_image(COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC);
     reject_other_profile();
     io_round_trip();
-    const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG};
+    const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG,
+                                 COGMASTER_MACHINE_SG1000};
     const uint32_t frames[] = {0u, 1u, 60u};
-    for (size_t k = 0; k < 2u; k++) {
+    for (size_t k = 0; k < 3u; k++) {
         for (size_t f = 0; f < 3u; f++) {
             cogmaster *a = make(machines[k]);
             run_frames(a, frames[f]);
@@ -1055,12 +1061,12 @@ static void test_rejects_header(void)
     cogmaster__state_seal(bad, size);
     expect_refused("ticks off the frame count", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
                    target_size);
-    /* A state of the other machine. */
+    /* A state of the other machine: the format pair matches, the machine and
+       the length differ, so the header pass reports a size error. */
     cogmaster *gg = make(COGMASTER_MACHINE_GG);
     run_frames(gg, 60u);
     if (save(gg, bad) == size) {
-        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
-                       target_size);
+        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_SIZE, target, size, target_size);
     }
     cogmaster_destroy(gg);
 
@@ -1499,7 +1505,7 @@ static void test_error_changes_nothing(void)
                      COGMASTER_STATUS_ERR_ARGUMENT, m);
     media.image = NULL;
     media.image_size = 0u;
-    media.machine = 4u;
+    media.machine = 5u;
     expect_unchanged("load another machine", cogmaster_load(m, &media),
                      COGMASTER_STATUS_ERR_PROFILE_REJECTED, m);
 
@@ -1592,7 +1598,7 @@ static void test_error_changes_nothing(void)
                      COGMASTER_STATUS_ERR_NO_CONTENT, e);
     expect_untouched("reset before load", cogmaster_reset(e, COGMASTER_RESET_POWER),
                      COGMASTER_STATUS_ERR_NO_CONTENT, e);
-    media.machine = 4u;
+    media.machine = 5u;
     expect_untouched("load another machine before load", cogmaster_load(e, &media),
                      COGMASTER_STATUS_ERR_PROFILE_REJECTED, e);
     cogmaster_destroy(e);
@@ -1993,8 +1999,68 @@ static void test_public_roundtrip(void)
     CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
     compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
 
+    /* A real format-18 blob is 66 bytes shorter (no ram_length, no reserved
+       tail) and carries the old format-plus-behaviour pair. Its format is
+       checked before its length, so it is a version error, not a size error. */
+    if (size > 66u) {
+        size_t old_size = size - 66u;
+        memcpy(bad, good, old_size);
+        put_le(bad + 8u, 18u, 2u);  /* format_version, header offset 8 */
+        put_le(bad + 16u, 19u, 4u); /* behaviour_revision, header offset 16 */
+        CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size), COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+
     cogmaster_destroy(a);
     cogmaster_destroy(b);
+
+    /* An SG-1000 state saves the machine, the 1 KiB RAM length, a written
+       1 KiB pattern and the $C400 mirror, and one more frame of the loaded
+       instance shows the straight run's picture. */
+    fill_images();
+    cogmaster *sa =
+        make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO);
+    run_frames(sa, 2u);
+    uint8_t *sram = NULL;
+    size_t slen = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(sa, &sram, &slen), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(slen, 1024u);
+    if (sram != NULL && slen == 1024u) {
+        for (uint32_t i = 0u; i < 1024u; i++) {
+            sram[i] = (uint8_t)(i * 7u + 1u);
+        }
+        size_t ssize = cogmaster_state_size(sa);
+        CHECK(ssize > 64u && ssize <= BUF);
+        if (ssize > 64u && ssize <= BUF) {
+            CHECK_EQ_U64(cogmaster_state_save(sa, good, ssize), COGMASTER_STATUS_OK);
+            /* The same format pair on another machine of a different length is
+               a size error, not a version error. */
+            cogmaster *sms2 = make(COGMASTER_MACHINE_SMS2);
+            CHECK_EQ_U64(cogmaster__state_load(sms2, good, ssize), COGMASTER_STATUS_ERR_STATE_SIZE);
+            cogmaster_destroy(sms2);
+            cogmaster *sb = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
+                                      COGMASTER_TV_AUTO);
+            CHECK_EQ_U64(cogmaster__state_load(sb, good, ssize), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(sb->machine, 4u);
+            uint8_t *bram = NULL;
+            size_t blen = 0u;
+            CHECK_EQ_U64(cogmaster_get_system_ram(sb, &bram, &blen), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(blen, 1024u);
+            if (bram != NULL && blen == 1024u) {
+                CHECK_EQ_U64(bram[0], (uint8_t)(0u * 7u + 1u));
+                CHECK_EQ_U64(bram[1023], (uint8_t)((1023u * 7u + 1u) & 0xFFu));
+                CHECK_EQ_U64(cogmaster_peek(sb, COGMASTER_SPACE_BUS, 0xC400u), bram[0]);
+            }
+            cogmaster_frame sa_f = frame_at(pixels);
+            cogmaster_frame sb_f = frame_at(pixels_b);
+            CHECK_EQ_U64(cogmaster_run_frame(sa, NULL), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_run_frame(sb, NULL), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_get_frame(sa, &sa_f), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_get_frame(sb, &sb_f), COGMASTER_STATUS_OK);
+            compare_pictures("SG public round trip", &sa_f, &sb_f, pixels, pixels_b);
+            cogmaster_destroy(sb);
+        }
+    }
+    cogmaster_destroy(sa);
 }
 
 /* The system-RAM accessor: ERR_NO_CONTENT with zeroed outputs before a load,

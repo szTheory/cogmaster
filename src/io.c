@@ -182,11 +182,12 @@ void cogmaster__io_reset(cogmaster *m)
 
 /* A write at $FFF8-$FFFF that reached work RAM's mirror. At $FFFC and up a cartridge on the bus
    sees it as a mapper register; below, only the 3-D glasses adapter does (SMS Power, 3-D Glasses),
-   which snoops the bus whatever $3E says, so the eye is noted on every Master System profile and
-   never on a Game Gear. The register is write-only, so noting it changes nothing the guest can read
-   and no hashed byte. The window-relative tick is unsigned and never below zero: the window starts
-   at the previous deadline and the CPU is past it. A write with work RAM off reaches nothing and
-   faults as the bus does for any other address. */
+   which snoops the bus whatever $3E says, so the eye is noted on the SMS1
+   and SMS2 Master System profiles and never on an SG-1000 or a Game Gear. The register is
+   write-only, so noting it changes nothing the guest can read and no hashed byte. The
+   window-relative tick is unsigned and never below zero: the window starts at the previous deadline
+   and the CPU is past it. A write with work RAM off reaches nothing and faults as the bus does for
+   any other address. */
 void cogmaster__io_glasses_write(cogmaster *m, uint16_t addr, uint8_t v)
 {
     int ram_on = (m->io.mem_ctrl & 0x10u) == 0u;
@@ -198,7 +199,7 @@ void cogmaster__io_glasses_write(cogmaster *m, uint16_t addr, uint8_t v)
         }
         return;
     }
-    if (m->machine != COGMASTER_MACHINE_GG) {
+    if (m->machine == COGMASTER_MACHINE_SMS1 || m->machine == COGMASTER_MACHINE_SMS2) {
         uint8_t eye = (v & 1u) != 0u ? COGMASTER_GLASSES_LEFT : COGMASTER_GLASSES_RIGHT;
         uint64_t window = m->ticks - (m->bus.deadline - cogmaster__frame_ticks(m));
         m->io.glasses = eye;
@@ -445,6 +446,15 @@ uint8_t cogmaster__io_in(cogmaster *m, uint16_t port)
     if (fm_port(m, p)) {
         return fm_in(m, p);
     }
+    /* The SG-1000's I/O chip answers only $DC-$DF with the two controller
+       ports; every other undecoded port is open bus (MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
+        if (p >= 0xDCu && p <= 0xDFu) {
+            m->input_read = 1u;
+            return (p & 1u) == 0u ? port_dc(m) : port_dd(m);
+        }
+        return cogmaster__io_open_bus(m);
+    }
     if (p >= 0xC0u) {
         return chip_in(m, p);
     }
@@ -473,6 +483,11 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
     uint32_t p = port & 0xFFu;
     if (fm_port(m, p)) {
         fm_out(m, p, v);
+        return;
+    }
+    /* The SG-1000 decodes neither $3E/$3F nor an I/O chip: an undecoded
+       write, including $DC-$DF, latches nothing (MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
         return;
     }
     if (has_gg_ports(m)) {

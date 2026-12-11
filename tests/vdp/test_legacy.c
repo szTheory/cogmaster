@@ -17,7 +17,10 @@
 #include "z80.h"
 #include "../check.h"
 
-enum profile { PROFILE_SMS1, PROFILE_SMS2, PROFILE_GG, PROFILE_COUNT };
+enum profile { PROFILE_SMS1, PROFILE_SMS2, PROFILE_GG, PROFILE_SG, PROFILE_COUNT };
+/* The loops that pin the unchanged Master System and Game Gear pictures stop before the SG-1000,
+   whose TMS9918A palette, masks and timing the sg-aware cases below check. */
+#define PROFILE_SMS_COUNT PROFILE_SG
 
 #define FIELD_W 256u
 #define FIELD_H 192u
@@ -35,6 +38,25 @@ static uint16_t rgb444(uint32_t six)
 static const uint8_t fixed_palette[16] = {0x00, 0x00, 0x08, 0x0C, 0x10, 0x30, 0x01, 0x3C,
                                           0x02, 0x03, 0x05, 0x0F, 0x04, 0x33, 0x15, 0x3F};
 
+/* The TMS9918A palette, independent of src/: the sixteen RGB triples copied as facts from MAME's
+   BSD-3 src/devices/video/tms9928a.cpp at pin 1d7a454ed79e, encoded here as
+   (B >> 4) << 8 | (G >> 4) << 4 | (R >> 4). Entries 0 (transparent) and 1 (black) are both 0x000;
+   the known colours pin the channel order. */
+struct tms_rgb {
+    uint8_t r, g, b;
+};
+static const struct tms_rgb tms_triples[16] = {
+    {0, 0, 0},     {0, 0, 0},       {33, 200, 66},   {94, 220, 120},
+    {84, 85, 237}, {125, 118, 252}, {212, 82, 77},   {66, 235, 245},
+    {252, 85, 84}, {255, 121, 120}, {212, 193, 84},  {230, 206, 128},
+    {33, 176, 59}, {201, 91, 186},  {204, 204, 204}, {255, 255, 255},
+};
+static uint16_t tms444(uint32_t n)
+{
+    const struct tms_rgb *c = &tms_triples[n & 15u];
+    return (uint16_t)(((c->b >> 4) << 8) | ((c->g >> 4) << 4) | (c->r >> 4));
+}
+
 /* The colour RAM the scene writes: entry i holds (13 i + 5) & 63. Game Gear in Master System
    video mode reads entry 16 + n for palette entry n (msvdp section 14; a model). */
 static uint32_t cram_value(uint32_t i)
@@ -45,6 +67,8 @@ static uint32_t cram_value(uint32_t i)
 static uint16_t oracle_palette(enum profile p, uint32_t n)
 {
     n &= 15u;
+    if (p == PROFILE_SG)
+        return tms444(n);
     return p == PROFILE_GG ? rgb444(cram_value(16u + n)) : rgb444(fixed_palette[n]);
 }
 
@@ -90,7 +114,7 @@ static uint16_t oracle_g2(enum profile p, uint32_t r3, uint32_t r4, uint32_t x, 
 {
     uint32_t row = y >> 3, r = y & 7u;
     uint32_t idx = (row >> 3) << 8 | scene_name(x >> 3, row), pidx = idx, cidx = idx;
-    if (p == PROFILE_SMS1) {
+    if (p == PROFILE_SMS1 || p == PROFILE_SG) {
         pidx &= ((r4 & 3u) << 8) | 255u;
         cidx &= ((r3 & 127u) << 3) | 7u;
     }
@@ -210,6 +234,11 @@ static const struct dot_case g1_cases[] = {
     {PROFILE_SMS1, 0u, 0u, 24u, 72u, 0xF00},
     /* The last dot: tile 255, row 7: pattern C4, bit 0 clear, colour byte CD: low nibble 13. */
     {PROFILE_SMS2, 0u, 0u, 255u, 191u, 0xF0F},
+    /* SG-1000, TMS palette: tile 0 row 0 is the backdrop (nibble 11, 0x8CE); tile 1 row 0 dot 13
+       has the high nibble 1, black; row 9 column 3 dot 24 has high nibble 5, 0xF77. */
+    {PROFILE_SG, 0u, 0u, 0u, 0u, 0x8CE},
+    {PROFILE_SG, 0u, 0u, 13u, 0u, 0x000},
+    {PROFILE_SG, 0u, 0u, 24u, 72u, 0xF77},
 };
 
 static const struct dot_case g2_cases[] = {
@@ -262,6 +291,13 @@ static const struct dot_case g2_cases[] = {
     {PROFILE_SMS1, 0xE0u, 0x03u, 64u, 0u, 0x0FF},
     {PROFILE_SMS2, 0xE0u, 0x03u, 64u, 0u, 0x00A},
     {PROFILE_GG, 0xE0u, 0x03u, 64u, 0u, 0xFF5},
+    /* SG-1000 applies the same R3/R4 masks through legacy_masks. Line 63 (idx 224) shows the high
+       nibble 6, 0x45D; line 64 (idx 256) the low nibble 5, 0xF77. R3 $80 and R3 $E0 mask idx 8 to
+       0, the backdrop nibble 11, 0x8CE. */
+    {PROFILE_SG, 0xFFu, 0x03u, 0u, 63u, 0x45D},
+    {PROFILE_SG, 0xFFu, 0x03u, 0u, 64u, 0xF77},
+    {PROFILE_SG, 0x80u, 0x03u, 64u, 0u, 0x8CE},
+    {PROFILE_SG, 0xE0u, 0x03u, 64u, 0u, 0x8CE},
 };
 
 struct palette_case {
@@ -270,9 +306,22 @@ struct palette_case {
     uint16_t want;
 };
 static const struct palette_case palette_cases[] = {
-    {PROFILE_SMS1, 0u, 0x000},  {PROFILE_SMS2, 1u, 0x000},  {PROFILE_SMS1, 7u, 0xFF0},
-    {PROFILE_SMS2, 15u, 0xFFF}, {PROFILE_SMS2, 11u, 0x0FF}, {PROFILE_GG, 0u, 0x555},
-    {PROFILE_GG, 1u, 0xA0A},    {PROFILE_GG, 7u, 0xF00},    {PROFILE_GG, 15u, 0x5A0},
+    {PROFILE_SMS1, 0u, 0x000},
+    {PROFILE_SMS2, 1u, 0x000},
+    {PROFILE_SMS1, 7u, 0xFF0},
+    {PROFILE_SMS2, 15u, 0xFFF},
+    {PROFILE_SMS2, 11u, 0x0FF},
+    {PROFILE_GG, 0u, 0x555},
+    {PROFILE_GG, 1u, 0xA0A},
+    {PROFILE_GG, 7u, 0xF00},
+    {PROFILE_GG, 15u, 0x5A0},
+    /* SG-1000: entries 0 and 1 are both black, and the known colours pin the channel order. */
+    {PROFILE_SG, 0u, 0x000},
+    {PROFILE_SG, 1u, 0x000},
+    {PROFILE_SG, 2u, 0x4C2},
+    {PROFILE_SG, 4u, 0xE55},
+    {PROFILE_SG, 9u, 0x77F},
+    {PROFILE_SG, 15u, 0xFFF},
 };
 
 /* The eleven (R3, R4) pairs of the Graphics II masks, and whether each changes the Master System 1
@@ -391,7 +440,7 @@ static cogmaster *make_video(uint32_t machine, uint32_t video)
 static cogmaster *make(enum profile p)
 {
     static const uint32_t machine[PROFILE_COUNT] = {COGMASTER_MACHINE_SMS1, COGMASTER_MACHINE_SMS2,
-                                                    COGMASTER_MACHINE_GG};
+                                                    COGMASTER_MACHINE_GG, COGMASTER_MACHINE_SG1000};
     return make_video(machine[p], p == PROFILE_GG ? COGMASTER_VIDEO_SMS : COGMASTER_VIDEO_AUTO);
 }
 
@@ -583,7 +632,8 @@ static void palette(void)
 
 /* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in Graphics I
    or II, the colour RAM entry 16 + (R7 & 15) with the display off, in mode 4 and in a mode that
-   faults. Both the function and the frame descriptor value take the same colour. */
+   faults. The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the
+   function and the frame descriptor value take the same colour. */
 static void backdrop(void)
 {
     struct config {
@@ -603,8 +653,9 @@ static void backdrop(void)
                 m->vdp.reg[7] = (uint8_t)r7s[j];
                 run(m);
                 uint32_t n = r7s[j] & 15u;
-                uint16_t want =
-                    configs[k].legacy != 0u ? oracle_palette(p, n) : rgb444(cram_value(16u + n));
+                uint16_t want = p == PROFILE_SG           ? oracle_palette(PROFILE_SG, n)
+                                : configs[k].legacy != 0u ? oracle_palette(p, n)
+                                                          : rgb444(cram_value(16u + n));
                 CHECK_EQ_HEX(cogmaster__vdp_backdrop(m), want);
                 CHECK_EQ_HEX(m->completed.backdrop, want);
                 CHECK(m->completed.backdrop <= 0xFFFu);
@@ -634,7 +685,7 @@ static void masks(void)
     cogmaster *reference[PROFILE_COUNT];
     for (size_t k = 0u; k < 11u; k++) {
         cogmaster *frame[PROFILE_COUNT];
-        for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+        for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
             frame[p] = g2_frame(p, pairs[k][0], pairs[k][1]);
             if (k == 0u)
                 reference[p] = frame[p];
@@ -642,13 +693,13 @@ static void masks(void)
         CHECK_EQ_U64(
             memcmp(frame[PROFILE_SMS1]->field, frame[PROFILE_SMS2]->field, picture_bytes) != 0,
             bites[k]);
-        for (enum profile p = PROFILE_SMS2; p < PROFILE_COUNT; p++)
+        for (enum profile p = PROFILE_SMS2; p < PROFILE_SMS_COUNT; p++)
             CHECK(memcmp(frame[p]->field, reference[p]->field, picture_bytes) == 0);
         if (k != 0u)
-            for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++)
+            for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
                 cogmaster_destroy(frame[p]);
     }
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++)
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
         cogmaster_destroy(reference[p]);
 }
 
@@ -657,7 +708,7 @@ static void masks(void)
    and R0 bits 5 to 7 change nothing. */
 static void rows(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = make(p);
         scene_g2(m, 0x0Eu, 0xFFu, 0x03u);
         regs(m, 0x02u, 0x40u, 0x0Eu, 0xFFu, 0x03u);
@@ -727,7 +778,7 @@ static cogmaster *picture_of(enum profile p, int g2)
    cursor and repaints nothing. */
 static void intervals(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         for (int g2 = 0; g2 < 2; g2++) {
             cogmaster *whole = picture_of(p, g2), *lines = picture_of(p, g2);
             cogmaster *split = picture_of(p, g2), *twin = picture_of(p, g2);
@@ -781,7 +832,7 @@ static void intervals(void)
    reference frame in mode 4 differs from the oracle. */
 static void sw(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *ref = make(p), *m = make(p);
         scene_g2(ref, 0x0Eu, 0xFFu, 0x03u);
         scene_g2(m, 0x0Eu, 0xFFu, 0x03u);
@@ -810,7 +861,7 @@ static void sw(void)
    on equal a picture that was mode 4 throughout. */
 static void bringup(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *ref = make(p), *m = make(p);
         scene_g1(ref, 0x0Eu, 0x80u, 0x00u);
         scene_g1(m, 0x0Eu, 0x80u, 0x00u);
@@ -856,7 +907,7 @@ static void hostile(void)
 {
     uint32_t seed = 0x2545F491u;
     uint32_t full = 0u, fifth = 0u;
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = make(p);
         for (uint32_t i = 0u; i < 60u; i++) {
             for (uint32_t j = 0u; j < sizeof m->vdp.vram; j++) {
@@ -1031,7 +1082,7 @@ static uint32_t scene_status(const struct scene *s)
 static void sprite_scene(const struct scene *s, enum background bg, uint32_t r0, uint32_t want)
 {
     CHECK_EQ_HEX(scene_status(s), want);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, s, bg, r0, 0);
         run(m);
         CHECK_EQ_U64(sprite_mismatches(m, p, s, bg), 0u);
@@ -1049,7 +1100,7 @@ static void dot_is(const cogmaster *m, enum profile p, uint32_t x, uint32_t y, u
 
 /* Colour 5 of the scenes: fixed entry 5 is F00; colour RAM entry 21 is (13 * 21 + 5) & 63 = 22 =
    010110, blue 1, green 1, red 2: 55A. */
-static const uint16_t colour5[PROFILE_COUNT] = {0xF00, 0xF00, 0x55A};
+static const uint16_t colour5[PROFILE_SMS_COUNT] = {0xF00, 0xF00, 0x55A};
 
 /* One 8 by 8 sprite over Graphics I, on three profiles, as a solid sprite and as a patterned one
    (name 12, colour 13: its rows differ and its colour has bit 3 set): every dot of every line
@@ -1059,7 +1110,7 @@ static const uint16_t colour5[PROFILE_COUNT] = {0xF00, 0xF00, 0x55A};
 static void sprites_basic(void)
 {
     static const struct scene patterned = {0u, 1u, {{39, 100, 12, 13}}};
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         for (uint32_t k = 0u; k < 2u; k++) {
             const struct scene *s = k == 0u ? &lone : &patterned;
             cogmaster *m = sprite_frame(p, s, BG_G1, 0x00u, 0);
@@ -1100,7 +1151,7 @@ static void sprites_sizes(void)
     sprite_scene(&big, BG_G2, 0x00u, 0x9Fu);
     sprite_scene(&opaque, BG_BLANK, 0x00u, 0xBFu);
     sprite_scene(&same_x, BG_BLANK, 0x00u, 0xBFu);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &big, BG_BLANK, 0x00u, 0);
         run(m);
         dot_is(m, p, 100u, 40u, 0u); /* 7D is 01111101: bit 7 clear, bit 6 set */
@@ -1140,7 +1191,7 @@ static void sprites_zoom(void)
     sprite_scene(&lone_zoom, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&big_zoom, BG_G1, 0x00u, 0x9Fu);
     sprite_scene(&doubled, BG_BLANK, 0x00u, 0xBFu);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &lone_zoom, BG_BLANK, 0x00u, 0);
         run(m);
         dot_is(m, p, 100u, 40u, 0u); /* column 0 of 7D is clear: dots 100 and 101 */
@@ -1167,7 +1218,7 @@ static void sprites_early_clock(void)
     sprite_scene(&early, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&early, BG_BLANK, 0x08u, 0x9Fu);
     sprite_scene(&early_edge, BG_BLANK, 0x08u, 0x9Fu);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &early, BG_BLANK, 0x08u, 0);
         cogmaster *plain = sprite_frame(p, &early, BG_BLANK, 0x00u, 0);
         run(m);
@@ -1210,7 +1261,7 @@ static void sprites_terminator(void)
     sprite_scene(&empty, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&ended, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&ended_at_two, BG_BLANK, 0x00u, 0x9Fu);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &ended_at_two, BG_BLANK, 0x00u, 0);
         run(m);
         dot_is(m, p, 20u, 20u, 2u);
@@ -1244,7 +1295,7 @@ static void sprites_y_wrap(void)
     sprite_scene(&y_ff, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&y_e0, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&y_e8, BG_BLANK, 0x00u, 0x9Fu);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &y_ff, BG_BLANK, 0x00u, 0);
         run(m);
         dot_is(m, p, 60u, 0u, 0u); /* name 12 row 0 is 7D: dot 60 clear, dot 61 set */
@@ -1302,7 +1353,7 @@ static void sprites_fifth(void)
     sprite_scene(&five, BG_BLANK, 0x00u, 0xC4u);
     sprite_scene(&five_hidden, BG_BLANK, 0x00u, 0xC4u);
     sprite_scene(&two_lines, BG_BLANK, 0x00u, 0xC9u);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &two_lines, BG_BLANK, 0x00u, 0);
         /* Before line 40 nothing; after it the first fifth sprite; a read clears it, and the next
            overflow, on line 100, names entry 4. */
@@ -1329,7 +1380,7 @@ static void sprites_fifth(void)
    the index. The read in the tail sees nothing and takes nothing. */
 static void sprites_fifth_carry(void)
 {
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         for (uint32_t read = 0u; read < 2u; read++) {
             cogmaster *m = sprite_frame(p, &five, BG_BLANK, 0x00u, 0);
             cogmaster__vdp_render_to(m, 40u);
@@ -1372,7 +1423,7 @@ static void sprites_collision(void)
     sprite_scene(&left_part, BG_BLANK, 0x00u, 0xBFu);
     sprite_scene(&ended_overlap, BG_BLANK, 0x00u, 0x9Fu);
     sprite_scene(&fifth_overlap, BG_BLANK, 0x00u, 0xC4u);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &opaque, BG_BLANK, 0x00u, 0);
         CHECK_EQ_HEX(status_at(m, 60u, 206u), 0x1Fu); /* dots 0 to 103 drawn */
         CHECK_EQ_HEX(status_at(m, 60u, 208u), 0x3Fu); /* dot 104 is the first shared one */
@@ -1409,7 +1460,7 @@ static void sprites_class_switch(void)
 {
     const uint32_t line = 102u, dot = 70u;
     const size_t row = FIELD_W * sizeof(uint16_t);
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *legacy = switch_instance(p, 0x00u), *mode4 = switch_instance(p, 0x04u);
         cogmaster__vdp_render_to(legacy, FIELD_H);
         cogmaster__vdp_render_to(mode4, FIELD_H);
@@ -1448,7 +1499,7 @@ static void sprites_status_low(void)
         const struct scene *scene;
         uint32_t first, later;
     } frames[3] = {{&lone, 0x9Fu, 0x1Fu}, {&opaque, 0xBFu, 0x1Fu}, {&five, 0xC4u, 0x1Fu}};
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         for (size_t k = 0u; k < 3u; k++) {
             cogmaster *m = sprite_frame(p, frames[k].scene, BG_BLANK, 0x00u, 0);
             run(m);
@@ -1470,13 +1521,17 @@ static void sprites_status_low(void)
 
 /* ---- the modes that still record the unsupported-video-mode fault ---- */
 
-/* Master System 1, Master System 2, Game Gear in Master System video mode and native Game Gear. */
+/* Master System 1, Master System 2, Game Gear in Master System video mode, native Game Gear and the
+   SG-1000. The TMS mode select nibble maps M4 M3 M2 M1 to R0 bit 2, R1 bit 3, R0 bit 1 and R1 bit 4
+   (docs/hardware/video.md): Graphics II is R0 bit 1, text is R1 bit 4 and multicolour is R1 bit 3.
+ */
 static const struct {
     uint32_t machine, video;
-} unsupported_profiles[4] = {{COGMASTER_MACHINE_SMS1, COGMASTER_VIDEO_AUTO},
+} unsupported_profiles[5] = {{COGMASTER_MACHINE_SMS1, COGMASTER_VIDEO_AUTO},
                              {COGMASTER_MACHINE_SMS2, COGMASTER_VIDEO_AUTO},
                              {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_SMS},
-                             {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_AUTO}};
+                             {COGMASTER_MACHINE_GG, COGMASTER_VIDEO_AUTO},
+                             {COGMASTER_MACHINE_SG1000, COGMASTER_VIDEO_AUTO}};
 
 /* An instance in the mode select nibble M4 M3 M2 M1 (R0 bit 2, R1 bit 3, R0 bit 1, R1 bit 4) with
    the display on, before it has rendered anything. */
@@ -1509,19 +1564,21 @@ static void faults(uint32_t profile, uint32_t mode, uint32_t want)
         CHECK_EQ_U64(f.device, 6u);
         CHECK_EQ_U64(f.kind, 6u);
         CHECK_EQ_HEX(f.addr, mode);
+        /* The faulting field is the backdrop alone. */
+        CHECK_EQ_HEX(m->field[0][0], m->completed.backdrop);
     }
     cogmaster_destroy(m);
 }
 
 static void unsupported_text(void)
 {
-    for (uint32_t profile = 0u; profile < 4u; profile++)
+    for (uint32_t profile = 0u; profile < 5u; profile++)
         faults(profile, 1u, 1u);
 }
 
 static void unsupported_multicolour(void)
 {
-    for (uint32_t profile = 0u; profile < 4u; profile++)
+    for (uint32_t profile = 0u; profile < 5u; profile++)
         faults(profile, 4u, 1u);
 }
 
@@ -1637,6 +1694,68 @@ static void oracle(void)
         CHECK_EQ_U64(sms2_moves, 0u);
         CHECK_EQ_U64(gg_moves, 0u);
     }
+    /* SG-1000: every palette entry equals the independent triple table, and the table as a whole
+       differs from the Master System and Game Gear ones (the SG picture is not a legacy-table
+       approximation). */
+    uint32_t dfsg = 2166136261u, dfsms2 = 2166136261u, dfgg = 2166136261u;
+    for (uint32_t n = 0u; n < 16u; n++) {
+        CHECK_EQ_HEX(oracle_palette(PROFILE_SG, n), tms444(n));
+        dfsg = (dfsg ^ oracle_palette(PROFILE_SG, n)) * 16777619u;
+        dfsms2 = (dfsms2 ^ oracle_palette(PROFILE_SMS2, n)) * 16777619u;
+        dfgg = (dfgg ^ oracle_palette(PROFILE_GG, n)) * 16777619u;
+    }
+    CHECK(dfsg != dfsms2);
+    CHECK(dfsg != dfgg);
+
+    /* SG-1000 power-on: all eleven registers zero, display off, and the backdrop black in both
+       display states (the TMS palette entry R7 & 15, with R7 zero). */
+    cogmaster_config cfg = {0};
+    cfg.size = sizeof cfg;
+    cfg.allocator.alloc = alloc;
+    cfg.allocator.free = release;
+    cogmaster *sg = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &sg), COGMASTER_STATUS_OK);
+    static const uint8_t image[1024] = {0xF3u, 0x76u};
+    cogmaster_media media = {0};
+    media.size = sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = COGMASTER_MACHINE_SG1000;
+    CHECK_EQ_U64(cogmaster_load(sg, &media), COGMASTER_STATUS_OK);
+    for (uint32_t r = 0u; r < 11u; r++)
+        CHECK_EQ_HEX(sg->vdp.reg[r], 0u);
+    CHECK_EQ_U64(sg->vdp.display, 0u);
+    CHECK_EQ_HEX(cogmaster__vdp_backdrop(sg), 0x000);
+    sg->vdp.display = 1u;
+    CHECK_EQ_HEX(cogmaster__vdp_backdrop(sg), 0x000);
+    sg->vdp.display = 0u;
+
+    /* SG-1000 register decode: R0 masks to $03, so bits 2 to 7 (M4 included) are ignored and the
+       mode stays Graphics I; R8-R10 do not exist; a code-3 control write is a register write, not a
+       colour RAM write; and every data write reaches VRAM. */
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xFFu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x80u); /* R0 */
+    CHECK_EQ_HEX(sg->vdp.reg[0], 0x03u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xFCu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x80u); /* R0, M4 set but ignored */
+    CHECK_EQ_HEX(sg->vdp.reg[0], 0x00u);
+    CHECK_EQ_U64(cogmaster__vdp_class(sg), COGMASTER__VDP_LEGACY);
+    for (uint32_t r = 8u; r < 11u; r++) {
+        cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x5Au);
+        cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, (uint8_t)(0x80u | r));
+        CHECK_EQ_HEX(sg->vdp.reg[r], 0x00u);
+    }
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x0Fu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xC2u); /* code 3, R2 */
+    CHECK_EQ_HEX(sg->vdp.reg[2], 0x0Fu);
+    CHECK_EQ_HEX(sg->vdp.cram[0], 0x00u);
+    /* A data write under code 3 lands in VRAM at the address the control bytes set. */
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x10u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xC0u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_DATA, 0xA5u);
+    CHECK_EQ_HEX(sg->vdp.vram[0x10u], 0xA5u);
+    CHECK_EQ_HEX(sg->vdp.cram[0x10u & 31u], 0x00u);
+    cogmaster_destroy(sg);
 }
 
 int main(int argc, char **argv)

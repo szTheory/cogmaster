@@ -79,7 +79,7 @@ automated release: a tune-up, the SG-1000 machine, the TMS modes, then the ledge
 reasoning and the adversarial corrections are in `.planning/research/NEXT-MILESTONE.md`.
 
 - [x] **Phase 21: Tune-up** - The carried tooling and docs debt cleared so the API-adding phases start from correct gates; a patch release with no `src/` change (release type `fix`) (completed 2026-12-10)
-- [ ] **Phase 22: The SG-1000 machine** - An SG-1000 cartridge runs as the SG-1000 machine through the library, the runner and the libretro core: 1 KiB mirrored RAM, the TMS palette and port map, the discrete SN76489AN, content detection, an owned fixture and a closed-form oracle (release type `feat`)
+- [x] **Phase 22: The SG-1000 machine** - An SG-1000 cartridge runs as the SG-1000 machine through the library, the runner and the libretro core: 1 KiB mirrored RAM, the TMS palette and port map, the discrete SN76489AN, content detection, an owned fixture and a closed-form oracle (release type `feat`) (completed 2026-12-11)
 - [ ] **Phase 23: TMS9918 text and multicolour** - Text (`0001`) and multicolour (`0100`) screens draw with the TMS colours instead of the unsupported-video-mode fault, on the SG-1000 profile only (release type `feat`)
 - [ ] **Phase 24: SG-1000 library, boards and docs** - The ledger rows, the RAM-window boards, a MAME `sg1000` nightly report-only oracle, a hosted screenshot and the docs (release type `feat`)
 
@@ -149,7 +149,23 @@ format 19.
   3. An SG-1000 cartridge draws with the TMS9918 palette and backdrop, not the SMS legacy palette; the VDP port map has no V/H counter registers and no `$3E`/`$3F`, and a read of an absent port is open bus
   4. The SG-1000 profile's SN76489AN is the discrete chip (15-bit LFSR with taps `$0003`, reset `$4000`, period 0 `$400`, and a fixed documented power-on state), proven by a closed-form PSG test
   5. An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000 profile, and every shipped frame and audio pin is unchanged base versus head
-**Plans**: TBD
+**Plans**: 7/7 plans complete
+
+Plans:
+**Wave 1**
+- [x] 22-01-PLAN.md — the SG-1000 machine kind, API 16, 1 KiB RAM and the TMS port map
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 22-02-PLAN.md — state format 19, the SG RAM length and the reserved tail
+- [x] 22-03-PLAN.md — the TMS palette, power-on, masks and frame origin
+- [x] 22-04-PLAN.md — the discrete SN76489AN profile constants
+- [x] 22-05-PLAN.md — SG detection through the library, runner and libretro
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 22-06-PLAN.md — the owned headerless .sg fixture, oracle and pins
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 22-07-PLAN.md — the base-vs-head pin proof, docs and release note
 
 ### Phase 23: TMS9918 text and multicolour
 
@@ -197,6 +213,6 @@ PAL SG-1000 and the Megacart mappers stay out of scope because no source settles
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 21. Tune-up | 7/7 | Complete    | 2026-12-10 |
-| 22. The SG-1000 machine | 0/TBD | Not started | - |
+| 22. The SG-1000 machine | 7/7 | Complete    | 2026-12-11 |
 | 23. TMS9918 text and multicolour | 0/TBD | Not started | - |
 | 24. SG-1000 library, boards and docs | 0/TBD | Not started | - |

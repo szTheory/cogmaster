@@ -847,6 +847,9 @@ static const struct cover_allow cover_allowlist[] = {
      "padding before the fault record"},
     {offsetof(struct cogmaster, fm_unit) + 1u, 3u, "the FM unit's high bytes"},
     {offsetof(struct cogmaster, fm_mask), 4u, "the derived $F2 mask"},
+    {offsetof(struct cogmaster, ram_mask), 4u, "the RAM mask, derived from the machine at load"},
+    {offsetof(struct cogmaster, ram_length), 4u,
+     "the RAM length, derived from the machine at load"},
     {offsetof(struct cogmaster, z80) + sizeof(struct cogmaster__z80),
      offsetof(struct cogmaster, bus) - offsetof(struct cogmaster, z80) -
          sizeof(struct cogmaster__z80),

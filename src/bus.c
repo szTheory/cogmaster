@@ -22,6 +22,16 @@
 #define BUS_ORIGIN_LINE 192u
 #define BUS_ORIGIN_TICK 607u
 
+/* The SG-1000's TMS9918A raises its frame interrupt on the last tick of line 192; the bus origin
+   is that same tick, so a frame is still one whole frame long. Model: SMS-SYSTEM section 2 and
+   MAME tms9928a.cpp. */
+#define BUS_ORIGIN_TICK_TMS 683u
+
+static uint32_t bus_origin_tick(const cogmaster *m)
+{
+    return cogmaster__tms(m) ? BUS_ORIGIN_TICK_TMS : BUS_ORIGIN_TICK;
+}
+
 uint32_t cogmaster__frame_ticks(const cogmaster *m)
 {
     return m->tv == COGMASTER_TV_PAL ? COGMASTER__TICKS_PER_FRAME_PAL
@@ -39,7 +49,7 @@ void cogmaster__bus_origin(cogmaster *m)
     m->frame = 0u;
     m->bus.at = 0u;
     m->bus.line = BUS_ORIGIN_LINE;
-    m->bus.t = BUS_ORIGIN_TICK;
+    m->bus.t = bus_origin_tick(m);
     m->bus.op_pc = 0u;
     m->bus.op = 0u;
     m->bus.data = 0xFFu;
@@ -55,7 +65,7 @@ uint32_t cogmaster__bus_beam_at(const cogmaster *m, uint64_t frame, uint64_t at)
     uint32_t ft = cogmaster__frame_ticks(m);
     uint64_t start = frame * ft;
     uint32_t into = at >= start ? (uint32_t)(at - start) : ft - (uint32_t)(start - at);
-    return (BUS_ORIGIN_LINE * BUS_LINE_TICKS + BUS_ORIGIN_TICK + into) % ft;
+    return (BUS_ORIGIN_LINE * BUS_LINE_TICKS + bus_origin_tick(m) + into) % ft;
 }
 
 /* Brings the beam up to m->ticks, firing each VDP event the beam reaches
@@ -115,7 +125,7 @@ uint32_t cogmaster__bus_run_frame(cogmaster *m)
 static uint8_t mem_driven(const cogmaster *m, uint16_t addr)
 {
     if (addr >= 0xC000u) {
-        return m->ram[addr & (COGMASTER__RAM_SIZE - 1u)];
+        return m->ram[addr & m->ram_mask];
     }
     return cogmaster__mapper_read(m, addr);
 }
@@ -147,7 +157,7 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
         if ((c & BUS_RAM_OFF) != 0u) {
             return 0;
         }
-        *v = m->ram[addr & (COGMASTER__RAM_SIZE - 1u)];
+        *v = m->ram[addr & m->ram_mask];
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;
@@ -246,7 +256,13 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
     if (addr >= 0xC000u) {
         int ram_on = (m->io.mem_ctrl & BUS_RAM_OFF) == 0u;
         if (ram_on) {
-            m->ram[addr & (COGMASTER__RAM_SIZE - 1u)] = v;
+            m->ram[addr & m->ram_mask] = v;
+        }
+        /* On the SG-1000 all of $C000-$FFFF is RAM: no Sega mapper and no
+           3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
+           section 4; MAME sg1000.cpp). */
+        if (m->machine == COGMASTER_MACHINE_SG1000) {
+            return;
         }
         if (addr >= 0xFFF8u) {
             cogmaster__io_glasses_write(m, addr, v);
@@ -269,6 +285,15 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 static int vdp_port(const cogmaster *m, uint16_t port)
 {
     uint32_t p = port & 0xFFu;
+    /* The SG-1000's TMS9918A answers $80-$BF with A0 selecting the data or
+       control port; it has no $40/$41 beam counters and no $3E/$3F
+       (SMS-VDP section 2.1; MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
+        if ((p & 0xC0u) != 0x80u) {
+            return -1;
+        }
+        return (p & 1u) == 0u ? COGMASTER__VDP_DATA : COGMASTER__VDP_CONTROL;
+    }
     if (m->machine == COGMASTER_MACHINE_GG || m->region == COGMASTER_REGION_JAPAN) {
         if (p != 0x7Eu && p != 0x7Fu && p != 0xBEu && p != 0xBFu) {
             return -1;

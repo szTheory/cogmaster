@@ -18,24 +18,28 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 - `cogmaster_state_load(cogmaster *m, const void *buf, size_t size)` requires exactly the state size,
   validates every field and only then applies. A refused load leaves the instance byte-identical.
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
-  8 KiB of work RAM. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and
-  `*length` 0; a NULL instance returns `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success
-  `*length` is 8192 and the pointer is `m->ram`: the same pointer across every state load and both resets.
+  work RAM: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000, mirrored through `$FFFF`. Before a
+  load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and `*length` 0; a NULL instance returns
+  `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success `*length` is the machine's length (8192
+  or 1024) and the pointer is `m->ram`: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
-a state is never extended or migrated in place. A format-18 state is 293,510 bytes.
+a state is never extended or migrated in place. A format-19 state of a test-card Master System 2 is
+293,576 bytes. States saved in the previous format are refused with a version error; battery saves are
+unaffected.
 
 ## What a state is
 
-The state is format 18. A 64-byte header is followed by the body:
+The state is format 19. A 64-byte header is followed by the body:
 
 - **Header:** the magic, format version, header size, total size, behaviour revision, API version, the
   resolved profile (machine, region, TV and video mode), the cartridge ROM CRC-32, the body CRC-32, the
   frame and tick counters, the FM unit, the boot mode, the BIOS CRC-32 and six reserved zero bytes.
 - **Body:** the counters, the first-fault record, the CPU, the beam and frame deadline, the video display
-  processor with its 16 KiB of VRAM and the appended sprite tail, the 8 KiB of work RAM, the board and
-  mapper registers, the Sega EEPROM chip state when that board is loaded, the cartridge RAM, the I/O ports,
-  the synthesiser and the PSG, and the YM2413 block when the FM unit is attached.
+  processor with its 16 KiB of VRAM and the appended sprite tail, a u16 RAM length and exactly that many
+  work-RAM bytes (1 KiB on the SG-1000, otherwise 8 KiB), the board and mapper registers, the Sega EEPROM
+  chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
+  YM2413 block when the FM unit is attached, and last a 64-byte zero-filled reserved device block.
 
 The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
 renderer rewrites it:
@@ -60,7 +64,7 @@ reset. `retro_serialize` writes exactly the state and zeroes the tail of a large
 state compare equal; it refuses a NULL buffer, a zero cached size or a buffer shorter than the state.
 `retro_unserialize` refuses the same three cases and loads exactly the cached size from a longer buffer,
 ignoring a padded tail a rewind host may pass. The cached size is zero before a load and after an unload.
-State format 18 remains the only format: this adapter path adds no format or behaviour revision.
+State format 19 remains the only format: this adapter path adds no format or behaviour revision.
 
 ### The `savestate_features` level
 
@@ -75,8 +79,8 @@ The shipped core claims `deterministic`, so RetroArch enables rewind and run-ahe
 the in-process `libretro.state.runahead` test, which proves the adapter's save, speculative run, restore and
 shown-frame order for one and two instances, and on a recorded RetroArch 1.22.2 session that ran save/load,
 rewind at `serialized`, run-ahead in single- and second-instance modes and the level matrix. In that session
-RetroArch 1.22.2 passed `len=293510` to `retro_unserialize` against the cached `size=293510` on every path, the
-slot this format fixes.
+RetroArch 1.22.2 passed the cached size as `len` to `retro_unserialize` on every path; the recorded format-18
+session passed `len=293510`, the slot this format's equivalent keeps even after the size change.
 
 The level claims single-instance state, not netplay: netplay is not claimed. Its rollback context asks for big-endian integers, this core is little-endian, and no
 network run has tested it; the `deterministic` level describes single-instance state and the two frontend
@@ -87,19 +91,21 @@ run-ahead modes, not concurrent or networked instances.
 The checksum is one chained CRC-32: header bytes 0 to 31, four zero bytes where the body checksum field
 sits (32 to 35), then bytes 36 to the end. It reads only, so the load buffer stays `const`.
 
-The header-only pass runs before the checksum, so a same-size buffer from another format reports a version
-error rather than corruption. Three distinct statuses say why a load was refused:
+The header-only pass runs before the checksum, and checks the format and behaviour pair before the machine
+and the length, so a buffer of another format (even one of a different length, such as a state saved in the
+previous format) reports a version error rather than corruption or a size error, while a same-format state
+of another machine reports a size error. Three distinct statuses say why a load was refused:
 
 | Status | Value | Reported when |
 |---|---|---|
-| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | the buffer length is not the size this format expects for the instance |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the header size, total size, format, behaviour revision, profile (machine, region, TV or video mode), ROM CRC-32, boot mode or BIOS CRC-32 does not match |
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | the machine or the buffer length is not what this instance and format expect |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the format, behaviour revision or header size, or the total size, region, TV, video mode, ROM CRC-32, boot mode or BIOS CRC-32 does not match |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | the magic, the chained checksum, a body field or the header's `api_version` (zero is impossible) is out of range, or a cross-field check fails |
 
-`COGMASTER_STATUS_ERR_STATE_SIZE` is only the length. Wrong format, wrong header size, wrong total size,
-wrong behaviour revision, wrong profile, wrong ROM CRC-32, wrong boot mode or wrong BIOS CRC-32 report
-`COGMASTER_STATUS_ERR_STATE_VERSION`; the magic, the checksum and a field outside its range (including the
-fault-record pair rule and the tick and frame caps) report `COGMASTER_STATUS_ERR_STATE_CORRUPT`.
+`COGMASTER_STATUS_ERR_STATE_SIZE` is the machine and the length. Wrong format, wrong header size, wrong total
+size, wrong behaviour revision, wrong region, TV or video mode, wrong ROM CRC-32, wrong boot mode or wrong
+BIOS CRC-32 report `COGMASTER_STATUS_ERR_STATE_VERSION`; the magic, the checksum and a field outside its range
+(including the fault-record pair rule and the tick and frame caps) report `COGMASTER_STATUS_ERR_STATE_CORRUPT`.
 
 The header's `api_version` is informational. Any value from 1 to `UINT32_MAX` loads, so an API version bump
 never orphans a state; only an impossible zero is refused. The refusal keys are the format and behaviour
@@ -127,19 +133,20 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 18 pairs with behaviour revision 19. Both numbers are in the header, and a state loads only
-into the exact pair; a format or behaviour bump refuses older state bytes. Record format 18 with
-behaviour revision 19 together once, as this section does.
+State format 19 pairs with behaviour revision 20. Both numbers are in the header, and a state loads only
+into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
+behaviour revision 20 together once, as this section does.
 
 - State format rises when the saved byte layout changes; behaviour revision rises when the same inputs
   produce a different frame, audio or state hash.
 - API versions only append names and never invalidate a state. API 4 to 14 appended the fault constants,
   the battery query, the audio drain, the board constants and `cogmaster_cart_info`, the Sega EEPROM board,
   the axis fields, the Light Phaser, `bios` and `bios_size`, and the size-tagged struct rules. API 15 adds
-  the state calls and `cogmaster_get_system_ram`. See [embedding.md](embedding.md) and
+  the state calls and `cogmaster_get_system_ram`; API 16 adds `COGMASTER_MACHINE_SG1000`. See
+  [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 19 changed rendering, input, sound, fault recording and the sprite state that
+- Behaviour revisions 10 to 20 changed rendering, input, sound, fault recording and the sprite state that
   this format carries; [video](hardware/video.md), [controllers.md](controllers.md), [audio.md](audio.md)
   and this guide describe the current behaviour.
 

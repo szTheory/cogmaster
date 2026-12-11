@@ -10,7 +10,7 @@ With no file, every run shows the built-in test card (see [Test card](#test-card
 background and sprite renderer, and the sound chips run and are heard through `--hash-audio` (see [Sound
 hashes](#sound-hashes)).
 
-`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1.
+`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1; `--machine sg1000` selects the SG-1000.
 `--video-mode auto|sms|gg` selects video independently of the machine.
 AUTO uses native video on GG and SMS video on SMS. GG video on either SMS
 profile exits 77; unknown mode names exit 2. The existing sms/gg defaults
@@ -66,8 +66,8 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System or Game Gear ROM from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. Give one file. Without one, the test card shows. |
-| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear. `auto` uses the public probe's hash metadata/header facts, then the `.gg` filename fallback. With no file, `auto` selects SMS2. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear or SG-1000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows. |
+| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
 | `--video-mode NAME` | `auto`, `sms` or `gg`; video selection is independent of the machine profile. |
@@ -105,10 +105,10 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 - an 8 KiB image on the Game Gear, which is the X-Terminator cheat device rather than a game;
 - a machine and region no console had: PAL with the Game Gear or with `ntsc-j`'s Japanese console;
 - a controller the machine and region cannot take: `--port1 paddle` without `--region ntsc-j`, or any `paddle`, `sports` or `lphaser` choice on the Game Gear; the message names the fix;
-- a file whose name ends in `.sg` or `.sc`, refused unread with `unsupported: SG-1000 (planned)`;
 - a BIOS asked for with `--boot bios` that is absent (no `--bios`, or no file at that path), whose size is not 8,192
   bytes (the message gives the size and, for a known dump of another size, its name), or that would start a Game Gear
-  cartridge (`--machine gg`, or a `.gg` image under `auto`). The messages never print the path.
+  or SG-1000 cartridge (`--machine gg`/`sg1000`, a `.gg` image, or a `.sg`/`.sc` image under `auto`). The messages
+  never print the path.
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
 does not exist is a refusal and exits 77. A missing cartridge is still exit 1.
@@ -183,7 +183,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `version` | the header's version number |
 | `region_code` | 3 Master System Japan, 4 Master System export, 5 Game Gear Japan, 6 Game Gear export, 7 Game Gear international |
 | `rom_size_code` | the header's size code, 0 to 15 |
-| `machine_guess` | `sms` or `gg`: the machine `--machine auto` runs the file on |
+| `machine_guess` | `sms`, `gg` or `sg1000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
 | `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
@@ -424,7 +424,7 @@ diagnose 2 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `first_nonblank` | the first call after which the native crop holds two or more distinct RGB444 values (the first non-blank picture) |
 | `first_change` | the first call whose crop differs from call 1's, the event that makes `boots@F` see two distinct pictures |
 | `distinct600`, `distinct1800` | distinct crops seen by call 600 and by call 1800, counted up to 8 |
-| `ram` | `live` when the 8 KiB of work RAM at `$C000..$DFFF` differs between calls 1740 and 1800, else `still` |
+| `ram` | `live` when the work RAM at `$C000..$DFFF` (8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000) differs between calls 1740 and 1800, else `still` |
 | `fault`, `dev`, `pc` | the first fault's kind, device and address as under [First fault](#first-fault), `pc` as four uppercase hex digits |
 | `pcslot` | where `pc` sat: 0 for `$0000..$00FF`, 1 for `$0100..$3FFF`, 2 for `$4000..$7FFF`, 3 for `$8000..$BFFF`, 4 for `$C000..$FFFF` |
 | `where` | the kind of address the fault names, from its device: `rom` and `slot2` for the cartridge below and from `$8000`, `ram`, `mapper`, `cpu`, `vdp` or `unknown` |

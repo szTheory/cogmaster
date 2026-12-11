@@ -975,7 +975,7 @@ static void test_hostile(void)
 #define EQ_MAX_FIELDS 220000u
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
-#define EQ_COMPARED_NAMES 87u
+#define EQ_COMPARED_NAMES 89u
 #define EQ_EXCLUDED_NAMES 65u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
@@ -1087,8 +1087,10 @@ static const char *const eq_compared[] = {
     "psg_noise",
     "psg_period",
     "ram",
+    "ram_length",
     "region",
     "reserved",
+    "reserved_device",
     "rom_crc32",
     "total_size",
     "tv",

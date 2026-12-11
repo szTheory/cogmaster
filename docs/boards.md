@@ -105,8 +105,8 @@ turns that status into exit 77. The slots and their reasons as the table states 
 - **Janggun:** reverse bit 6 vs 7 unresolved (MAME and SMS Power disagree).
 - **Seo Jin:** game select at `$FFF0` and data bit 7 inverted; no hardware dump evidence.
 - **188-in-1:** menu entries 6 and 13 fail in MAME and ares.
-- **SG-1000 boards** (Card Catcher, Castle, both Dahjee types, Level 3, Othello, Terebi Oekaki): the SG-1000 is not
-  emulated.
+- **SG-1000 boards** (Card Catcher, Castle, both Dahjee types, Level 3, Othello, Terebi Oekaki): a plain SG-1000
+  ROM-only cartridge runs; these boards and the SC-3000's 2 KiB RAM and keyboard are not emulated.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.

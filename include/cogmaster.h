@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 15
+#define COGMASTER_API_VERSION 16
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 19
-#define COGMASTER_STATE_FORMAT_VERSION 18
+#define COGMASTER_BEHAVIOUR_REVISION 20
+#define COGMASTER_STATE_FORMAT_VERSION 19
 
 typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_OK 0u
@@ -48,6 +48,7 @@ typedef struct cogmaster_battery {
 #define COGMASTER_MACHINE_SMS2 1u
 #define COGMASTER_MACHINE_GG 2u
 #define COGMASTER_MACHINE_SMS1 3u
+#define COGMASTER_MACHINE_SG1000 4u
 
 #define COGMASTER_REGION_AUTO 0u
 #define COGMASTER_REGION_EXPORT 1u
@@ -288,7 +289,8 @@ size_t cogmaster_state_size(const cogmaster *m);
 cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity);
 /* Restores a state of exactly size bytes; a refused state changes nothing. */
 cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
-/* The writable 8 KiB of system RAM. ERR_NO_CONTENT with *data NULL and
+/* The writable system RAM: 8 KiB on the Master System and Game Gear, 1 KiB on
+   the SG-1000, mirrored through $FFFF. ERR_NO_CONTENT with *data NULL and
  *length 0 before a load; the pointer is stable across loads and resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */

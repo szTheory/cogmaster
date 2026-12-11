@@ -1044,7 +1044,7 @@ int main(int argc, char **argv)
     p_get_system_info(&sys);
     check_string("library_name", sys.library_name, "cogmaster");
     check_string("library_version", sys.library_version, version);
-    check_string("valid_extensions", sys.valid_extensions, "sms|gg|bin|rom");
+    check_string("valid_extensions", sys.valid_extensions, "sms|gg|bin|rom|sg|sc");
     CHECK_EQ_U64(sys.need_fullpath, 0);
     set_callbacks();
 
@@ -1056,7 +1056,26 @@ int main(int argc, char **argv)
     CHECK_EQ_U64(p_load_game_special(0, &game, 1), 0);
     CHECK_EQ_U64(pixel_format_calls, 0);
 
+    /* A .sg path selects the SG-1000: the HALT image loads and exports its 1 KiB of work RAM. */
+    static uint8_t sg_halt[1024];
+    memset(sg_halt, 0x76, sizeof sg_halt);
+    game.path = "game.sg";
+    game.data = sg_halt;
+    game.size = sizeof sg_halt;
+    CHECK_EQ_U64(p_load_game(&game), 1);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 1024u);
+    p_unload_game();
+
+    /* The sg1000 option selects the SG-1000 for content whose path does not. */
+    option_machine = "sg1000";
+    game.path = "game.sms";
+    CHECK_EQ_U64(p_load_game(&game), 1);
+    CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 1024u);
+    p_unload_game();
+    option_machine = NULL;
+
     /* No content: the pixel format is set before load returns (L861-865). */
+    pixel_format_calls = 0;
     CHECK_EQ_U64(p_load_game(NULL), 1);
     CHECK_EQ_U64(pixel_format_calls, 1);
     CHECK_EQ_U64(pixel_format, rgb565 ? RETRO_PIXEL_FORMAT_RGB565 : RETRO_PIXEL_FORMAT_XRGB8888);

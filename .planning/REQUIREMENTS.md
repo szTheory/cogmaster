@@ -28,18 +28,18 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 ### SG-1000 machine
 
-- [ ] **SGM-01**: A user can load an SG-1000 cartridge (`.sg`, `.sc`, or a hash-identified ROM) and the core runs
+- [x] **SGM-01**: A user can load an SG-1000 cartridge (`.sg`, `.sc`, or a hash-identified ROM) and the core runs
       it as the SG-1000 machine, through the library, the runner and the libretro core.
-- [ ] **SGM-02**: The SG-1000 profile has 1 KiB of work RAM at `$C000` mirrored through `$FFFF`, and the saved state
+- [x] **SGM-02**: The SG-1000 profile has 1 KiB of work RAM at `$C000` mirrored through `$FFFF`, and the saved state
       round-trips it.
-- [ ] **SGM-03**: An SG-1000 cartridge draws with the TMS9918 palette and backdrop, not the SMS legacy palette.
-- [ ] **SGM-04**: The SG-1000 VDP port map has no V/H counter registers and no `$3E`/`$3F`, and a read of an absent
+- [x] **SGM-03**: An SG-1000 cartridge draws with the TMS9918 palette and backdrop, not the SMS legacy palette.
+- [x] **SGM-04**: The SG-1000 VDP port map has no V/H counter registers and no `$3E`/`$3F`, and a read of an absent
       port is open bus.
-- [ ] **SGM-05**: The SG-1000 profile's SN76489AN is the discrete chip: 15-bit LFSR with taps `$0003`, reset
+- [x] **SGM-05**: The SG-1000 profile's SN76489AN is the discrete chip: 15-bit LFSR with taps `$0003`, reset
       `$4000`, period 0 `$400`, and a fixed documented power-on state.
-- [ ] **SGM-06**: An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000
+- [x] **SGM-06**: An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000
       profile, and no shipped frame or audio pin moves.
-- [ ] **SGM-07**: The public header exposes the SG-1000 machine constant, and the state format saves the machine and
+- [x] **SGM-07**: The public header exposes the SG-1000 machine constant, and the state format saves the machine and
       the RAM length.
 
 ### TMS9918 text and multicolour
@@ -104,13 +104,13 @@ Acknowledged but not in this milestone's roadmap.
 | TUNE-25 | Phase 21 | Complete |
 | TUNE-26 | Phase 21 | Complete |
 | TUNE-27 | Phase 21 | Complete |
-| SGM-01 | Phase 22 | Pending |
-| SGM-02 | Phase 22 | Pending |
-| SGM-03 | Phase 22 | Pending |
-| SGM-04 | Phase 22 | Pending |
-| SGM-05 | Phase 22 | Pending |
-| SGM-06 | Phase 22 | Pending |
-| SGM-07 | Phase 22 | Pending |
+| SGM-01 | Phase 22 | Complete |
+| SGM-02 | Phase 22 | Complete |
+| SGM-03 | Phase 22 | Complete |
+| SGM-04 | Phase 22 | Complete |
+| SGM-05 | Phase 22 | Complete |
+| SGM-06 | Phase 22 | Complete |
+| SGM-07 | Phase 22 | Complete |
 | TMS-01 | Phase 23 | Pending |
 | TMS-02 | Phase 23 | Pending |
 | TMS-03 | Phase 23 | Pending |

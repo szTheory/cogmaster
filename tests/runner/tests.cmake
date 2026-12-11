@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(num "([0-9]+|none)")
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
-      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg)\n"
+      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000)\n"
       "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
@@ -118,6 +118,16 @@ if(CMAKE_SCRIPT_MODE_FILE)
           message(FATAL_ERROR "playing matrix missing ${row} frame ${legacy_frames}")
         endif()
       endforeach()
+    endforeach()
+    # The SG-1000 headerless images each have a fixture digest row and a frame row on the export NTSC
+    # console, so a lane that drops one fails.
+    foreach(sg_image IN ITEMS sg_modes_g1.sg sg_modes_g2.sg)
+      if(NOT hashes MATCHES "(^|\n)fixture ${sg_image} sha256 [0-9a-f]+\n")
+        message(FATAL_ERROR "fixture matrix missing ${sg_image}")
+      endif()
+      if(NOT hashes MATCHES "(^|\n)playing ${sg_image} sg ntsc-u legacy frame 20 sha256 [0-9a-f]+\n")
+        message(FATAL_ERROR "playing matrix missing ${sg_image} frame 20")
+      endif()
     endforeach()
     # The V and Pause fixtures print and judge their records on both TVs, and the Pause images also run
     # as device rows on PAL (one frame per line of the script).
@@ -998,13 +1008,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(0 "^$" --frames 1 ${SEEDS}/size-1m-512.sms)
     expect_exit(77 "64 MiB" --frames 1 ${OVERSIZE})
     expect_exit(77 "64 MiB" --probe ${OVERSIZE})
-  elseif(CASE STREQUAL "refuse_sg1000")
-    # SG-1000 and SC-3000 images are refused by their file name, unread.
+  elseif(CASE STREQUAL "load_sg1000")
+    # A .sg or .sc file is an SG-1000 cartridge: it runs and the probe names the machine. The
+    # extension is case-insensitive, and an unknown extension still runs as the Master System.
     foreach(name IN ITEMS game.sg game.sc GAME.SG)
-      file(WRITE ${OUT}/${name} "")
-      expect_exit(77 "unsupported: SG-1000 [(]planned[)]" --frames 1 ${OUT}/${name})
-      expect_exit(77 "unsupported: SG-1000 [(]planned[)]" --probe ${OUT}/${name})
+      file(COPY_FILE "${SEEDS}/di-halt.sms" "${OUT}/${name}")
+      expect_exit(0 "^$" --frames 1 "${OUT}/${name}")
+      probe("${OUT}/${name}")
+      if(NOT rc STREQUAL "0" OR NOT out MATCHES "\nmachine_guess=sg1000\n")
+        message(FATAL_ERROR "--probe ${name}: exit ${rc}\n${out}")
+      endif()
     endforeach()
+    file(COPY_FILE "${SEEDS}/di-halt.sms" "${OUT}/game.img")
+    expect_exit(0 "^$" --frames 1 "${OUT}/game.img")
+    probe("${OUT}/game.img")
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "\nmachine_guess=sms\n")
+      message(FATAL_ERROR "--probe game.img: exit ${rc}\n${out}")
+    endif()
+    # --machine sg1000 selects the machine by name, whatever the file extension says.
+    expect_exit(0 "^$" --frames 1 --machine sg1000 "${OUT}/game.img")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -1557,6 +1579,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
+      expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
+      file(COPY_FILE "${cart}" "${OUT}/bios.sg")
+      expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} "${OUT}/bios.sg")
       # Control: the Game Gear image does run without a BIOS, so it is the BIOS the refusal is about.
       expect_exit(0 "^$" --frames 1 ${SEEDS}/di-halt.gg)
       # Exit 1: a BIOS path that is a directory, and a missing cartridge, as for a cartridge today.
@@ -2170,10 +2195,11 @@ cogmaster_add_test(NAME runner.refuse.size
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SG-1000 image run as a Master System cartridge.
+# Fault prevented: an SG-1000 image run as a Master System cartridge, or a file extension
+# choosing the machine the probe does not name.
 # Timeout: 10 s floor; 2 x 0.01 s, slowest of 2 runs, run 39376644025, provisional.
-cogmaster_add_test(NAME runner.refuse.sg1000
-  COMMAND ${runner_check} -DCASE=refuse_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
+cogmaster_add_test(NAME runner.load.sg1000
+  COMMAND ${runner_check} -DCASE=load_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
@@ -2218,11 +2244,11 @@ cogmaster_add_test(NAME runner.trace.none
 # Fault prevented: README play steps that no longer run, print another line, promise a ROM extension the
 # core does not load, or lose the legality sentence. The command runs against the built playable fixture,
 # so it has no ROM bytes and runs on every lane that builds fixtures, emulated ones included. The control
-# is a README copy that names .sg where it names .gg, which must be refused by name.
+# is a README copy that names .xyz where it names .gg, which must be refused by name.
 # Timeout: 10 s floor; one 600 frame run of the fixture, no hosted run yet, so provisional.
 if(COGMASTER_FIXTURES)
   file(READ ${PROJECT_SOURCE_DIR}/README.md readme_text)
-  string(REPLACE "`.gg`" "`.sg`" readme_sg "${readme_text}")
+  string(REPLACE "`.gg`" "`.xyz`" readme_sg "${readme_text}")
   if(readme_sg STREQUAL readme_text)
     message(FATAL_ERROR "docs.readme_play.self_test: README.md no longer names `.gg`")
   endif()
@@ -2240,7 +2266,7 @@ if(COGMASTER_FIXTURES)
     "-DEMULATOR=${readme_inner}" -P ${readme_script})
   string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
   cogmaster_add_test(NAME docs.readme_play.self_test
-    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=readme: [.]sg is not in supported_extensions"
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=readme: [.]xyz is not in supported_extensions"
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS runner portable TIMEOUT 10)
 endif()

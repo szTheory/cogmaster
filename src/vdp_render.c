@@ -14,9 +14,14 @@ static uint16_t vdp_colour(const cogmaster *m, uint32_t index)
 /* The backdrop is the legacy palette entry R7 & 15 only while the display is on in Graphics I or
    II; everywhere else, and with the display off, it is the colour RAM entry 16 + (R7 & 15), so a
    game that boots with the power-on registers (Graphics I, display off) shows what it always
-   showed. Model: docs/hardware/video.md. */
+   showed. The SG-1000's TMS9918A has no colour RAM: its backdrop is the TMS palette entry R7 & 15
+   whether the display is on or off (MAME tms9928a.cpp, the BackColour pen). Model:
+   docs/hardware/video.md. */
 uint16_t cogmaster__vdp_backdrop(const cogmaster *m)
 {
+    if (cogmaster__tms(m)) {
+        return cogmaster__legacy_colour(m, m->vdp.reg[7] & 15u);
+    }
     if (m->vdp.display != 0u && cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY) {
         return cogmaster__legacy_colour(m, m->vdp.reg[7] & 15u);
     }

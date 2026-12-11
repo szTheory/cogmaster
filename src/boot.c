@@ -8,17 +8,19 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
 {
     struct cogmaster__z80 *z = &m->z80;
     /* The Z80 after /RESET: PC, I, R, IFF1, IFF2 and IM 0; AF $FFFF; the
-       other pairs are left 0 by convention. The BIOS leaves SP at $DFF0. */
+       other pairs are left 0 by convention. The Master System and Game Gear
+       BIOSes leave SP at $DFF0; the SG-1000 leaves it at 0. */
     memset(z, 0, sizeof *z);
     z->reg[COGMASTER__Z80_A] = 0xFFu;
     z->reg[COGMASTER__Z80_F] = 0xFFu;
-    z->sp = 0xDFF0u;
+    z->sp = m->machine == COGMASTER_MACHINE_SG1000 ? 0x0000u : 0xDFF0u;
     if (power) {
         memset(m->ram, 0, sizeof m->ram);
     }
     /* The Master System BIOS stores its last port $3E value, $AB, at $C000;
-       whether the Game Gear BIOS does is unverified, so it is left alone. */
-    if (m->machine != COGMASTER_MACHINE_GG) {
+       whether the Game Gear BIOS does is unverified, so it is left alone,
+       and the SG-1000 has no $3E latch or hand-off byte. */
+    if (m->machine == COGMASTER_MACHINE_SMS1 || m->machine == COGMASTER_MACHINE_SMS2) {
         m->ram[0] = 0xABu;
     }
     /* The BIOS leaves the Sega mapper paged 0, 0, 1, 2 ($FFFC to $FFFF);

@@ -6,6 +6,9 @@
    the same list over the same buffer, so once VALIDATE passes, APPLY cannot
    fail (ARCHITECTURE section 7).
 
+   State format 19 writes a u16 ram_length before the work RAM (1 KiB on the
+   SG-1000, 8 KiB otherwise) and ends the body with a 64-byte reserved block.
+
    Every multi-byte value is written one byte at a time, least significant
    first, so the bytes are the same on every platform. The public
    cogmaster_state_size, cogmaster_state_save and cogmaster_state_load
@@ -190,6 +193,52 @@ static inline void cogmaster__sio_u16_block(struct cogmaster__sio *io, const cha
                 io->bad = 1;
             }
             if (io->mode == COGMASTER__SIO_APPLY) {
+                v[i] = x;
+            }
+        }
+        return;
+    }
+}
+
+/* A run of count 8-bit bytes as one RECORD entry with the aggregate width.
+   WRITE stores every byte, zero-filled when the pointer is NULL; VALIDATE
+   range-checks every byte; APPLY writes every byte back. addr follows the
+   u16 block: UINT32_MAX for a run with no instance member. */
+static inline void cogmaster__sio_u8_block(struct cogmaster__sio *io, const char *name, uint8_t *v,
+                                           size_t count, uint8_t min, uint8_t max)
+{
+    uint32_t width = (uint32_t)count;
+    switch (io->mode) {
+    case COGMASTER__SIO_RECORD:
+        if (io->rec != NULL && io->rec_n < io->rec_cap) {
+            struct cogmaster__state_field *f = &io->rec[io->rec_n];
+            f->name = name;
+            f->offset = (uint32_t)io->n;
+            f->width = width;
+            f->min = min;
+            f->max = max;
+            f->addr = v == NULL ? UINT32_MAX : (uint32_t)((const uint8_t *)v - io->base);
+        }
+        io->rec_n++;
+        io->n += width;
+        return;
+    case COGMASTER__SIO_SIZE:
+        io->n += width;
+        return;
+    case COGMASTER__SIO_WRITE:
+        for (size_t i = 0u; i < count; i++) {
+            io->w[i] = v == NULL ? 0u : v[i];
+        }
+        io->w += width;
+        return;
+    default:
+        for (size_t i = 0u; i < count; i++) {
+            uint8_t x = io->r[0];
+            io->r += 1;
+            if (io->mode == COGMASTER__SIO_VALIDATE && (x < min || x > max)) {
+                io->bad = 1;
+            }
+            if (io->mode == COGMASTER__SIO_APPLY && v != NULL) {
                 v[i] = x;
             }
         }

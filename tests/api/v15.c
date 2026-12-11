@@ -9,17 +9,17 @@
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 15u);
+    CHECK(COGMASTER_API_VERSION >= 15u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
     CHECK(COGMASTER_BEHAVIOUR_REVISION >= 19u);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 18u);
+    CHECK(COGMASTER_STATE_FORMAT_VERSION >= 18u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK(cogmaster_get_versions(&v) == COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 15u);
+    CHECK(v.api >= 15u);
     CHECK(v.behaviour >= 19u);
-    CHECK_EQ_U64(v.state, 18u);
+    CHECK(v.state >= 18u);
 
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_STATE_SIZE, 10u);
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_STATE_VERSION, 11u);

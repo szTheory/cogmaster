@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: SG-1000 and SC-3000
-current_phase: 22
-current_phase_name: The SG-1000 machine
+current_phase: 23
+current_phase_name: TMS9918 text and multicolour
 status: planning
-stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-12-11T02:33:01.008Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 21 complete, transitioned to Phase 22
-state_head: a90bd7557941779a104bf9b4f94f9f5633fcfdd5
+stopped_at: Phase 22 complete, ready to plan Phase 23
+last_updated: "2026-12-11T08:14:45.194Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 22 complete, transitioned to Phase 23
+state_head: 3a47b4d2a4544df8bc39a5d45ff475b028732917
 progress:
   total_phases: 4
-  completed_phases: 1
-  total_plans: 7
-  completed_plans: 7
-  percent: 25
+  completed_phases: 2
+  total_plans: 14
+  completed_plans: 14
+  percent: 50
 ---
 
 # Project State
@@ -25,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Tune-up
+**Current focus:** Phase 22 — The SG-1000 machine
 
 ## Current Position
 
-Phase: 22 — The SG-1000 machine
+Phase: 23 — TMS9918 text and multicolour
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-10 — Phase 21 complete, transitioned to Phase 22
+Last activity: 2026-12-11 — Phase 22 complete, transitioned to Phase 23
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 207
+- Total plans completed: 214
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 25%
 | 19 | 5 | - | - |
 | 20 | 2 | - | - |
 | 21 | 7 | - | - |
+| 22 | 7 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -285,6 +286,13 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P05 | 10 | 2 tasks | 9 files |
 | Phase 21 P06 | 15 | 3 tasks | 10 files |
 | Phase 21 P07 | 10min | 3 tasks | 5 files |
+| Phase 22 P01 | 13min | 3 tasks | 17 files |
+| Phase 22 P04 | 20min | 3 tasks | 2 files |
+| Phase 22 P02 | 45min | 3 tasks | 7 files |
+| Phase 22 P03 | 8min | 3 tasks | 9 files |
+| Phase 22 P05 | 24min | 3 tasks | 15 files |
+| Phase 22 P06 | 30 | 3 tasks | 11 files |
+| Phase 22 P07 | 30m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -386,6 +394,19 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
 - [Phase 21]: Asset names compare with grep -Fqx --; the digest reads a commented job key and every gh list call carries --limit 200; the compare helper includes <stdint.h> and refuses a small-image --flip
 - [Phase 21]: Bind the Dependabot merge to the inspected head with --match-head-commit and prove it by re-reading autoMergeRequest
+- [Phase 22]: SG-1000 is machine 4 with API 16, behaviour 20 and state format 19; SMS2/GG/SMS1 numbering unchanged
+- [Phase 22]: SG resolves to SMS video, no FM unit and no BIOS; PAL, FM on, a BIOS and Game Gear video are refused
+- [Phase 22]: Work RAM is per-instance ram_mask/ram_length: 1 KiB on SG, 8 KiB elsewhere
+- [Phase 22]: The SG-1000 PSG is the discrete SN76489AN chosen by the profile flag inside the one psg.c; the integrated SMS/GG path is unchanged.
+- [Phase 22]: SG noise mode 3 reloads period[2] (0 read as $400) and shifts every second expiry, per MAME's sn76489 row.
+- [Phase 22]: State format 19 saves a u16 ram_length before exactly that many work-RAM bytes and a 64-byte reserved tail, with the format pair checked before the machine and length
+- [Phase 22]: The SG-1000 uses a distinct TMS9918A RGB444 palette and always palette[R7 & 15] backdrop.
+- [Phase 22]: SG frame interrupt and bus origin are line 192 tick 683 with no line interrupt, V/H counter or Pause NMI.
+- [Phase 22]: Only a machine-0/slot-0 cartdb fact becomes SG and ROM_ONLY; board-specific SG slots keep refusing
+- [Phase 22]: The SG wrapper skips the TMS header and colour RAM loop; the SG Graphics II image uses R0 $02/R1 $C0 and the oracle takes its palette from the pinned MAME triples, independent of src/
+- [Phase 22]: Pin proof: every base frame and audio hash row is present byte-identically in the head; the four new rows are the two SG fixture digests and two SG frame rows.
+- [Phase 22]: State refusal wording is version-free (previous format) so release.single_version_source.next keeps version.txt the only version source.
+- [Phase 22]: Head hashes come from a fresh worktree because the long-lived build directory held a stale fixture no current target produces.
 
 ### Pending Todos
 
@@ -598,6 +619,10 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Discuss phase 21 (gsd-autonomous); four advisor agents (CI timeouts and critical path, docs budget and conformance split, classifier and quality gate, tooling defects and Dependabot) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/21-tune-up cut from origin/main after the milestone docs PR #62 merged; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-10 | Plan phase 21 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven sequential plans, three checker passes (2 blockers then 11 warnings then 1 warning) and two revisions plus one narrow fix, 7 of 7 requirements covered, decision gate skipped (smart-discuss CONTEXT has no D-NN IDs), post-planning gaps 0 | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 21 (gsd-execute-phase); seven sequential plans, one provider 429 resumed from its partial tree, post-merge `cmake --workflow --preset ci` exit 0, code review found CR-01 (contents write dropped, breaking the App token's auto-merge) and 4 warnings, all fixed and re-reviewed clean, verifier passed 28 of 28 must-haves, phase marked complete | Claude Code | preset/ivs-flash-sticky (executors claude-sonnet-5-5, reviewer/fixer/verifier claude-sonnet-5-5) |
+| 2026-12-11 | Ship phase 21 (gsd-autonomous); PR #63 squash-merged on run 48704531732, release PR #64 v0.18.1 auto-merging; first run exposed a refused `fix(ci)` title and a Windows-only fake-gh PATH bug, both fixed and the matrix timeout raised to 180 s from the arm64 lane | Claude Code | preset/ivs-flash-sticky |
+| 2026-12-11 | Discuss phase 22 (gsd-autonomous); five advisor agents (profile/API/state, TMS9918A VDP, SN76489AN, memory and detection, fixtures and oracles) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/22-the-sg-1000-machine cut from origin/main; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
+| 2026-12-11 | Plan phase 22 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven plans in four waves, three checker passes (3 blockers, then 2, then passed), 7 of 7 requirements covered, decision gate skipped (smart-discuss shape), 22-ASSUMPTIONS.md records the 14 edge probes | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
+| 2026-12-11 | Execute phase 22 (gsd-execute-phase); seven plans, wave 2 ordered 22-04 before 22-02 for the SG seed/bound dependency, full suite 790/790, code review found CR-01 (the SG noise counter bound was 128 but can reach $400) and 5 warnings, all fixed and re-reviewed clean, verifier passed 33 of 33 must-haves, pin proof `comm -23` empty | Claude Code | preset/ivs-flash-sticky (executors/reviewer/fixer/verifier claude-sonnet-5-5) |
 | 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
 | 2026-12-11 | Execute phase 21 plan 21-06 (gsd-execute-phase 21); resumed an interrupted run, verified and committed atomically: literal asset names with grep -Fqx --, digest comma spacing and comment-tolerant job key, --limit 200 on all three gh list calls, compare helper's direct <stdint.h> and small-image exit 2; four policy tests and one libretro control, policy tests in ci and wasm32; cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
@@ -638,10 +663,10 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:52:16.869Z
-Stopped at: Phase 21 complete, ready to plan Phase 22
+Last session: 2026-12-11T07:27:08.970Z
+Stopped at: Phase 22 complete, ready to plan Phase 23
 Resume file: None
-v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
+v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 
 ## Operator Next Steps
 
