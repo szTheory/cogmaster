@@ -39,10 +39,11 @@ Their reconnection follows the same Pause arming rule as the library. Port 2 nev
 controls. RetroArch Restart calls SOFT on SMS and POWER on GG; Select changes only the supported physical
 Reset level and cannot restart the CPU. Both restart kinds preserve cartridge RAM.
 The current versions are the ones in the header. API 15 appends the saved-state calls and
-`cogmaster_get_system_ram`. `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
+`cogmaster_get_system_ram`; API 16 appends the SG-1000 machine constant, `COGMASTER_MACHINE_SG1000`.
+`retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
-`RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-18 and
-behaviour-19 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+`RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
+behaviour-20 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.

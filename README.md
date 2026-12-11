@@ -42,7 +42,8 @@ On other systems, download `cogmaster-libretro-<os>-<arch>.zip` from the
 ## Play a game
 
 cogmaster ships no BIOS and no game; bring a `.sms` or `.gg` file you own, no BIOS is needed.
-The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files.
+The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files. A 512-byte copier prefix is stripped only
+when the file is 512 bytes past a multiple of 16 KiB, so a 24 KiB or 40 KiB SG-1000 file with one keeps it.
 To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); the real BIOS checks the cartridge header, so some games that run with the
 default lock up under it.
 

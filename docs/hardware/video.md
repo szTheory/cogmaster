@@ -150,6 +150,22 @@ section 2.4.5, the TMS9918A notes `tms9918a.txt` section 4, and MAME's
 `tms9928a.cpp` and `315_5124.cpp` and ares's `tms9918` files, read at the pins
 in PROVENANCE.
 
+The SG-1000's TMS9918A draws Graphics I and II only, with no Mode 4, no line interrupt and no V/H
+counters. Its sixteen RGB444 colours are copied as facts from MAME's BSD-3
+`src/devices/video/tms9928a.cpp` at pin `1d7a454ed79e` (the R. Nabet table), each encoded
+`(B >> 4) << 8 | (G >> 4) << 4 | (R >> 4)`; medium green `$4C2`, dark blue `$E55`, light red `$77F` and
+white `$FFF` pin the channel order. The backdrop is palette entry `R7 & 15` whether the display is on or
+off, because the chip has no colour RAM. Power-on sets every register to zero: Graphics I, display off, a
+black backdrop and all tables at `$0000`. A control write under code 3 is a register write, R8-R10 do not
+exist, each register keeps only the bits MAME's `tms9928a.cpp` keeps, and Graphics II applies the R3/R4
+index masks through the same `legacy_masks` gate as the 315-5124. The mode nibble is decoded as on the
+Sega chips: Graphics II is R0 bit 1 (M2), text is R1 bit 4 (M1) and multicolour is R1 bit 3 (M3), and the
+last two record the unsupported-video-mode fault. The frame interrupt fires on the last tick of line 192,
+tick 683 of the 684-tick line (MAME places it on the line after the display); the bus origin is that same
+tick, so a frame is still one whole frame long. These are selected models proved by the SG fixtures, not
+console measurements. Sources: preparation SMS-VDP section 7, the TMS9918A notes `tms9918a.txt` section 4,
+and MAME's `tms9928a.cpp` at the pin in PROVENANCE.
+
 Sprites share the same cursor. At tick 600 the SAT is scanned for the next
 active line: at most 64 entries and eight retained Y matches. The selected
 X, tile and source row are saved; pattern bytes and palette remain live for
