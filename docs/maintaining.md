@@ -284,7 +284,7 @@ Every slot in the lists maps through the slot table in `tools/cartdb.c` to a boa
 stated reason; that table is the one place that maps a slot to a board. A slot the table does not name fails
 the run, and `--list-slots` prints the names. Stderr prints one `cartdb: slot` line per slot with its seen and
 emitted counts. Compound or incomplete records are counted as seen and not emitted: they get a catalog line, not a table row. The pinned
-conversion has 1,673 candidates (the four owned fixtures included) and 21 compound records.
+conversion has 1,677 candidates (the four owned fixtures included) and 21 compound records.
 
 A row is a binary SHA-1 with fixed-width facts and no title. Titles live in `tests/compat/catalog.tsv`
 (ten tab-separated fields, the title fifth; public records only), which `scripts/compat-update.sh` reads. Identical

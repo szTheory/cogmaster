@@ -99,7 +99,8 @@ modulo the bank count. Cartridge RAM starts zeroed at load, is kept by both rese
 ## SG-1000 RAM-window boards
 
 An SG-1000 cartridge otherwise runs on the ROM-only board and answers no writes. Four sourced boards add
-cartridge RAM through a window over the machine's own 1 KiB of work RAM at `$C000`:
+cartridge RAM through a window in the cartridge's map; the machine's own 1 KiB of work RAM at `$C000` stays
+unless a board replaces it:
 
 - **The Castle.** 8 KiB of board RAM at `$8000`-`$9FFF`.
 - **Othello.** 2 KiB at `$8000`-`$9FFF`, mirrored through that span.
