@@ -369,8 +369,13 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
 /* The SG-1000 RAM-window boards: the documented signature probes, for an image no table row
    settled (SMS-CARTRIDGES-AND-PERIPHERALS section 2.2; the slot devices are MAME
    src/devices/bus/sega8/rom.cpp at the pinned commit). The Castle carries the ten ASCII bytes
-   "ASCII 1986" at body offset $1CC3. Two or more matches are a tie, which the copy refuses. */
+   "ASCII 1986" at body offset $1CC3. Dahjee A reads all $FF through $2000-$3FFF and stores more
+   than ten times into $2000/$3000; Dahjee B stores more than ten times into $D000-$F000. Two or
+   more matches are a tie, which the copy refuses. */
 #define CART_SG_CASTLE_SIG 0x1CC3u
+#define CART_SG_DAHJEE_A 0x2000u
+#define CART_SG_DAHJEE_A_END 0x4000u
+#define CART_SG_STORES_MIN 11u
 static const uint8_t cart_sg_castle_signature[10] = {'A', 'S', 'C', 'I', 'I',
                                                      ' ', '1', '9', '8', '6'};
 
@@ -398,6 +403,20 @@ static uint32_t cogmaster__sg_window(const uint8_t *b, size_t body)
         memcmp(b + CART_SG_CASTLE_SIG, cart_sg_castle_signature, sizeof cart_sg_castle_signature) ==
             0) {
         kind = COGMASTER__SG_WINDOW_CASTLE;
+        matches++;
+    }
+    struct cogmaster__scan scan;
+    cogmaster__cart_scan(b, body, &scan);
+    int all_ff = body >= CART_SG_DAHJEE_A_END;
+    for (size_t i = CART_SG_DAHJEE_A; all_ff && i < CART_SG_DAHJEE_A_END; i++) {
+        all_ff = b[i] == 0xFFu;
+    }
+    if (all_ff && scan.dahjee_a >= CART_SG_STORES_MIN) {
+        kind = COGMASTER__SG_WINDOW_DAHJEE_A;
+        matches++;
+    }
+    if (scan.dahjee_b >= CART_SG_STORES_MIN) {
+        kind = COGMASTER__SG_WINDOW_DAHJEE_B;
         matches++;
     }
     return matches >= 2u ? COGMASTER__SG_WINDOW_TIE : kind;

@@ -1,8 +1,9 @@
 /* The board scan: counts LD (nn),A store sites in the first 32 KiB of a
    cartridge body, grouped by the register family the target address belongs
-   to. The sweep decodes instruction lengths so an operand byte that happens to
-   be $32 is not a store. Locals only, no allocation, at most 32,768 steps
-   (SMS-CARTRIDGES section 1.4). */
+   to and, separately, by the two Dahjee RAM-window spans. The sweep decodes
+   instruction lengths so an operand byte that happens to be $32 is not a
+   store. Locals only, no allocation, at most 32,768 steps
+   (SMS-CARTRIDGES section 1.4; SMS-CARTRIDGES-AND-PERIPHERALS section 2.2). */
 #include "internal.h"
 
 /* The opcode scan covers the first 32 KiB (section 1.4). */
@@ -95,11 +96,21 @@ void cogmaster__cart_scan(const uint8_t *b, size_t body, struct cogmaster__scan 
     for (uint32_t k = 0; k < COGMASTER__SCAN_FAMILIES; k++) {
         out->count[k] = 0u;
     }
+    out->dahjee_a = 0u;
+    out->dahjee_b = 0u;
     while (i < end) {
         if (b[i] == 0x32u && i + 3u <= end) {
-            int f = family_of((uint32_t)b[i + 1u] | (uint32_t)b[i + 2u] << 8);
+            uint32_t t = (uint32_t)b[i + 1u] | (uint32_t)b[i + 2u] << 8;
+            int f = family_of(t);
             if (f >= 0) {
                 out->count[f]++;
+            }
+            /* The Dahjee A and B probes count the stores that reach their own spans
+               (SMS-CARTRIDGES-AND-PERIPHERALS section 2.2). */
+            if (t >= 0x2000u && t <= 0x3FFFu) {
+                out->dahjee_a++;
+            } else if (t >= 0xD000u && t <= 0xF000u) {
+                out->dahjee_b++;
             }
         }
         i += length_at(b, i, end);

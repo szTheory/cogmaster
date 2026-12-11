@@ -819,6 +819,8 @@ enum {
 };
 struct cogmaster__scan {
     uint32_t count[COGMASTER__SCAN_FAMILIES];
+    /* Store sites inside the two Dahjee windows: $2000-$3FFF (A) and $D000-$F000 (B). */
+    uint32_t dahjee_a, dahjee_b;
 };
 /* Counts LD (nn),A stores at instruction boundaries over the first 32 KiB of
    b[0, body), by family. Reads only that span; no allocation. */

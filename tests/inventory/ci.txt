@@ -57,6 +57,8 @@ bus.halt_bound.ei_masked	bus,portable
 bus.halt_bound.ie_positive	bus,portable
 bus.hostile_vdp_loop	bus,portable
 bus.sg.board	bus,portable
+bus.sg.dahjee_a	bus,portable
+bus.sg.dahjee_b	bus,portable
 bus.sg.ports	bus,portable
 bus.sg.ram	bus,portable
 bus.stamps	bus,portable

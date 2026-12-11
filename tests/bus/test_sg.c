@@ -169,14 +169,75 @@ static void test_sg_board(void)
     cogmaster_destroy(m);
 }
 
+/* Eleven LD (nn),A stores beginning at $0100 with target nn, the count the Dahjee probes need. */
+static void put_stores(uint16_t target)
+{
+    for (uint32_t i = 0; i < 11u; i++) {
+        board_image[0x100u + 3u * i] = 0x32u;
+        board_image[0x101u + 3u * i] = (uint8_t)(target & 0xFFu);
+        board_image[0x102u + 3u * i] = (uint8_t)(target >> 8);
+    }
+}
+
+/* A 32 KiB image with eleven stores into $2000-$3FFF and that span reading all $FF loads as
+   Dahjee A: its 8 KiB window answers $2000-$3FFF, and $C000-$FFFF stays the machine's 1 KiB
+   work-RAM mirror. */
+static void test_sg_dahjee_a(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores(0x2000u);
+    memset(board_image + 0x2000u, 0xFF, 0x2000u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_A);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0x2000u, 0x11u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    cogmaster__bus_write(m, 0x3FFFu, 0x22u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x3FFFu), 0x22);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+
+    /* $C000-$FFFF is the machine's 1 KiB mirror, not the board. */
+    cogmaster__bus_write(m, 0xC000u, 0x33u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x33);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    cogmaster_destroy(m);
+}
+
+/* A 32 KiB image with eleven stores into $D000-$F000 loads as Dahjee B: its 8 KiB window covers
+   $C000-$FFFF and replaces the machine's 1 KiB mirror, so separate 8 KiB offsets hold separately
+   and the top of the span answers. */
+static void test_sg_dahjee_b(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores(0xD000u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_B);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0xC000u, 0x33u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    /* A 1 KiB machine mirror would alias $C400 onto $C000; the board's 8 KiB buffer does not. */
+    cogmaster__bus_write(m, 0xC400u, 0x44u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x44);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    cogmaster__bus_write(m, 0xFFFFu, 0x55u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFFu), 0x55);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x44);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"sg_board", test_sg_board},
-        {"sg_ports", test_sg_ports},
+        {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
+        {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
         {"sg_ram", test_sg_ram},
     };
     if (argc != 2) {
