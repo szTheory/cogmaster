@@ -279,8 +279,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## MAME TMS9918A palette triples
 
-- **Applies to:** the `tms_palette` table in `src/vdp_legacy.c` and the independent oracle tables in
-  `tests/vdp/test_legacy.c`.
+- **Applies to:** `src/vdp_legacy.c` and `tests/vdp/test_legacy.c` (the TMS9918A palette tables in
+  each).
 - **Upstream:** https://github.com/mamedev/mame, file `src/devices/video/tms9928a.cpp` at commit
   `1d7a454ed79e97d35d2a9f127ac029ead94711d6`. The file's own header reads
   `copyright-holders:Sean Young, Nathan Woods, Aaron Giles, Wilbert Pol, hap` and `license:BSD-3-Clause`.
