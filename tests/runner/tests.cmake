@@ -1015,6 +1015,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "\nmachine_guess=sms\n")
       message(FATAL_ERROR "--probe game.img: exit ${rc}\n${out}")
     endif()
+    # --machine sg1000 selects the machine by name, whatever the file extension says.
+    expect_exit(0 "^$" --frames 1 --machine sg1000 "${OUT}/game.img")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)

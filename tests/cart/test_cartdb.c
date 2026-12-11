@@ -163,6 +163,30 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(named_info.title[0], 0u);
         CHECK_EQ_U64(named_info.board_source, COGMASTER_BOARD_SOURCE_DB);
     }
+    /* The library hash path: a machine-0/slot-0 row is an SG-1000 ROM-only cartridge, while a
+       fact on a board-specific SG slot still refuses with its own reason. */
+    {
+        struct cogmaster__cart_fact fact = {0};
+        fact.machine = 0u;
+        fact.slot = 0u;
+        fact.board = 0u;
+        cogmaster_cart_info sg_info = {0};
+        sg_info.size = sizeof sg_info;
+        CHECK_EQ_U64(cogmaster__cart_fact_to_info(&fact, &sg_info), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(sg_info.machine_guess, COGMASTER_MACHINE_SG1000);
+        CHECK_EQ_U64(sg_info.board, COGMASTER_BOARD_ROM_ONLY);
+        CHECK_EQ_U64(sg_info.board_source, COGMASTER_BOARD_SOURCE_DB);
+        CHECK_EQ_U64(sg_info.video_mode, COGMASTER_VIDEO_SMS);
+        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("seojin");
+        CHECK(slot != NULL && slot->board == 0u);
+        fact.slot = slot != NULL ? slot->id : 1u;
+        cogmaster_cart_info refused = {0};
+        refused.size = sizeof refused;
+        CHECK_EQ_U64(cogmaster__cart_fact_to_info(&fact, &refused),
+                     COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+        CHECK_EQ_U64(refused.board, 0u);
+        CHECK_EQ_U64(refused.unsupported_id, fact.slot);
+    }
     /* Fault prevented: a Sega Master System or Game Gear row of board 0 that the loader would run,
        so a boot result would be recorded for a cartridge the core refuses. Every public row of
        board 0 refuses, names its own slot and reason, and the one row whose controller code is the

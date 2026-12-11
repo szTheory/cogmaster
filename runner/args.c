@@ -18,7 +18,7 @@ static const char synopsis[] =
     "       cogmaster-run --probe FILE\n"
     "       cogmaster-run --help | --version\n"
     "  FILE, --rom FILE     the cartridge image to run; without one, the test card\n"
-    "  --machine NAME       auto (default), sms, sms1 or gg\n"
+    "  --machine NAME       auto (default), sms, sms1, gg or sg1000\n"
     "  --video-mode NAME    auto (default), sms or gg\n"
     "  --boot NAME          fast (default) or bios; bios starts from the BIOS in --bios FILE\n"
     "  --bios FILE          the 8192-byte Master System BIOS to start from; needs --boot bios\n"
@@ -169,6 +169,8 @@ static int parse_machine(const char *value, uint32_t *machine)
         *machine = COGMASTER_MACHINE_SMS1;
     } else if (is(value, "gg")) {
         *machine = COGMASTER_MACHINE_GG;
+    } else if (is(value, "sg1000")) {
+        *machine = COGMASTER_MACHINE_SG1000;
     } else {
         return 0;
     }
@@ -327,7 +329,7 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             i++;
         } else if (strcmp(arg, "--machine") == 0) {
             if (!parse_machine(value, &o->machine)) {
-                return usage("--machine needs auto, sms, sms1 or gg");
+                return usage("--machine needs auto, sms, sms1, gg or sg1000");
             }
             i++;
         } else if (strcmp(arg, "--video-mode") == 0) {
