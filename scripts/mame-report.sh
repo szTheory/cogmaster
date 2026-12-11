@@ -117,7 +117,7 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-convert"
         return 0
     fi
-    snap=$SCRATCH/snap
+    snap=$SCRATCH/snap-$name
     mkdir -p "$snap"
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
@@ -127,20 +127,28 @@ run_one() {
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video gdi -sound none -seconds_to_run 1 \
+            -rompath "$SCRATCH/roms" -video none -sound none -seconds_to_run 1 \
             -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
-        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video gdi -sound none -seconds_to_run 1 \
+        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video none -sound none -seconds_to_run 1 \
             -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     fi
-    shot=$snap/final.png
+    # MAME names the automatic screenshot final.png; its directory may be the
+    # snapshot directory or a per-game folder under it.
+    shot=$(find "$snap" -name final.png -type f 2>/dev/null | sed -n '1p')
+    if [ -z "${shot:-}" ] && [ -f "$PWD/final.png" ]; then
+        shot=$PWD/final.png
+    fi
+    if [ -z "${shot:-}" ] && [ -d "$PWD/snap" ]; then
+        shot=$(find "$PWD/snap" -name final.png -type f 2>/dev/null | sed -n '1p')
+    fi
     if [ ! -s "$shot" ]; then
         emit "fixture=$name device=$device frame=60 result=soft reason=no-snapshot detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | mame_detail)"
         return 0
