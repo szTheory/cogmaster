@@ -41,6 +41,10 @@ The state is format 19. A 64-byte header is followed by the body:
   chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
   YM2413 block when the FM unit is attached, and last a 64-byte zero-filled reserved device block.
 
+The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
+8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
+field and stays format 19.
+
 The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
 renderer rewrites it:
 
@@ -133,9 +137,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 21. Both numbers are in the header, and a state loads only
+State format 19 pairs with behaviour revision 22. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 21 together once, as this section does.
+behaviour revision 22 together once, as this section does.
 
 - State format rises when the saved byte layout changes; behaviour revision rises when the same inputs
   produce a different frame, audio or state hash.
@@ -146,7 +150,7 @@ behaviour revision 21 together once, as this section does.
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 21 changed rendering, input, sound, fault recording and the sprite state that
+- Behaviour revisions 10 to 22 changed rendering, input, sound, fault recording and the sprite state that
   this format carries; [video](hardware/video.md), [controllers.md](controllers.md), [audio.md](audio.md)
   and this guide describe the current behaviour.
 

@@ -42,6 +42,13 @@ The portable screenshot tests prove that matching pixels pass and that wrong scr
 The hosted Game Gear case holds Start on frames 5, 6 and 8 and compares the native 160×144 crop at field
 origin (48,24) with the shared coordinate oracle.
 
+**The SG-1000 case.** One hosted step loads the owned headerless `sg_modes_g2.sg` through the pinned
+RetroArch 1.22.2 and the built core at frame 20, and writes the runner's frame-20 picture with
+`--machine sg1000 --video-mode sms`. Both PNGs go through the same `sips` calls, and `compare.c` must print
+the exact 256×192 every-pixel-equal line. The step's flipped control runs the same comparison with `--flip`
+through `expect_fail.cmake` and must exit 1 naming the first differing dot at (7,3), so the positive result
+cannot pass on any two images.
+
 **Rerunning it.** Rerun the job from the run page, or `gh run rerun <run-id> --failed`. On a Mac with a desktop
 session the same steps run locally from the job's commands, with `-DRETROARCH` pointing at an installed
 `RetroArch.app/Contents/MacOS/RetroArch`.
