@@ -15,7 +15,7 @@ No library build directory is uploaded. Local per-file results stay in ignored `
 The run path refuses, with exit status 2, a tree with tracked changes outside `.planning`, so the ledger's `core=`
 stamp always names a commit.
 
-`sh scripts/library.sh diagnose` groups the failing carts by cause (see [conformance.md](conformance.md)). It reads
+`sh scripts/library.sh diagnose` groups the failing carts by cause (see [ledger.md](ledger.md)). It reads
 `COGMASTER_ROM_DIR` as above, writes only `build/library/diag/diagnose.txt` (`COGMASTER_LIBRARY_OUT` moves that
 directory, but only inside `build/`) and keeps its scratch files in one directory that traps remove on exit, on
 SIGINT, SIGTERM and SIGHUP; only `SIGKILL` leaves that directory behind. CI runs the `library.diagnose` tests over owned or generated
@@ -381,7 +381,7 @@ library's version numbers, the core's `display_version` and `cogmaster-run --ver
 failure and for the base-file ratchet; `policy.lessons_unique` fails a lesson ID that appears twice or not at all.
 The zip and wasm size ceilings are checked by the build legs and the `wasm32` lane, see [maintaining.md](maintaining.md).
 `docs.api_names` requires every public name in the header to appear in at least one of
-[embedding.md](embedding.md), [saves.md](saves.md) and [boards.md](boards.md), and those guides to name nothing the
+[embedding.md](embedding.md), [saves.md](saves.md), [boards.md](boards.md) and [states.md](states.md), and those guides to name nothing the
 header lacks.
 
 ## Reproducing a CI failure locally

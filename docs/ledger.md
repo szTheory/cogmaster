@@ -1,0 +1,108 @@
+# Compatibility ledger
+
+This page covers the compatibility ledger and its process: what the local library run records, how a public update and a protected comparison work, the ledger file formats, and the whole-list ledger. Test-data conformance is in [conformance.md](conformance.md).
+
+The local `library` workflow enumerates one directory in deterministic shell-glob order: regular `.sms`, `.gg`, `.bin`, and
+`.rom` files, case insensitive, including hidden names. It excludes symlinks, directories and other
+extensions, and never recurses. Filenames pass as inert environment data, including quotes and semicolons.
+Every candidate is probed once; supported metadata misses run 20 frames and remain `unknown`. Accepted
+ledger predicates run with their fixed configuration, capped at 600 frames each. Only exact admitted
+SHA-256 fixture bytes receive fixture expectations. Empty libraries explicitly report zero coverage;
+a missing directory fails configure. `unsupported`, `malformed_io` (invalid small image or read failure),
+and `infrastructure_error` remain separate from evaluated `pass`/`fail`. Evaluated-image coverage and
+predicate totals are separate from candidate and attempted-image counts. Current observations never become expectations.
+All probes, private names, hashes and diagnostics stay in ignored `build/library/results/`; the command
+prints aggregate counts only. These bounded observations establish no playable, completable or sound claim.
+
+To propose a public update, run `sh scripts/compat-update.sh build/library/results/public-facts.csv`.
+Stdout is a candidate ledger; review it before replacing `tests/compat/ledger.csv` and regenerating
+`docs/compatibility.md`. Only already seeded cases with a CC0 public identity and the exact accepted
+predicate, configuration and expectation can change. Titles come from `tests/compat/catalog.tsv`; filenames and
+local evidence are discarded. The update permits only the fixed predicate status, valid date and current
+core commit. Unknown IDs, other new predicates or golden values, other profiles, and fixture updates are
+discarded; extra columns and invalid dates reject. The library judge adds only boots@600 under the default
+configuration, by (id, profile): a seeded default row of a catalog cart flips to pass or fail, and a missing PAL or Japanese FM profile is added; device, skipped and
+unsupported rows keep their own configuration and are never overwritten, and a fact for a skipped identity is
+discarded. `sh scripts/library.sh run` merges only if the ratchet passes and the page fits its cap.
+Owned fixtures stay managed by the reproducible CI
+fixture path. No screenshot, RAM/save dump, trace, path or newly observed hash is exported. A missing
+accepted expectation remains `unknown`, even if the image ran successfully. Metadata membership never
+guarantees support. The existing protected-base ratchet still judges a PR.
+
+`sh scripts/library.sh diagnose` explains the carts that fail. It runs every catalogued default-profile cart (catalog status
+`unknown`, pad and pad) under its first NTSC profile with `cogmaster-run --diagnose` and prints, for each failing row, the catalog
+title, the cause group, the first non-blank frame, the first fault kind, device and PC, and the board chosen, then group counts
+and totals. The groups are fixed before any run. It never writes the ledger or the page, never prints an image byte, digest,
+file name or path, and keeps only `build/library/diag/diagnose.txt`. Under each group it counts the evidence classes of the
+runner line (video mode, mapper address, size and header), as class words only, never a value.
+
+The [compatibility ledger](compatibility.md) reports accepted predicates, never general support.
+`runner.expect.predicates` exercises independent frame/RAM values, mismatch/usage/refusal/I/O
+statuses, mailbox completion and interrupt-driven HALT smoke, with static-display and first-fault
+controls. `compat.fixtures` executes each evaluated own-fixture row only after checking its admitted
+build digest and resolved board; the initial four evaluations cover two fixtures. Its public result
+CSV stays under the build tree. CC0 game identities start unknown and metadata membership proves
+no behavior. Private-library execution is separate subsequent work.
+
+Passing compatibility cases are protected by `scripts/compat-ratchet.sh BASE HEAD ALLOW DATE BASE_REV HEAD_REV`.
+The adjacent shared parser normalizes ROM/profile/TV/board/video/devices/script path and SHA-256,
+frame and RAM address before comparison; expected bytes and hashes stay outside identity. Duplicate aliases
+reject. A missing pass, changed value, script digest, device or profile requires one dated exception naming
+the unique old passing predicate. Unchanged statuses, unknown transitions and fail-to-pass are allowed.
+Exceptions in `tests/compat/allow.txt` use `YYYY-MM-DD <id> <old-predicate> [<region>/<tv>] <reason words>
+behaviour-rev=<new revision> expires=YYYY-MM-DD` on one line. The revision must exceed the base and equal
+the head; the date cannot be future. Expiry is inclusive and at most 60 days after the supplied judge date.
+An ambiguous predicate matching multiple profiles rejects; name one with `<region>/<tv>`, for example `export/pal`, which
+excuses that row alone. Neither core code nor this judge reads a clock.
+
+`sh scripts/compat-common.sh normalize tests/compat/ledger.csv` emits canonical quoted CSV;
+`docs` emits this ledger page and `cases` emits validated CMake execution facts without title interpolation.
+The shared parser accepts conventional doubled quotes and commas inside quoted fields, preserving
+semicolons as data. It bounds files to 4 MiB, records to 4096 bytes, fields to 1024 bytes and rows to 8192;
+embedded record newlines, empty records and duplicate normalized cases reject. Header-only means
+zero evaluated coverage. Output is deterministic under row permutation. `policy.compat_doc_fresh`
+regenerates the public page; its corruption control and parser controls run in CI and hygiene.
+
+The header is `id,title,machine,region,tv,mapper,predicate,status,evidence,date`. `region` is `export` or
+`japan` and `tv` is `ntsc` or `pal`; no `any` or `auto`: a row names the setting a run used, not
+a fact about the cartridge. A prefix `cfg:video=sms;fm=off;port1=pad;port2=pad;script=none;sha256=DIGEST/` comes
+before the predicate: video `sms|gg`, `fm` `on|off`, devices `pad|none|paddle|sports|lphaser`, script a logical
+identifier plus its content SHA-256. An omitted prefix or `fm` takes the default (`fm` on only for a Japanese
+Master System) and normalization prints the long form. A row's identity is id, machine, region, tv, mapper, the
+whole prefix and the predicate kind, frame and address, so rows differing only in `fm` are separate. Predicates:
+`frame@F=HASH`, `ram@F:$ADDR=BYTE`, `mailbox@F`, `boots@F` and `audio@F=HASH` (the chips' stream of changes
+over frames 1 to F, for an owned fixture, no script; a regression lock, never a claim about sound), F up to
+1,000,000. `pal` with the Game Gear or `japan`, and `fm=on` with the Game Gear, are refused as the core refuses
+them. Format 1 files (`ntsc-u|ntsc-j|pal|any`, no `tv`, no `fm`) are still read and always written as format 2;
+`cases` prints a row's fields for readers.
+
+Format 2 replaced the single region column (`ntsc-u`, `ntsc-j`, `pal`, `any`) by `region` and `tv` and added
+`fm` to the run configuration. A migrated row keeps its status, evidence and date and gains explicit values.
+`sh scripts/compat-common.sh normalize FILE` reads either format and prints format 2. A `pass` for a PAL row
+means only that the run used the 313-line profile and the predicate was accepted, never that the title is a PAL
+release or runs at the right speed.
+
+An audio row pins the transition stream of a fixture under one stated profile (region, tv, fm). It is a regression
+lock over our own output, not a sound claim: only the `fm_sweep` and `psg_sweep` fixtures,
+`tests/audio/opll_lockstep.txt` and the OPLL oracle prove the sound. `compat.fixtures` compares the profile each
+row names with the profile the runner reports, and with the core's default when no `--fm` is given.
+
+Cartridge classification is covered by `cart.database` and `cart.generator`: known nonbattery, unknown,
+known battery and unsupported geometry are distinct from board allocation and ledger membership.
+`cart.fixture_identity` and `cart.fixture_hash` run the assembled battery fixture through production lookup,
+check its mailbox, reject a one-byte identity mutation, retain identity with a copier header, and rename it
+without changing classification. Assembly independently checks the fixed SHA-1 fact; the mismatch control
+`cart.fixture_wrong_hash` must fail with the identity diagnostic. Physical 24 KiB wiring remains explicitly
+unsupported as described in [Cartridge identity and RAM](hardware/cartridges.md).
+
+## Whole-list ledger
+
+`tests/compat/ledger.csv` holds one default-profile row for every Master System and Game Gear catalog identity at the MAME pin, so a title nobody has run is listed `unknown`, not missing. SG-1000 entries are counted and have no row. Rows are public catalog facts and, for a judged row, what this core did with a dump, never that a title works.
+
+`tests/compat/catalog.tsv` is the generator's output: `sha1`, `machine`, `board`, `slot`, `title`, `status`, `reason`, `region`, `port1`, `port2`. The status is `unknown`, `unsupported` or `skipped`. An entry whose board the slot table lacks is `unsupported` and the runner refuses its SHA-1 with exit 77; an entry MAME marks as not working, or whose record is not one image (several chips, a bad or short dump, no ROM), is `skipped`: no check is run, and it is never a pass. Those rows carry `reason=<token>` as evidence, and the token must be a line of `tests/compat/reasons.txt`; it is marked `retired` once its board or device exists. A compound entry has no image hash, so its id is the SHA-1 of the text `mame/<list>/<name>`. `tests/compat/pin-counts.txt` holds the pin's record counts: 1,476 records, 13 sharing an image, 1,463 identities.
+
+`sh scripts/compat-seed.sh LEDGER CATALOG DATE > NEW` writes the ledger. It copies fixture, `pass` and `fail` rows unchanged, regenerates every `unknown`, `unsupported` and `skipped` row from the catalog, and exits 1 on an id that is neither a fixture nor a catalog identity. `compat.whole_list.fresh` requires the committed ledger to be its own output. A pull request is judged by the base branch's ratchet: run `scripts/compat-ratchet.sh` and `scripts/compat-common.sh` from `git show origin/main:` against the new ledger before pushing; it must pass and flip nothing.
+
+`cmake -DLEDGER=tests/compat/ledger.csv -DINFO=libretro/cogmaster_libretro.info.in -P tests/compat/exit.cmake` (or `ctest --preset ci -R compat.exit -V`) is the exit command. It refuses a ledger no parser reads, a reasonless `unsupported` or `skipped` row, a fixture `fail` and a count that drifts from the pin. It then judges three floors in `quality.json`: 20 cart images with a judged pass, one PAL row and one Japanese FM row. They show a real library run reached the ledger and are not a pass rate. A cart `fail` row prints and never blocks.
+
+A judged row's `core=` stamp names the commit the run judged. When a run judged a commit on a phase branch, a squash merge leaves that commit outside `main`, so fetch it with `git fetch origin pull/<n>/head`; its sources equal the merge commit's, and only the ledger, the page, the docs and the workflows differ. To stamp a commit that is already on `main`, judge it through a detached worktree of `origin/main` and carry the ledger and page diff into the branch.
