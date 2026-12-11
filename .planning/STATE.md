@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
 status: executing
-stopped_at: Completed 21-01-PLAN.md
-last_updated: "2026-12-11T01:01:44.054Z"
+stopped_at: Completed 21-02-PLAN.md
+last_updated: "2026-12-11T01:06:17.687Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 21 execution started
-state_head: b4ae6244697714284c7fc2bd55abed4f6b5f3dd7
+state_head: bf2b4cb694be9ea1194c76323f60f60d5a022169
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 21 (Tune-up) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 21 execution started
 
@@ -278,6 +278,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 20 P01 | 40min | 3 tasks | 6 files |
 | Phase 20 P02 | about 35min | 3 tasks | 8 files |
 | Phase 21 P01 | 10min | 2 tasks | 5 files |
+| Phase 21 P02 | 2min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -371,6 +372,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [v3.1 roadmap]: four phases approved — 21 tune-up (patch, no `src/` change), 22 the SG-1000 machine (API 16, behaviour 20, state format 19), 23 TMS text and multicolour, 24 ledger/boards/docs; the honest limits (209 of 214 is arithmetic, 0 verified; text/multicolour fault until 23; SC-3000 2 KiB and keyboard out of scope) are in ROADMAP.md
 - [Phase 21]: TUNE-21 fresh read matched the discuss list: raises only at ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14; every other integer held and every comment re-cited to its own run, count and seconds
 - [Phase 21]: TUNE-21 floor phrases stay only where the five-minute floor still sets or meets the value; fuzz left the floor for the measured 6
+- [Phase 21]: TUNE-27: the maintaining guide states the 751 s normal-PR and 985 s release-input needs-chains from the fresh read; README scopes Select to the Master System; the stale todo path and v2.1 debt line are corrected
 
 ### Pending Todos
 
@@ -621,8 +623,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:01:36.988Z
-Stopped at: Completed 21-01-PLAN.md
+Last session: 2026-12-11T01:06:17.642Z
+Stopped at: Completed 21-02-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 

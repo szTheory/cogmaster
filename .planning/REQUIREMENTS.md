@@ -23,7 +23,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
       control.
 - [ ] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
       head commit, and the workflow's status is not taken as the request.
-- [ ] **TUNE-27**: The maintaining guide names the measured CI critical path, and the planning docs name the shipped
+- [x] **TUNE-27**: The maintaining guide names the measured CI critical path, and the planning docs name the shipped
       milestone state without stale todo or roadmap lines.
 
 ### SG-1000 machine
@@ -103,7 +103,7 @@ Acknowledged but not in this milestone's roadmap.
 | TUNE-24 | Phase 21 | Pending |
 | TUNE-25 | Phase 21 | Pending |
 | TUNE-26 | Phase 21 | Pending |
-| TUNE-27 | Phase 21 | Pending |
+| TUNE-27 | Phase 21 | Complete |
 | SGM-01 | Phase 22 | Pending |
 | SGM-02 | Phase 22 | Pending |
 | SGM-03 | Phase 22 | Pending |
