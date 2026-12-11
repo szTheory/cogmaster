@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 22
 current_phase_name: The SG-1000 machine
 status: executing
-stopped_at: Completed 22-04-PLAN.md
-last_updated: "2026-12-11T06:51:45.172Z"
+stopped_at: Completed 22-02-PLAN.md
+last_updated: "2026-12-11T07:01:11.028Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 22 execution started
-state_head: cbc89a1d024865acd5a4039893680612992cea5c
+state_head: 97bc9ac26e46842626582b603eb782b875d592de
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 14
-  completed_plans: 9
+  completed_plans: 10
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 22 (The SG-1000 machine) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 22 execution started
 
@@ -287,6 +287,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P07 | 10min | 3 tasks | 5 files |
 | Phase 22 P01 | 13min | 3 tasks | 17 files |
 | Phase 22 P04 | 20min | 3 tasks | 2 files |
+| Phase 22 P02 | 45min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -393,6 +394,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 22]: Work RAM is per-instance ram_mask/ram_length: 1 KiB on SG, 8 KiB elsewhere
 - [Phase 22]: The SG-1000 PSG is the discrete SN76489AN chosen by the profile flag inside the one psg.c; the integrated SMS/GG path is unchanged.
 - [Phase 22]: SG noise mode 3 reloads period[2] (0 read as $400) and shifts every second expiry, per MAME's sn76489 row.
+- [Phase 22]: State format 19 saves a u16 ram_length before exactly that many work-RAM bytes and a 64-byte reserved tail, with the format pair checked before the machine and length
 
 ### Pending Todos
 
@@ -648,8 +650,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T06:51:45.116Z
-Stopped at: Completed 22-04-PLAN.md
+Last session: 2026-12-11T07:01:10.974Z
+Stopped at: Completed 22-02-PLAN.md
 Resume file: None
 v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 
