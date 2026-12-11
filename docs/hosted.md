@@ -75,8 +75,9 @@ committed:
   `serialized` reports run-ahead only, `deterministic` reports neither, and `core_info_savestate_bypass` makes
   `serialized` behave like `deterministic`. Every run exit 0.
 
-On every path the log held `cogmaster: unserialize len=293510 size=293510`, so the frontend asked for exactly the
-cached state size. That observed pair is the one recorded in [states.md](states.md).
+On every path the log held `cogmaster: unserialize len=293510 size=293510`, the frontend asking for exactly the
+cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-19
+size is 293,576 bytes.
 
 ## The MAME sg1000 comparison lane
 
