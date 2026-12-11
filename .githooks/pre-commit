@@ -1,3 +1,12 @@
 #!/bin/sh
 # Enabled with: git config core.hooksPath .githooks
-exec "$(git rev-parse --show-toplevel)/scripts/hygiene.sh" --staged
+root=$(git rev-parse --show-toplevel)
+"$root/scripts/hygiene.sh" --staged || exit 1
+# Fault prevented: a planning artifact entering a public commit. Planning lives in the
+# private .planning submodule and commit_docs is false, so a staged .planning/ path is
+# always a mistake. A submodule pointer (the bare .planning path) is not a .planning/
+# path and passes. No GSD install means there is nothing to guard: allow.
+tools="$root/gsd-core/bin/gsd-tools.cjs"
+[ -f "$tools" ] || tools="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs"
+[ -f "$tools" ] || exit 0
+exec node "$tools" check-commit --raw >/dev/null

@@ -5,7 +5,11 @@ headless command-line runner (`cogmaster-run`), and a libretro core. RetroArch o
 window. One core covers both machines (and the Mark III and Japanese FM unit); the Game Gear is a machine profile,
 not a second emulator.
 
-Project state lives in `.planning/` (PROJECT.md, REQUIREMENTS.md, ROADMAP.md, STATE.md). Reference material
+Project state lives in `.planning/`, a **private git submodule** (github.com/szTheory/cogmaster-planning)
+mounted at that path; the public repository tracks only the pointer. Planning artifacts are never committed
+here: `commit_docs` is false and `.githooks/pre-commit` refuses a staged `.planning/` path. Commit planning in
+the submodule with `scripts/planning.sh sync`, and move the pointer with `scripts/planning.sh pointer` at a
+phase boundary. Inside it: PROJECT.md, REQUIREMENTS.md, ROADMAP.md, STATE.md. Reference material
 with sources is indexed in `.planning/preparation/README.md`; open the file it points to before designing or
 building a subsystem. Settled choices are in `.planning/preparation/DECISIONS.md`; do not reopen one without new
 evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-read it at every discuss step.
@@ -19,7 +23,8 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
 2. **Three deliverables.** Library, runner, libretro core. No window, audio-device or input-device code.
 3. **Clean tree.** No ROM, BIOS or save bytes except fixtures listed in `tests/roms/manifest.txt`. No personal
    paths, e-mail addresses or names. Commits use the GitHub noreply identity. `scripts/hygiene.sh` checks every
-   commit and push (enable the hooks with `git config core.hooksPath .githooks`).
+   commit and push (enable the hooks with `git config core.hooksPath .githooks`). Planning is private: a commit
+   that stages a `.planning/` path is refused, so owner-specific material cannot enter the public tree.
 4. **Deterministic, bounded core.** Integer-only. All state lives in the instance. The same inputs give the same
    frame and audio hashes on every platform. Every call returns within a bounded amount of emulated time, even
    for a hostile or jammed ROM. The core never reads a wall clock; the host injects time.
@@ -53,7 +58,8 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
     `gsd/roadmap` for the kickoff. After `/gsd-ship`, give the pull request a Conventional Commit title, run
     `gh pr merge --auto --squash` in a shell (never inside GSD command text), and confirm a CI run exists on the
     head commit; after the merge, confirm the release pull request is green. Every phase ends in a release;
-    the release pull request is never held.
+    the release pull request is never held. The planning pointer moves on a branch like any other change
+    (`scripts/planning.sh pointer`), never on `main`.
 11. **Evidence is a command, an exit status and a run URL**, never a committed log. Evidence is written by the
     command that produced it, from the repository root, with no `cd` chains.
 12. **Pins are public.** A seed or fixture is pinned to a commit that `gh api repos/<o>/<r>/commits/<sha>`

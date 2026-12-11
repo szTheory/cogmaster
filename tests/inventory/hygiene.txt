@@ -37,6 +37,7 @@ hygiene.byte_run.under	hygiene
 hygiene.format	hygiene
 hygiene.no_float	hygiene
 hygiene.no_float.self_test	hygiene
+hygiene.submodule_pointer	hygiene
 hygiene.timeout_comments	hygiene
 hygiene.timeout_comments.self_test	hygiene
 hygiene.tree	hygiene
