@@ -689,9 +689,10 @@ static void test_round_trip(void)
     round_trip_image(COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC);
     reject_other_profile();
     io_round_trip();
-    const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG};
+    const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG,
+                                 COGMASTER_MACHINE_SG1000};
     const uint32_t frames[] = {0u, 1u, 60u};
-    for (size_t k = 0; k < 2u; k++) {
+    for (size_t k = 0; k < 3u; k++) {
         for (size_t f = 0; f < 3u; f++) {
             cogmaster *a = make(machines[k]);
             run_frames(a, frames[f]);
@@ -1995,6 +1996,50 @@ static void test_public_roundtrip(void)
 
     cogmaster_destroy(a);
     cogmaster_destroy(b);
+
+    /* An SG-1000 state saves the machine, the 1 KiB RAM length, a written
+       1 KiB pattern and the $C400 mirror, and one more frame of the loaded
+       instance shows the straight run's picture. */
+    fill_images();
+    cogmaster *sa = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
+                              COGMASTER_TV_AUTO);
+    run_frames(sa, 2u);
+    uint8_t *sram = NULL;
+    size_t slen = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(sa, &sram, &slen), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(slen, 1024u);
+    if (sram != NULL && slen == 1024u) {
+        for (uint32_t i = 0u; i < 1024u; i++) {
+            sram[i] = (uint8_t)(i * 7u + 1u);
+        }
+        size_t ssize = cogmaster_state_size(sa);
+        CHECK(ssize > 64u && ssize <= BUF);
+        if (ssize > 64u && ssize <= BUF) {
+            CHECK_EQ_U64(cogmaster_state_save(sa, good, ssize), COGMASTER_STATUS_OK);
+            cogmaster *sb = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
+                                      COGMASTER_TV_AUTO);
+            CHECK_EQ_U64(cogmaster__state_load(sb, good, ssize), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(sb->machine, 4u);
+            uint8_t *bram = NULL;
+            size_t blen = 0u;
+            CHECK_EQ_U64(cogmaster_get_system_ram(sb, &bram, &blen), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(blen, 1024u);
+            if (bram != NULL && blen == 1024u) {
+                CHECK_EQ_U64(bram[0], (uint8_t)(0u * 7u + 1u));
+                CHECK_EQ_U64(bram[1023], (uint8_t)(1023u * 7u + 1u));
+                CHECK_EQ_U64(cogmaster_peek(sb, COGMASTER_SPACE_BUS, 0xC400u), bram[0]);
+            }
+            cogmaster_frame sa_f = frame_at(pixels);
+            cogmaster_frame sb_f = frame_at(pixels_b);
+            CHECK_EQ_U64(cogmaster_run_frame(sa, NULL), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_run_frame(sb, NULL), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_get_frame(sa, &sa_f), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(cogmaster_get_frame(sb, &sb_f), COGMASTER_STATUS_OK);
+            compare_pictures("SG public round trip", &sa_f, &sb_f, pixels, pixels_b);
+            cogmaster_destroy(sb);
+        }
+    }
+    cogmaster_destroy(sa);
 }
 
 /* The system-RAM accessor: ERR_NO_CONTENT with zeroed outputs before a load,
