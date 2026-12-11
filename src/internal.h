@@ -502,7 +502,7 @@ static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
     uint32_t mode = cogmaster__vdp_mode(m);
     if (cogmaster__tms(m)) {
         return (mode == 0u || mode == 1u || mode == 2u || mode == 4u) ? COGMASTER__VDP_LEGACY
-                                                                     : COGMASTER__VDP_BLOCKED;
+                                                                      : COGMASTER__VDP_BLOCKED;
     }
     int mode4 = cogmaster__profile(m).vdp_masks ? (mode == 8u || mode == 10u || mode == 12u)
                                                 : (mode >= 8u && mode != 9u && mode != 13u);

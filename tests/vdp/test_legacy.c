@@ -122,11 +122,12 @@ static uint16_t oracle_g2(enum profile p, uint32_t r3, uint32_t r4, uint32_t x, 
 }
 
 /* Text, mode select nibble 0001 (TI TMS9918A manual sections 2.4.2 and 3-2). 24 rows of 40 cells
-   of six dots, with six dots of left border and ten of right border, so 6 + 240 + 10 = 256 dots. The name at (R2 & 15) << 10, forty bytes a row, selects eight pattern rows at
-   (R4 & 7) << 11; a set glyph bit at 7 minus the dot's position in its cell shows R7's high nibble
-   and a clear one R7's low nibble (a zero high nibble falls back to the backdrop, R7's low nibble).
-   The scene's names are (row * 40 + col) & 255 and its patterns (7 name + 29 row) & 255
-   (scene_text). Lines from 192 on show the backdrop. */
+   of six dots, with six dots of left border and ten of right border, so 6 + 240 + 10 = 256 dots.
+   The name at (R2 & 15) << 10, forty bytes a row, selects eight pattern rows at (R4 & 7) << 11; a
+   set glyph bit at 7 minus the dot's position in its cell shows R7's high nibble and a clear one
+   R7's low nibble (a zero high nibble falls back to the backdrop, R7's low nibble). The scene's
+   names are (row * 40 + col) & 255 and its patterns (7 name + 29 row) & 255 (scene_text). Lines
+   from 192 on show the backdrop. */
 static uint16_t oracle_text(enum profile p, uint32_t r7, uint32_t x, uint32_t y)
 {
     uint16_t backdrop = oracle_palette(p, r7 & 15u);
@@ -161,7 +162,6 @@ static uint16_t oracle_multi(enum profile p, uint32_t r7, uint32_t x, uint32_t y
     uint32_t nibble = (x & 4u) != 0u ? (byte & 15u) : (byte >> 4);
     return oracle_palette(p, nibble != 0u ? nibble : (r7 & 15u));
 }
-
 
 /* Legacy sprites, a per-line walk of the attribute table in index order, never the slot
    structure. 32 entries of Y, X, name and attribute (bit 7 early clock, bits 3..0 colour); a Y of
@@ -561,8 +561,7 @@ static void scene_multi(cogmaster *m, uint32_t r2, uint32_t r4)
             put(m, ((r2 & 15u) << 10) + 32u * row + col, (32u * row + col) & 255u);
     for (uint32_t n = 0u; n < 256u; n++)
         for (uint32_t b = 0u; b < 8u; b++)
-            put(m, ((r4 & 7u) << 11) + 8u * n + b,
-                (((n + b) & 15u) << 4) | ((n + 2u * b) & 15u));
+            put(m, ((r4 & 7u) << 11) + 8u * n + b, (((n + b) & 15u) << 4) | ((n + 2u * b) & 15u));
 }
 
 static uint16_t expect(enum profile p, int g2, uint32_t r3, uint32_t r4, uint32_t x, uint32_t y)
@@ -626,15 +625,15 @@ struct multi_case {
     uint16_t want;
 };
 static const struct multi_case multi_cases[] = {
-    {0u, 0u, 0x8CE},    /* name 0, byte 0: nibble 0, the backdrop */
-    {16u, 0u, 0x4C2},   /* name 2, byte 2 (high 2), left block */
-    {20u, 0u, 0x4C2},   /* name 2, byte 2 (low 2), right block */
-    {252u, 0u, 0xFFF},  /* name 31, byte $FF (low 15), the last pair */
-    {0u, 3u, 0x8CE},    /* block row 0, line 3: byte(0,0) = 0, the backdrop */
-    {0u, 4u, 0x000},    /* block row 1, line 4: byte(0,1) = $12, high nibble 1 */
-    {4u, 4u, 0x4C2},    /* byte(0,1) = $12, low nibble 2 */
-    {0u, 191u, 0xFE4},  /* line 191: name 224, byte(224,7) = $7E, high nibble 7 */
-    {4u, 191u, 0xCCC},  /* byte(224,7) = $7E, low nibble 14 */
+    {0u, 0u, 0x8CE},   /* name 0, byte 0: nibble 0, the backdrop */
+    {16u, 0u, 0x4C2},  /* name 2, byte 2 (high 2), left block */
+    {20u, 0u, 0x4C2},  /* name 2, byte 2 (low 2), right block */
+    {252u, 0u, 0xFFF}, /* name 31, byte $FF (low 15), the last pair */
+    {0u, 3u, 0x8CE},   /* block row 0, line 3: byte(0,0) = 0, the backdrop */
+    {0u, 4u, 0x000},   /* block row 1, line 4: byte(0,1) = $12, high nibble 1 */
+    {4u, 4u, 0x4C2},   /* byte(0,1) = $12, low nibble 2 */
+    {0u, 191u, 0xFE4}, /* line 191: name 224, byte(224,7) = $7E, high nibble 7 */
+    {4u, 191u, 0xCCC}, /* byte(224,7) = $7E, low nibble 14 */
 };
 
 /* The dots of lines y0 to y1 - 1 that differ from the multicolour oracle; the first is printed. */
@@ -1684,7 +1683,8 @@ static cogmaster *text_frame(void)
 
 /* One SG-1000 text frame: every dot of lines 0 to 191 equals the text oracle, no fault is recorded,
    and the hand literals hold. Then the borders on every line, a 224-line height, a zero still-high
-   nibble falling back to the backdrop, sprites leaving no mark, and calls in any pieces agreeing. */
+   nibble falling back to the backdrop, sprites leaving no mark, and calls in any pieces agreeing.
+ */
 static void text_sg(void)
 {
     cogmaster *m = text_frame();
@@ -1731,13 +1731,8 @@ static void text_sg(void)
 
     /* Text draws no sprite and sets neither sprite flag: five Y matches on line 39 and two opaque
        sprites sharing dots 104 to 107 leave the picture and the status untouched. */
-    static const struct scene text_sprites = {0u,
-                                              5u,
-                                              {{39, 100, 1, 5},
-                                               {39, 104, 1, 6},
-                                               {39, 60, 1, 2},
-                                               {39, 40, 1, 3},
-                                               {39, 20, 1, 4}}};
+    static const struct scene text_sprites = {
+        0u, 5u, {{39, 100, 1, 5}, {39, 104, 1, 6}, {39, 60, 1, 2}, {39, 40, 1, 3}, {39, 20, 1, 4}}};
     m = text_frame();
     sprite_patterns(m, GENERATOR_R6);
     sprite_table(m, &text_sprites, 0);
@@ -1747,7 +1742,8 @@ static void text_sg(void)
     CHECK_EQ_U64(m->vdp.status & (STATUS_FIFTH | STATUS_COINCIDENCE), 0u);
     cogmaster_destroy(m);
 
-    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical. */
+    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical.
+     */
     cogmaster *whole = text_frame(), *lines = text_frame(), *split = text_frame();
     cogmaster__vdp_render_to(whole, FIELD_H);
     for (uint32_t y = 0u; y < FIELD_H; y++)
@@ -1797,9 +1793,9 @@ static void multicolour_sg(void)
     put(m, 0x0000u, 0x5Au); /* name 0, block row 0 */
     put(m, 0x00F8u, 0x3Cu); /* name 31, block row 0 */
     run(m);
-    CHECK_EQ_HEX(m->field[0][0], 0xF77);  /* high nibble 5 */
+    CHECK_EQ_HEX(m->field[0][0], 0xF77); /* high nibble 5 */
     CHECK_EQ_HEX(m->field[0][3], 0xF77);
-    CHECK_EQ_HEX(m->field[0][4], 0x5CD);  /* low nibble 10 */
+    CHECK_EQ_HEX(m->field[0][4], 0x5CD); /* low nibble 10 */
     CHECK_EQ_HEX(m->field[0][7], 0x5CD);
     CHECK_EQ_HEX(m->field[0][248], 0x7D5); /* name 31, high nibble 3 */
     CHECK_EQ_HEX(m->field[0][252], 0x3B2); /* name 31, low nibble 12 */
@@ -1814,8 +1810,8 @@ static void multicolour_sg(void)
     CHECK(m->field[0][8] != 0x000u);
     cogmaster_destroy(m);
 
-    /* A picture that latched 224 lines draws multicolour on lines 0 to 191 and the backdrop from 192.
-       The rows past 191 hold a marker that only the renderer can replace. */
+    /* A picture that latched 224 lines draws multicolour on lines 0 to 191 and the backdrop from
+       192. The rows past 191 hold a marker that only the renderer can replace. */
     m = multi_frame();
     run(m);
     m->vdp.height = 224u;
@@ -1867,7 +1863,8 @@ static void multicolour_sg(void)
         cogmaster_destroy(m);
     }
 
-    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical. */
+    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical.
+     */
     cogmaster *whole = multi_frame(), *lines = multi_frame(), *split = multi_frame();
     cogmaster__vdp_render_to(whole, FIELD_H);
     for (uint32_t y = 0u; y < FIELD_H; y++)

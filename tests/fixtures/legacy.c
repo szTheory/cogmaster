@@ -606,10 +606,11 @@ static const struct literal literals[] = {
     {VARIANT_G2, PROFILE_SG, 0u, 0u, 64u, 0xF77},
     {VARIANT_G2, PROFILE_SG, 0u, 0u, 128u, 0xFE4},
 
-    /* SG-1000 text (R1 $50, R7 $4B: foreground nibble 4 is 0xE55, background and border nibble 11 is
-       0x8CE). Dots 0 to 5 are the left border and 246 to 255 the right. Dot 6 of row 0 is cell 0,
-       glyph bit 7 of pattern 0: clear, the background. Dot 245 of row 0 is cell 39, glyph bit 2 of
-       pattern 17 = 00010001: clear. Line 191 cell 0 is name 152, pattern F3, glyph bit 7: set. */
+    /* SG-1000 text (R1 $50, R7 $4B: foreground nibble 4 is 0xE55, background and border nibble 11
+       is 0x8CE). Dots 0 to 5 are the left border and 246 to 255 the right. Dot 6 of row 0 is cell
+       0, glyph bit 7 of pattern 0: clear, the background. Dot 245 of row 0 is cell 39, glyph bit 2
+       of pattern 17 = 00010001: clear. Line 191 cell 0 is name 152, pattern F3, glyph bit 7: set.
+     */
     {VARIANT_TEXT, PROFILE_SG, 0u, 5u, 0u, 0x8CE},
     {VARIANT_TEXT, PROFILE_SG, 0u, 6u, 0u, 0x8CE},
     {VARIANT_TEXT, PROFILE_SG, 0u, 245u, 0u, 0x8CE},
@@ -876,8 +877,8 @@ static int check_literals(const char *csv)
     digest_of(VARIANT_G1, PROFILE_SG, 0u, a);
     digest_of(VARIANT_G1, PROFILE_GG, 0u, b);
     CHECK(strcmp(a, b) != 0);
-    /* The text and multicolour pictures are not Graphics I or II ones: each digest differs from both
-       controls, so an oracle agreeing with the wrong renderer cannot pass. */
+    /* The text and multicolour pictures are not Graphics I or II ones: each digest differs from
+       both controls, so an oracle agreeing with the wrong renderer cannot pass. */
     digest_of(VARIANT_TEXT, PROFILE_SG, 0u, a);
     digest_of(VARIANT_G1, PROFILE_SG, 0u, b);
     CHECK(strcmp(a, b) != 0);
