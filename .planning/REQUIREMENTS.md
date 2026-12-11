@@ -18,7 +18,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
       release-pipeline change cannot merge without its rehearsal.
 - [x] **TUNE-24**: A null, empty or non-integer ceiling or floor in `quality.json` fails the gate instead of
       silently disabling it.
-- [ ] **TUNE-25**: The remaining tooling defects are fixed, each with a test: release asset names compared
+- [x] **TUNE-25**: The remaining tooling defects are fixed, each with a test: release asset names compared
       literally, the digest's run-count spacing and list limits, and the screenshot helper's header and small-image
       control.
 - [ ] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
@@ -101,7 +101,7 @@ Acknowledged but not in this milestone's roadmap.
 | TUNE-22 | Phase 21 | Complete |
 | TUNE-23 | Phase 21 | Complete |
 | TUNE-24 | Phase 21 | Complete |
-| TUNE-25 | Phase 21 | Pending |
+| TUNE-25 | Phase 21 | Complete |
 | TUNE-26 | Phase 21 | Pending |
 | TUNE-27 | Phase 21 | Complete |
 | SGM-01 | Phase 22 | Pending |

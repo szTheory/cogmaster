@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
 status: executing
-stopped_at: Completed 21-05-PLAN.md
-last_updated: "2026-12-11T01:27:24.626Z"
+stopped_at: Completed 21-06-PLAN.md
+last_updated: "2026-12-11T01:44:26.980Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 21 execution started
-state_head: 2710a7bae86c048e90239a74a2494cd8c92978e2
+state_head: 882b369e0280717ceca11ffd07fe6c5ab51f3f3b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 21 (Tune-up) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 21 execution started
 
@@ -282,6 +282,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 21 P03 | 14min | 2 tasks | 8 files |
 | Phase 21 P04 | 12min | 2 tasks | 4 files |
 | Phase 21 P05 | 10 | 2 tasks | 9 files |
+| Phase 21 P06 | 15 | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -381,6 +382,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: quality.cmake requires ^[0-9]+$ after every ceiling and floor GET, in both the measured loop and the base ratchet loop
 - [Phase 21]: The base value and the head value are validated before the ratchet compares them, so a null base cannot disable the ratchet
 - [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
+- [Phase 21]: Asset names compare with grep -Fqx --; the digest reads a commented job key and every gh list call carries --limit 200; the compare helper includes <stdint.h> and refuses a small-image --flip
 
 ### Pending Todos
 
@@ -593,6 +595,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Discuss phase 21 (gsd-autonomous); four advisor agents (CI timeouts and critical path, docs budget and conformance split, classifier and quality gate, tooling defects and Dependabot) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/21-tune-up cut from origin/main after the milestone docs PR #62 merged; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-10 | Plan phase 21 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven sequential plans, three checker passes (2 blockers then 11 warnings then 1 warning) and two revisions plus one narrow fix, 7 of 7 requirements covered, decision gate skipped (smart-discuss CONTEXT has no D-NN IDs), post-planning gaps 0 | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
 | 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
+| 2026-12-11 | Execute phase 21 plan 21-06 (gsd-execute-phase 21); resumed an interrupted run, verified and committed atomically: literal asset names with grep -Fqx --, digest comma spacing and comment-tolerant job key, --limit 200 on all three gh list calls, compare helper's direct <stdint.h> and small-image exit 2; four policy tests and one libretro control, policy tests in ci and wasm32; cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -631,8 +634,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:27:24.600Z
-Stopped at: Completed 21-05-PLAN.md
+Last session: 2026-12-11T01:44:26.956Z
+Stopped at: Completed 21-06-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 
