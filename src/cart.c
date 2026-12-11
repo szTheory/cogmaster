@@ -326,9 +326,11 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     }
     out->sha1[40] = 0;
     out->title[0] = 0;
-    /* An SG-1000 or SC-3000 cartridge on a plain cartridge slot: the probe names SG and the
-       ROM-only board. A board-specific slot keeps its own refusal below. */
-    if (fact->machine == 0u && fact->slot == 0u) {
+    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on the
+       ROM-only board a sourced SG-1000 RAM-window board reports (its slot is 6, 7, 8 or 10). The
+       probe names SG and the ROM-only board. A board-specific slot the core does not model keeps
+       its own refusal below. */
+    if (fact->machine == 0u && (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY)) {
         out->machine_guess = COGMASTER_MACHINE_SG1000;
         out->board = COGMASTER_BOARD_ROM_ONLY;
         out->board_source = COGMASTER_BOARD_SOURCE_DB;
