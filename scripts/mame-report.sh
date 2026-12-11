@@ -125,14 +125,14 @@ run_one() {
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video soft -sound none -seconds_to_run 1 -mngwrite "$mng" \
+            -rompath "$SCRATCH/roms" -video gdi -sound none -seconds_to_run 1 -mngwrite "$mng" \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
-        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video soft -sound none -seconds_to_run 1 \
+        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video gdi -sound none -seconds_to_run 1 \
             -mngwrite "$mng" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
