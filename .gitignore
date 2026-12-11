@@ -29,10 +29,9 @@
 /CMakeUserPresets.json
 compile_commands.json
 
-# GSD and agent state that is local to one machine
-/.planning/state.json
-/.planning/milestone.lock
-/.planning/research/.cache/
+# GSD and agent state that is local to one machine. Planning is a private
+# submodule; its own .gitignore covers state.json, sessions and the research
+# cache inside it.
 /.gsd/
 /.claude/worktrees/
 /.claude/settings.local.json

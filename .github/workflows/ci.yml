@@ -45,7 +45,9 @@ defaults:
 
 jobs:
   # heavy=false only for a pull request whose every changed path, old and new
-  # name, is under .planning/; then the heavy jobs are skipped.
+  # name, is under .planning/ or is the .planning submodule pointer; then the
+  # heavy jobs are skipped. CI never checks the submodule out: planning is
+  # private and nothing here reads it.
   # release_inputs=true when a path the release pipeline reads changed,
   # unknown when the file listing could not be fetched; both rehearse.
   changes:

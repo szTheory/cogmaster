@@ -78,6 +78,30 @@ After any rehearsal, `gh release list` shows no `rehearsal-*` release and
   `gh release delete rehearsal-<run id>-<attempt> --cleanup-tag --yes`. `publish.sh` deletes only `rehearsal-*`
   tags.
 
+## Planning lives in a private repository
+
+`.planning/` is a git submodule of the private repository
+[`szTheory/cogmaster-planning`](https://github.com/szTheory/cogmaster-planning). The public repository tracks
+only the pointer, so owner-specific material — the library inventory, private paths, test results, notes about
+the owner's own games — cannot enter a public commit.
+
+- **Cloning.** `git clone --recurse-submodules` (or `scripts/planning.sh init` afterwards) checks the planning
+  repository out at `.planning`. Without access to the private repository, `git clone` and every CI job still
+  work: nothing in `src/`, `tests/`, `docs/`, the runner or the libretro core reads `.planning/`, and CI never
+  checks the submodule out.
+- **Committing planning.** `commit_docs` is false in `.planning/config.json`, so GSD writes planning artifacts
+  without committing them. `scripts/planning.sh sync` commits and pushes them in the private repository;
+  `.githooks/pre-commit` refuses any commit that stages a `.planning/` path, so the public tree cannot pick one
+  up by accident.
+- **Moving the pointer.** `scripts/planning.sh pointer` commits the updated submodule pointer on the current
+  branch. Move it at a phase boundary, not on every planning edit: a pointer bump is a public commit that names
+  a private repository.
+- **Local-only state.** `.planning/sessions/`, `.planning/state.json`, `.planning/milestone.lock` and
+  `.planning/research/.cache/` stay uncommitted on both sides; the private repository's `.gitignore` covers them.
+
+The public repository's history before the migration still contains the old `.planning/` tree. Extracting it was
+out of scope; it is a separate decision.
+
 ## Closing a phase
 
 Every phase ends in a release, and the release pull request is never held. Before a phase is called done:

@@ -37,7 +37,7 @@ while IFS= read -r path || [ -n "$path" ]; do
   [ -n "$path" ] || continue
   paths=$((paths + 1))
   case "$path" in
-    .planning/*) ;;
+    .planning/* | .planning) ;;
     *) heavy=true ;;
   esac
   case "$path" in

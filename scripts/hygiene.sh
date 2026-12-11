@@ -33,6 +33,10 @@ check_text() {
 }
 check_file() {
   [ "$1" = "$SELF" ] && return 0
+  # Fault prevented: a submodule gitlink is a commit id, not file content, so git show
+  # cannot read it and the scan would report a false failure on every commit that moves
+  # the pointer. The submodule's own repository enforces its own rules.
+  if git ls-files --stage -- "$1" 2>/dev/null | grep -q '^160000 '; then return 0; fi
   if ! $2 "$1" > "$tmp" 2>/dev/null; then found 'cannot read file' "$1"; return 0; fi
   if printf '%s\n' "$1" | grep -qiE "$ROM_NAME" && ! in_manifest "$1"; then found 'game or BIOS image by name' "$1"; fi
   for off in 32752 16368 8176; do
