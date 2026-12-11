@@ -162,6 +162,23 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "pause_closed_form")
   message(STATUS "pause closed form: ${pz_checked} csv rows equal the recomputed bands")
   return()
 endif()
+if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
+  # Every owned SG-1000 board image's SHA-256 equals its line in tests/built/expected.txt.
+  foreach(name IN ITEMS sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b
+      sg_board_scan sg_board_tie)
+    file(STRINGS "${EXPECTED}" want REGEX "^${name} ")
+    if(NOT want MATCHES "^${name} ([0-9a-f]+)$")
+      message(FATAL_ERROR "${EXPECTED}: no line '${name} <sha256>'")
+    endif()
+    set(want ${CMAKE_MATCH_1})
+    file(SHA256 "${DIR}/${name}.sg" got)
+    if(NOT got STREQUAL want)
+      message(FATAL_ERROR "${DIR}/${name}.sg: SHA-256 ${got}, expected ${want}")
+    endif()
+  endforeach()
+  message(STATUS "sg_board pins: six images match ${EXPECTED}")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE)
   # The image's SHA-256 equals its line in tests/built/expected.txt.
   file(STRINGS "${EXPECTED}" want REGEX "^${NAME} ")
@@ -763,6 +780,30 @@ fixtures_sg_image(sg_modes_g1 V_SG_G1=1)
 fixtures_sg_image(sg_modes_g2 V_SG_G2=1)
 fixtures_sg_image(sg_modes_text V_SG_TEXT=1)
 fixtures_sg_image(sg_modes_multi V_SG_MULTI=1)
+# The headerless SG-1000 RAM-window board images build from sg_board.asm, one variant per -D
+# define. Each is 32 KiB with no TMR SEGA header; the .sg extension tells the runner and the
+# library the machine.
+function(fixtures_sg_board_image name define)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sg_board.link)
+  file(READ ${fixtures_src}/sg_board.link sg_board_link)
+  string(REPLACE "sg_board.o" "${name}.o" sg_board_link "${sg_board_link}")
+  set(image ${COGMASTER_FIXTURES_DIR}/${name}.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/${name}.link CONTENT "${sg_board_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D ${define} -o ${COGMASTER_FIXTURES_DIR}/${name}.o sg_board.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r ${name}.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sg_board.asm ${fixtures_src}/sg_board.link VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sg_board_image(sg_board_castle V_SG_BOARD_CASTLE=1)
+fixtures_sg_board_image(sg_board_othello V_SG_BOARD_OTHELLO=1)
+fixtures_sg_board_image(sg_board_dahjee_a V_SG_BOARD_DAHJEE_A=1)
+fixtures_sg_board_image(sg_board_dahjee_b V_SG_BOARD_DAHJEE_B=1)
+fixtures_sg_board_image(sg_board_scan V_SG_BOARD_SCAN=1)
+fixtures_sg_board_image(sg_board_tie V_SG_BOARD_TIE=1)
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
@@ -992,6 +1033,16 @@ string(REPLACE ";" "$<SEMICOLON>" sg_wrong_cmd "${sg_wrong_cmd}")
 cogmaster_add_test(NAME fixtures.sg_modes.wrong_hash
   COMMAND ${CMAKE_COMMAND} "-DCMD=${sg_wrong_cmd}" -DCODE=1 "-DREGEX=legacy runner hash mismatch"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: one of the six owned SG-1000 board images assembled to different bytes than the
+# ones pinned (another assembler, a changed source, CRLF line endings), so the board tests would
+# judge a different program than the one pinned.
+# Timeout: 10 s floor; 2 x 0.01 s, six digest checks.
+cogmaster_add_test(NAME fixtures.sg_board
+  COMMAND ${CMAKE_COMMAND} -DCASE=sg_board_pins
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -DDIR=${COGMASTER_FIXTURES_DIR}
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: a fixture assembled to different bytes than the ones
