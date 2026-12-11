@@ -262,6 +262,7 @@ jobs:
             build/ci/fixtures/psg_sweep.gg
             build/ci/fixtures/battery.sms
             build/ci/fixtures/eeprom.gg
+            build/ci/fixtures/sg_modes_g2.sg
             build/ci/tests/play.input
             build/ci/tests/play-gg.input
           if-no-files-found: error
@@ -498,6 +499,21 @@ jobs:
           EXPECT_GG=1 EXPECT_SCROLL=2 build/frames/compare build/frames/gg-expected-input.bmp build/frames/gg-input.bmp
           cmake "-DCMD=build/frames/compare;build/frames/gg-expected-input.bmp;build/frames/gg-input.bmp;--flip" \
             -DCODE=1 "-DREGEX=first difference at 7,3:" -P tests/cmake/expect_fail.cmake
+      - name: SG-1000 screenshot equality
+        run: |
+          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
+            -DCORE=build/libretro/cores/cogmaster_libretro.dylib \
+            -DINFO=build/libretro/info/cogmaster_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in \
+            "-DRA_DIR=$PWD/build/ra-sg" -DFRAMES=20 "-DSHOT=$PWD/build/frames/sg-shot.png" \
+            -DCONTENT=build/owned/fixtures/sg_modes_g2.sg -P tests/retroarch/run_retroarch.cmake
+          build/runner/bin/cogmaster-run build/owned/fixtures/sg_modes_g2.sg --machine sg1000 \
+            --region ntsc-u --video-mode sms --frames 20 --png 20:build/frames/sg-runner.png
+          for f in sg-shot sg-runner; do
+            sips --deleteColorManagementProperties "build/frames/$f.png" > /dev/null
+            sips -s format bmp "build/frames/$f.png" --out "build/frames/$f.bmp" > /dev/null
+          done
+          build/frames/compare build/frames/sg-runner.bmp build/frames/sg-shot.bmp | tee build/frames/sg-compare.txt
+          grep -Eq '256x192.*pixel.*equal' build/frames/sg-compare.txt
       - name: Master System sound recording is non-silent
         run: |
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
