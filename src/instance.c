@@ -231,16 +231,14 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
        the export console takes one only on request (SMS-AUDIO section 9).
        A size tag at or below the previous struct reads fm as AUTO. */
     uint32_t fm = tagged_field(media, COGMASTER__FIRST_SIZE_MEDIA, offsetof(cogmaster_media, fm));
-    if (fm > COGMASTER_FM_ON ||
-        (fm == COGMASTER_FM_ON &&
-         (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000))) {
+    if (fm > COGMASTER_FM_ON || (fm == COGMASTER_FM_ON && (machine == COGMASTER_MACHINE_GG ||
+                                                           machine == COGMASTER_MACHINE_SG1000))) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* The SG-1000 has no YM2413 even on a Japanese console. */
-    uint32_t fm_unit =
-        fm == COGMASTER_FM_ON || (fm == COGMASTER_FM_AUTO && region == COGMASTER_REGION_JAPAN &&
-                                  machine != COGMASTER_MACHINE_GG &&
-                                  machine != COGMASTER_MACHINE_SG1000);
+    uint32_t fm_unit = fm == COGMASTER_FM_ON ||
+                       (fm == COGMASTER_FM_AUTO && region == COGMASTER_REGION_JAPAN &&
+                        machine != COGMASTER_MACHINE_GG && machine != COGMASTER_MACHINE_SG1000);
     /* No Game Gear and no Japanese console was made for PAL (SMS-SYSTEM C6);
        the SG-1000 is NTSC and PAL is refused on it. */
     if (tv == COGMASTER_TV_PAL &&

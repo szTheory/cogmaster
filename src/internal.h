@@ -492,7 +492,8 @@ static inline uint32_t cogmaster__vdp_mode(const cogmaster *m)
    315-5124 also treats the extended heights as invalid text, so only 8, 10 and 12 draw there
    (SMS-VDP section 2.5). The Graphics I and II nibbles, 0 and 2, are LEGACY everywhere except the
    native Game Gear LCD, which has no such modes. Every other nibble is BLOCKED. The TMS9918A has
-   only the two legacy nibbles: every other mode, mode 4 included, is BLOCKED (SMS-VDP section 7). */
+   only the two legacy nibbles: every other mode, mode 4 included, is BLOCKED (SMS-VDP section 7).
+ */
 enum { COGMASTER__VDP_MODE4, COGMASTER__VDP_LEGACY, COGMASTER__VDP_BLOCKED };
 static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
 {

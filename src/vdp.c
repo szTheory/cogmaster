@@ -92,7 +92,8 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     memset(v->reg, 0, sizeof v->reg);
     /* The registers as the BIOS leaves them (ARCHITECTURE section 9). The TMS9918A powers on with
        every register zero: Graphics I, display off, backdrop black, tables at $0000, IE0 clear
-       (SMS-VDP section 7; MAME tms9928a.cpp sets them all zero), so the SMS hand-off is gated off. */
+       (SMS-VDP section 7; MAME tms9928a.cpp sets them all zero), so the SMS hand-off is gated off.
+     */
     if (!cogmaster__tms(m)) {
         v->reg[2] = 0x0Eu;
         v->reg[10] = 0xFFu;

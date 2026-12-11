@@ -290,8 +290,7 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
     cogmaster__sio_check(io, !tms || height == 192u);
     uint8_t r0 = 0u, r1 = 0u;
     /* The masks a TMS9918A register write keeps (vdp.c; MAME tms9928a.cpp): R8-R10 do not exist. */
-    static const uint8_t tms_keeps[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu,
-                                         0x07u, 0x7Fu, 0x07u, 0xFFu};
+    static const uint8_t tms_keeps[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu, 0x07u, 0x7Fu, 0x07u, 0xFFu};
     for (uint32_t i = 0; i < COGMASTER__VDP_REGS; i++) {
         uint8_t r = cogmaster__sio_u8(io, "vdp_reg", &v->reg[i], 0u, UINT8_MAX);
         r1 = i == 1u ? r : r1;
@@ -467,8 +466,8 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
     struct cogmaster__io *p = &m->io;
     int gg = cogmaster__native_gg(m);
     int sg = m->machine == COGMASTER_MACHINE_SG1000;
-    uint8_t mem_ctrl = cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u,
-                                         gg ? 0xA8u : UINT8_MAX);
+    uint8_t mem_ctrl =
+        cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u, gg ? 0xA8u : UINT8_MAX);
     uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
         uint8_t v = cogmaster__sio_u8(io, "io_gg", &p->gg[i], 0u, UINT8_MAX);
@@ -575,8 +574,7 @@ static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
         uint16_t max = i < 3u ? (tms ? 0x400u : 1023u) : (tms ? 0x400u : 64u);
         cogmaster__sio_u16(io, "psg_counter", &p->counter[i], 0u, max);
     }
-    uint16_t lfsr =
-        cogmaster__sio_u16(io, "psg_lfsr", &p->lfsr, 0u, tms ? 0x7FFFu : UINT16_MAX);
+    uint16_t lfsr = cogmaster__sio_u16(io, "psg_lfsr", &p->lfsr, 0u, tms ? 0x7FFFu : UINT16_MAX);
     for (uint32_t i = 0u; i < 4u; i++) {
         cogmaster__sio_u8(io, "psg_out", &p->out[i], 0u, 1u);
     }
@@ -833,8 +831,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     fault_io(io, m, time);
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
-    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m),
-                            cogmaster__tms(m));
+    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m), cogmaster__tms(m));
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || height == 192u);
     ram_io(io, m);
     mapper_io(io, m);

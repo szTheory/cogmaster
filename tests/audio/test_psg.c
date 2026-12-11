@@ -643,8 +643,7 @@ static void check_period_sg(cogmaster *m, uint32_t ch, uint32_t n)
     CHECK_EQ_U64(bad, 0u);
     uint32_t low = 0u;
     for (uint32_t i = 0u; i < count; i++) {
-        if (log_record[i].source == ch && log_record[i].tick > 0u &&
-            log_record[i].level == 0u) {
+        if (log_record[i].source == ch && log_record[i].tick > 0u && log_record[i].level == 0u) {
             low++;
         }
     }

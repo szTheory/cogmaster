@@ -139,12 +139,10 @@ static void psg_step(struct cogmaster__psg *p, int tms)
         uint32_t bit = p->lfsr & 1u;
         p->out[3] = (uint8_t)bit;
         if (tms) {
-            uint32_t feedback =
-                (p->noise & 4u) != 0u ? (bit ^ ((p->lfsr >> 1) & 1u)) & 1u : bit;
+            uint32_t feedback = (p->noise & 4u) != 0u ? (bit ^ ((p->lfsr >> 1) & 1u)) & 1u : bit;
             p->lfsr = (uint16_t)((p->lfsr >> 1) | feedback << 14) & PSG_LFSR_MASK_DISCRETE;
         } else {
-            uint32_t feedback =
-                (p->noise & 4u) != 0u ? (bit ^ (p->lfsr >> 3)) & 1u : bit;
+            uint32_t feedback = (p->noise & 4u) != 0u ? (bit ^ (p->lfsr >> 3)) & 1u : bit;
             p->lfsr = (uint16_t)(p->lfsr >> 1 | feedback << 15);
         }
     }

@@ -305,9 +305,9 @@ static cogmaster_status refused_status(const char *name)
         return COGMASTER_STATUS_ERR_STATE_SIZE;
     }
     static const char *const version_keys[] = {
-        "format_version", "header_size", "total_size", "behaviour_revision", "region",
-        "tv",             "video_mode",  "rom_crc32",   "fm_unit",             "boot",
-        "bios_crc32"};
+        "format_version", "header_size", "total_size", "behaviour_revision",
+        "region",         "tv",          "video_mode", "rom_crc32",
+        "fm_unit",        "boot",        "bios_crc32"};
     for (size_t i = 0; i < sizeof version_keys / sizeof version_keys[0]; i++) {
         if (strcmp(name, version_keys[i]) == 0) {
             return COGMASTER_STATUS_ERR_STATE_VERSION;
@@ -1066,8 +1066,7 @@ static void test_rejects_header(void)
     cogmaster *gg = make(COGMASTER_MACHINE_GG);
     run_frames(gg, 60u);
     if (save(gg, bad) == size) {
-        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_SIZE, target, size,
-                       target_size);
+        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_SIZE, target, size, target_size);
     }
     cogmaster_destroy(gg);
 
@@ -2006,10 +2005,9 @@ static void test_public_roundtrip(void)
     if (size > 66u) {
         size_t old_size = size - 66u;
         memcpy(bad, good, old_size);
-        put_le(bad + 8u, 18u, 2u);   /* format_version, header offset 8 */
-        put_le(bad + 16u, 19u, 4u);  /* behaviour_revision, header offset 16 */
-        CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size),
-                     COGMASTER_STATUS_ERR_STATE_VERSION);
+        put_le(bad + 8u, 18u, 2u);  /* format_version, header offset 8 */
+        put_le(bad + 16u, 19u, 4u); /* behaviour_revision, header offset 16 */
+        CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size), COGMASTER_STATUS_ERR_STATE_VERSION);
     }
 
     cogmaster_destroy(a);
@@ -2019,8 +2017,8 @@ static void test_public_roundtrip(void)
        1 KiB pattern and the $C400 mirror, and one more frame of the loaded
        instance shows the straight run's picture. */
     fill_images();
-    cogmaster *sa = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
-                              COGMASTER_TV_AUTO);
+    cogmaster *sa =
+        make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO);
     run_frames(sa, 2u);
     uint8_t *sram = NULL;
     size_t slen = 0u;
@@ -2037,8 +2035,7 @@ static void test_public_roundtrip(void)
             /* The same format pair on another machine of a different length is
                a size error, not a version error. */
             cogmaster *sms2 = make(COGMASTER_MACHINE_SMS2);
-            CHECK_EQ_U64(cogmaster__state_load(sms2, good, ssize),
-                         COGMASTER_STATUS_ERR_STATE_SIZE);
+            CHECK_EQ_U64(cogmaster__state_load(sms2, good, ssize), COGMASTER_STATUS_ERR_STATE_SIZE);
             cogmaster_destroy(sms2);
             cogmaster *sb = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
                                       COGMASTER_TV_AUTO);

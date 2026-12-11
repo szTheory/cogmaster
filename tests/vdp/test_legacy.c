@@ -46,10 +46,10 @@ struct tms_rgb {
     uint8_t r, g, b;
 };
 static const struct tms_rgb tms_triples[16] = {
-    {0, 0, 0},     {0, 0, 0},       {33, 200, 66},  {94, 220, 120}, {84, 85, 237},
-    {125, 118, 252}, {212, 82, 77}, {66, 235, 245}, {252, 85, 84},  {255, 121, 120},
-    {212, 193, 84}, {230, 206, 128}, {33, 176, 59}, {201, 91, 186}, {204, 204, 204},
-    {255, 255, 255},
+    {0, 0, 0},     {0, 0, 0},       {33, 200, 66},   {94, 220, 120},
+    {84, 85, 237}, {125, 118, 252}, {212, 82, 77},   {66, 235, 245},
+    {252, 85, 84}, {255, 121, 120}, {212, 193, 84},  {230, 206, 128},
+    {33, 176, 59}, {201, 91, 186},  {204, 204, 204}, {255, 255, 255},
 };
 static uint16_t tms444(uint32_t n)
 {
@@ -306,12 +306,22 @@ struct palette_case {
     uint16_t want;
 };
 static const struct palette_case palette_cases[] = {
-    {PROFILE_SMS1, 0u, 0x000},  {PROFILE_SMS2, 1u, 0x000},  {PROFILE_SMS1, 7u, 0xFF0},
-    {PROFILE_SMS2, 15u, 0xFFF}, {PROFILE_SMS2, 11u, 0x0FF}, {PROFILE_GG, 0u, 0x555},
-    {PROFILE_GG, 1u, 0xA0A},    {PROFILE_GG, 7u, 0xF00},    {PROFILE_GG, 15u, 0x5A0},
+    {PROFILE_SMS1, 0u, 0x000},
+    {PROFILE_SMS2, 1u, 0x000},
+    {PROFILE_SMS1, 7u, 0xFF0},
+    {PROFILE_SMS2, 15u, 0xFFF},
+    {PROFILE_SMS2, 11u, 0x0FF},
+    {PROFILE_GG, 0u, 0x555},
+    {PROFILE_GG, 1u, 0xA0A},
+    {PROFILE_GG, 7u, 0xF00},
+    {PROFILE_GG, 15u, 0x5A0},
     /* SG-1000: entries 0 and 1 are both black, and the known colours pin the channel order. */
-    {PROFILE_SG, 0u, 0x000}, {PROFILE_SG, 1u, 0x000}, {PROFILE_SG, 2u, 0x4C2},
-    {PROFILE_SG, 4u, 0xE55}, {PROFILE_SG, 9u, 0x77F}, {PROFILE_SG, 15u, 0xFFF},
+    {PROFILE_SG, 0u, 0x000},
+    {PROFILE_SG, 1u, 0x000},
+    {PROFILE_SG, 2u, 0x4C2},
+    {PROFILE_SG, 4u, 0xE55},
+    {PROFILE_SG, 9u, 0x77F},
+    {PROFILE_SG, 15u, 0xFFF},
 };
 
 /* The eleven (R3, R4) pairs of the Graphics II masks, and whether each changes the Master System 1
@@ -430,8 +440,7 @@ static cogmaster *make_video(uint32_t machine, uint32_t video)
 static cogmaster *make(enum profile p)
 {
     static const uint32_t machine[PROFILE_COUNT] = {COGMASTER_MACHINE_SMS1, COGMASTER_MACHINE_SMS2,
-                                                    COGMASTER_MACHINE_GG,
-                                                    COGMASTER_MACHINE_SG1000};
+                                                    COGMASTER_MACHINE_GG, COGMASTER_MACHINE_SG1000};
     return make_video(machine[p], p == PROFILE_GG ? COGMASTER_VIDEO_SMS : COGMASTER_VIDEO_AUTO);
 }
 
@@ -644,11 +653,9 @@ static void backdrop(void)
                 m->vdp.reg[7] = (uint8_t)r7s[j];
                 run(m);
                 uint32_t n = r7s[j] & 15u;
-                uint16_t want = p == PROFILE_SG
-                                    ? oracle_palette(PROFILE_SG, n)
-                                    : configs[k].legacy != 0u
-                                          ? oracle_palette(p, n)
-                                          : rgb444(cram_value(16u + n));
+                uint16_t want = p == PROFILE_SG           ? oracle_palette(PROFILE_SG, n)
+                                : configs[k].legacy != 0u ? oracle_palette(p, n)
+                                                          : rgb444(cram_value(16u + n));
                 CHECK_EQ_HEX(cogmaster__vdp_backdrop(m), want);
                 CHECK_EQ_HEX(m->completed.backdrop, want);
                 CHECK(m->completed.backdrop <= 0xFFFu);
@@ -1516,7 +1523,8 @@ static void sprites_status_low(void)
 
 /* Master System 1, Master System 2, Game Gear in Master System video mode, native Game Gear and the
    SG-1000. The TMS mode select nibble maps M4 M3 M2 M1 to R0 bit 2, R1 bit 3, R0 bit 1 and R1 bit 4
-   (docs/hardware/video.md): Graphics II is R0 bit 1, text is R1 bit 4 and multicolour is R1 bit 3. */
+   (docs/hardware/video.md): Graphics II is R0 bit 1, text is R1 bit 4 and multicolour is R1 bit 3.
+ */
 static const struct {
     uint32_t machine, video;
 } unsupported_profiles[5] = {{COGMASTER_MACHINE_SMS1, COGMASTER_VIDEO_AUTO},

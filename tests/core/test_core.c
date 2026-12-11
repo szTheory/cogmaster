@@ -1307,18 +1307,17 @@ static void test_load_profiles(void)
          COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC},
         {COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, COGMASTER_STATUS_OK,
          COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
-        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC,
-         COGMASTER_STATUS_OK, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
+        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
         {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL,
          COGMASTER_STATUS_ERR_PROFILE_REJECTED, 0u, 0u},
     };
     cogmaster *m = make(COGMASTER_MACHINE_SMS2);
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         run_frames(m, 2);
-        cogmaster_media media =
-            rows[i].machine == COGMASTER_MACHINE_SG1000
-                ? image_media(sg_halt, sizeof sg_halt, COGMASTER_MACHINE_SG1000)
-                : make_media(rows[i].machine);
+        cogmaster_media media = rows[i].machine == COGMASTER_MACHINE_SG1000
+                                    ? image_media(sg_halt, sizeof sg_halt, COGMASTER_MACHINE_SG1000)
+                                    : make_media(rows[i].machine);
         media.region = rows[i].region;
         media.tv = rows[i].tv;
         memcpy(instance_before, m, sizeof instance_before);
