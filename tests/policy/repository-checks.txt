@@ -33,6 +33,7 @@ operation|scripts/setup-release-app.sh|Identity-bound remote application authent
 operation|scripts/publish.sh|Assembles, publishes and verifies remote release assets
 behavior|tests/cmake/check_hash.cmake|Runs executable and compares emulated video output
 behavior|tests/cmake/hashes.cmake|Runs executable fixture behavior and emits machine comparison hashes
+behavior|scripts/mame-report.sh|Runs the released MAME binary under Wine and compares its emulated picture dot by dot with the core's into a report artifact; never asserts repository content and never fails
 behavior|tests/cmake/mailbox.cmake|Runs fixture and compares emulated RAM output
 behavior|tests/cmake/perf_compare.cmake|Compares measured executable performance observations
 check|tests/cmake/pin_subset.cmake|Compares the base and head hash files and fails on a missing or changed shipped frame or audio pin
