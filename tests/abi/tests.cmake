@@ -217,3 +217,12 @@ target_link_libraries(cogmaster-test-api-v15 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v15)
 # Timeout: 10 s floor; 2 x 0.24 s, slowest of 10 runs, run 48475404538.
 cogmaster_add_test(NAME abi.api_v15 COMMAND cogmaster-test-api-v15 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the SG-1000 machine value or the API 16 version numbers
+# going unpinned, so a host built against the previous header cannot learn
+# that machine 4 now loads.
+add_executable(cogmaster-test-api-v16 ${PROJECT_SOURCE_DIR}/tests/api/v16.c)
+target_link_libraries(cogmaster-test-api-v16 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v16)
+# Timeout: 10 s floor; the load path is a fixed 1 KiB image, run once.
+cogmaster_add_test(NAME abi.api_v16 COMMAND cogmaster-test-api-v16 LABELS abi portable TIMEOUT 10)

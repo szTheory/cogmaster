@@ -432,9 +432,9 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 19 draws Graphics I and II and saves the legacy sprite fields with state format
-       17; the api pins say "at least", so a revert fails. */
-    CHECK_EQ_U64(v.behaviour, 19u);
+    /* Revision 20 adds the SG-1000 machine with state format 18's successor;
+       the api pins say "at least", so a revert fails. */
+    CHECK_EQ_U64(v.behaviour, 20u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
@@ -443,7 +443,7 @@ static void test_profile_rejected(void)
 {
     cogmaster *m = make(COGMASTER_MACHINE_GG);
     run_frames(m, 1);
-    static const uint32_t bad[] = {4u, 0xFFFFFFFFu};
+    static const uint32_t bad[] = {5u, 0xFFFFFFFFu};
     for (size_t i = 0; i < 2u; i++) {
         cogmaster_media media = make_media(bad[i]);
         CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
@@ -1127,7 +1127,7 @@ static void test_load_rejected_unchanged(void)
         size_t base = bases[r % 3u];
         size_t delta = (size_t)((r >> 8) % 33u);
         size_t n = base + delta >= 16u ? base + delta - 16u : delta;
-        uint32_t machine = (r >> 24) % 4u == 0u ? (uint32_t)(r >> 32) : (uint32_t)((r >> 40) % 4u);
+        uint32_t machine = (r >> 24) % 4u == 0u ? (uint32_t)(r >> 32) : (uint32_t)((r >> 40) % 5u);
         uint64_t r2 = splitmix64(&seed);
         uint32_t region = r2 % 8u == 0u ? (uint32_t)(r2 >> 32) : (uint32_t)((r2 >> 8) % 4u);
         uint32_t tv = (r2 >> 16) % 8u == 0u ? (uint32_t)(r2 >> 24) : (uint32_t)((r2 >> 20) % 4u);
@@ -1136,11 +1136,12 @@ static void test_load_rejected_unchanged(void)
         size_t body = (n & (PAGE - 1u)) == 512u ? n - 512u : n;
         if (n < IMAGE_MIN || body > 1048576u) {
             want = COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
-        } else if (machine > COGMASTER_MACHINE_SMS1 || region > COGMASTER_REGION_JAPAN ||
+        } else if (machine > COGMASTER_MACHINE_SG1000 || region > COGMASTER_REGION_JAPAN ||
                    tv > COGMASTER_TV_PAL) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         } else if (tv == COGMASTER_TV_PAL &&
-                   (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
+                   (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000 ||
+                    region == COGMASTER_REGION_JAPAN)) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         }
         memcpy(instance_before, m, sizeof instance_before);
@@ -1265,6 +1266,10 @@ static void test_load_board(void)
    and a value outside its set are refused with the instance unchanged. */
 static void test_load_profiles(void)
 {
+    /* The SG-1000 rows run this 1 KiB HALT image: the test card needs 8 KiB
+       of work RAM, but the SG-1000 has 1 KiB. */
+    static uint8_t sg_halt[IMAGE_MIN];
+    sg_halt[0] = 0x76u;
     static const struct {
         uint32_t machine, region, tv;
         cogmaster_status status;
@@ -1302,11 +1307,18 @@ static void test_load_profiles(void)
          COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC},
         {COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, COGMASTER_STATUS_OK,
          COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
+        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC,
+         COGMASTER_STATUS_OK, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
+        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL,
+         COGMASTER_STATUS_ERR_PROFILE_REJECTED, 0u, 0u},
     };
     cogmaster *m = make(COGMASTER_MACHINE_SMS2);
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         run_frames(m, 2);
-        cogmaster_media media = make_media(rows[i].machine);
+        cogmaster_media media =
+            rows[i].machine == COGMASTER_MACHINE_SG1000
+                ? image_media(sg_halt, sizeof sg_halt, COGMASTER_MACHINE_SG1000)
+                : make_media(rows[i].machine);
         media.region = rows[i].region;
         media.tv = rows[i].tv;
         memcpy(instance_before, m, sizeof instance_before);
