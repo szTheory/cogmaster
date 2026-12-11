@@ -41,6 +41,10 @@ file(REMOVE_RECURSE ${tree})
 file(MAKE_DIRECTORY ${tree}/scripts)
 file(COPY ${CMAKE_SOURCE_DIR}/scripts/hygiene.sh DESTINATION ${tree}/scripts)
 execute_process(COMMAND ${GIT_EXECUTABLE} init -q ${tree} COMMAND_ERROR_IS_FATAL ANY)
+# The throwaway repo carries its own noreply identity so the staged scan does not read the
+# host's identity; the check under test is the gitlink, not the author.
+execute_process(COMMAND ${GIT_EXECUTABLE} -C ${tree} config user.name cogmaster-test COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${GIT_EXECUTABLE} -C ${tree} config user.email noreply@github.com COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${GIT_EXECUTABLE} -C ${tree} update-index --add
   --cacheinfo 160000,0123456789abcdef0123456789abcdef01234567,.planning COMMAND_ERROR_IS_FATAL ANY)
 set(command ${COGMASTER_SH} -c "cd \"$1\" && sh scripts/hygiene.sh --staged" sh ${tree})

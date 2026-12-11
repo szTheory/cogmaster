@@ -71,9 +71,15 @@ file(REMOVE_RECURSE ${lessons_dir})
 file(WRITE ${lessons_dir}/duplicate.md "| XFER-001 | one |\n| XFER-002 | two |\n| XFER-001 | three |\n")
 file(WRITE ${lessons_dir}/empty.md "Lesson <ID> (the template line only)\n")
 set(lessons_command ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCHECK=lessons_unique)
+# The lessons ledger lives in the private .planning submodule. CI does not check it
+# out, so the test reports SKIPPED (77) there and runs the real check wherever the
+# submodule is present. Fault prevented: a missing private checkout read as a failure.
+set(lessons_doc "${PROJECT_SOURCE_DIR}/.planning/LESSONS.md")
+set(lessons_run ${lessons_command} -DDOC=${lessons_doc} -P ${policy_scripts}/repository.cmake)
 cogmaster_add_test(NAME policy.lessons_unique
-  COMMAND ${lessons_command} -DDOC=${PROJECT_SOURCE_DIR}/.planning/LESSONS.md -P ${policy_scripts}/repository.cmake
+  COMMAND ${COGMASTER_SH} -c "test -f \"$1\" || exit 77; shift; exec \"$@\"" sh "${lessons_doc}" ${lessons_run}
   LABELS ${budget_labels} TIMEOUT 10)
+set_tests_properties(policy.lessons_unique PROPERTIES SKIP_RETURN_CODE 77)
 function(lessons_control name fixture regex)
   set(command ${lessons_command} -DDOC=${lessons_dir}/${fixture}.md -P ${policy_scripts}/repository.cmake)
   string(REPLACE ";" "$<SEMICOLON>" command "${command}")
