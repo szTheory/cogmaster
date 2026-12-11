@@ -143,6 +143,26 @@ static uint16_t oracle_text(enum profile p, uint32_t r7, uint32_t x, uint32_t y)
     return ((pattern >> (7u - pos)) & 1u) != 0u ? foreground : background;
 }
 
+/* Multicolour, mode select nibble 0100 (TI TMS9918A manual sections 2.4.3 and 3-2). 64 block
+   columns by 48 block rows of 4 by 4 dots over the whole 256-dot, 192-line field, no border. The
+   name at (R2 & 15) << 10, thirty-two bytes a row, selects a colour byte at the pattern base
+   (R4 & 7) << 11, name * 8 plus the block row (line >> 2) & 7. The byte's high nibble is the left
+   block and its low nibble the right; nibble 0 shows the backdrop, R7's low nibble. The scene's
+   names are (32 * row + col) & 255 (scene_multi) and its colour byte at name n, block row b is
+   ((n + b) & 15) << 4 | ((n + 2 * b) & 15). Lines from 192 on show the backdrop. */
+static uint16_t oracle_multi(enum profile p, uint32_t r7, uint32_t x, uint32_t y)
+{
+    uint16_t backdrop = oracle_palette(p, r7 & 15u);
+    if (y >= 192u)
+        return backdrop;
+    uint32_t name = (32u * (y >> 3) + (x >> 3)) & 255u;
+    uint32_t b = (y >> 2) & 7u;
+    uint32_t byte = (((name + b) & 15u) << 4) | ((name + 2u * b) & 15u);
+    uint32_t nibble = (x & 4u) != 0u ? (byte & 15u) : (byte >> 4);
+    return oracle_palette(p, nibble != 0u ? nibble : (r7 & 15u));
+}
+
+
 /* Legacy sprites, a per-line walk of the attribute table in index order, never the slot
    structure. 32 entries of Y, X, name and attribute (bit 7 early clock, bits 3..0 colour); a Y of
    $D0 ends the list whatever its position (every source agrees). R1 bit 1 is 16 by 16, bit 0
@@ -529,6 +549,19 @@ static void scene_text(cogmaster *m, uint32_t r2, uint32_t r4)
             put(m, ((r4 & 7u) << 11) + 8u * t + r, (7u * t + 29u * r) & 255u);
 }
 
+/* Multicolour: 768 names of (32 * row + col) & 255 at (R2 & 15) << 10 and 256 colour groups of
+   byte(n, b) at (R4 & 7) << 11, name n * 8 plus block row b (TI manual sections 2.4.3 and 3-2). */
+static void scene_multi(cogmaster *m, uint32_t r2, uint32_t r4)
+{
+    for (uint32_t row = 0u; row < 24u; row++)
+        for (uint32_t col = 0u; col < 32u; col++)
+            put(m, ((r2 & 15u) << 10) + 32u * row + col, (32u * row + col) & 255u);
+    for (uint32_t n = 0u; n < 256u; n++)
+        for (uint32_t b = 0u; b < 8u; b++)
+            put(m, ((r4 & 7u) << 11) + 8u * n + b,
+                (((n + b) & 15u) << 4) | ((n + 2u * b) & 15u));
+}
+
 static uint16_t expect(enum profile p, int g2, uint32_t r3, uint32_t r4, uint32_t x, uint32_t y)
 {
     return g2 ? oracle_g2(p, r3, r4, x, y) : oracle_g1(p, x, y);
@@ -576,6 +609,41 @@ static uint32_t mismatches_text(const cogmaster *m, enum profile p, uint32_t r7,
             uint16_t want = oracle_text(p, r7, x, y);
             if (m->field[y][x] != want && bad++ == 0u)
                 fprintf(stderr, "text R7 %02x (%u,%u) is %03x, expected %03x\n", r7, x, y,
+                        m->field[y][x], want);
+        }
+    }
+    return bad;
+}
+
+/* Bare hand literals for the multicolour picture with R7 $0B: the SG-1000's TMS palette entries,
+   so the backdrop is entry 11 -> $8CE. The block corners and the line-191/192 edge sit beside the
+   block-row change at line 4 (byte(0,1) = $12) and the last name's byte(31,0) = $FF. */
+struct multi_case {
+    uint32_t x, y;
+    uint16_t want;
+};
+static const struct multi_case multi_cases[] = {
+    {0u, 0u, 0x8CE},    /* name 0, byte 0: nibble 0, the backdrop */
+    {16u, 0u, 0x4C2},   /* name 2, byte 2 (high 2), left block */
+    {20u, 0u, 0x4C2},   /* name 2, byte 2 (low 2), right block */
+    {252u, 0u, 0xFFF},  /* name 31, byte $FF (low 15), the last pair */
+    {0u, 3u, 0x8CE},    /* block row 0, line 3: byte(0,0) = 0, the backdrop */
+    {0u, 4u, 0x000},    /* block row 1, line 4: byte(0,1) = $12, high nibble 1 */
+    {4u, 4u, 0x4C2},    /* byte(0,1) = $12, low nibble 2 */
+    {0u, 191u, 0xFE4},  /* line 191: name 224, byte(224,7) = $7E, high nibble 7 */
+    {4u, 191u, 0xCCC},  /* byte(224,7) = $7E, low nibble 14 */
+};
+
+/* The dots of lines y0 to y1 - 1 that differ from the multicolour oracle; the first is printed. */
+static uint32_t mismatches_multi(const cogmaster *m, enum profile p, uint32_t r7, uint32_t y0,
+                                 uint32_t y1)
+{
+    uint32_t bad = 0u;
+    for (uint32_t y = y0; y < y1; y++) {
+        for (uint32_t x = 0u; x < FIELD_W; x++) {
+            uint16_t want = oracle_multi(p, r7, x, y);
+            if (m->field[y][x] != want && bad++ == 0u)
+                fprintf(stderr, "multicolour R7 %02x (%u,%u) is %03x, expected %03x\n", r7, x, y,
                         m->field[y][x], want);
         }
     }
@@ -1679,6 +1747,126 @@ static void text_sg(void)
     cogmaster_destroy(split);
 }
 
+/* ---- multicolour, the SG-1000's fourth legacy mode ---- */
+
+/* An SG instance in multicolour: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $48 (display
+   on and M3), R7 $0B (backdrop 11). */
+static cogmaster *multi_frame(void)
+{
+    cogmaster *m = make(PROFILE_SG);
+    scene_multi(m, 0x0Eu, 0x00u);
+    regs(m, 0x00u, 0x48u, 0x0Eu, 0x00u, 0x00u);
+    m->vdp.reg[7] = 0x0Bu;
+    return m;
+}
+
+/* One SG-1000 multicolour frame: every dot of lines 0 to 191 equals the block oracle, no fault is
+   recorded, and the hand literals hold. Then the block corners, the line 3/4 colour edge, the
+   zero-nibble backdrop, a 224-line height, a solid sprite overlay with its coincidence flag, and
+   calls in any pieces agreeing. */
+static void multicolour_sg(void)
+{
+    cogmaster *m = multi_frame();
+    run(m);
+    CHECK_EQ_U64(mismatches_multi(m, PROFILE_SG, 0x0Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++)
+        CHECK_EQ_HEX(m->field[multi_cases[i].y][multi_cases[i].x], multi_cases[i].want);
+    cogmaster_destroy(m);
+
+    /* Block corners with forced colour bytes: the byte at name 0 holds the high nibble on dots 0 to
+       3 (the left block) and the low nibble on dots 4 to 7 (the right), and name 31's byte the last
+       pair. Byte $5A shows palette entry 5 on dots 0 to 3 and entry 10 on 4 to 7; byte $3C entry 3
+       on dots 248 to 251 and entry 12 on 252 to 255. */
+    m = multi_frame();
+    put(m, 0x0000u, 0x5Au); /* name 0, block row 0 */
+    put(m, 0x00F8u, 0x3Cu); /* name 31, block row 0 */
+    run(m);
+    CHECK_EQ_HEX(m->field[0][0], 0xF77);  /* high nibble 5 */
+    CHECK_EQ_HEX(m->field[0][3], 0xF77);
+    CHECK_EQ_HEX(m->field[0][4], 0x5CD);  /* low nibble 10 */
+    CHECK_EQ_HEX(m->field[0][7], 0x5CD);
+    CHECK_EQ_HEX(m->field[0][248], 0x7D5); /* name 31, high nibble 3 */
+    CHECK_EQ_HEX(m->field[0][252], 0x3B2); /* name 31, low nibble 12 */
+    CHECK_EQ_HEX(m->field[0][255], 0x3B2);
+
+    /* A zero nibble shows the backdrop (R7's low nibble, 11), never palette entry 0. Name 1's byte
+       is cleared to 0, so dots 8 to 15 are the backdrop. */
+    put(m, 0x0008u, 0x00u);
+    run(m);
+    CHECK_EQ_HEX(m->field[0][8], 0x8CE);
+    CHECK_EQ_HEX(m->field[0][12], 0x8CE);
+    CHECK(m->field[0][8] != 0x000u);
+    cogmaster_destroy(m);
+
+    /* A picture that latched 224 lines draws multicolour on lines 0 to 191 and the backdrop from 192.
+       The rows past 191 hold a marker that only the renderer can replace. */
+    m = multi_frame();
+    run(m);
+    m->vdp.height = 224u;
+    for (uint32_t y = FIELD_H; y < 224u; y++)
+        for (uint32_t x = 0u; x < FIELD_W; x++)
+            m->field[y][x] = 0xABCDu;
+    run(m);
+    CHECK_EQ_U64(mismatches_multi(m, PROFILE_SG, 0x0Bu, 0u, FIELD_H), 0u);
+    uint32_t bad = 0u;
+    for (uint32_t y = FIELD_H; y < 224u; y++)
+        for (uint32_t x = 0u; x < FIELD_W; x++)
+            bad += m->field[y][x] != 0x8CE;
+    CHECK_EQ_U64(bad, 0u);
+    cogmaster_destroy(m);
+
+    /* A solid sprite (name 1, colour 5) at Y 39, X 100 through the legacy attribute table selected
+       by R5 replaces the block colour on dots 100 to 107 of lines 40 to 47. One sprite sets no
+       coincidence; two opaque sprites sharing dots 104 to 107 do. */
+    static const struct scene one = {0u, 1u, {{39, 100, 1, 5}}};
+    static const struct scene two = {0u, 2u, {{39, 100, 1, 5}, {39, 104, 1, 6}}};
+    for (uint32_t k = 0u; k < 2u; k++) {
+        m = multi_frame();
+        sprite_patterns(m, GENERATOR_R6);
+        sprite_table(m, k == 0u ? &one : &two, 0);
+        m->vdp.reg[6] = GENERATOR_R6;
+        run(m);
+        /* The sprite's dots differ from the block oracle: not vacuous. */
+        uint32_t differ = 0u;
+        for (uint32_t y = 40u; y < 48u; y++)
+            for (uint32_t x = 100u; x < 108u; x++)
+                differ += m->field[y][x] != oracle_multi(PROFILE_SG, 0x0Bu, x, y);
+        CHECK(differ >= 8u);
+        for (uint32_t y = 40u; y < 48u; y++)
+            for (uint32_t x = 100u; x < 108u; x++)
+                CHECK_EQ_HEX(m->field[y][x], 0xF77); /* the lower index, colour 5 */
+        if (k != 0u)
+            for (uint32_t y = 40u; y < 48u; y++)
+                for (uint32_t x = 108u; x < 112u; x++)
+                    CHECK_EQ_HEX(m->field[y][x], 0x45D); /* the second sprite alone, colour 6 */
+        for (uint32_t y = 0u; y < FIELD_H; y++)
+            for (uint32_t x = 0u; x < FIELD_W; x++)
+                if (x < 100u || x >= 112u)
+                    CHECK(m->field[y][x] == oracle_multi(PROFILE_SG, 0x0Bu, x, y));
+        uint8_t st = status_at(m, 192u, 608u);
+        if (k == 0u)
+            CHECK((st & STATUS_COINCIDENCE) == 0u);
+        else
+            CHECK((st & STATUS_COINCIDENCE) != 0u);
+        cogmaster_destroy(m);
+    }
+
+    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical. */
+    cogmaster *whole = multi_frame(), *lines = multi_frame(), *split = multi_frame();
+    cogmaster__vdp_render_to(whole, FIELD_H);
+    for (uint32_t y = 0u; y < FIELD_H; y++)
+        cogmaster__vdp_render_until(lines, y, FIELD_W);
+    for (uint32_t at = 37u; at < FIELD_H * FIELD_W; at += 37u)
+        cogmaster__vdp_render_until(split, at / FIELD_W, at % FIELD_W);
+    cogmaster__vdp_render_to(split, FIELD_H);
+    CHECK(memcmp(whole->field, lines->field, picture_bytes) == 0);
+    CHECK(memcmp(whole->field, split->field, picture_bytes) == 0);
+    cogmaster_destroy(whole);
+    cogmaster_destroy(lines);
+    cogmaster_destroy(split);
+}
+
 /* ---- the modes that still record the unsupported-video-mode fault ---- */
 
 /* Master System 1, Master System 2, Game Gear in Master System video mode, native Game Gear and the
@@ -1739,7 +1927,8 @@ static void unsupported_text(void)
 
 static void unsupported_multicolour(void)
 {
-    for (uint32_t profile = 0u; profile < 5u; profile++)
+    /* The SG-1000 renders multicolour; the first four profiles still record the fault. */
+    for (uint32_t profile = 0u; profile < 4u; profile++)
         faults(profile, 4u, 1u);
 }
 
@@ -1823,6 +2012,14 @@ static void oracle(void)
         if (got != c->want)
             fprintf(stderr, "text %zu: SG (%u,%u) is %03x, expected %03x\n", i, c->x, c->y, got,
                     c->want);
+        CHECK_EQ_HEX(got, c->want);
+    }
+    for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++) {
+        const struct multi_case *c = &multi_cases[i];
+        uint16_t got = oracle_multi(PROFILE_SG, 0x0Bu, c->x, c->y);
+        if (got != c->want)
+            fprintf(stderr, "multicolour %zu: SG (%u,%u) is %03x, expected %03x\n", i, c->x, c->y,
+                    got, c->want);
         CHECK_EQ_HEX(got, c->want);
     }
     for (size_t i = 0u; i < sizeof sprite_cases / sizeof sprite_cases[0]; i++) {
@@ -1949,6 +2146,8 @@ int main(int argc, char **argv)
         intervals();
     else if (strcmp(argv[1], "text_sg") == 0)
         text_sg();
+    else if (strcmp(argv[1], "multicolour_sg") == 0)
+        multicolour_sg();
     else if (strcmp(argv[1], "switch") == 0)
         sw();
     else if (strcmp(argv[1], "bringup") == 0)

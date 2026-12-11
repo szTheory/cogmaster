@@ -715,6 +715,7 @@ vdp.legacy.g2	portable,vdp
 vdp.legacy.hostile	portable,vdp
 vdp.legacy.intervals	portable,vdp
 vdp.legacy.masks	portable,vdp
+vdp.legacy.multicolour_sg	portable,vdp
 vdp.legacy.oracle	portable,vdp
 vdp.legacy.palette	portable,vdp
 vdp.legacy.rows	portable,vdp
