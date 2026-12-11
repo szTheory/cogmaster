@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/szTheory/cogmaster/compare/v0.20.0...v0.21.0) (2026-12-11)
+
+
+### Features
+
+* **sg1000:** add the board library, the ledger and the docs ([#73](https://github.com/szTheory/cogmaster/issues/73)) ([732d1ab](https://github.com/szTheory/cogmaster/commit/732d1ab8e30879f5ceba8053fcde0d90f64ad9bd))
+
 ## [0.20.0](https://github.com/szTheory/cogmaster/compare/v0.19.0...v0.20.0) (2026-12-11)
 
 
