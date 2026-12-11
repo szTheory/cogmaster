@@ -192,8 +192,9 @@ run_one() {
     return 0
 }
 
-# The tie image is refused by the core by design, so MAME is never run for it:
-# the refusal, the literal command and its exit status are the fixture's reason.
+# The tie image is expected to be refused by the core, so MAME is never run for it:
+# the reported result follows the runner's actual exit status, so a regression that
+# loads the tie (exit 0) or fails another way is not written down as a refusal.
 run_tie() {
     name=sg_board_tie
     if [ ! -x "$RUNNER" ]; then
@@ -202,9 +203,13 @@ run_tie() {
     fi
     "$RUNNER" "$FIXTURES/$name.sg" --machine sg1000 --region ntsc-u --video-mode sms \
         --frames 60 >/dev/null 2>"$SCRATCH/tie.err" && rc=0 || rc=$?
-    reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD
     detail=$(clean <"$SCRATCH/tie.err")
-    emit "fixture=$name device=refused frame=60 result=refused reason=$reason command=\"cogmaster-run --machine sg1000 --region ntsc-u --video-mode sms --frames 60 $name.sg\" exit=$rc detail=$detail"
+    command="cogmaster-run --machine sg1000 --region ntsc-u --video-mode sms --frames 60 $name.sg"
+    case "$rc" in
+    0) emit "fixture=$name device=refused frame=60 result=loaded reason=tie-accepted command=\"$command\" exit=$rc detail=$detail" ;;
+    77) emit "fixture=$name device=refused frame=60 result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD command=\"$command\" exit=$rc detail=$detail" ;;
+    *) emit "fixture=$name device=refused frame=60 result=soft reason=runner-error command=\"$command\" exit=$rc detail=$detail" ;;
+    esac
 }
 
 run_lane() {
@@ -278,7 +283,24 @@ self_test() {
         echo "mame-report self-test: no soft line for a missing converter" >&2
         return 1
     }
-    echo "mame-report self-test: softlist slots, missing MAME and missing converter pass"
+    # The tie line follows the runner's exit status: a stub runner covers the
+    # refusal (77), the regression that loads the tie (0) and any other failure.
+    dd if=/dev/zero of="$FIXTURES/sg_board_tie.sg" bs=32768 count=1 2>/dev/null || return 1
+    tie_case() {
+        printf '#!/bin/sh\nexit %s\n' "$1" >"$SCRATCH/runner"
+        chmod +x "$SCRATCH/runner"
+        RUNNER=$SCRATCH/runner
+        : >"$REPORT/report.txt"
+        run_tie
+        grep -q "fixture=sg_board_tie device=refused frame=60 $2" "$REPORT/report.txt" || {
+            echo "mame-report self-test: the tie line for exit $1 is not $2" >&2
+            return 1
+        }
+    }
+    tie_case 77 "result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
+    tie_case 0 "result=loaded reason=tie-accepted"
+    tie_case 5 "result=soft reason=runner-error"
+    echo "mame-report self-test: softlist slots, missing MAME, missing converter and tie exits pass"
     return 0
 }
 
