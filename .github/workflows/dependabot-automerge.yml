@@ -32,6 +32,9 @@ jobs:
         with:
           client-id: ${{ vars.COGMASTER_APP_CLIENT_ID }}
           private-key: ${{ secrets.COGMASTER_APP_PRIVATE_KEY }}
+          # enablePullRequestAutoMerge needs Contents write as well as Pull
+          # requests write: the mutation authorises a future merge.
+          permission-contents: write
           permission-pull-requests: write
       # A grouped title reads "Bump the minor-and-patch group ...". A single
       # update reads "Bump X from A to B" and merges only when both versions

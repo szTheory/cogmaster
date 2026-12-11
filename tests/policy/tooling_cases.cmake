@@ -457,10 +457,11 @@ cogmaster_add_test(NAME policy.digest.limit
   LABELS policy TIMEOUT 60)
 
 # Fault prevented: an auto-merge job that reports success without requesting a merge, requests one against a head it
-# did not inspect, merges a major-zero update or a release input, or proceeds against a draft or unmergeable pull
-# request. A fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records
-# every merge argument list. The merge step body is extracted by its name (the workflow has more than one run block),
-# found between its run: line and the first line indented less, and run with the fake first on PATH.
+# did not inspect, merges a major-zero update or a release input, proceeds against a draft or unmergeable pull
+# request, or mints an App token without both the contents and pull-requests write permissions auto-merge needs. A
+# fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records every merge
+# argument list. The merge step body is extracted by its name (the workflow has more than one run block), found
+# between its run: line and the first line indented less, and run with the fake first on PATH.
 # Timeout: 60 s floor; new test, no runs yet.
 set(tooling_dependabot ${tooling}/dependabot)
 file(MAKE_DIRECTORY ${tooling_dependabot}/shim)
@@ -495,6 +496,17 @@ inblock==1 {
   print substr($0, runindent+3)
 }' "$workflow" > "$work/step.sh"
 [ -s "$work/step.sh" ] || { echo "policy.dependabot.automerge: the merge step was not found"; exit 1; }
+# enablePullRequestAutoMerge needs Contents write as well as Pull requests
+# write; the token step must grant both and nothing else (repository.sh rejects
+# an unexpected permission).
+awk '/^      - id: app$/ { seen=1; next }
+seen && /^      - / { exit }
+seen { print }' "$workflow" > "$work/app-step.txt"
+for perm in 'permission-contents: write' 'permission-pull-requests: write'
+do
+  grep -Fq "$perm" "$work/app-step.txt" ||
+    { echo "policy.dependabot.automerge: the App token step lacks $perm"; fail=1; }
+done
 run_case() {
   name=$1
   title=$2
@@ -554,7 +566,7 @@ run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0
 run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
 run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
 run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
-[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; null and moved heads exit 1"
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; null and moved heads exit 1"
 exit "$fail"
 ]=])
 file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)
