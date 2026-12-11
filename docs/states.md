@@ -24,7 +24,7 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-19 state of a test-card Master System 2 is
-293,576 bytes. States saved before v0.19.0 are refused; battery saves are unaffected.
+293,576 bytes. States saved in the previous format are refused; battery saves are unaffected.
 
 ## What a state is
 
@@ -90,9 +90,9 @@ The checksum is one chained CRC-32: header bytes 0 to 31, four zero bytes where 
 sits (32 to 35), then bytes 36 to the end. It reads only, so the load buffer stays `const`.
 
 The header-only pass runs before the checksum, and checks the format and behaviour pair before the machine
-and the length, so a buffer of another format (even one of a different length, such as a pre-v0.19.0 state)
-reports a version error rather than corruption or a size error, while a same-format state of another machine
-reports a size error. Three distinct statuses say why a load was refused:
+and the length, so a buffer of another format (even one of a different length, such as a state saved in the
+previous format) reports a version error rather than corruption or a size error, while a same-format state
+of another machine reports a size error. Three distinct statuses say why a load was refused:
 
 | Status | Value | Reported when |
 |---|---|---|
