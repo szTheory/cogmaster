@@ -49,6 +49,9 @@ In RetroArch: Main Menu → Load Core → **Sega - MS/GG (cogmaster)**, then Loa
 Core with no content shows the built-in test card instead; [docs/runner.md](docs/runner.md#test-card) explains
 what each part of it checks.
 
+On a Master System, RetroPad Start is the console's Pause button and RetroPad Select is Console Reset; on a Game
+Gear, RetroPad Start is Start and Select is not wired.
+
 A European game runs at NTSC speed until you ask for PAL: in RetroArch set **Region and timing (reload content)**
 to **Export PAL**; with the runner use `--region pal`. Japanese Master System games get the FM sound unit on their
 own; **FM sound unit (reload content)** or `--fm on` or `--fm off` overrides it. What is checked for each setting
