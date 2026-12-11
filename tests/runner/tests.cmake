@@ -119,6 +119,16 @@ if(CMAKE_SCRIPT_MODE_FILE)
         endif()
       endforeach()
     endforeach()
+    # The SG-1000 headerless images each have a fixture digest row and a frame row on the export NTSC
+    # console, so a lane that drops one fails.
+    foreach(sg_image IN ITEMS sg_modes_g1.sg sg_modes_g2.sg)
+      if(NOT hashes MATCHES "(^|\n)fixture ${sg_image} sha256 [0-9a-f]+\n")
+        message(FATAL_ERROR "fixture matrix missing ${sg_image}")
+      endif()
+      if(NOT hashes MATCHES "(^|\n)playing ${sg_image} sg ntsc-u legacy frame 20 sha256 [0-9a-f]+\n")
+        message(FATAL_ERROR "playing matrix missing ${sg_image} frame 20")
+      endif()
+    endforeach()
     # The V and Pause fixtures print and judge their records on both TVs, and the Pause images also run
     # as device rows on PAL (one frame per line of the script).
     foreach(row IN ITEMS "mailbox vdp_vtable_192.sms ntsc ntsc-u" "mailbox vdp_vtable_224.sms pal pal"

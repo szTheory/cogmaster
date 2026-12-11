@@ -19,3 +19,4 @@ tests/vectors/z80/sst-sample.bin	https://github.com/SingleStepTests/z80	ebe1875d
 # Owned light_phaser.sms is built only from MIT source; its digest lives in tests/built/expected.txt.
 # Owned bios_shape images (a BIOS-shaped test image, its probe cartridge and two bad variants) are built only from MIT source; their digests live in tests/built/expected.txt and they are never committed or packaged.
 # Owned legacy_modes (Graphics I and II) and legacy_sprites images are built only from MIT source, never committed; their digests live in tests/built/expected.txt.
+# Owned sg_modes_g1.sg and sg_modes_g2.sg are the headerless SG-1000 Graphics I and II scenes, built only from the same MIT source as legacy_modes (with no TMR SEGA header); their digests live in tests/built/expected.txt.
