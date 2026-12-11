@@ -200,17 +200,20 @@ be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front
 of 16 KiB the first 512 bytes are a copier's header and are skipped. The library copies the rest into one buffer
 from your allocator, padded with `$FF` to a multiple of 16 KiB, so you may free your copy once `load` returns.
 The library guesses the cartridge's board from the image (see [Probing an image](boards.md#probing-an-image)) and maps it
-at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000`; an image on no supported board returns
+at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000); an image on no supported board returns
 `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
-`$AB` at `$C000` on the Master System, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; the test card returns `COGMASTER_STATUS_ERR_NO_CONTENT` and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
+`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; the test card returns `COGMASTER_STATUS_ERR_NO_CONTENT` and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
-`COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP). SMS1 uses the console boot and
-port rules with address masks described in [video](hardware/video.md).
+`COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
+`COGMASTER_MACHINE_SG1000` (4, the TMS9918A). SMS1 uses the console boot and
+port rules with address masks described in [video](hardware/video.md). The
+SG-1000 has 1 KiB of work RAM and no BIOS or FM unit: a BIOS, FM on, PAL or
+Game Gear video on it returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`.
 `region` selects the console's region:
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game
 Gear and no Japanese console was made for PAL, so `COGMASTER_TV_PAL` with either returns
-`COGMASTER_STATUS_ERR_PROFILE_REJECTED`. Each
+`COGMASTER_STATUS_ERR_PROFILE_REJECTED`; the SG-1000 is NTSC only, so PAL with it is refused too. Each
 `load` restarts the frame count and clears the fault record.
 
 `cogmaster_run_frame` runs one frame: 262 lines, 179,208 ticks of the 315/88 MHz × 3 (about 10,738,636 Hz) tick clock, on NTSC, and
