@@ -1,7 +1,7 @@
-/* The SG-1000 memory map and TMS9918A port decode through the bus, read
-   through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master
-   System and Game Gear mirror and port decode are pinned by the bus, VDP and
-   I/O tests, so this binary covers only the 1 KiB profile. */
+/* The SG-1000 memory map, the RAM-window boards and TMS9918A port decode through the bus, read
+   through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master System and Game Gear
+   mirror and port decode are pinned by the bus, VDP and I/O tests, so this binary covers only the
+   1 KiB profile and the SG-1000 board windows. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,8 +11,10 @@
 #include "../check.h"
 
 #define IMAGE_SIZE 1024u
+#define BOARD_IMAGE_SIZE 32768u
 
 static uint8_t image[IMAGE_SIZE];
+static uint8_t board_image[BOARD_IMAGE_SIZE];
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -27,8 +29,8 @@ static void test_free(void *user, void *ptr, size_t size)
     free(ptr);
 }
 
-/* A new SG-1000 instance running a 1 KiB HALT image. */
-static cogmaster *load_sg(void)
+/* A new SG-1000 instance running the image bytes img, size in length. */
+static cogmaster *load_sg_image(const uint8_t *img, size_t size)
 {
     cogmaster_config cfg;
     memset(&cfg, 0, sizeof cfg);
@@ -40,16 +42,22 @@ static cogmaster *load_sg(void)
     if (m == NULL) {
         exit(1);
     }
-    memset(image, 0, sizeof image);
-    image[0] = 0x76u;
     cogmaster_media media;
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
-    media.image = image;
-    media.image_size = sizeof image;
+    media.image = img;
+    media.image_size = size;
     media.machine = COGMASTER_MACHINE_SG1000;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
+}
+
+/* A new SG-1000 instance running a 1 KiB HALT image. */
+static cogmaster *load_sg(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    return load_sg_image(image, sizeof image);
 }
 
 /* $C000-$FFFF is 1 KiB of RAM mirrored: $C000, $C400 and $FC00 alias, and
@@ -131,12 +139,43 @@ static void test_sg_ports(void)
     cogmaster_destroy(m);
 }
 
+/* A headerless 32 KiB image with The Castle's documented signature loads as sg on the ROM-only
+   board: the board's 8 KiB window answers $8000-$9FFF, and $A000 stays the ROM-only fill, so a
+   window write never reaches the image. An image without the signature maps no RAM. */
+static void test_sg_board(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    memcpy(board_image + 0x1CC3u, "ASCII 1986", 10u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_CASTLE);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0x8000u, 0x5Au);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 0x5A);
+    cogmaster__bus_write(m, 0x9FFFu, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 0x5A);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x9FFFu), 0xA5);
+
+    /* $A000 is past the 32 KiB image and outside the window: the ROM-only fill. */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 0xFF);
+    cogmaster_destroy(m);
+
+    /* The same image without the signature gets no window and no cartridge RAM. */
+    memset(board_image + 0x1CC3u, 0, 10u);
+    m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
+    CHECK_EQ_U64(m->cart.ram_size, 0u);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
         const char *name;
         void (*run)(void);
     } cases[] = {
+        {"sg_board", test_sg_board},
         {"sg_ports", test_sg_ports},
         {"sg_ram", test_sg_ram},
     };

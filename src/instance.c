@@ -265,6 +265,9 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     struct cogmaster__cart cart;
     memset(&cart, 0, sizeof cart);
     if (has_image) {
+        /* The copy path needs the machine the host resolved, which may differ from the probe's
+           guess when the image carries no header or table row. */
+        probe.machine_guess = machine;
         st = cogmaster__cart_copy(m, (const uint8_t *)media->image, media->image_size, &probe,
                                   &cart);
         if (st != COGMASTER_STATUS_OK) {
