@@ -150,7 +150,7 @@ if(MODE STREQUAL "write")
       # the headerless images. Each .sg is run for 20 frames on the export NTSC console, where its
       # static picture is complete from frame 17. The pixels are judged against the closed-form
       # oracle by tests/fixtures, so these rows only have to agree across lanes.
-      if(name MATCHES "^sg_modes_g[12]$")
+      if(name MATCHES "^sg_modes_(g1|g2|text|multi)$")
         hashes_playing(${filename} "${image}" sg sg1000 sms ntsc-u legacy 20)
       endif()
       # Fault prevented: a device frame that differs between lanes. A row is <file>|<script>|<arguments>;
