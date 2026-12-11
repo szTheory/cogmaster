@@ -19,3 +19,6 @@ rehearsal skipped in a nested call|pull_request|true|true|true|octocat|rehearsal
 rehearsal failed|pull_request|true|false|true|octocat|rehearsal=failure|fail
 rehearsal failed for the Dependabot author|pull_request|true|false|true|dependabot[bot]|rehearsal=failure|fail
 cleanup failed|pull_request|true|false|true|octocat|cleanup=failure|fail
+unknown with a skipped rehearsal|pull_request|true|false|unknown|octocat|rehearsal=skipped,cleanup=skipped|fail
+unknown with the rehearsal run|pull_request|true|false|unknown|octocat||pass
+empty release_inputs with a skipped rehearsal|pull_request|true|false||octocat|rehearsal=skipped,cleanup=skipped|fail

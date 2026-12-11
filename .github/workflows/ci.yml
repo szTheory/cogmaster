@@ -46,7 +46,8 @@ defaults:
 jobs:
   # heavy=false only for a pull request whose every changed path, old and new
   # name, is under .planning/; then the heavy jobs are skipped.
-  # release_inputs=true when a path the release pipeline reads changed.
+  # release_inputs=true when a path the release pipeline reads changed,
+  # unknown when the file listing could not be fetched; both rehearse.
   changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor (API); 2 x 27 s, slowest of 40 runs, run 48490193011
@@ -61,8 +62,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      # A failed listing adds a path outside .planning/, so it counts as heavy;
-      # CHANGED catches a listing cut short at the API's 3000 files.
+      # A failed listing prints the (listing failed) sentinel, which the
+      # classifier turns into heavy=true and release_inputs=unknown: the
+      # rehearsal still runs. CHANGED catches a listing cut short at the
+      # API's 3000 files.
       - id: classify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -719,7 +722,7 @@ jobs:
       github.event_name == 'pull_request' && !inputs.ref &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      needs.changes.outputs.release_inputs == 'true'
+      needs.changes.outputs.release_inputs != 'false'
     runs-on: ubuntu-26.04
     timeout-minutes: 14  # 2 x 382 s, slowest of 10 runs, run 48504137347
     permissions:
@@ -826,10 +829,11 @@ jobs:
   # result to be success, except: a heavy job skipped when changes said
   # heavy=false; title, perf, rehearsal and cleanup skipped outside pull
   # requests; perf, rehearsal and cleanup skipped in a nested call that
-  # passes ref (release.yml's); and rehearsal and cleanup skipped when no
-  # release input changed, or the pull request's author is dependabot[bot],
-  # whose read-only token cannot run the rehearsal (a rehearsal that runs must
-  # still succeed).
+  # passes ref (release.yml's); and rehearsal and cleanup skipped only when
+  # changes explicitly said release_inputs=false, or the pull request's author
+  # is dependabot[bot], whose read-only token cannot run the rehearsal (a
+  # rehearsal that runs must still succeed). An empty or unknown
+  # release_inputs fails closed: that skip is allowed only on false.
   ci-required:
     name: CI required
     if: always()
@@ -851,5 +855,5 @@ jobs:
             or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
             or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true"))
             or ((.key | IN("rehearsal", "cleanup")) and .value.result == "skipped"
-              and ($release_inputs != "true" or $event != "pull_request" or $called == "true" or $actor == "dependabot[bot]"))
+              and ($release_inputs == "false" or $event != "pull_request" or $called == "true" or $actor == "dependabot[bot]"))
             or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene", "title") | not)))'

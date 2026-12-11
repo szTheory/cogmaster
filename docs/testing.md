@@ -303,7 +303,7 @@ lane's inventory and labels. Every action is pinned by full commit SHA.
 
 | Job | Runner | Runs |
 |---|---|---|
-| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` |
+| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` (`true`, `false`, or `unknown` when the file listing could not be read, which still rehearses) |
 | `hygiene` | `ubuntu-26.04` | preset `hygiene` |
 | `title` | `ubuntu-26.04` | pull requests only: `scripts/check-title.sh` on the live title and body |
 | `build` ×6 | Linux, macOS and Windows, x64 and arm64 | preset `ci` (`ci-msvc` on Windows); uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>`; macOS arm64 also runs the README install line |
@@ -321,8 +321,8 @@ lane's inventory and labels. Every action is pinned by full commit SHA.
 needs succeeded, except: the heavy jobs may be skipped when `changes` says `heavy=false`, which happens only when
 every changed path is under `.planning/`; `title`, `perf`, `rehearsal` and `cleanup` may be skipped outside pull
 requests; `perf`, `rehearsal` and `cleanup` in a nested call that passes `ref`; and `rehearsal` and `cleanup`
-when no release input changed or the pull request's author is `dependabot[bot]`, whose read-only token cannot run
-the rehearsal.
+only when `changes` says `release_inputs=false` (an empty or `unknown` value fails closed) or the pull request's
+author is `dependabot[bot]`, whose read-only token cannot run the rehearsal.
 
 **Tests of CI itself** (hygiene lane). `policy.ci_required` runs the roll-up's `jq` program from `ci.yml` on
 synthetic job results, and fails when any job is missing from its needs. `ci.classify` runs the
