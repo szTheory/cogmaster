@@ -370,18 +370,18 @@ Persistent cartridge RAM has its own calls; see [saves.md](saves.md).
 
 `cogmaster_get_info` fills a `cogmaster_info` for the loaded machine, so a host need not hard-code it:
 
-| Field | Master System | Game Gear |
-|---|---|---|
-| `machine` | `COGMASTER_MACHINE_SMS2` | `COGMASTER_MACHINE_GG` |
-| `crop_w`, `crop_h` | 256, 192 | 160, 144 |
-| `field_w`, `field_h` | 256, 192 | 256, 192 |
-| `max_w`, `max_h` | 256, 240 | 256, 240 |
-| `fps_num`, `fps_den` | 1,640,625 / 27,379 (about 59.92 Hz); on PAL 13,300,856 / 267,615 (about 49.70 Hz) | 1,640,625 / 27,379 |
-| `par_num`, `par_den` | 8 / 7 | 6 / 5 |
-| `region` | the loaded region: `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN` | the same |
-| `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` |
-| `audio_channels` | 1 | 2 |
-| `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
+| Field | Master System | Game Gear | SG-1000 |
+|---|---|---|---|
+| `machine` | `COGMASTER_MACHINE_SMS2` | `COGMASTER_MACHINE_GG` | `COGMASTER_MACHINE_SG1000` |
+| `crop_w`, `crop_h` | 256, 192 | 160, 144 | 256, 192 |
+| `field_w`, `field_h` | 256, 192 | 256, 192 | 256, 192 |
+| `max_w`, `max_h` | 256, 240 | 256, 240 | 256, 240 |
+| `fps_num`, `fps_den` | 1,640,625 / 27,379 (about 59.92 Hz); on PAL 13,300,856 / 267,615 (about 49.70 Hz) | 1,640,625 / 27,379 | 1,640,625 / 27,379 |
+| `par_num`, `par_den` | 8 / 7 | 6 / 5 | 8 / 7 |
+| `region` | the loaded region: `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN` | the same | the same |
+| `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` | `COGMASTER_TV_NTSC` |
+| `audio_channels` | 1 | 2 | 1 |
+| `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
 
 `region` and `tv` are never AUTO: they report what `load` resolved. The pixel aspect ratio is reported, never
 applied. `max_w` × `max_h` sizes a buffer for any frame.
@@ -399,12 +399,12 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_NO_MEMORY` | 3 | `alloc` returned NULL in `cogmaster_create` (`*out` is left as it was) or in `cogmaster_load` |
 | `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` | 4 | `pitch_bytes` is below `w × 2` for the rectangle requested |
 | `COGMASTER_STATUS_ERR_NO_CONTENT` | 5 | `cogmaster_run_frame`, `cogmaster_get_frame`, `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace` or `cogmaster_reset` before a successful `cogmaster_load` |
-| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the pair was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN` |
+| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` with PAL, FM on, a BIOS or Game Gear video |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB; checked before every other load rule |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
-| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, profile, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 
 | Function | Can return |
@@ -465,8 +465,8 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
 `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
 `cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
-`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`; the constants `COGMASTER_MACHINE_AUTO`,
-`COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
+`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`; the constants `COGMASTER_MACHINE_AUTO`, `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_SMS1`, `COGMASTER_MACHINE_GG`,
+`COGMASTER_MACHINE_SG1000`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
 `COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT`, `COGMASTER_GLASSES_LEFT`, `COGMASTER_DEVICE_LIGHT_PHASER`,
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
