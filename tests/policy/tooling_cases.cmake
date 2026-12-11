@@ -458,10 +458,11 @@ cogmaster_add_test(NAME policy.digest.limit
 
 # Fault prevented: an auto-merge job that reports success without requesting a merge, requests one against a head it
 # did not inspect, merges a major-zero update or a release input, proceeds against a draft or unmergeable pull
-# request, or mints an App token without both the contents and pull-requests write permissions auto-merge needs. A
-# fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records every merge
-# argument list. The merge step body is extracted by its name (the workflow has more than one run block), found
-# between its run: line and the first line indented less, and run with the fake first on PATH.
+# request, loses a pull request whose mergeability is transiently UNKNOWN, or mints an App token without both the
+# contents and pull-requests write permissions auto-merge needs. A fake gh answers one inspection, the
+# autoMergeRequest re-read and the diff from case files and records every merge argument list. The merge step body is
+# extracted by its name (the workflow has more than one run block), found between its run: line and the first line
+# indented less, and run with the fake first on PATH.
 # Timeout: 60 s floor; new test, no runs yet.
 set(tooling_dependabot ${tooling}/dependabot)
 file(MAKE_DIRECTORY ${tooling_dependabot}/shim)
@@ -471,7 +472,14 @@ case "$1 $2" in
 "pr view")
   case " $* " in
   *autoMergeRequest*) cat "$AUTOMERGE_FILE" ;;
-  *) cat "$VIEW_FILE" ;;
+  *)
+    if [ -n "$VIEW_FILE_2" ]; then
+      n=0; [ ! -f "$VIEW_COUNT" ] || n=$(cat "$VIEW_COUNT")
+      n=$((n + 1)); printf '%s\n' "$n" > "$VIEW_COUNT"
+      if [ "$n" -eq 1 ]; then cat "$VIEW_FILE"; else cat "$VIEW_FILE_2"; fi
+    else
+      cat "$VIEW_FILE"
+    fi ;;
   esac ;;
 "pr diff") cat "$DIFF_FILE" ;;
 "pr merge") printf '%s\n' "$*" >> "$MERGE_LOG" ;;
@@ -519,10 +527,18 @@ run_case() {
   diff=$9
   wantrc=${10}
   wantmerge=${11}
+  retry=${12:-}
   rt=$work/$name
   mkdir -p "$rt"
   printf '{"title":"%s","headRefOid":"%s","mergeable":"%s","mergeStateStatus":"%s","isDraft":%s,"state":"%s"}\n' \
     "$title" "$head" "$mergeable" "$mstate" "$draft" "$state" > "$rt/view.json"
+  view2=
+  if [ "$retry" = yes ]
+  then
+    view2="$rt/view2.json"
+    printf '{"title":"%s","headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","isDraft":false,"state":"OPEN"}\n' \
+      "$title" "$head" > "$view2"
+  fi
   if [ "$expected" = null ]
   then printf '{"autoMergeRequest":null}\n' > "$rt/auto.json"
   else printf '{"autoMergeRequest":{"expectedHeadOid":"%s"}}\n' "$expected" > "$rt/auto.json"
@@ -530,7 +546,8 @@ run_case() {
   printf '%b' "$diff" > "$rt/diff.txt"
   : > "$rt/merges"
   PATH="$shim:$PATH" GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
-    VIEW_FILE="$rt/view.json" AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
+    VIEW_FILE="$rt/view.json" VIEW_FILE_2="$view2" VIEW_COUNT="$rt/viewcount" \
+    AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
     sh "$work/step.sh" > "$rt/out" 2>&1
   rc=$?
   if [ "$rc" -ne "$wantrc" ]
@@ -562,11 +579,12 @@ run_case major_zero 'Bump foo from 0.5 to 0.6' OPEN false MERGEABLE CLEAN "$head
 run_case release_input "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.github/workflows/release.yml\n' 0 no
 run_case draft "$group" OPEN true MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
 run_case unmergeable "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case retry_unknown "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 yes yes
 run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0 no
 run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
 run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
 run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
-[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; null and moved heads exit 1"
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability retried then merged or, if still UNKNOWN, refused; null and moved heads exit 1"
 exit "$fail"
 ]=])
 file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)

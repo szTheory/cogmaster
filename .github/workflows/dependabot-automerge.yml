@@ -45,17 +45,29 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          # One inspection: the head bound to the request is the one read here.
-          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
-            --json title,headRefOid,mergeable,mergeStateStatus,isDraft,state > "$RUNNER_TEMP/ref.json"
-          state=$(jq -r .state "$RUNNER_TEMP/ref.json")
-          draft=$(jq -r .isDraft "$RUNNER_TEMP/ref.json")
-          mergeable=$(jq -r .mergeable "$RUNNER_TEMP/ref.json")
-          merge_state=$(jq -r .mergeStateStatus "$RUNNER_TEMP/ref.json")
-          head=$(jq -r .headRefOid "$RUNNER_TEMP/ref.json")
-          title=$(jq -r .title "$RUNNER_TEMP/ref.json")
-          # An unknown mergeability refuses and waits for the next event, so a
-          # request is never made against a head or state not yet settled.
+          # One inspection per attempt: the head bound to the request is the one
+          # read here. GitHub computes mergeability asynchronously and answers
+          # UNKNOWN on the opened event, so re-read a bounded number of times
+          # before refusing rather than losing Dependabot's single event.
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+              --json title,headRefOid,mergeable,mergeStateStatus,isDraft,state > "$RUNNER_TEMP/ref.json"
+            state=$(jq -r .state "$RUNNER_TEMP/ref.json")
+            draft=$(jq -r .isDraft "$RUNNER_TEMP/ref.json")
+            mergeable=$(jq -r .mergeable "$RUNNER_TEMP/ref.json")
+            merge_state=$(jq -r .mergeStateStatus "$RUNNER_TEMP/ref.json")
+            head=$(jq -r .headRefOid "$RUNNER_TEMP/ref.json")
+            title=$(jq -r .title "$RUNNER_TEMP/ref.json")
+            if [ "$mergeable" != UNKNOWN ] || [ "$attempt" -ge 3 ]; then
+              break
+            fi
+            sleep 2
+          done
+          # An unsettled mergeability after the retries refuses and waits for the
+          # next event, so a request is never made against a head or state not
+          # yet settled.
           if [ "$state" != OPEN ] || [ "$draft" != false ] ||
             [ "$mergeable" != MERGEABLE ] ||
             [ "$merge_state" = DIRTY ] || [ "$merge_state" = CONFLICTING ]; then
