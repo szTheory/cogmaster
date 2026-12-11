@@ -458,11 +458,11 @@ cogmaster_add_test(NAME policy.digest.limit
 
 # Fault prevented: an auto-merge job that reports success without requesting a merge, requests one against a head it
 # did not inspect, merges a major-zero update or a release input, proceeds against a draft or unmergeable pull
-# request, loses a pull request whose mergeability is transiently UNKNOWN, or mints an App token without both the
-# contents and pull-requests write permissions auto-merge needs. A fake gh answers one inspection, the
-# autoMergeRequest re-read and the diff from case files and records every merge argument list. The merge step body is
-# extracted by its name (the workflow has more than one run block), found between its run: line and the first line
-# indented less, and run with the fake first on PATH.
+# request, loses a pull request whose mergeability is transiently UNKNOWN, fails a request GitHub already merged at
+# the head, or mints an App token without both the contents and pull-requests write permissions auto-merge needs. A
+# fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records every merge
+# argument list. The merge step body is extracted by its name (the workflow has more than one run block), found
+# between its run: line and the first line indented less, and run with the fake first on PATH.
 # Timeout: 60 s floor; new test, no runs yet.
 set(tooling_dependabot ${tooling}/dependabot)
 file(MAKE_DIRECTORY ${tooling_dependabot}/shim)
@@ -528,6 +528,7 @@ run_case() {
   wantrc=${10}
   wantmerge=${11}
   retry=${12:-}
+  merged=${13:-}
   rt=$work/$name
   mkdir -p "$rt"
   printf '{"title":"%s","headRefOid":"%s","mergeable":"%s","mergeStateStatus":"%s","isDraft":%s,"state":"%s"}\n' \
@@ -539,7 +540,9 @@ run_case() {
     printf '{"title":"%s","headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","isDraft":false,"state":"OPEN"}\n' \
       "$title" "$head" > "$view2"
   fi
-  if [ "$expected" = null ]
+  if [ "$expected" = null ] && [ -n "$merged" ]
+  then printf '{"autoMergeRequest":null,"state":"%s","headRefOid":"%s"}\n' "$merged" "$head" > "$rt/auto.json"
+  elif [ "$expected" = null ]
   then printf '{"autoMergeRequest":null}\n' > "$rt/auto.json"
   else printf '{"autoMergeRequest":{"expectedHeadOid":"%s"}}\n' "$expected" > "$rt/auto.json"
   fi
@@ -583,8 +586,9 @@ run_case retry_unknown "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.
 run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0 no
 run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
 run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
+run_case merged_immediately "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 0 yes '' MERGED
 run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
-[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability retried then merged or, if still UNKNOWN, refused; null and moved heads exit 1"
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; a pull request GitHub merged immediately at the head is success; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability retried then merged or, if still UNKNOWN, refused; null and moved heads exit 1"
 exit "$fail"
 ]=])
 file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)

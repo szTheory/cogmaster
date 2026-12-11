@@ -96,11 +96,19 @@ jobs:
           # Request regardless of the current check state: the pull_request event
           # fires before CI, and GitHub waits for the required checks itself.
           gh pr merge --auto --squash --match-head-commit "$head" --repo "$GITHUB_REPOSITORY" "$PR"
-          # The re-read is the evidence. A null request or a head that moved
-          # between the request and the re-read fails the job.
-          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest > "$RUNNER_TEMP/auto-merge.json"
+          # The re-read is the evidence. A request bound to the inspected head,
+          # or a pull request GitHub already merged at that head, proves the
+          # outcome; a null request at a different head fails the job.
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+            --json autoMergeRequest,state,headRefOid > "$RUNNER_TEMP/auto-merge.json"
           expected=$(jq -r '.autoMergeRequest.expectedHeadOid // empty' "$RUNNER_TEMP/auto-merge.json")
-          if [ "$expected" != "$head" ]; then
-            echo "dependabot-automerge: no bound merge request: head=$head expectedHeadOid=${expected:-null}"
+          now_state=$(jq -r '.state // empty' "$RUNNER_TEMP/auto-merge.json")
+          now_head=$(jq -r '.headRefOid // empty' "$RUNNER_TEMP/auto-merge.json")
+          if [ "$expected" = "$head" ]; then
+            echo "dependabot-automerge: auto-merge requested for $head"
+          elif [ "$now_state" = MERGED ] && [ "$now_head" = "$head" ]; then
+            echo "dependabot-automerge: GitHub merged the pull request at $head before the re-read"
+          else
+            echo "dependabot-automerge: no bound merge request: head=$head expectedHeadOid=${expected:-null} state=${now_state:-none} mergedHead=${now_head:-none}"
             exit 1
           fi
