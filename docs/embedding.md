@@ -404,7 +404,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 
 | Function | Can return |
