@@ -254,6 +254,12 @@ void cogmaster__vdp_render_until(cogmaster *m, uint32_t line, uint32_t x)
         }
         return;
     }
+    /* A display-off field shows the profile's backdrop: colour RAM entry 16 + (R7 & 15) on the
+       Master System and Game Gear, and the TMS palette entry R7 & 15 on the SG-1000, which has no
+       colour RAM (cogmaster__vdp_backdrop; video.md). Painting vdp_tile()'s mode 4 backdrop
+       directly would show colour RAM on the SG-1000 and disagree with the reported backdrop. The
+       per-line sprite scan still runs, so mid-frame state is unchanged. */
+    uint16_t backdrop = cogmaster__vdp_backdrop(m);
     while (at < end) {
         if (m->vdp.sprite_line != m->render_line) {
             cogmaster__vdp_sprite_scan(m, m->render_line);
@@ -270,7 +276,8 @@ void cogmaster__vdp_render_until(cogmaster *m, uint32_t line, uint32_t x)
         if (m->render_x == 0u && m->vdp.display && m->vdp.sprite_overflow) {
             m->vdp.status |= 0x40u;
         }
-        m->field[m->render_line][m->render_x] = vdp_colour(m, colour & 31u);
+        m->field[m->render_line][m->render_x] =
+            m->vdp.display ? vdp_colour(m, colour & 31u) : backdrop;
         at++;
         if (++m->render_x == COGMASTER__FIELD_W) {
             m->render_x = 0u;

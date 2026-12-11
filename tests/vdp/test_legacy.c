@@ -794,6 +794,15 @@ static void backdrop(void)
                 CHECK_EQ_HEX(cogmaster__vdp_backdrop(m), want);
                 CHECK_EQ_HEX(m->completed.backdrop, want);
                 CHECK(m->completed.backdrop <= 0xFFFu);
+                /* With video memory zero every dot is background, so the rendered field is the
+                   backdrop the accessor reports. A display-on Mode 4 field is the exception: its
+                   background pixels show CRAM[0], not the backdrop (video.md). This is the check
+                   that catches a display-off SG-1000 field painted with colour RAM instead of the
+                   TMS backdrop. */
+                if (cogmaster__vdp_class(m) != COGMASTER__VDP_MODE4 || m->vdp.display == 0u) {
+                    CHECK_EQ_HEX(m->field[0][0], want);
+                    CHECK_EQ_HEX(m->field[FIELD_H / 2u][FIELD_W / 2u], want);
+                }
                 cogmaster_destroy(m);
             }
         }
