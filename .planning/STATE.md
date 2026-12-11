@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
 status: executing
-stopped_at: Completed 21-02-PLAN.md
-last_updated: "2026-12-11T01:06:17.687Z"
+stopped_at: Completed 21-03-PLAN.md
+last_updated: "2026-12-11T01:13:25.675Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 21 execution started
-state_head: bf2b4cb694be9ea1194c76323f60f60d5a022169
+state_head: 8bd481eb791929def583ddecefc7fbea9eecc91b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 21 (Tune-up) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 21 execution started
 
@@ -279,6 +279,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 20 P02 | about 35min | 3 tasks | 8 files |
 | Phase 21 P01 | 10min | 2 tasks | 5 files |
 | Phase 21 P02 | 2min | 3 tasks | 4 files |
+| Phase 21 P03 | 14min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -373,6 +374,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: TUNE-21 fresh read matched the discuss list: raises only at ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14; every other integer held and every comment re-cited to its own run, count and seconds
 - [Phase 21]: TUNE-21 floor phrases stay only where the five-minute floor still sets or meets the value; fuzz left the floor for the measured 6
 - [Phase 21]: TUNE-27: the maintaining guide states the 751 s normal-PR and 985 s release-input needs-chains from the fresh read; README scopes Select to the Master System; the stale todo path and v2.1 debt line are corrected
+- [Phase 21]: Extend the classifier's release_inputs vocabulary with unknown via the exact (listing failed) sentinel; unknown outranks true and false
+- [Phase 21]: Rehearsal runs on release_inputs != 'false'; ci-required allows a skipped rehearsal or cleanup only on release_inputs == "false", so empty and unknown fail closed
 
 ### Pending Todos
 
@@ -623,8 +626,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:06:17.642Z
-Stopped at: Completed 21-02-PLAN.md
+Last session: 2026-12-11T01:13:25.640Z
+Stopped at: Completed 21-03-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 

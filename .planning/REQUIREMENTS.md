@@ -14,7 +14,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
       recorded beside it, and no timeout is lowered.
 - [ ] **TUNE-22**: The docs budget covers every guide, `docs/hardware/*.md` included, and `docs/conformance.md` is
       split so every guide sits under one cap with headroom.
-- [ ] **TUNE-23**: A pull request whose file listing cannot be fetched is classified `unknown`, so a
+- [x] **TUNE-23**: A pull request whose file listing cannot be fetched is classified `unknown`, so a
       release-pipeline change cannot merge without its rehearsal.
 - [ ] **TUNE-24**: A null, empty or non-integer ceiling or floor in `quality.json` fails the gate instead of
       silently disabling it.
@@ -99,7 +99,7 @@ Acknowledged but not in this milestone's roadmap.
 |-------------|-------|--------|
 | TUNE-21 | Phase 21 | Complete |
 | TUNE-22 | Phase 21 | Pending |
-| TUNE-23 | Phase 21 | Pending |
+| TUNE-23 | Phase 21 | Complete |
 | TUNE-24 | Phase 21 | Pending |
 | TUNE-25 | Phase 21 | Pending |
 | TUNE-26 | Phase 21 | Pending |
