@@ -97,10 +97,11 @@ write_softlist() {
     } >"$hashdir/sg1000.xml"
 }
 
-# MAME 0.289 takes no -snapshot option (the released man page lists only
-# -snapname and -snapshot_directory), so the run records its frames with
-# -mngwrite and the last frame is extracted as the picture to compare. A static
-# fixture's last frame is the frame the runner's --png 60 writes.
+# MAME 0.289 takes no -snapshot option, but the released man page says that
+# -seconds_to_run writes a screenshot called final.png to the game's snapshot
+# directory on exit. That is the picture to compare: a static fixture's final
+# frame is the frame the runner's --png 60 writes.
+mame_detail() { tr -d '\r' | grep -viE 'ALSA lib|winediag|err:module' | clean; }
 
 # Compare one fixture. KIND is plain (raw -cart path) or board (a slot device
 # named by SLOT).
@@ -116,7 +117,8 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-convert"
         return 0
     fi
-    mng=$SCRATCH/$name.mng
+    snap=$SCRATCH/snap
+    mkdir -p "$snap"
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
     if have timeout; then
@@ -125,29 +127,22 @@ run_one() {
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video gdi -sound none -seconds_to_run 1 -mngwrite "$mng" \
-            >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
-            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
+            -rompath "$SCRATCH/roms" -video gdi -sound none -seconds_to_run 1 \
+            -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
         $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video gdi -sound none -seconds_to_run 1 \
-            -mngwrite "$mng" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
-            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
+            -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     fi
-    if [ ! -s "$mng" ] && [ -s "$mng.mng" ]; then
-        mng=$mng.mng
-    fi
-    if [ ! -s "$mng" ]; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-movie detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | clean)"
-        return 0
-    fi
-    shot=$SCRATCH/$name-shot.png
-    if ! "$CONVERT" "$mng" -delete 0--2 "$shot" 2>"$SCRATCH/convert.err"; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-frame detail=$(clean <"$SCRATCH/convert.err")"
+    shot=$snap/final.png
+    if [ ! -s "$shot" ]; then
+        emit "fixture=$name device=$device frame=60 result=soft reason=no-snapshot detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | mame_detail)"
         return 0
     fi
     core_png=$SCRATCH/core-$name.png
