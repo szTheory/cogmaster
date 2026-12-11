@@ -3,7 +3,6 @@
 # a small image by name instead, while the same pair still compares equal without it. Two identical 8x3 24-bit BMPs
 # (a 54-byte header and 24-byte rows) are written by the shell at test time; the helper is the built target.
 # Timeout: 10 s floor; new test, no runs yet.
-find_program(compare_sh sh REQUIRED)
 set(compare_small_dir ${PROJECT_BINARY_DIR}/tests/compare_small)
 file(MAKE_DIRECTORY ${compare_small_dir})
 set(compare_small_files ${PROJECT_BINARY_DIR}/tests/compare_small_files)
