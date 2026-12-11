@@ -41,7 +41,7 @@ function emit(k, j,line) { line=""; for(j=1;j<=10;j++) line=line (j>1?",":"") qu
 BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date"; header="id,title,machine,region,tv,mapper,predicate,status,evidence,date"; empty="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"; if(mode!="normalize" && mode!="cases" && mode!="docs" && mode!="ratchet" && mode!="results" && mode!="update") bad();
   cap_fixture=24; cap_unsupported=20; cap_fail=40; cap_other=40; cap_groups=60; cap_reasons=32; split(cap_groups " " cap_reasons " " cap_fixture " " cap_unsupported " " cap_fail " " cap_other,pc," ")
   # Fault prevented: a protected comparison or an update that quietly skips the catalog rules because it could not read the data, so a pass on a board that does not exist is accepted.
-  if(mode=="update" || mode=="ratchet" || mode=="docs") while((got=(getline line < ENVIRON["COMPAT_CATALOG"]))!=0) { if(got<0) bad(); split(line,t,"\t"); if(length(t[1])==40 && t[1] ~ /^[0-9a-f]+$/) titles[t[1]]=t[5]; cm[t[1]]=t[2]; cp[t[1]]=t[3]; cs[t[1]]=(t[6]==""?"unknown":t[6]); locked+=(t[6]=="unsupported" || t[6]=="skipped") }
+  if(mode=="update" || mode=="ratchet" || mode=="docs") while((got=(getline line < ENVIRON["COMPAT_CATALOG"]))!=0) { if(got<0) bad(); split(line,t,"\t"); if(length(t[1])==40 && t[1] ~ /^[0-9a-f]+$/) titles[t[1]]=t[5]; cm[t[1]]=t[2]; cp[t[1]]=(t[2]=="sg" ? (t[4] ~ /^[a-z][a-z0-9_-]*$/ ? t[4] : "none") : t[3]); cs[t[1]]=(t[6]==""?"unknown":t[6]); locked+=(t[6]=="unsupported" || t[6]=="skipped") }
 }
 {
   sub(/\r$/,"" ); if(length($0)>4096 || $0=="" || $0 ~ /[[:cntrl:]]/ || FNR>8193) bad();
@@ -69,11 +69,11 @@ BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date";
   if(length(f[1])==40 && kind!="boots" && !(mode=="update" && stage==2)) bad();
   if((stage SUBSEP key) in seen) bad(); seen[stage,key]=1;
   if(mode=="update" && stage==2) {
-    # Fault prevented: a candidate adding rows by frame, device or profile for a catalog id, growing the page past its cap or smuggling a golden into the ledger; or turning a skipped or unsupported row into a pass, or its reason into core=<revision> (a library run observes only pass and fail).
-    if(!(f[1] in titles) || cs[f[1]]!="unknown") next;
+    # Fault prevented: a candidate adding rows by frame, device or profile for a catalog id, growing the page past its cap or smuggling a golden into the ledger; or turning a skipped or unsupported row into a pass, or its reason into core=<revision> (a library run observes only pass and fail). An SG-1000 identity is excluded from the ledger until judged, so its excluded row is updatable like an unknown one.
+    if(!(f[1] in titles) || (cs[f[1]]!="unknown" && !(cs[f[1]]=="excluded" && f[3]=="sg"))) next;
     if(key SUBSEP 1 in r) { if(f[7]!=r[key,7] || f[8] ~ /^(unsupported|skipped)$/) next }
     else {
-      match(config,/;fm=(on|off)/); pf=substr(config,RSTART+4,RLENGTH-4); w=(f[3]=="gg"?" export,ntsc,off japan,ntsc,off ":(f[3]~/^sms1?$/?" export,ntsc,off export,pal,off japan,ntsc,on ":""));
+      match(config,/;fm=(on|off)/); pf=substr(config,RSTART+4,RLENGTH-4); w=(f[3]=="gg"?" export,ntsc,off japan,ntsc,off ":(f[3]~/^sms1?$/?" export,ntsc,off export,pal,off japan,ntsc,on ":(f[3]=="sg"?" export,ntsc,off japan,ntsc,off ":"")));
       if(f[3]!=cm[f[1]] || f[6]!=cp[f[1]] || parameter!="boots@600" || f[8]!~/^(pass|fail)$/ || !index(w," " f[4] "," f[5] "," pf " ") || config!="cfg:video=" (f[3]=="gg"?"gg":"sms") ";fm=" pf ";port1=pad;port2=pad;script=none;sha256=" empty) next;
       order[++count]=key
     }
