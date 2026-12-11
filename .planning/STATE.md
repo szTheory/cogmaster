@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: SG-1000 and SC-3000
-current_phase: 21
-current_phase_name: Tune-up
-status: verifying
-stopped_at: Completed 21-07-PLAN.md
-last_updated: "2026-12-11T01:52:16.895Z"
+current_phase: 22
+current_phase_name: The SG-1000 machine
+status: planning
+stopped_at: Phase 21 complete, ready to plan Phase 22
+last_updated: "2026-12-11T02:33:01.008Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 21 execution started
-state_head: 58ffbd481f3dbd279618a98900f54a1aac7ac9ca
+last_activity_desc: Phase 21 complete, transitioned to Phase 22
+state_head: a90bd7557941779a104bf9b4f94f9f5633fcfdd5
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 7
   completed_plans: 7
-  percent: 0
+  percent: 25
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 21 (Tune-up) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 21 execution started
+Phase: 22 — The SG-1000 machine
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-10 — Phase 21 complete, transitioned to Phase 22
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 200
+- Total plans completed: 207
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 | 18 | 9 | - | - |
 | 19 | 5 | - | - |
 | 20 | 2 | - | - |
+| 21 | 7 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -637,7 +638,7 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 ## Session Continuity
 
 Last session: 2026-12-11T01:52:16.869Z
-Stopped at: Completed 21-07-PLAN.md
+Stopped at: Phase 21 complete, ready to plan Phase 22
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 
