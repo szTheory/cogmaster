@@ -200,7 +200,8 @@ elseif(CASE STREQUAL "reason")
   message(STATUS "compat.whole_list.reason: 11 controls refused")
   return()
 elseif(CASE STREQUAL "sg")
-  # Every SG-1000 catalog identity has exactly one unknown row with the no owner dump evidence and the catalog slot as mapper.
+  # Every SG-1000 catalog identity has exactly one row: unknown with the no owner dump evidence, or a judged pass/fail whose
+  # evidence is the core revision, with the catalog slot as mapper. A judged row is the documented lifecycle, not a fault.
   wl_sg(error info "${ledger}" "${catalog}" "${OUT}/live")
   must_pass(sg "${error}")
   message(STATUS "whole list: ${info}")
@@ -212,18 +213,24 @@ elseif(CASE STREQUAL "sg")
   if(sgrow STREQUAL "")
     message(FATAL_ERROR "the stand-in holds no SG-1000 ledger row")
   endif()
+  # A judged SG-1000 row is the transition the ledger exists to record.
+  string(REPLACE "\"unknown\",\"no owner dump\"" "\"pass\",\"core=0a\"" row_judged "${sgrow}")
+  string(REPLACE "${sgrow}" "${row_judged}" judged "${text}")
+  file(WRITE "${OUT}/s/judged.csv" "${judged}")
+  wl_sg(error info "${OUT}/s/judged.csv" "${OUT}/s/catalog.tsv" "${OUT}/s")
+  must_pass("SG-1000 judged row" "${error}")
   # An SG-1000 identity deleted from the ledger.
   string(REGEX REPLACE "\n\"${id6}\"[^\n]*" "" deleted "${text}")
   file(WRITE "${OUT}/s/deleted.csv" "${deleted}")
   wl_sg(error info "${OUT}/s/deleted.csv" "${OUT}/s/catalog.tsv" "${OUT}/s")
   must_refuse("SG-1000 identity deleted" "${error}" "has no ledger row")
-  # An SG-1000 row that claims a judgment.
+  # A judged row whose evidence is still the unknown-row placeholder.
   string(REPLACE "\"unknown\",\"no owner dump\"" "\"pass\",\"no owner dump\"" row_pass "${sgrow}")
   string(REPLACE "${sgrow}" "${row_pass}" passed "${text}")
   file(WRITE "${OUT}/s/pass.csv" "${passed}")
   wl_sg(error info "${OUT}/s/pass.csv" "${OUT}/s/catalog.tsv" "${OUT}/s")
-  must_refuse("SG-1000 pass row" "${error}" "not unknown")
-  # Evidence other than no owner dump.
+  must_refuse("SG-1000 pass row without a core stamp" "${error}" "judged evidence is not core=")
+  # Evidence other than no owner dump on an unknown row.
   string(REPLACE "\"no owner dump\"" "\"because\"" row_ev "${sgrow}")
   string(REPLACE "${sgrow}" "${row_ev}" evid "${text}")
   file(WRITE "${OUT}/s/evidence.csv" "${evid}")
@@ -238,7 +245,7 @@ elseif(CASE STREQUAL "sg")
   file(WRITE "${OUT}/s/mapper.csv" "${mapped}")
   wl_sg(error info "${OUT}/s/mapper.csv" "${OUT}/s/catalog.tsv" "${OUT}/s")
   must_refuse("SG-1000 wrong mapper" "${error}" "differs from the catalog slot")
-  message(STATUS "compat.whole_list.sg: 4 controls refused")
+  message(STATUS "compat.whole_list.sg: 4 controls refused, 1 judged row accepted")
   return()
 elseif(CASE STREQUAL "runnable")
   # The distinct default profiles of the ledger's cartridge rows, read through the shared parser once. Each runs an owned fixture

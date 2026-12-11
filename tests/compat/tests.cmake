@@ -868,8 +868,8 @@ cogmaster_add_test(NAME compat.whole_list.reason
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=reason
     -DOUT=${PROJECT_BINARY_DIR}/tests/compat-whole-reason -P ${CMAKE_CURRENT_LIST_DIR}/whole_list.cmake
   LABELS ${compat_labels} TIMEOUT 60)
-# Fault prevented: an SG-1000 identity with no ledger row, an SG row judged without a dump, evidence other than no owner
-# dump, or a mapper that drifts from the catalog slot. Timeout: 60 s floor; the controls read small stand-ins.
+# Fault prevented: an SG-1000 identity with no ledger row, a judged row without its core stamp, evidence other than no owner
+# dump on an unknown row, or a mapper that drifts from the catalog slot. Timeout: 60 s floor; the controls read small stand-ins.
 cogmaster_add_test(NAME compat.whole_list.sg
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=sg
     -DOUT=${PROJECT_BINARY_DIR}/tests/compat-whole-sg -P ${CMAKE_CURRENT_LIST_DIR}/whole_list.cmake
