@@ -288,6 +288,11 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     m->tv = tv;
     m->fm_unit = fm_unit;
     m->fm_mask = fm_unit ? 3u : 0u; /* plain data: a unit alone would keep bit 0 only */
+    /* The SG-1000 has 1 KiB of work RAM mirrored through $FFFF (SMS-SYSTEM
+       section 3); every other profile keeps 8 KiB and its existing mirror. */
+    int sg = machine == COGMASTER_MACHINE_SG1000;
+    m->ram_mask = sg ? 0x3FFu : COGMASTER__RAM_SIZE - 1u;
+    m->ram_length = sg ? 0x400u : COGMASTER__RAM_SIZE;
     m->loaded = 1u;
     memset(&m->pending_input, 0, sizeof m->pending_input);
     memset(&m->input, 0, sizeof m->input);
@@ -433,6 +438,6 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     const uint8_t *base = m->ram;
     memcpy(&writable, &base, sizeof writable);
     *data = writable;
-    *length = COGMASTER__RAM_SIZE;
+    *length = m->ram_length;
     return COGMASTER_STATUS_OK;
 }

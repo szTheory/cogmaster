@@ -182,8 +182,8 @@ void cogmaster__io_reset(cogmaster *m)
 
 /* A write at $FFF8-$FFFF that reached work RAM's mirror. At $FFFC and up a cartridge on the bus
    sees it as a mapper register; below, only the 3-D glasses adapter does (SMS Power, 3-D Glasses),
-   which snoops the bus whatever $3E says, so the eye is noted on every Master System profile and
-   never on a Game Gear. The register is write-only, so noting it changes nothing the guest can read
+   which snoops the bus whatever $3E says, so the eye is noted on the SMS1
+   and SMS2 Master System profiles and never on an SG-1000 or a Game Gear. The register is write-only, so noting it changes nothing the guest can read
    and no hashed byte. The window-relative tick is unsigned and never below zero: the window starts
    at the previous deadline and the CPU is past it. A write with work RAM off reaches nothing and
    faults as the bus does for any other address. */
@@ -198,7 +198,7 @@ void cogmaster__io_glasses_write(cogmaster *m, uint16_t addr, uint8_t v)
         }
         return;
     }
-    if (m->machine != COGMASTER_MACHINE_GG) {
+    if (m->machine == COGMASTER_MACHINE_SMS1 || m->machine == COGMASTER_MACHINE_SMS2) {
         uint8_t eye = (v & 1u) != 0u ? COGMASTER_GLASSES_LEFT : COGMASTER_GLASSES_RIGHT;
         uint64_t window = m->ticks - (m->bus.deadline - cogmaster__frame_ticks(m));
         m->io.glasses = eye;

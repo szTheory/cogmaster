@@ -389,6 +389,9 @@ struct cogmaster {
     uint32_t loaded;  /* 1 after a successful load */
     uint32_t fm_unit; /* resolved fm: 1 when the YM2413 is attached, else 0; valid while loaded */
     uint32_t fm_mask; /* the $F2 bits the profile keeps: 3 with the unit, else 0 */
+    /* Work RAM: the SG-1000 has 1 KiB mirrored through $FFFF, every other profile 8 KiB. */
+    uint32_t ram_mask;
+    uint32_t ram_length;
     struct cogmaster__counters counters;
     uint32_t fault_present;        /* 1 once a fault is recorded */
     struct cogmaster__fault fault; /* valid while fault_present */
@@ -455,15 +458,19 @@ static inline int cogmaster__gun_attached(const cogmaster *m)
 }
 
 /* Shared revision facts: the 315-5124 masks VDP addresses and has no
-   pull-ups on an undriven bus (SMS-VDP section 1; SMS-SYSTEM C5). */
+   pull-ups on an undriven bus (SMS-VDP section 1; SMS-SYSTEM C5). The
+   SG-1000's TMS9918A is a different part with its own port decode and
+   Graphics II table masks (SMS-VDP section 2.1; MAME tms9928a.cpp). */
 struct cogmaster__profile {
-    uint8_t vdp_masks, bus_pullup;
+    uint8_t vdp_masks, bus_pullup, tms, legacy_masks;
 };
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {
     struct cogmaster__profile p;
     p.vdp_masks = (uint8_t)(m->machine == COGMASTER_MACHINE_SMS1);
     p.bus_pullup = p.vdp_masks ? 0u : 0xFFu;
+    p.tms = (uint8_t)(m->machine == COGMASTER_MACHINE_SG1000);
+    p.legacy_masks = (uint8_t)(m->machine == COGMASTER_MACHINE_SMS1 || p.tms);
     return p;
 }
 

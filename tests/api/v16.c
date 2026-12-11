@@ -82,6 +82,15 @@ int main(void)
     CHECK_EQ_U64(info.region, COGMASTER_REGION_EXPORT);
     CHECK_EQ_U64(info.tv, COGMASTER_TV_NTSC);
 
+    /* 1 KiB of work RAM, mirrored through $FFFF, and a fast boot that
+       leaves it zeroed with no $AB byte. */
+    uint8_t *ram = NULL;
+    size_t ram_length = 0;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(ram_length, 1024u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0u);
+
     /* The console had no PAL switch, no FM unit, no BIOS and no Game Gear
        video mode; each is refused and leaves the instance as it was. */
     static uint8_t bios[8192];

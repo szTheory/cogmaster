@@ -1421,6 +1421,11 @@ static void test_boot_handoff(void)
     CHECK_EQ_HEX(m->ram[0], 0x00);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     CHECK_EQ_HEX(m->io.io_ctrl, 0xFF);
+    /* The SG-1000 has no $AB hand-off byte and leaves SP at 0. */
+    media = image_media(big, IMAGE_MIN, COGMASTER_MACHINE_SG1000);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(m->z80.sp, 0x0000);
+    CHECK_EQ_HEX(m->ram[0], 0x00);
     cogmaster_destroy(m);
 }
 
