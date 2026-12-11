@@ -140,7 +140,9 @@ its own pull request and waits for review.
 
 `.github/workflows/dependabot-automerge.yml` runs on `pull_request` only, never checks code out, and acts only
 for `dependabot[bot]`. It enables squash auto-merge for the `minor-and-patch` group and for a single update whose
-old and new versions share a major; any other title is left for review, and the log says why. A required check
+old and new versions share a non-zero major; any other title is left for review, and the log says why. It refuses an
+open draft, a pull request that is not yet `MERGEABLE`, and a conflicting one, and the request is bound to the
+inspected head with `--match-head-commit`; the re-read of `autoMergeRequest` is the evidence. A required check
 still has to pass before the merge. It reuses the release App key and client ID described above, so the owner has
 nothing to set up. `policy.dependabot` fails a group that holds majors or is renamed, and a workflow that uses a
 privileged trigger or a checkout.
