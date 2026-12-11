@@ -387,6 +387,7 @@ policy.classify.unknown	policy
 policy.compat_doc_fresh	compat,policy
 policy.compat_doc_fresh.self_test	compat,policy
 policy.dependabot	policy
+policy.dependabot.automerge	policy
 policy.dependabot.self_test	policy
 policy.digest.duration	policy
 policy.digest.limit	policy

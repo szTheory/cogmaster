@@ -456,3 +456,113 @@ cogmaster_add_test(NAME policy.digest.limit
     -P ${tooling_expect}
   LABELS policy TIMEOUT 60)
 
+# Fault prevented: an auto-merge job that reports success without requesting a merge, requests one against a head it
+# did not inspect, merges a major-zero update or a release input, or proceeds against a draft or unmergeable pull
+# request. A fake gh answers one inspection, the autoMergeRequest re-read and the diff from case files and records
+# every merge argument list. The merge step body is extracted by its name (the workflow has more than one run block),
+# found between its run: line and the first line indented less, and run with the fake first on PATH.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_dependabot ${tooling}/dependabot)
+file(MAKE_DIRECTORY ${tooling_dependabot}/shim)
+set(tooling_dependabot_gh [=[
+#!/bin/sh
+case "$1 $2" in
+"pr view")
+  case " $* " in
+  *autoMergeRequest*) cat "$AUTOMERGE_FILE" ;;
+  *) cat "$VIEW_FILE" ;;
+  esac ;;
+"pr diff") cat "$DIFF_FILE" ;;
+"pr merge") printf '%s\n' "$*" >> "$MERGE_LOG" ;;
+*) echo "fake gh: unexpected $*" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_dependabot_run [=[
+set -u
+workflow=$1
+shim=$2
+work=$3
+fail=0
+rm -rf "$work"
+mkdir -p "$work"
+# The step name anchors the block because the workflow holds more than one run: |.
+awk '/- name: Merge the minor-and-patch group or a non-major update/ { seen=1; next }
+seen==1 && /^[ ]*run: \|$/ { match($0,/[^ ]/); runindent=RSTART-1; inblock=1; next }
+inblock==1 {
+  if ($0 ~ /^[ ]*$/) { print ""; next }
+  match($0,/[^ ]/); ind=RSTART-1
+  if (ind <= runindent) { exit }
+  print substr($0, runindent+3)
+}' "$workflow" > "$work/step.sh"
+[ -s "$work/step.sh" ] || { echo "policy.dependabot.automerge: the merge step was not found"; exit 1; }
+run_case() {
+  name=$1
+  title=$2
+  state=$3
+  draft=$4
+  mergeable=$5
+  mstate=$6
+  head=$7
+  expected=$8
+  diff=$9
+  wantrc=${10}
+  wantmerge=${11}
+  rt=$work/$name
+  mkdir -p "$rt"
+  printf '{"title":"%s","headRefOid":"%s","mergeable":"%s","mergeStateStatus":"%s","isDraft":%s,"state":"%s"}\n' \
+    "$title" "$head" "$mergeable" "$mstate" "$draft" "$state" > "$rt/view.json"
+  if [ "$expected" = null ]
+  then printf '{"autoMergeRequest":null}\n' > "$rt/auto.json"
+  else printf '{"autoMergeRequest":{"expectedHeadOid":"%s"}}\n' "$expected" > "$rt/auto.json"
+  fi
+  printf '%b' "$diff" > "$rt/diff.txt"
+  : > "$rt/merges"
+  PATH="$shim:$PATH" GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
+    VIEW_FILE="$rt/view.json" AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
+    sh "$work/step.sh" > "$rt/out" 2>&1
+  rc=$?
+  if [ "$rc" -ne "$wantrc" ]
+  then echo "policy.dependabot.automerge: $name exited $rc, want $wantrc"; cat "$rt/out"; fail=1; return
+  fi
+  n=$(wc -l < "$rt/merges" | tr -d ' ')
+  if [ "$wantmerge" = yes ]
+  then
+    if [ "$n" -eq 0 ]
+    then echo "policy.dependabot.automerge: $name recorded no merge"; cat "$rt/out"; fail=1; return
+    fi
+    if ! grep -Fq -- "--match-head-commit $head" "$rt/merges"
+    then echo "policy.dependabot.automerge: $name did not bind the request to $head"; cat "$rt/merges"; fail=1; return
+    fi
+    if ! grep -Fq -- "--auto" "$rt/merges"
+    then echo "policy.dependabot.automerge: $name did not request --auto"; fail=1; return
+    fi
+  else
+    if [ "$n" -ne 0 ]
+    then echo "policy.dependabot.automerge: $name recorded a merge"; cat "$rt/merges"; fail=1; return
+    fi
+  fi
+}
+head=abc123
+group='ci: bump actions/create-github-app-token from 3.3.0 to 3.4.0 in the minor-and-patch group'
+run_case group "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.planning/STATE.md\n' 0 yes
+run_case same_major 'Bump foo from 1.2 to 1.3' OPEN false MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 yes
+run_case major_zero 'Bump foo from 0.5 to 0.6' OPEN false MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case release_input "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.github/workflows/release.yml\n' 0 no
+run_case draft "$group" OPEN true MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case unmergeable "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0 no
+run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
+run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
+run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: group and 1.2 to 1.3 merge bound to the head; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; null and moved heads exit 1"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_dependabot}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_dependabot}/run.sh CONTENT "${tooling_dependabot_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.dependabot.automerge
+  COMMAND ${tooling_sh} ${tooling_dependabot}/run.sh
+    ${PROJECT_SOURCE_DIR}/.github/workflows/dependabot-automerge.yml ${tooling_dependabot}/shim ${tooling_dependabot}/work
+  LABELS policy TIMEOUT 60)
+
