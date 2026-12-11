@@ -121,6 +121,28 @@ static uint16_t oracle_g2(enum profile p, uint32_t r3, uint32_t r4, uint32_t x, 
     return nibble_dot(p, g2_pattern(pidx, r), g2_colour(cidx, r), x);
 }
 
+/* Text, mode select nibble 0001 (TI TMS9918A manual sections 2.4.2 and 3-2). 24 rows of 40 cells
+   of six dots, with six dots of left border and ten of right border, so 6 + 240 + 10 = 256 dots. The name at (R2 & 15) << 10, forty bytes a row, selects eight pattern rows at
+   (R4 & 7) << 11; a set glyph bit at 7 minus the dot's position in its cell shows R7's high nibble
+   and a clear one R7's low nibble (a zero high nibble falls back to the backdrop, R7's low nibble).
+   The scene's names are (row * 40 + col) & 255 and its patterns (7 name + 29 row) & 255
+   (scene_text). Lines from 192 on show the backdrop. */
+static uint16_t oracle_text(enum profile p, uint32_t r7, uint32_t x, uint32_t y)
+{
+    uint16_t backdrop = oracle_palette(p, r7 & 15u);
+    if (y >= 192u)
+        return backdrop;
+    uint16_t background = oracle_palette(p, r7 & 15u);
+    uint16_t foreground = oracle_palette(p, (r7 >> 4) != 0u ? (r7 >> 4) : (r7 & 15u));
+    if (x < 6u || x >= 246u)
+        return background;
+    uint32_t col = x - 6u, row = y >> 3u;
+    uint32_t cell = col / 6u, pos = col % 6u;
+    uint32_t name = (row * 40u + cell) & 255u;
+    uint32_t pattern = (7u * name + 29u * (y & 7u)) & 255u;
+    return ((pattern >> (7u - pos)) & 1u) != 0u ? foreground : background;
+}
+
 /* Legacy sprites, a per-line walk of the attribute table in index order, never the slot
    structure. 32 entries of Y, X, name and attribute (bit 7 early clock, bits 3..0 colour); a Y of
    $D0 ends the list whatever its position (every source agrees). R1 bit 1 is 16 by 16, bit 0
@@ -494,6 +516,19 @@ static void scene_g2(cogmaster *m, uint32_t r2, uint32_t r3, uint32_t r4)
     }
 }
 
+/* Text: 960 names of (row * 40 + col) & 255 at (R2 & 15) << 10 and 256 patterns of
+   (7 t + 29 r) & 255 at (R4 & 7) << 11 (TI manual table 3-2). The oracle never sees these
+   addresses; this is where the formulas meet VRAM. */
+static void scene_text(cogmaster *m, uint32_t r2, uint32_t r4)
+{
+    for (uint32_t row = 0u; row < 24u; row++)
+        for (uint32_t col = 0u; col < 40u; col++)
+            put(m, ((r2 & 15u) << 10) + 40u * row + col, (40u * row + col) & 255u);
+    for (uint32_t t = 0u; t < 256u; t++)
+        for (uint32_t r = 0u; r < 8u; r++)
+            put(m, ((r4 & 7u) << 11) + 8u * t + r, (7u * t + 29u * r) & 255u);
+}
+
 static uint16_t expect(enum profile p, int g2, uint32_t r3, uint32_t r4, uint32_t x, uint32_t y)
 {
     return g2 ? oracle_g2(p, r3, r4, x, y) : oracle_g1(p, x, y);
@@ -510,6 +545,38 @@ static uint32_t mismatches(const cogmaster *m, enum profile p, int g2, uint32_t 
             if (m->field[y][x] != want && bad++ == 0u)
                 fprintf(stderr, "profile %d R3 %02x R4 %02x (%u,%u) is %03x, expected %03x\n",
                         (int)p, r3, r4, x, y, m->field[y][x], want);
+        }
+    }
+    return bad;
+}
+
+/* Bare hand literals for the text picture: the SG-1000's TMS palette entries for R7 $4B are
+   foreground 4 -> $E55 and background/border 11 -> $8CE (oracle_palette, PROFILE_SG). */
+struct text_case {
+    uint32_t x, y;
+    uint16_t want;
+};
+static const struct text_case text_cases[] = {
+    {5u, 0u, 0x8CE},   /* left border: R7's low nibble, 11 */
+    {6u, 0u, 0x8CE},   /* cell 0, pattern 00, glyph bit 7 clear */
+    {17u, 0u, 0xE55},  /* cell 1, pattern 07, glyph bit 2 set: R7's high nibble, 4 */
+    {243u, 0u, 0xE55}, /* cell 39, pattern 0x11, glyph bit 4 set */
+    {245u, 0u, 0x8CE}, /* cell 39, pattern 0x11, glyph bit 2 clear */
+    {246u, 0u, 0x8CE}, /* right border: R7's low nibble */
+    {6u, 191u, 0xE55}, /* row 23, name 152, pattern 0xF3, glyph bit 7 set */
+};
+
+/* The dots of lines y0 to y1 - 1 that differ from the text oracle; the first is printed. */
+static uint32_t mismatches_text(const cogmaster *m, enum profile p, uint32_t r7, uint32_t y0,
+                                uint32_t y1)
+{
+    uint32_t bad = 0u;
+    for (uint32_t y = y0; y < y1; y++) {
+        for (uint32_t x = 0u; x < FIELD_W; x++) {
+            uint16_t want = oracle_text(p, r7, x, y);
+            if (m->field[y][x] != want && bad++ == 0u)
+                fprintf(stderr, "text R7 %02x (%u,%u) is %03x, expected %03x\n", r7, x, y,
+                        m->field[y][x], want);
         }
     }
     return bad;
@@ -824,6 +891,23 @@ static void intervals(void)
             cogmaster_destroy(m);
         }
     }
+}
+
+/* One SG-1000 text frame: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $50 (display on and
+   M1), R7 $4B (foreground 4, background/border 11). Every dot of lines 0 to 191 equals the text
+   oracle, no fault is recorded, and the hand literals hold. */
+static void text_sg(void)
+{
+    cogmaster *m = make(PROFILE_SG);
+    scene_text(m, 0x0Eu, 0x00u);
+    regs(m, 0x00u, 0x50u, 0x0Eu, 0x00u, 0x00u);
+    m->vdp.reg[7] = 0x4Bu;
+    run(m);
+    CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
+        CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
+    cogmaster_destroy(m);
 }
 
 /* A register write is exact to its dot: R0 from mode 4 (nibble 8) to Graphics II (nibble 2) at dot
@@ -1572,7 +1656,8 @@ static void faults(uint32_t profile, uint32_t mode, uint32_t want)
 
 static void unsupported_text(void)
 {
-    for (uint32_t profile = 0u; profile < 5u; profile++)
+    /* The SG-1000 renders text; the first four profiles still record the fault. */
+    for (uint32_t profile = 0u; profile < 4u; profile++)
         faults(profile, 1u, 1u);
 }
 
@@ -1654,6 +1739,14 @@ static void oracle(void)
         if (got != c->want)
             fprintf(stderr, "g2 %zu: profile %d R3 %02x R4 %02x (%u,%u) is %03x, expected %03x\n",
                     i, (int)c->profile, c->r3, c->r4, c->x, c->y, got, c->want);
+        CHECK_EQ_HEX(got, c->want);
+    }
+    for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++) {
+        const struct text_case *c = &text_cases[i];
+        uint16_t got = oracle_text(PROFILE_SG, 0x4Bu, c->x, c->y);
+        if (got != c->want)
+            fprintf(stderr, "text %zu: SG (%u,%u) is %03x, expected %03x\n", i, c->x, c->y, got,
+                    c->want);
         CHECK_EQ_HEX(got, c->want);
     }
     for (size_t i = 0u; i < sizeof sprite_cases / sizeof sprite_cases[0]; i++) {
@@ -1778,6 +1871,8 @@ int main(int argc, char **argv)
         rows();
     else if (strcmp(argv[1], "intervals") == 0)
         intervals();
+    else if (strcmp(argv[1], "text_sg") == 0)
+        text_sg();
     else if (strcmp(argv[1], "switch") == 0)
         sw();
     else if (strcmp(argv[1], "bringup") == 0)

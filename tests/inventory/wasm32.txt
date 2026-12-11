@@ -684,6 +684,7 @@ vdp.legacy.sprites.terminator	portable,vdp
 vdp.legacy.sprites.y_wrap	portable,vdp
 vdp.legacy.sprites.zoom	portable,vdp
 vdp.legacy.switch	portable,vdp
+vdp.legacy.text_sg	portable,vdp
 vdp.pause_nmi	portable,vdp
 vdp.port_decode	portable,vdp
 vdp.sprites.bounds_state	portable,vdp
