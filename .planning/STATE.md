@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
 status: executing
-stopped_at: Roadmap for v3.1 created — 4 phases, 23 requirements mapped, no orphans
-last_updated: "2026-12-11T00:47:40.341Z"
+stopped_at: Completed 21-01-PLAN.md
+last_updated: "2026-12-11T01:01:44.054Z"
 last_activity: 2026-12-10
-last_activity_desc: Roadmap created; 23 requirements mapped to phases 21 to 24
-state_head: 0dde7c8028c1dca0f51653ff117063b104cfcecf
+last_activity_desc: Phase 21 execution started
+state_head: b4ae6244697714284c7fc2bd55abed4f6b5f3dd7
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Tune-up (v3.1)
+**Current focus:** Phase 21 — Tune-up
 
 ## Current Position
 
-Phase: 21 (Tune-up) — READY TO EXECUTE
-Plan: —
+Phase: 21 (Tune-up) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-12-10 — Roadmap created; 23 requirements mapped to phases 21 to 24
+Last activity: 2026-12-10 — Phase 21 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -277,6 +277,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 19 P05 | 6min | 1 tasks | 1 files |
 | Phase 20 P01 | 40min | 3 tasks | 6 files |
 | Phase 20 P02 | about 35min | 3 tasks | 8 files |
+| Phase 21 P01 | 10min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -368,6 +369,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 20]: 20-02: docs/hosted.md states single-instance run-ahead audio is two frames ahead (not byte-identical) and second-instance is byte-identical, per 20-01
 - [Phase 20]: 20-02: the first hosted run failed only on hygiene.format from plan 20-01 files; clang-format-21 fixed it at the cause and run 48531963391 is green on every job
 - [v3.1 roadmap]: four phases approved — 21 tune-up (patch, no `src/` change), 22 the SG-1000 machine (API 16, behaviour 20, state format 19), 23 TMS text and multicolour, 24 ledger/boards/docs; the honest limits (209 of 214 is arithmetic, 0 verified; text/multicolour fault until 23; SC-3000 2 KiB and keyboard out of scope) are in ROADMAP.md
+- [Phase 21]: TUNE-21 fresh read matched the discuss list: raises only at ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14; every other integer held and every comment re-cited to its own run, count and seconds
+- [Phase 21]: TUNE-21 floor phrases stay only where the five-minute floor still sets or meets the value; fuzz left the floor for the measured 6
 
 ### Pending Todos
 
@@ -579,6 +582,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | New milestone v3.1 SG-1000 and SC-3000 (gsd-new-milestone; branch milestone/v3.1-sg-1000-and-sc-3000); four-lens fan-out (SG-1000 technical, SG-1000 evidence/licence, libfuturo, debt/tune-up) plus an adversarial pass against the code, owner approved four phases, 23 requirements mapped to phases 21 to 24, SEED-020 closed by judgement | Claude Code | preset/ivs-flash-sticky |
 | 2026-12-10 | Discuss phase 21 (gsd-autonomous); four advisor agents (CI timeouts and critical path, docs budget and conformance split, classifier and quality gate, tooling defects and Dependabot) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/21-tune-up cut from origin/main after the milestone docs PR #62 merged; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-10 | Plan phase 21 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven sequential plans, three checker passes (2 blockers then 11 warnings then 1 warning) and two revisions plus one narrow fix, 7 of 7 requirements covered, decision gate skipped (smart-discuss CONTEXT has no D-NN IDs), post-planning gaps 0 | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
+| 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
 
 ## Deferred Items
 
@@ -617,8 +621,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Roadmap for v3.1 created — 4 phases, 23 requirements mapped, no orphans
+Last session: 2026-12-11T01:01:36.988Z
+Stopped at: Completed 21-01-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 
