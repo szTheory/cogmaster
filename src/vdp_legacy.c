@@ -1,10 +1,10 @@
-/* Graphics I and Graphics II: the mode select nibbles 0000 and 0010 (SMS-VDP section 7,
+/* Graphics I, text and Graphics II: the mode select nibbles 0000, 0001 and 0010 (SMS-VDP section 7,
    docs/hardware/video.md), their backgrounds and their sprites. The table addresses are those of
-   the TI TMS9918A data manual, section 2.4.1 and table 3-2, which the Master System video chips
-   keep. Both modes are 192 lines of 32 by 24 cells with no scroll and no left-column mask, so R0
-   bits 5 to 7, R8 and R9 change nothing. Every address is a 32-bit value masked to 14 bits here;
-   the mode 4 address helpers are never used, because their 315-5124 masks apply register bits
-   that mean something else in these modes. */
+   the TI TMS9918A data manual, sections 2.4.1, 2.4.2 and table 3-2, which the Master System video
+   chips keep. The three modes are 192 lines with no scroll and no left-column mask, so R0 bits 5 to
+   7, R8 and R9 change nothing. Every address is a 32-bit value masked to 14 bits here; the mode 4
+   address helpers are never used, because their 315-5124 masks apply register bits that mean
+   something else in these modes. */
 #include "internal.h"
 
 #define LEGACY_LINES 192u
@@ -197,6 +197,46 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
         uint16_t backdrop = cogmaster__vdp_backdrop(m);
         for (uint32_t x = x0; x < x1; x++) {
             dots[x] = backdrop;
+        }
+        return;
+    }
+    /* Text, mode select nibble 0001 (TI TMS9918A data manual sections 2.4.2 and 3-2; SMS-VDP
+       section 7): 24 rows of 40 six-dot cells between six dots of left border and ten of right, so
+       6 + 240 + 10 = 256 dots. The name table is at (R2 & 15) << 10 with a 40-byte row stride and
+       the pattern generator at (R4 & 7) << 11. A set glyph bit, at 7 minus the dot's position in its
+       cell, shows R7's high nibble and a clear one R7's low nibble (a zero high nibble falls back to
+       the backdrop, the low nibble). R3 is unused. Text draws no sprite and sets neither sprite
+       flag: the line's SAT scan may still run, but its result is unobservable here. */
+    if (cogmaster__tms(m) && (v->reg[1] & 0x10u) != 0u) {
+        uint32_t name_row = (((uint32_t)v->reg[2] & 15u) << 10) + (line >> 3) * 40u;
+        uint32_t pattern_base = ((uint32_t)v->reg[4] & 7u) << 11;
+        uint32_t pattern_row = line & 7u;
+        uint16_t foreground = legacy_dot(m, (uint32_t)(v->reg[7] >> 4));
+        uint16_t background = legacy_dot(m, (uint32_t)(v->reg[7] & 15u));
+        uint32_t cell = 0u, pos = 0u, pattern = 0u;
+        int started = 0;
+        for (uint32_t x = x0; x < x1; x++) {
+            if (x < 6u || x >= 246u) {
+                dots[x] = background;
+                continue;
+            }
+            int load = 0;
+            if (!started) {
+                uint32_t col = x - 6u;
+                cell = col / 6u;
+                pos = col % 6u;
+                started = 1;
+                load = 1; /* a span that begins mid-cell loads its pattern now */
+            } else if (++pos == 6u) {
+                pos = 0u;
+                cell++;
+                load = 1; /* and one crossing into the next cell loads there */
+            }
+            if (load) {
+                uint32_t name = v->vram[(name_row + cell) & LEGACY_VRAM_MASK];
+                pattern = v->vram[(pattern_base + (name << 3) + pattern_row) & LEGACY_VRAM_MASK];
+            }
+            dots[x] = ((pattern >> (7u - pos)) & 1u) != 0u ? foreground : background;
         }
         return;
     }
