@@ -42,7 +42,7 @@ prepare() {
   done
   for f in "$1"/* "$1"/.[!.]*; do
     n=${f##*/}
-    if [ -f "$f" ] && [ "$n" != SHA256SUMS ] && ! names | grep -qx "$n"; then
+    if [ -f "$f" ] && [ "$n" != SHA256SUMS ] && ! names | grep -Fqx -- "$n"; then
       echo "publish: unexpected $n" >&2
       bad=1
     fi

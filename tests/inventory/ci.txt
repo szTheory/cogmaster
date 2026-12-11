@@ -433,6 +433,9 @@ policy.compat_doc_fresh	compat,policy
 policy.compat_doc_fresh.self_test	compat,policy
 policy.dependabot	policy
 policy.dependabot.self_test	policy
+policy.digest.duration	policy
+policy.digest.limit	policy
+policy.digest.timeouts	policy
 policy.e2e_budget	hygiene,policy
 policy.e2e_budget.self_test	hygiene,policy
 policy.e2e_budget.shared_helper	hygiene,policy
@@ -469,6 +472,7 @@ policy.no_title_table.self_test.strings	policy
 policy.notices	policy
 policy.pins.permanent	policy
 policy.pins.retry	policy
+policy.publish.names_literal	policy
 policy.quality	policy
 policy.quality.base_absent	policy
 policy.quality.base_null	policy
@@ -570,6 +574,7 @@ release.floor.self_test	release
 release.single_version_source	policy
 release.single_version_source.next	policy
 release.single_version_source.self_test	policy
+retroarch.compare.small_image	libretro
 runner.audio_cadence	portable,runner
 runner.audio_cadence.self_test	portable,runner
 runner.bench.bytes	bench,portable,runner

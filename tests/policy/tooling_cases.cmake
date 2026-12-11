@@ -284,3 +284,175 @@ file(CONFIGURE OUTPUT ${tooling_classify}/run.sh CONTENT "${tooling_classify_run
 cogmaster_add_test(NAME policy.classify.unknown
   COMMAND ${tooling_sh} ${tooling_classify}/run.sh ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh
   LABELS policy TIMEOUT 60)
+
+# Fault prevented: a release asset name holding a regex metacharacter passing the canonical check, and a leading-dash
+# name read as a grep option, so the refusal is a usage error instead of a named refusal. Three throwaway dist trees
+# hold the 18 canonical zips and six commit files; one carries an extra canonical-looking name with a character class,
+# one a leading-dash name, and the third proves the canonical set still passes and writes SHA256SUMS.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_publish ${tooling}/publish_names)
+file(REMOVE_RECURSE ${tooling_publish})
+foreach(publish_case IN ITEMS meta dash clean)
+  foreach(c IN ITEMS library runner libretro)
+    foreach(o IN ITEMS linux macos windows)
+      foreach(a IN ITEMS x64 arm64)
+        file(WRITE ${tooling_publish}/${publish_case}/cogmaster-${c}-${o}-${a}.zip "")
+      endforeach()
+    endforeach()
+  endforeach()
+  foreach(leg RANGE 1 6)
+    file(WRITE ${tooling_publish}/${publish_case}/legs/${leg}/commit.txt "fixture\n")
+  endforeach()
+endforeach()
+file(WRITE "${tooling_publish}/meta/cogmaster-library-linux-x64[.]zip" "")
+file(WRITE "${tooling_publish}/dash/-cogmaster-library-linux-x64.zip" "")
+set(tooling_publish_run [=[
+set -u
+script=$1
+dir=$2
+fail=0
+run_case() {
+  title=$1
+  d=$2
+  want=$3
+  want_name=${4-}
+  out=$(EXPECTED_SHA=fixture sh "$script" prepare "$d" 2>&1)
+  rc=$?
+  if [ "$rc" -ne "$want" ]
+  then
+    echo "policy.publish.names_literal: $title exited $rc, want $want"
+    printf '%s\n' "$out"
+    fail=1
+    return
+  fi
+  if [ -n "$want_name" ] && ! printf '%s\n' "$out" | grep -Fq -- "publish: unexpected $want_name"
+  then
+    echo "policy.publish.names_literal: $title did not name $want_name unexpected"
+    printf '%s\n' "$out"
+    fail=1
+  fi
+  if [ "$title" = dash ] && printf '%s\n' "$out" | grep -Eqi 'invalid option|usage:'
+  then
+    echo "policy.publish.names_literal: the leading-dash name reached grep as an option"
+    printf '%s\n' "$out"
+    fail=1
+  fi
+}
+run_case metacharacter "$dir/meta" 1 'cogmaster-library-linux-x64[.]zip'
+run_case dash "$dir/dash" 1 '-cogmaster-library-linux-x64.zip'
+run_case clean "$dir/clean" 0
+if [ ! -f "$dir/clean/SHA256SUMS" ]
+then
+  echo "policy.publish.names_literal: the canonical set wrote no SHA256SUMS"
+  fail=1
+fi
+[ "$fail" -ne 0 ] || echo "policy.publish.names_literal: both hostile names refused by name, the canonical set passes"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_publish}/run.sh CONTENT "${tooling_publish_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.publish.names_literal
+  COMMAND ${tooling_sh} ${tooling_publish}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_publish}
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
+# input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_digest ${tooling}/digest)
+file(MAKE_DIRECTORY ${tooling_digest})
+file(CONFIGURE OUTPUT ${tooling_digest}/duration.json NEWLINE_STYLE UNIX @ONLY CONTENT [=[
+{
+  "runs": [
+    {"id": 1, "workflow": "CI", "run_attempt": 1},
+    {"id": 2, "workflow": "CI", "run_attempt": 1},
+    {"id": 3, "workflow": "CI", "run_attempt": 1},
+    {"id": 4, "workflow": "Nightly", "run_attempt": 1}
+  ],
+  "jobs": [
+    {"run_id": 1, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-02T10:00:00Z", "completed_at": "2026-11-02T10:03:36Z"},
+    {"run_id": 2, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-03T10:00:00Z", "completed_at": "2026-11-03T10:03:36Z"},
+    {"run_id": 3, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-04T10:00:00Z", "completed_at": "2026-11-04T10:03:36Z"},
+    {"run_id": 4, "name": "bench (linux-x64)", "conclusion": "success", "started_at": "2026-11-05T04:00:00Z", "completed_at": "2026-11-05T04:13:00Z"}
+  ],
+  "failed_attempts": [],
+  "timeouts": {},
+  "nightly_issues": [],
+  "pulls": []
+}
+]=])
+set(tooling_digest_duration_run [=[
+set -u
+sh "$1" < "$2" > "$3" || exit 1
+if ! grep -Fq '3 runs, 10.8 job minutes' "$3"
+then
+  echo "policy.digest.duration: no '3 runs, 10.8 job minutes'"
+  cat "$3"
+  exit 1
+fi
+if ! grep -Fq '1 run, 13 job minutes' "$3"
+then
+  echo "policy.digest.duration: no '1 run, 13 job minutes'"
+  cat "$3"
+  exit 1
+fi
+echo "policy.digest.duration: 648 s over three runs prints 10.8, 780 s over one run prints 13"
+]=])
+file(CONFIGURE OUTPUT ${tooling_digest}/duration_run.sh CONTENT "${tooling_digest_duration_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.digest.duration
+  COMMAND ${tooling_sh} ${tooling_digest}/duration_run.sh ${PROJECT_SOURCE_DIR}/scripts/digest.sh
+    ${tooling_digest}/duration.json ${tooling_digest}/duration.md
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a job key carrying a trailing comment read as no key, so its timeout margin is never checked. The
+# display name must still win over the key, so a commented key with a name is asserted too.
+# Timeout: 60 s floor; new test, no runs yet.
+find_program(tooling_jq jq REQUIRED)
+file(CONFIGURE OUTPUT ${tooling_digest}/comment.yml NEWLINE_STYLE UNIX @ONLY CONTENT [=[
+name: Sample
+on: push
+jobs:
+  plain:  # note
+    timeout-minutes: 9
+  ci-required:  # the key differs from the name
+    name: CI required
+    timeout-minutes: 4
+]=])
+set(tooling_digest_timeouts_run [=[
+set -u
+sh "$1" timeouts "$2" > "$3" || exit 1
+"$4" -e '."CI required" == 4 and .plain == 9' "$3" || {
+  echo "policy.digest.timeouts: a commented job key or its display name was not read"
+  cat "$3"
+  exit 1
+}
+echo "policy.digest.timeouts: a commented key gives plain 9 and the display name gives CI required 4"
+]=])
+file(CONFIGURE OUTPUT ${tooling_digest}/timeouts_run.sh CONTENT "${tooling_digest_timeouts_run}" NEWLINE_STYLE UNIX @ONLY)
+cogmaster_add_test(NAME policy.digest.timeouts
+  COMMAND ${tooling_sh} ${tooling_digest}/timeouts_run.sh ${PROJECT_SOURCE_DIR}/scripts/digest.sh
+    ${tooling_digest}/comment.yml ${tooling_digest}/timeouts.json ${tooling_jq}
+  LABELS policy TIMEOUT 60)
+
+# Fault prevented: a list call silently truncated at the default page size. The scan is fed the real digest.yml with
+# its first --limit 200 removed, so a scan that accepts every line fails here.
+# Timeout: 60 s floor; new test, no runs yet.
+file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/digest.yml tooling_digest_yml)
+string(FIND "${tooling_digest_yml}" "--limit 200" tooling_limit_at)
+if(tooling_limit_at EQUAL -1)
+  message(FATAL_ERROR "policy.digest.limit: digest.yml holds no --limit 200 to remove")
+endif()
+string(LENGTH "--limit 200" tooling_limit_len)
+math(EXPR tooling_limit_end "${tooling_limit_at} + ${tooling_limit_len}")
+string(SUBSTRING "${tooling_digest_yml}" 0 ${tooling_limit_at} tooling_limit_head)
+string(SUBSTRING "${tooling_digest_yml}" ${tooling_limit_end} -1 tooling_limit_tail)
+file(CONFIGURE OUTPUT ${tooling_digest}/no-limit.yml NEWLINE_STYLE UNIX @ONLY
+  CONTENT "${tooling_limit_head}${tooling_limit_tail}")
+set_property(DIRECTORY ${PROJECT_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/.github/workflows/digest.yml)
+set(tooling_cmd ${CMAKE_COMMAND} -DDOC=${tooling_digest}/no-limit.yml -DCHECK=digest
+  -P ${PROJECT_SOURCE_DIR}/tests/cmake/repository.cmake)
+string(REPLACE ";" "$<SEMICOLON>" tooling_cmd "${tooling_cmd}")
+cogmaster_add_test(NAME policy.digest.limit
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${tooling_cmd}" -DCODE=1 "-DREGEX=list line without --limit"
+    -P ${tooling_expect}
+  LABELS policy TIMEOUT 60)
+

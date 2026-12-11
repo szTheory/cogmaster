@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,8 +65,14 @@ int main(int argc, char **argv)
         puts("size differs");
         rc = 1;
     }
-    if (rc == 0 && argc == 4 && w[1] > 7u && h[1] > 3u)
-        rgb[1][((size_t)3u * w[1] + 7u) * 3u] ^= 255u;
+    if (rc == 0 && argc == 4) {
+        if (w[1] <= 7u || h[1] <= 3u) {
+            fprintf(stderr, "compare: --flip needs an image wider than 7 and taller than 3\n");
+            rc = 2;
+        } else {
+            rgb[1][((size_t)3u * w[1] + 7u) * 3u] ^= 255u;
+        }
+    }
     for (uint32_t y = 0; rc == 0 && y < h[0]; y++) {
         for (uint32_t x = 0; rc == 0 && x < w[0]; x++) {
             const uint8_t *a = rgb[0] + ((size_t)y * w[0] + x) * 3u;

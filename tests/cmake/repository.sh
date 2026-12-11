@@ -35,6 +35,7 @@ digest)
   # A reporter that gains write access or a token beyond the four it needs, or runs on a schedule nobody asked for.
   awk 'function bad(m) { print "digest: " m; n++ }
   { t=$0; sub(/(^|[ \t]+)#.*$/,"",t); e=t; sub(/^ +/,"",e); match(t,/^ */); i=RLENGTH; if(e!="" && blk!="" && i<=bi) blk="" }
+  (t ~ /(^|[^A-Za-z0-9_-])gh (issue|pr) list /) && t !~ /--limit [0-9]+/ { bad("list line without --limit: " e) }
   e=="permissions:" { blk=(i ? "job" : "top"); bi=i; next }
   blk=="top" && e!="" && e!="contents: read" { bad("workflow permission " e " is not contents: read") }
   blk=="job" && e!="" { if(e ~ /^((actions|pull-requests): read|issues: write)$/) seen[e]=1; else if(e!="contents: read") bad("job permission " e " is outside actions: read, pull-requests: read, issues: write") }
