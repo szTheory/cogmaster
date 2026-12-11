@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/szTheory/cogmaster/compare/v0.19.0...v0.20.0) (2026-12-11)
+
+
+### Features
+
+* **sg1000:** render TMS9918 text and multicolour on the SG-1000 ([#68](https://github.com/szTheory/cogmaster/issues/68)) ([59bfe62](https://github.com/szTheory/cogmaster/commit/59bfe6259edd7c61fa350221f9ae916f06b653d1))
+
 ## [0.19.0](https://github.com/szTheory/cogmaster/compare/v0.18.1...v0.19.0) (2026-12-11)
 
 
