@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/szTheory/cogmaster/compare/v0.18.1...v0.19.0) (2026-12-11)
+
+
+### Features
+
+* **sg1000:** run SG-1000 cartridges as a TMS9918A machine ([#65](https://github.com/szTheory/cogmaster/issues/65)) ([7385930](https://github.com/szTheory/cogmaster/commit/7385930974a27cb7c034ffc0ab8cf0c4ed7a182b))
+
 ## [0.18.1](https://github.com/szTheory/cogmaster/compare/v0.18.0...v0.18.1) (2026-12-11)
 
 
