@@ -893,23 +893,6 @@ static void intervals(void)
     }
 }
 
-/* One SG-1000 text frame: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $50 (display on and
-   M1), R7 $4B (foreground 4, background/border 11). Every dot of lines 0 to 191 equals the text
-   oracle, no fault is recorded, and the hand literals hold. */
-static void text_sg(void)
-{
-    cogmaster *m = make(PROFILE_SG);
-    scene_text(m, 0x0Eu, 0x00u);
-    regs(m, 0x00u, 0x50u, 0x0Eu, 0x00u, 0x00u);
-    m->vdp.reg[7] = 0x4Bu;
-    run(m);
-    CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
-    CHECK_EQ_U64(m->fault_present, 0u);
-    for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
-        CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
-    cogmaster_destroy(m);
-}
-
 /* A register write is exact to its dot: R0 from mode 4 (nibble 8) to Graphics II (nibble 2) at dot
    100 of line 5. The dot before it draws mode 4, the write dot and every later one Graphics II, and
    every line before the write is mode 4. The same scene is a picture in either mode, so the
@@ -1601,6 +1584,99 @@ static void sprites_status_low(void)
         CHECK_EQ_U64(m->vdp.fifth_index, 31u);
         cogmaster_destroy(m);
     }
+}
+
+/* ---- text, the SG-1000's third legacy mode ---- */
+
+/* An SG instance in text: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $50 (display on and
+   M1), R7 $4B (foreground 4, background/border 11). */
+static cogmaster *text_frame(void)
+{
+    cogmaster *m = make(PROFILE_SG);
+    scene_text(m, 0x0Eu, 0x00u);
+    regs(m, 0x00u, 0x50u, 0x0Eu, 0x00u, 0x00u);
+    m->vdp.reg[7] = 0x4Bu;
+    return m;
+}
+
+/* One SG-1000 text frame: every dot of lines 0 to 191 equals the text oracle, no fault is recorded,
+   and the hand literals hold. Then the borders on every line, a 224-line height, a zero still-high
+   nibble falling back to the backdrop, sprites leaving no mark, and calls in any pieces agreeing. */
+static void text_sg(void)
+{
+    cogmaster *m = text_frame();
+    run(m);
+    CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
+        CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
+    /* Dots 0 to 5 and 246 to 255 are the background on every line. */
+    for (uint32_t y = 0u; y < FIELD_H; y++) {
+        for (uint32_t x = 0u; x < 6u; x++)
+            CHECK_EQ_HEX(m->field[y][x], 0x8CE);
+        for (uint32_t x = 246u; x < FIELD_W; x++)
+            CHECK_EQ_HEX(m->field[y][x], 0x8CE);
+    }
+    cogmaster_destroy(m);
+
+    /* A picture that latched 224 lines draws text on lines 0 to 191 and the backdrop from 192. The
+       rows past 191 hold a marker that only the renderer can replace. */
+    m = text_frame();
+    run(m);
+    m->vdp.height = 224u;
+    for (uint32_t y = FIELD_H; y < 224u; y++)
+        for (uint32_t x = 0u; x < FIELD_W; x++)
+            m->field[y][x] = 0xABCDu;
+    run(m);
+    CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
+    uint32_t bad = 0u;
+    for (uint32_t y = FIELD_H; y < 224u; y++)
+        for (uint32_t x = 0u; x < FIELD_W; x++)
+            bad += m->field[y][x] != 0x8CE;
+    CHECK_EQ_U64(bad, 0u);
+    cogmaster_destroy(m);
+
+    /* A zero high nibble falls back to the backdrop: name 0 row 0 has bit 7 set, and R7 $0B makes
+       the foreground entry 0 fall through to R7's low nibble, 11, not the palette entry 0. */
+    m = text_frame();
+    m->vdp.reg[7] = 0x0Bu;
+    put(m, 0x0000u, 0x80u);
+    run(m);
+    CHECK_EQ_HEX(m->field[0][6], 0x8CE);
+    CHECK(m->field[0][6] != 0x000u);
+    cogmaster_destroy(m);
+
+    /* Text draws no sprite and sets neither sprite flag: five Y matches on line 39 and two opaque
+       sprites sharing dots 104 to 107 leave the picture and the status untouched. */
+    static const struct scene text_sprites = {0u,
+                                              5u,
+                                              {{39, 100, 1, 5},
+                                               {39, 104, 1, 6},
+                                               {39, 60, 1, 2},
+                                               {39, 40, 1, 3},
+                                               {39, 20, 1, 4}}};
+    m = text_frame();
+    sprite_patterns(m, GENERATOR_R6);
+    sprite_table(m, &text_sprites, 0);
+    m->vdp.reg[6] = GENERATOR_R6;
+    run(m);
+    CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(m->vdp.status & (STATUS_FIFTH | STATUS_COINCIDENCE), 0u);
+    cogmaster_destroy(m);
+
+    /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical. */
+    cogmaster *whole = text_frame(), *lines = text_frame(), *split = text_frame();
+    cogmaster__vdp_render_to(whole, FIELD_H);
+    for (uint32_t y = 0u; y < FIELD_H; y++)
+        cogmaster__vdp_render_until(lines, y, FIELD_W);
+    for (uint32_t at = 37u; at < FIELD_H * FIELD_W; at += 37u)
+        cogmaster__vdp_render_until(split, at / FIELD_W, at % FIELD_W);
+    cogmaster__vdp_render_to(split, FIELD_H);
+    CHECK(memcmp(whole->field, lines->field, picture_bytes) == 0);
+    CHECK(memcmp(whole->field, split->field, picture_bytes) == 0);
+    cogmaster_destroy(whole);
+    cogmaster_destroy(lines);
+    cogmaster_destroy(split);
 }
 
 /* ---- the modes that still record the unsupported-video-mode fault ---- */
