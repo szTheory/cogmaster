@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(num "([0-9]+|none)")
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
-      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg)\n"
+      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000)\n"
       "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
@@ -998,13 +998,23 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(0 "^$" --frames 1 ${SEEDS}/size-1m-512.sms)
     expect_exit(77 "64 MiB" --frames 1 ${OVERSIZE})
     expect_exit(77 "64 MiB" --probe ${OVERSIZE})
-  elseif(CASE STREQUAL "refuse_sg1000")
-    # SG-1000 and SC-3000 images are refused by their file name, unread.
+  elseif(CASE STREQUAL "load_sg1000")
+    # A .sg or .sc file is an SG-1000 cartridge: it runs and the probe names the machine. The
+    # extension is case-insensitive, and an unknown extension still runs as the Master System.
     foreach(name IN ITEMS game.sg game.sc GAME.SG)
-      file(WRITE ${OUT}/${name} "")
-      expect_exit(77 "unsupported: SG-1000 [(]planned[)]" --frames 1 ${OUT}/${name})
-      expect_exit(77 "unsupported: SG-1000 [(]planned[)]" --probe ${OUT}/${name})
+      file(COPY_FILE "${SEEDS}/di-halt.sms" "${OUT}/${name}")
+      expect_exit(0 "^$" --frames 1 "${OUT}/${name}")
+      probe("${OUT}/${name}")
+      if(NOT rc STREQUAL "0" OR NOT out MATCHES "\nmachine_guess=sg1000\n")
+        message(FATAL_ERROR "--probe ${name}: exit ${rc}\n${out}")
+      endif()
     endforeach()
+    file(COPY_FILE "${SEEDS}/di-halt.sms" "${OUT}/game.img")
+    expect_exit(0 "^$" --frames 1 "${OUT}/game.img")
+    probe("${OUT}/game.img")
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "\nmachine_guess=sms\n")
+      message(FATAL_ERROR "--probe game.img: exit ${rc}\n${out}")
+    endif()
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -2170,10 +2180,11 @@ cogmaster_add_test(NAME runner.refuse.size
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SG-1000 image run as a Master System cartridge.
+# Fault prevented: an SG-1000 image run as a Master System cartridge, or a file extension
+# choosing the machine the probe does not name.
 # Timeout: 10 s floor; 2 x 0.01 s, slowest of 2 runs, run 39376644025, provisional.
-cogmaster_add_test(NAME runner.refuse.sg1000
-  COMMAND ${runner_check} -DCASE=refuse_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
+cogmaster_add_test(NAME runner.load.sg1000
+  COMMAND ${runner_check} -DCASE=load_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
