@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 22
 current_phase_name: The SG-1000 machine
 status: executing
-stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-12-11T06:31:48.601Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 21 complete, transitioned to Phase 22
-state_head: 844c8add5392dcdddeb6daef87dc78611db5ffe3
+stopped_at: Completed 22-01-PLAN.md
+last_updated: "2026-12-11T06:46:15.180Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 22 execution started
+state_head: 4dcf2a5652c9c40b0e1b0c268cd932b417228576
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 14
-  completed_plans: 7
+  completed_plans: 8
   percent: 25
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 22 (The SG-1000 machine) — READY TO EXECUTE
-Plan: Not started
+Phase: 22 (The SG-1000 machine) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-12-10 — Phase 21 complete, transitioned to Phase 22
+Last activity: 2026-12-11 — Phase 22 execution started
 
 Progress: [███░░░░░░░] 25%
 
@@ -285,6 +285,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P05 | 10 | 2 tasks | 9 files |
 | Phase 21 P06 | 15 | 3 tasks | 10 files |
 | Phase 21 P07 | 10min | 3 tasks | 5 files |
+| Phase 22 P01 | 13min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -386,6 +387,9 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
 - [Phase 21]: Asset names compare with grep -Fqx --; the digest reads a commented job key and every gh list call carries --limit 200; the compare helper includes <stdint.h> and refuses a small-image --flip
 - [Phase 21]: Bind the Dependabot merge to the inspected head with --match-head-commit and prove it by re-reading autoMergeRequest
+- [Phase 22]: SG-1000 is machine 4 with API 16, behaviour 20 and state format 19; SMS2/GG/SMS1 numbering unchanged
+- [Phase 22]: SG resolves to SMS video, no FM unit and no BIOS; PAL, FM on, a BIOS and Game Gear video are refused
+- [Phase 22]: Work RAM is per-instance ram_mask/ram_length: 1 KiB on SG, 8 KiB elsewhere
 
 ### Pending Todos
 
@@ -641,8 +645,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:52:16.869Z
-Stopped at: Phase 21 complete and released as v0.18.1; Phase 22 discussed, ready to plan
+Last session: 2026-12-11T06:46:15.081Z
+Stopped at: Completed 22-01-PLAN.md
 Resume file: None
 v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 
