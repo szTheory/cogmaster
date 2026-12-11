@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/szTheory/cogmaster/compare/v0.18.0...v0.18.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* re-derive timeouts, split the docs and fail closed ([#63](https://github.com/szTheory/cogmaster/issues/63)) ([44f36c0](https://github.com/szTheory/cogmaster/commit/44f36c0e4f7d28ca2ae265986da00b790767b960))
+
 ## [0.18.0](https://github.com/szTheory/cogmaster/compare/v0.17.0...v0.18.0) (2026-12-10)
 
 
