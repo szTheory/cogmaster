@@ -253,3 +253,34 @@ file(CONFIGURE OUTPUT ${tooling_close}/run.sh CONTENT "${tooling_close_run}" @ON
 cogmaster_add_test(NAME policy.milestone_close
   COMMAND ${tooling_sh} ${tooling_close}/run.sh ${tooling_close_repo} ${tooling_close}/shim
   LABELS policy TIMEOUT 60)
+
+# Fault prevented: a failed pull-request file listing read as a non-release path, so a change to the release pipeline
+# skips its rehearsal and merges anyway. The driver feeds the classifier five listings: the sentinel alone, beside
+# planning-only paths and beside a release-input path (all unknown), then two fetch-ok listings that stay false and
+# true. Unknown takes precedence even when a release-input path was also listed.
+# Timeout: 60 s floor; new test, no runs yet.
+set(tooling_classify_run [=[
+script=$1
+n=0
+check() {
+  got=$(printf '%b' "$3" | sh "$script" "${4-2}" | tr '\n' ' ')
+  if [ "$got" != "heavy=$1 release_inputs=$2 " ]
+  then
+    echo "policy.classify: want heavy=$1 release_inputs=$2, got $got for: $3"
+    exit 1
+  fi
+  n=$((n + 1))
+}
+check true unknown '(listing failed)\n'
+check true unknown '.planning/STATE.md\n(listing failed)\n'
+check true unknown '.github/workflows/ci.yml\n(listing failed)\n'
+check false false '.planning/STATE.md\n.planning/phases/01/a.md\n'
+check true true '.github/workflows/ci.yml\n'
+echo "policy.classify.unknown: $n lists"
+]=])
+set(tooling_classify ${tooling}/classify)
+file(MAKE_DIRECTORY ${tooling_classify})
+file(CONFIGURE OUTPUT ${tooling_classify}/run.sh CONTENT "${tooling_classify_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.classify.unknown
+  COMMAND ${tooling_sh} ${tooling_classify}/run.sh ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh
+  LABELS policy TIMEOUT 60)

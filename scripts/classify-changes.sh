@@ -10,10 +10,13 @@
 # Prints release_inputs=true when a path is release.yml, ci.yml,
 # scripts/publish.sh, release-please-config.json or cmake/packaging.cmake, and
 # also for empty or unreadable input, a missing count or one over 3000: a
-# change that cannot be seen rehearses. The files API lists at most 3000
-# files, in path order, so .planning/ paths alone can fill it. It reads all of
-# its input, so the writer never sees a closed pipe. Paths are compared as
-# bytes.
+# change that cannot be seen rehearses. A line exactly equal to the sentinel
+# `(listing failed)` means the files API could not be read at all: it prints
+# heavy=true and release_inputs=unknown, and unknown wins even when a release
+# input was also listed, so a release change cannot skip its rehearsal. The
+# files API lists at most 3000 files, in path order, so .planning/ paths alone
+# can fill it. It reads all of its input, so the writer never sees a closed
+# pipe. Paths are compared as bytes.
 set -u
 LC_ALL=C
 export LC_ALL
@@ -21,11 +24,16 @@ paths=0
 heavy=false
 release=false
 unknown=false
+listing_failed=false
 case ${1-} in
   '' | *[!0-9]*) unknown=true ;;
   *) [ "$1" -le 3000 ] || unknown=true ;;
 esac
 while IFS= read -r path || [ -n "$path" ]; do
+  if [ "$path" = '(listing failed)' ]; then
+    listing_failed=true
+    continue
+  fi
   [ -n "$path" ] || continue
   paths=$((paths + 1))
   case "$path" in
@@ -38,7 +46,10 @@ while IFS= read -r path || [ -n "$path" ]; do
   esac
 done
 [ "$paths" -gt 0 ] || unknown=true
-if [ "$unknown" = true ]; then
+if [ "$listing_failed" = true ]; then
+  heavy=true
+  release=unknown
+elif [ "$unknown" = true ]; then
   heavy=true
   release=true
 fi
