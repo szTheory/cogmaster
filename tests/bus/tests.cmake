@@ -7,6 +7,23 @@ set_target_properties(cogmaster-test-bus PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 cogmaster_warnings(cogmaster-test-bus)
 
+# The SG-1000 memory map and TMS9918A port decode, read through the bus.
+add_executable(cogmaster-test-sg-bus ${CMAKE_CURRENT_LIST_DIR}/test_sg.c)
+target_include_directories(cogmaster-test-sg-bus PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-sg-bus PRIVATE cogmaster::cogmaster)
+set_target_properties(cogmaster-test-sg-bus PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+cogmaster_warnings(cogmaster-test-sg-bus)
+
+# Fault prevented: an SG-1000 with 8 KiB of RAM mirroring, a mapper or 3-D
+# glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
+# $40/$41, or a $DC-$DF read answered by the open bus instead of a pad.
+foreach(case IN ITEMS ram ports)
+  # Timeout: 10 s floor; a fixed handful of bus accesses, run once.
+  cogmaster_add_test(NAME bus.sg.${case} COMMAND cogmaster-test-sg-bus sg_${case}
+    LABELS bus portable TIMEOUT 10)
+endforeach()
+
 # Fault prevented: a run_frame call that runs past its frame by more than one
 # step, or frames whose lengths drift from 179,208 ticks (214,092 on PAL), so
 # a jammed image could hold the host past its frame time.

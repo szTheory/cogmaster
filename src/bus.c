@@ -115,7 +115,7 @@ uint32_t cogmaster__bus_run_frame(cogmaster *m)
 static uint8_t mem_driven(const cogmaster *m, uint16_t addr)
 {
     if (addr >= 0xC000u) {
-        return m->ram[addr & (COGMASTER__RAM_SIZE - 1u)];
+        return m->ram[addr & m->ram_mask];
     }
     return cogmaster__mapper_read(m, addr);
 }
@@ -147,7 +147,7 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
         if ((c & BUS_RAM_OFF) != 0u) {
             return 0;
         }
-        *v = m->ram[addr & (COGMASTER__RAM_SIZE - 1u)];
+        *v = m->ram[addr & m->ram_mask];
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;
@@ -246,7 +246,13 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
     if (addr >= 0xC000u) {
         int ram_on = (m->io.mem_ctrl & BUS_RAM_OFF) == 0u;
         if (ram_on) {
-            m->ram[addr & (COGMASTER__RAM_SIZE - 1u)] = v;
+            m->ram[addr & m->ram_mask] = v;
+        }
+        /* On the SG-1000 all of $C000-$FFFF is RAM: no Sega mapper and no
+           3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
+           section 4; MAME sg1000.cpp). */
+        if (m->machine == COGMASTER_MACHINE_SG1000) {
+            return;
         }
         if (addr >= 0xFFF8u) {
             cogmaster__io_glasses_write(m, addr, v);
@@ -269,6 +275,15 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 static int vdp_port(const cogmaster *m, uint16_t port)
 {
     uint32_t p = port & 0xFFu;
+    /* The SG-1000's TMS9918A answers $80-$BF with A0 selecting the data or
+       control port; it has no $40/$41 beam counters and no $3E/$3F
+       (SMS-VDP section 2.1; MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
+        if ((p & 0xC0u) != 0x80u) {
+            return -1;
+        }
+        return (p & 1u) == 0u ? COGMASTER__VDP_DATA : COGMASTER__VDP_CONTROL;
+    }
     if (m->machine == COGMASTER_MACHINE_GG || m->region == COGMASTER_REGION_JAPAN) {
         if (p != 0x7Eu && p != 0x7Fu && p != 0xBEu && p != 0xBFu) {
             return -1;

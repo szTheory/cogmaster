@@ -445,6 +445,15 @@ uint8_t cogmaster__io_in(cogmaster *m, uint16_t port)
     if (fm_port(m, p)) {
         return fm_in(m, p);
     }
+    /* The SG-1000's I/O chip answers only $DC-$DF with the two controller
+       ports; every other undecoded port is open bus (MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
+        if (p >= 0xDCu && p <= 0xDFu) {
+            m->input_read = 1u;
+            return (p & 1u) == 0u ? port_dc(m) : port_dd(m);
+        }
+        return cogmaster__io_open_bus(m);
+    }
     if (p >= 0xC0u) {
         return chip_in(m, p);
     }
@@ -473,6 +482,11 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
     uint32_t p = port & 0xFFu;
     if (fm_port(m, p)) {
         fm_out(m, p, v);
+        return;
+    }
+    /* The SG-1000 decodes neither $3E/$3F nor an I/O chip: an undecoded
+       write, including $DC-$DF, latches nothing (MAME sg1000.cpp). */
+    if (m->machine == COGMASTER_MACHINE_SG1000) {
         return;
     }
     if (has_gg_ports(m)) {

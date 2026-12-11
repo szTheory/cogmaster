@@ -1,0 +1,155 @@
+/* The SG-1000 memory map and TMS9918A port decode through the bus, read
+   through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master
+   System and Game Gear mirror and port decode are pinned by the bus, VDP and
+   I/O tests, so this binary covers only the 1 KiB profile. */
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cogmaster.h"
+#include "internal.h"
+#include "../check.h"
+
+#define IMAGE_SIZE 1024u
+
+static uint8_t image[IMAGE_SIZE];
+
+static void *test_alloc(void *user, size_t size)
+{
+    (void)user;
+    return malloc(size);
+}
+
+static void test_free(void *user, void *ptr, size_t size)
+{
+    (void)user;
+    (void)size;
+    free(ptr);
+}
+
+/* A new SG-1000 instance running a 1 KiB HALT image. */
+static cogmaster *load_sg(void)
+{
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = test_alloc;
+    cfg.allocator.free = test_free;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    if (m == NULL) {
+        exit(1);
+    }
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = COGMASTER_MACHINE_SG1000;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* $C000-$FFFF is 1 KiB of RAM mirrored: $C000, $C400 and $FC00 alias, and
+   $FFF8-$FFFF reaches no mapper or 3-D glasses register and no $3E latch. */
+static void test_sg_ram(void)
+{
+    cogmaster *m = load_sg();
+    CHECK_EQ_U64(m->ram_length, 1024u);
+    CHECK_EQ_HEX(m->ram_mask, 0x3FFu);
+
+    cogmaster__bus_write(m, 0xC000u, 0x5Au);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x5A);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x5A);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFC00u), 0x5A);
+
+    cogmaster__bus_write(m, 0xC400u, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0xA5);
+
+    /* $FFF8: the byte lands in RAM, but nothing notes the 3-D glasses eye. */
+    cogmaster__bus_write(m, 0xFFF8u, 0x01u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC3F8u), 0x01);
+    CHECK_EQ_U64(m->io.glasses, COGMASTER_GLASSES_NONE);
+    /* $FFFC: a mapper address on a Master System; on SG it is only RAM. */
+    cogmaster__bus_write(m, 0xFFFCu, 0x7Fu);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFCu), 0x7F);
+    CHECK_EQ_U64(m->io.glasses, COGMASTER_GLASSES_NONE);
+
+    /* $3E is not decoded: a write changes neither the control byte nor the
+       derived slow flag. */
+    cogmaster__bus_out(m, 0x3Eu, 0x30u);
+    CHECK_EQ_U64(m->mem_slow, 0u);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xABu);
+    cogmaster_destroy(m);
+}
+
+/* The TMS9918A answers $80-$BF with A0 selecting data/control; $40/$41 and
+   $3E/$3F are absent and open bus is $FF; $DC-$DF answer the controllers and
+   $40-$7F reach the PSG. */
+static void test_sg_ports(void)
+{
+    cogmaster *m = load_sg();
+
+    /* $BF is control: a register write sequence sets R7. */
+    cogmaster__bus_out(m, 0xBFu, 0x05u);
+    cogmaster__bus_out(m, 0xBFu, 0x87u);
+    CHECK_EQ_HEX(m->vdp.reg[7], 0x05);
+    /* $BE is data: after a VRAM-write address setup the byte lands in VRAM. */
+    cogmaster__bus_out(m, 0xBFu, 0x00u);
+    cogmaster__bus_out(m, 0xBFu, 0x40u);
+    cogmaster__bus_out(m, 0xBEu, 0x42u);
+    CHECK_EQ_HEX(m->vdp.vram[0], 0x42);
+
+    /* $40/$41 are not the beam counters and $3E/$3F are absent: all open bus. */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0x40u), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0x41u), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0x3Eu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0x3Fu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0x10u), 0xFF);
+
+    /* $DC-$DF answer the two controller ports and count as an input read,
+       not as open bus. */
+    uint32_t open_before = m->counters.open_bus_reads;
+    static const uint16_t pad_ports[] = {0xDCu, 0xDDu, 0xDEu, 0xDFu};
+    for (size_t i = 0; i < sizeof pad_ports / sizeof pad_ports[0]; i++) {
+        m->input_read = 0u;
+        (void)cogmaster__bus_in(m, pad_ports[i]);
+        CHECK_EQ_U64(m->input_read, 1u);
+    }
+    CHECK_EQ_U64(m->counters.open_bus_reads, open_before);
+
+    /* $40-$7F reach the SN76489: a latch byte sets the latch and the tone
+       period, and a data byte on $40 changes the period again. */
+    cogmaster__bus_out(m, 0x7Fu, 0x8Au);
+    CHECK_EQ_U64(m->psg.latch, 0u);
+    CHECK_EQ_HEX(m->psg.period[0], 0x00Au);
+    cogmaster__bus_out(m, 0x40u, 0x05u);
+    CHECK_EQ_HEX(m->psg.period[0], 0x05Au);
+
+    cogmaster_destroy(m);
+}
+
+int main(int argc, char **argv)
+{
+    static const struct {
+        const char *name;
+        void (*run)(void);
+    } cases[] = {
+        {"sg_ports", test_sg_ports},
+        {"sg_ram", test_sg_ram},
+    };
+    if (argc != 2) {
+        fprintf(stderr, "usage: cogmaster-test-sg-bus <case>\n");
+        return 2;
+    }
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        if (strcmp(argv[1], cases[i].name) == 0) {
+            cases[i].run();
+            CHECK_DONE();
+        }
+    }
+    fprintf(stderr, "cogmaster-test-sg-bus: unknown case %s\n", argv[1]);
+    return 2;
+}

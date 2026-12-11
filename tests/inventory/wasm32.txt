@@ -58,6 +58,8 @@ bus.halt_bound.di_pal	bus,portable
 bus.halt_bound.ei_masked	bus,portable
 bus.halt_bound.ie_positive	bus,portable
 bus.hostile_vdp_loop	bus,portable
+bus.sg.ports	bus,portable
+bus.sg.ram	bus,portable
 bus.stamps	bus,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable
