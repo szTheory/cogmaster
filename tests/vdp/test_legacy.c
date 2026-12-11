@@ -1959,6 +1959,24 @@ static void unsupported_mixed(void)
         CHECK_EQ_U64(f.addr, 3u);
         cogmaster_destroy(m);
     }
+    /* The SG-1000's TMS9918A cannot draw a mixed nibble either: the same four modes fault with the
+       nibble in the address, and the first fault stays after a switch to text. */
+    for (size_t k = 0u; k < 4u; k++)
+        faults(4u, modes[k], 1u);
+    cogmaster *m = in_mode(4u, 3u);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->fault_present, 1u);
+    CHECK_EQ_U64(m->fault.addr, 3u);
+    struct cogmaster__fault first = m->fault;
+    put(m, 0x0000u, 0x80u); /* name 0, pattern row 0: glyph bit 7 set */
+    regs(m, 0x00u, 0x50u, 0x0Eu, 0x00u, 0x00u);
+    m->vdp.reg[7] = 0x4Bu;
+    CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), 0u);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->fault_present, 1u);
+    CHECK(memcmp(&m->fault, &first, sizeof first) == 0);
+    CHECK_EQ_HEX(m->field[0][6], 0xE55); /* text draws R7's high nibble 4 where the fault stood */
+    cogmaster_destroy(m);
 }
 
 /* The invalid text modes: 9 and 13 everywhere, and 11, 14 and 15 on the Master System 1, where the
@@ -1969,6 +1987,10 @@ static void unsupported_invalid_text(void)
     for (uint32_t profile = 0u; profile < 4u; profile++)
         for (size_t k = 0u; k < 5u; k++)
             faults(profile, modes[k], k < 2u || profile == 0u);
+    /* R0 bit 2 (M4) is not stored, so a program cannot select nibbles 8 to 15; forced directly on
+       the SG-1000's TMS9918A they all fault with the nibble in the address. */
+    for (uint32_t mode = 8u; mode < 16u; mode++)
+        faults(4u, mode, 1u);
 }
 
 /* The native Game Gear has no Graphics I or II: nibbles 0 and 2 fault there and nowhere else. */
