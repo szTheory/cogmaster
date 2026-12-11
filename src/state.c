@@ -282,15 +282,22 @@ static void bus_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
 #define STATE_VDP_CODE_MAX 3u
 
 static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8_t int_line,
-                      int native)
+                      int native, int tms)
 {
     uint8_t height = cogmaster__sio_u8(io, "vdp_height", &v->height, 192u, 240u);
     cogmaster__sio_check(io, height == 192u || height == 224u || height == 240u);
+    /* The TMS9918A is a 192-line part: it cannot name another geometry. */
+    cogmaster__sio_check(io, !tms || height == 192u);
     uint8_t r0 = 0u, r1 = 0u;
+    /* The masks a TMS9918A register write keeps (vdp.c; MAME tms9928a.cpp): R8-R10 do not exist. */
+    static const uint8_t tms_keeps[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu,
+                                         0x07u, 0x7Fu, 0x07u, 0xFFu};
     for (uint32_t i = 0; i < COGMASTER__VDP_REGS; i++) {
         uint8_t r = cogmaster__sio_u8(io, "vdp_reg", &v->reg[i], 0u, UINT8_MAX);
         r1 = i == 1u ? r : r1;
         r0 = i == 0u ? r : r0;
+        uint8_t keep = i < 8u ? tms_keeps[i] : 0u;
+        cogmaster__sio_check(io, !tms || (r & (uint8_t)~keep) == 0u);
     }
     uint8_t status = cogmaster__sio_u8(io, "vdp_status", &v->status, 0u, STATE_VDP_FLAGS);
     cogmaster__sio_u8(io, "vdp_latch", &v->latch, 0u, 1u);
@@ -451,13 +458,17 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 }
 
 /* The Game Gear in native mode decodes no $3E, so its enables stay as the
-   hand-off left them; its $05 keeps no status flag. */
+   hand-off left them; its $05 keeps no status flag. The SG-1000 decodes neither
+   $3E nor $3F and has no glasses latch, so its memory control, I/O control and
+   glasses stay at the values the hand-off and reset leave (MAME sg1000.cpp). */
 static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__io *p = &m->io;
     int gg = cogmaster__native_gg(m);
-    cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u, gg ? 0xA8u : UINT8_MAX);
-    cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
+    int sg = m->machine == COGMASTER_MACHINE_SG1000;
+    uint8_t mem_ctrl = cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u,
+                                         gg ? 0xA8u : UINT8_MAX);
+    uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
         uint8_t v = cogmaster__sio_u8(io, "io_gg", &p->gg[i], 0u, UINT8_MAX);
         cogmaster__sio_check(io, i != 4u || (v & 0x07u) == 0u);
@@ -470,7 +481,11 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
     uint8_t eye = cogmaster__sio_u8(io, "io_glasses", &p->glasses, 0u, 2u);
     uint8_t eye_frame = cogmaster__sio_u8(io, "io_glasses_frame", &p->glasses_frame, 0u, 2u);
     cogmaster__sio_check(io, eye_frame == 0u || eye != 0u);
-    cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_GG || (eye == 0u && eye_frame == 0u));
+    cogmaster__sio_check(io, (m->machine != COGMASTER_MACHINE_GG && !sg) ||
+                                 (eye == 0u && eye_frame == 0u));
+    /* The SG-1000's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
+    cogmaster__sio_check(io, !sg || mem_ctrl == 0xABu);
+    cogmaster__sio_check(io, !sg || io_ctrl == 0xFFu);
     return audio_ctrl;
 }
 
@@ -817,7 +832,8 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     fault_io(io, m, time);
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
-    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m));
+    uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m),
+                            cogmaster__profile(m).tms);
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || height == 192u);
     ram_io(io, m);
     mapper_io(io, m);
@@ -850,6 +866,8 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
         cogmaster__sio_u32(io, "completed_height", &m->completed.height, 192u, 240u);
     cogmaster__sio_check(io, completed == 192u || completed == 224u || completed == 240u);
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || completed == 192u);
+    /* The TMS9918A completes 192-line fields only. */
+    cogmaster__sio_check(io, !cogmaster__profile(m).tms || completed == 192u);
     cogmaster__sio_u32(io, "completed_backdrop", &m->completed.backdrop, 0u, 0xFFFu);
     if (io->mode == COGMASTER__SIO_APPLY) {
         m->completed.crop = cogmaster__crop(
