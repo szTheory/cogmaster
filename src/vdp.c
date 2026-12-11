@@ -343,7 +343,10 @@ static uint8_t vdp_status_read(cogmaster *m)
    high 6 bits with the code in bits 7-6. Code 0 loads the read-ahead byte
    and steps the address; code 2 writes the first byte to the register the
    second byte's low 4 bits name, and R11-R15 do not exist
-   (SMS-VDP section 2.2). */
+   (SMS-VDP section 2.2). The TMS9918A has a register write under code 2 and
+   under code 3, masks each register to the bits the chip keeps, and has no
+   R8-R10 (MAME tms9928a.cpp), so a code-3 control write is a register write,
+   not a colour RAM write. */
 static void vdp_control_write(cogmaster *m, uint8_t b)
 {
     struct cogmaster__vdp *v = &m->vdp;
@@ -359,10 +362,20 @@ static void vdp_control_write(cogmaster *m, uint8_t b)
     if (v->code == VDP_CODE_VRAM_READ) {
         v->buffer = v->vram[v->addr];
         v->addr = (uint16_t)((v->addr + 1u) & VDP_ADDR_MASK);
-    } else if (v->code == VDP_CODE_REGISTER) {
+    } else if (v->code == VDP_CODE_REGISTER ||
+               (cogmaster__profile(m).tms && v->code == VDP_CODE_CRAM_WRITE)) {
         uint32_t r = b & 0x0Fu;
+        uint8_t value = v->first;
+        if (cogmaster__profile(m).tms) {
+            static const uint8_t tms_masks[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu,
+                                                 0x07u, 0x7Fu, 0x07u, 0xFFu};
+            if (r >= 8u) {
+                return; /* R8-R10 do not exist on the TMS9918A */
+            }
+            value &= tms_masks[r];
+        }
         if (r < COGMASTER__VDP_REGS) {
-            v->reg[r] = v->first;
+            v->reg[r] = value;
             vdp_irq(m);
         }
     }
@@ -387,7 +400,7 @@ static void vdp_data_write(cogmaster *m, uint8_t b)
 {
     struct cogmaster__vdp *v = &m->vdp;
     v->latch = 0u;
-    if (v->code == VDP_CODE_CRAM_WRITE) {
+    if (v->code == VDP_CODE_CRAM_WRITE && !cogmaster__profile(m).tms) {
         /* Native GG commits both bytes only on an odd address; an even
            write changes the shared latch (SMS-VDP section 6.2). */
         if (cogmaster__native_gg(m)) {
@@ -401,6 +414,7 @@ static void vdp_data_write(cogmaster *m, uint8_t b)
             v->cram[v->addr & 31u] = b;
         }
     } else {
+        /* The TMS9918A has no colour RAM: every data write, whatever the code, reaches VRAM. */
         v->vram[v->addr] = b;
     }
     v->buffer = b;

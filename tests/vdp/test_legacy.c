@@ -1711,6 +1711,33 @@ static void oracle(void)
     CHECK_EQ_HEX(cogmaster__vdp_backdrop(sg), 0x000);
     sg->vdp.display = 1u;
     CHECK_EQ_HEX(cogmaster__vdp_backdrop(sg), 0x000);
+    sg->vdp.display = 0u;
+
+    /* SG-1000 register decode: R0 masks to $03, so bits 2 to 7 (M4 included) are ignored and the
+       mode stays Graphics I; R8-R10 do not exist; a code-3 control write is a register write, not a
+       colour RAM write; and every data write reaches VRAM. */
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xFFu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x80u); /* R0 */
+    CHECK_EQ_HEX(sg->vdp.reg[0], 0x03u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xFCu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x80u); /* R0, M4 set but ignored */
+    CHECK_EQ_HEX(sg->vdp.reg[0], 0x00u);
+    CHECK_EQ_U64(cogmaster__vdp_class(sg), COGMASTER__VDP_LEGACY);
+    for (uint32_t r = 8u; r < 11u; r++) {
+        cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x5Au);
+        cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, (uint8_t)(0x80u | r));
+        CHECK_EQ_HEX(sg->vdp.reg[r], 0x00u);
+    }
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x0Fu);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xC2u); /* code 3, R2 */
+    CHECK_EQ_HEX(sg->vdp.reg[2], 0x0Fu);
+    CHECK_EQ_HEX(sg->vdp.cram[0], 0x00u);
+    /* A data write under code 3 lands in VRAM at the address the control bytes set. */
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0x10u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_CONTROL, 0xC0u);
+    cogmaster__vdp_write(sg, COGMASTER__VDP_DATA, 0xA5u);
+    CHECK_EQ_HEX(sg->vdp.vram[0x10u], 0xA5u);
+    CHECK_EQ_HEX(sg->vdp.cram[0x10u & 31u], 0x00u);
     cogmaster_destroy(sg);
 }
 
