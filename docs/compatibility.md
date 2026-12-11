@@ -7,13 +7,13 @@ Pass and fail describe accepted checks only (boots is a sampled display and firs
 A 40-hex id of a compound entry is derived from the text `mame/<list>/<name>` and is not an image hash.
 A row names its setting: machine, region, tv, mapper, fm and the check with its frame; tv is a setting of the run, not a fact about the cartridge.
 
-Rows: 1986. Evaluated coverage: 1125. Own fixtures: 4.
+Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 - pass=1116 fail=9 infrastructure_error=0
-- unevaluated: unknown=832 unsupported=5 skipped=24
+- unevaluated: unknown=1046 unsupported=5 skipped=24
 - pal rows judged: 512; fm=on rows judged: 53
-- predicates: frame=1 ram=1 mailbox=1 boots=1978 audio=5
-- SG-1000 entries excluded: 214 (counted in the catalog; the ledger has no row for them)
+- predicates: frame=1 ram=1 mailbox=1 boots=2192 audio=5
+- SG-1000 rows: 214 judged: 0 unknown: 214 (no owner dump)
 
 ## Groups
 
@@ -22,18 +22,24 @@ Rows: 1986. Evaluated coverage: 1125. Own fixtures: 4.
 | gg/sega/unknown | 755 |
 | sms/none/pass | 133 |
 | sms/sega/pass | 889 |
+| sg/none/unknown | 192 |
 | sms/sega/unknown | 33 |
 | sms/codemasters/pass | 8 |
 | gg/none/unknown | 7 |
 | sms/codemasters/skipped | 1 |
 | gg/compound/skipped | 7 |
+| sg/dahjee_typeb/unknown | 5 |
+| sg/dahjee_typea/unknown | 11 |
 | sms/korean/pass | 12 |
 | gg/none/pass | 1 |
 | sms/compound/skipped | 12 |
+| sg/terebi/unknown | 1 |
 | gg/sega_eeprom/unknown | 7 |
 | sms/none/unknown | 14 |
 | gg/sega/pass | 27 |
 | sms/korean_nb/pass | 10 |
+| sg/othello/unknown | 2 |
+| sg/castle/unknown | 1 |
 | gg/codemasters/unknown | 16 |
 | sms/hes_4pak/pass | 2 |
 | sms/unsupported/skipped | 1 |
@@ -46,6 +52,7 @@ Rows: 1986. Evaluated coverage: 1125. Own fixtures: 4.
 | sms/none/fail | 2 |
 | gg/sega/skipped | 1 |
 | gg/unsupported/unsupported | 2 |
+| sg/level3/unknown | 2 |
 | sms/none/skipped | 1 |
 | sms/nemesis/pass | 2 |
 
