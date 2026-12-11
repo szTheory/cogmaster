@@ -185,14 +185,20 @@ static void test_sg_board(void)
     cogmaster_destroy(m);
 }
 
-/* Eleven LD (nn),A stores beginning at $0100 with target nn, the count the Dahjee probes need. */
-static void put_stores(uint16_t target)
+/* count LD (nn),A stores beginning at $0100 with target nn, at instruction boundaries. */
+static void put_stores_n(uint16_t target, uint32_t count)
 {
-    for (uint32_t i = 0; i < 11u; i++) {
+    for (uint32_t i = 0; i < count; i++) {
         board_image[0x100u + 3u * i] = 0x32u;
         board_image[0x101u + 3u * i] = (uint8_t)(target & 0xFFu);
         board_image[0x102u + 3u * i] = (uint8_t)(target >> 8);
     }
+}
+
+/* The eleven stores the Dahjee A probe needs. */
+static void put_stores(uint16_t target)
+{
+    put_stores_n(target, 11u);
 }
 
 /* A 32 KiB image with eleven stores into $2000-$3FFF and that span reading all $FF loads as
@@ -222,14 +228,14 @@ static void test_sg_dahjee_a(void)
     cogmaster_destroy(m);
 }
 
-/* A 32 KiB image with eleven stores into $D000-$F000 loads as Dahjee B: its 8 KiB window covers
+/* A 32 KiB image with 64 stores into $D000-$F000 loads as Dahjee B: its 8 KiB window covers
    $C000-$FFFF and replaces the machine's 1 KiB mirror, so separate 8 KiB offsets hold separately
    and the top of the span answers. */
 static void test_sg_dahjee_b(void)
 {
     memset(board_image, 0, sizeof board_image);
     board_image[0] = 0x76u;
-    put_stores(0xD000u);
+    put_stores_n(0xD000u, 64u);
     cogmaster *m = load_sg_image(board_image, sizeof board_image);
     CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_B);
     CHECK_EQ_U64(m->cart.ram_size, 8192u);
