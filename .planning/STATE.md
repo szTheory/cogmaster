@@ -4,17 +4,17 @@ milestone: v3.1
 milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
-status: executing
-stopped_at: Completed 21-06-PLAN.md
-last_updated: "2026-12-11T01:44:26.980Z"
+status: verifying
+stopped_at: Completed 21-07-PLAN.md
+last_updated: "2026-12-11T01:52:16.895Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 21 execution started
-state_head: 882b369e0280717ceca11ffd07fe6c5ab51f3f3b
+state_head: 58ffbd481f3dbd279618a98900f54a1aac7ac9ca
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 Phase: 21 (Tune-up) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-10 — Phase 21 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -283,6 +283,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 21 P04 | 12min | 2 tasks | 4 files |
 | Phase 21 P05 | 10 | 2 tasks | 9 files |
 | Phase 21 P06 | 15 | 3 tasks | 10 files |
+| Phase 21 P07 | 10min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -383,6 +384,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: The base value and the head value are validated before the ratchet compares them, so a null base cannot disable the ratchet
 - [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
 - [Phase 21]: Asset names compare with grep -Fqx --; the digest reads a commented job key and every gh list call carries --limit 200; the compare helper includes <stdint.h> and refuses a small-image --flip
+- [Phase 21]: Bind the Dependabot merge to the inspected head with --match-head-commit and prove it by re-reading autoMergeRequest
 
 ### Pending Todos
 
@@ -634,8 +636,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:44:26.956Z
-Stopped at: Completed 21-06-PLAN.md
+Last session: 2026-12-11T01:52:16.869Z
+Stopped at: Completed 21-07-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 

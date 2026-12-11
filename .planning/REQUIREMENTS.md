@@ -21,7 +21,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [x] **TUNE-25**: The remaining tooling defects are fixed, each with a test: release asset names compared
       literally, the digest's run-count spacing and list limits, and the screenshot helper's header and small-image
       control.
-- [ ] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
+- [x] **TUNE-26**: A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected
       head commit, and the workflow's status is not taken as the request.
 - [x] **TUNE-27**: The maintaining guide names the measured CI critical path, and the planning docs name the shipped
       milestone state without stale todo or roadmap lines.
@@ -102,7 +102,7 @@ Acknowledged but not in this milestone's roadmap.
 | TUNE-23 | Phase 21 | Complete |
 | TUNE-24 | Phase 21 | Complete |
 | TUNE-25 | Phase 21 | Complete |
-| TUNE-26 | Phase 21 | Pending |
+| TUNE-26 | Phase 21 | Complete |
 | TUNE-27 | Phase 21 | Complete |
 | SGM-01 | Phase 22 | Pending |
 | SGM-02 | Phase 22 | Pending |

@@ -109,7 +109,7 @@ down. No `src/` change, so the state-format-18 freeze is untouched.
   5. A green, mergeable Dependabot pull request receives an auto-merge request bound to its inspected head commit (the workflow's status is not taken as the request); the maintaining guide names the measured CI critical path and the planning docs name the shipped milestone state with no stale todo or roadmap line; and the phase's diff leaves `src/` and `include/` untouched
 **Owner hand-off (not a gate)**: the first ten-minute play check ran on 2026-12-10 (Steam Deck, two titles, no defect observed; `.planning/PLAY-CHECK.md`). At this release, ask for the one untested step — save a state, play on, load it back — and a second session if wanted. Rule 6 keeps it out of verification.
 **Rider**: the README says that RetroPad Start is the console's Pause button (the input descriptor labels it "Pause / Start"; the README does not), and the cheat backlog is recorded as SEED-021.
-**Plans**: 6/7 plans executed
+**Plans**: 7/7 plans executed
 
 Plans:
 **Wave 1**
@@ -131,7 +131,7 @@ Plans:
 - [x] 21-06-PLAN.md — literal asset names, digest spacing and limits, compare helper
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 21-07-PLAN.md — Dependabot auto-merge bound to the inspected head
+- [x] 21-07-PLAN.md — Dependabot auto-merge bound to the inspected head
 
 ### Phase 22: The SG-1000 machine
 
@@ -196,7 +196,7 @@ PAL SG-1000 and the Megacart mappers stay out of scope because no source settles
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 21. Tune-up | 6/7 | In Progress | - |
+| 21. Tune-up | 7/7 | In Progress | - |
 | 22. The SG-1000 machine | 0/TBD | Not started | - |
 | 23. TMS9918 text and multicolour | 0/TBD | Not started | - |
 | 24. SG-1000 library, boards and docs | 0/TBD | Not started | - |
