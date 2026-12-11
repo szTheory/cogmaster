@@ -12,9 +12,7 @@ SIGTERM/SIGINT hook before frame 3, finish that frame, then continue in an unins
 these exercise the portable C signal handlers, including WASI's synchronous `raise`, rather than requiring
 external asynchronous process signals on every platform.
 
-How the core is checked against public test data, assembled test programs and generated inputs. This page covers
-the Z80 vectors, the assembled fixtures and their mailbox, and fuzzing; testing in general is in
-[testing.md](testing.md).
+These labels and presets select the checks below; testing in general is in [testing.md](testing.md).
 
 | Label or preset | Command | What runs |
 |---|---|---|
