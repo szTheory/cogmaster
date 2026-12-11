@@ -139,6 +139,7 @@ docs.api_names	policy
 docs.api_names.self_test	policy
 docs.budgets	policy
 docs.budgets.doc_over	policy
+docs.budgets.hardware_over	policy
 docs.budgets.helper	policy
 docs.budgets.helper_unclassified	policy
 docs.budgets.no_quality	policy

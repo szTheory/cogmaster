@@ -375,7 +375,7 @@ library's version numbers, the core's `display_version` and `cogmaster-run --ver
 
 ## Budgets
 
-`docs.budgets` keeps `README.md` under 12 KB, `include/cogmaster.h` under 24 KB, each `docs/*.md` under the
+`docs.budgets` keeps `README.md` under 12 KB, `include/cogmaster.h` under 24 KB, each `docs/*.md` and `docs/hardware/*.md` under the
 `docs.max_bytes` ceiling in `quality.json` and `tests/fuzz` at most 512 KiB.
 `policy.quality` checks the two test-count floors in that file against the inventories, with controls for each
 failure and for the base-file ratchet; `policy.lessons_unique` fails a lesson ID that appears twice or not at all.
