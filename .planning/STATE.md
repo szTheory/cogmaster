@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.1
 milestone_name: SG-1000 and SC-3000
-current_phase: 22
-current_phase_name: The SG-1000 machine
-status: verifying
-stopped_at: Completed 22-07-PLAN.md
-last_updated: "2026-12-11T07:27:09.027Z"
+current_phase: 23
+current_phase_name: TMS9918 text and multicolour
+status: planning
+stopped_at: Phase 22 complete, ready to plan Phase 23
+last_updated: "2026-12-11T08:14:45.194Z"
 last_activity: 2026-12-11
-last_activity_desc: Phase 22 execution started
-state_head: 07a715b4ad96f773bbe11704b6675d4339584043
+last_activity_desc: Phase 22 complete, transitioned to Phase 23
+state_head: 3a47b4d2a4544df8bc39a5d45ff475b028732917
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 14
   completed_plans: 14
-  percent: 25
+  percent: 50
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 22 (The SG-1000 machine) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
-Last activity: 2026-12-11 — Phase 22 execution started
+Phase: 23 — TMS9918 text and multicolour
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-11 — Phase 22 complete, transitioned to Phase 23
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 207
+- Total plans completed: 214
 - Average duration: — min
 - Total execution time: 0.0 hours
 
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 25%
 | 19 | 5 | - | - |
 | 20 | 2 | - | - |
 | 21 | 7 | - | - |
+| 22 | 7 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -621,6 +622,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-11 | Ship phase 21 (gsd-autonomous); PR #63 squash-merged on run 48704531732, release PR #64 v0.18.1 auto-merging; first run exposed a refused `fix(ci)` title and a Windows-only fake-gh PATH bug, both fixed and the matrix timeout raised to 180 s from the arm64 lane | Claude Code | preset/ivs-flash-sticky |
 | 2026-12-11 | Discuss phase 22 (gsd-autonomous); five advisor agents (profile/API/state, TMS9918A VDP, SN76489AN, memory and detection, fixtures and oracles) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/22-the-sg-1000-machine cut from origin/main; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-11 | Plan phase 22 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven plans in four waves, three checker passes (3 blockers, then 2, then passed), 7 of 7 requirements covered, decision gate skipped (smart-discuss shape), 22-ASSUMPTIONS.md records the 14 edge probes | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
+| 2026-12-11 | Execute phase 22 (gsd-execute-phase); seven plans, wave 2 ordered 22-04 before 22-02 for the SG seed/bound dependency, full suite 790/790, code review found CR-01 (the SG noise counter bound was 128 but can reach $400) and 5 warnings, all fixed and re-reviewed clean, verifier passed 33 of 33 must-haves, pin proof `comm -23` empty | Claude Code | preset/ivs-flash-sticky (executors/reviewer/fixer/verifier claude-sonnet-5-5) |
 | 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
 | 2026-12-11 | Execute phase 21 plan 21-06 (gsd-execute-phase 21); resumed an interrupted run, verified and committed atomically: literal asset names with grep -Fqx --, digest comma spacing and comment-tolerant job key, --limit 200 on all three gh list calls, compare helper's direct <stdint.h> and small-image exit 2; four policy tests and one libretro control, policy tests in ci and wasm32; cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
@@ -662,7 +664,7 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 ## Session Continuity
 
 Last session: 2026-12-11T07:27:08.970Z
-Stopped at: Completed 22-07-PLAN.md
+Stopped at: Phase 22 complete, ready to plan Phase 23
 Resume file: None
 v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 
