@@ -49,7 +49,7 @@ jobs:
   bench:
     name: bench (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 13  # 2 x 368 s, slowest of 40 runs, run 42764095033
+    timeout-minutes: 13  # 2 x 301 s, slowest of 40 runs, run 43154339450
     strategy:
       fail-fast: false
       matrix:
@@ -88,7 +88,7 @@ jobs:
   # has no resident set size, so its max_rss_kib line reads 0.
   bench-wasm32:
     runs-on: ubuntu-26.04
-    timeout-minutes: 16  # 2 x 456 s, slowest of 40 runs, run 42768407261
+    timeout-minutes: 16  # 2 x 455 s, slowest of 40 runs, run 43556265364
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,7 +127,7 @@ jobs:
   # uploaded and joins tests/fuzz/regress with a manifest row.
   fuzz:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (apt); 2 x 144 s, slowest of 40 runs, run 43020467034
+    timeout-minutes: 6  # 2 x 152 s, slowest of 40 runs, run 45326034097
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -150,7 +150,7 @@ jobs:
   # sample is what the converter writes from that archive.
   vectors:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (fetch); 2 x 91 s, slowest of 25 runs, run 39377102899
+    timeout-minutes: 5  # 5-minute floor (fetch); 2 x 97 s, slowest of 40 runs, run 48484620993
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,7 +166,7 @@ jobs:
     needs: [bench, bench-wasm32, fuzz, vectors]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (API); 2 x 6 s, slowest of 24 runs, run 41272772226
+    timeout-minutes: 5  # 5-minute floor (API); 2 x 7 s, slowest of 28 runs, run 47035723094
     permissions:
       issues: write
     steps:

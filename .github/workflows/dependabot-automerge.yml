@@ -14,7 +14,7 @@ jobs:
     name: Enable auto-merge
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; no runs yet
+    timeout-minutes: 5  # 5-minute floor; 2 x 6 s, slowest of 1 run, run 46329731407
     steps:
       - name: The release App is configured
         env:
