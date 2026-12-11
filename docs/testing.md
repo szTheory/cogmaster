@@ -329,7 +329,9 @@ synthetic job results, and fails when any job is missing from its needs. `ci.cla
 classifier on mixed, renamed, empty, planning-only and over-long path lists. `policy.action_pins` rejects an
 action not pinned by SHA. `hygiene.timeout_comments` requires each `timeout-minutes` comment to read `2 x S s,
 slowest of N runs, run <id>` with the timeout at least twice S, or `5-minute floor; no runs yet` at 5 minutes or
-more, and rejects the word `provisional`. A timeout is twice the slowest of the last 40 successful runs, or all of
+more, and rejects the word `provisional`. A network-bound or roll-up job may open with `5-minute floor (<label>);`
+before the `2 x` clause, provided the timeout is at least 5 minutes and twice the measured value. A timeout is twice
+the slowest of the last 40 successful runs, or all of
 them if fewer, rounded up to minutes, with N stated (matrix lanes of one run count once). Get the numbers from
 `sh scripts/ci-durations.sh <workflow>`, which lists the jobs slowest first and needs `gh` and `jq`. Network-bound
 and roll-up jobs have a 5-minute floor. A workflow with no runs yet uses `5-minute floor; no runs yet` until its
