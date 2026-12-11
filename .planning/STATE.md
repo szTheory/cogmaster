@@ -374,7 +374,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 
 ### Pending Todos
 
-- [ci] Post-merge ci follow-ups (perf gate arming, nightly forced failure, Dependabot, wasm32 promotion): `.planning/todos/pending/post-merge-ci-follow-ups.md`
+- [ci] Post-merge ci follow-ups (done; perf gate arming, nightly forced failure, Dependabot, wasm32 promotion): `.planning/todos/done/post-merge-ci-follow-ups.md`
 
 ### Blockers/Concerns
 
