@@ -168,7 +168,19 @@ schedule other than one Monday cron, a missing `dry_run` input, an App token or 
 
 ## CI speed
 
-The macOS builds, then the release rehearsal, are the critical path of a pull request run. The static analyzer and the tree scan cost runner minutes, not wall time.
+The critical path of a pull request run is the longest `needs:` chain, not the longest single job. From a fresh read
+of 40 successful runs, the normal-pull-request chain is changes (27 s), build (557 s), wasm32 (146 s), hash-equality
+(14 s) and CI required (7 s), 751 s end to end; a pull request that changes a release input adds the rehearsal, so its
+chain is changes (27 s), build (557 s), rehearsal (382 s), cleanup (12 s) and CI required (7 s), 985 s. be32 is the
+longest single job at 632 s, but it runs beside build and does not lengthen the path. Run 48511202080, which held the
+557 s build, took 997 s of wall clock.
+
+Those numbers come from `sh scripts/ci-durations.sh <workflow file> 40`, which reads the last 40 successful runs of
+each job; a conditional job with fewer successes is read over the runs it has. The static analyzer and the tree scan
+cost runner minutes, not wall time.
+
+`release.yml`'s `release-ci` job is a `uses:` reusable-workflow call, so it has no job timeout of its own; the jobs it
+calls carry their own, and none is invented for the wrapper.
 
 Never run two macOS-using workflows at once (CI and Nightly).
 
