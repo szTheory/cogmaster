@@ -31,6 +31,10 @@ ZIP=${MAME_REPORT_ZIP:-zip}
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# A program named relative to the caller is made absolute once, because MAME
+# runs from a scratch directory.
+abs_path() { case $1 in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
+
 # Sanitise a tool message so the report never names a build or scratch path.
 clean() { tr '\n' ' ' | sed "s|$SCRATCH|.|g; s|$FIXTURES|fixtures|g" | cut -c1-160; }
 
@@ -117,37 +121,41 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-convert"
         return 0
     fi
-    snap=$SCRATCH/snap-$name
+    snapname=snap-$name
+    snap=$SCRATCH/$snapname
     mkdir -p "$snap"
+    cp "$FIXTURES/$name.sg" "$SCRATCH/$name.sg"
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
     if have timeout; then
         TO="timeout ${MAME_REPORT_TIMEOUT:-60}"
     fi
+    # The released binary is a Windows program: a Unix absolute path reaches it
+    # as a drive-relative one, so run from the scratch directory and name every
+    # output relatively.
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
-        $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video none -sound none -seconds_to_run 1 \
-            -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath hash \
+            -rompath roms -video none -sound none -seconds_to_run 1 \
+            -snapshot_directory "$snapname") >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
-        $TO "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video none -sound none -seconds_to_run 1 \
-            -snapshot_directory "$snap" >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$name.sg" -video none -sound none \
+            -seconds_to_run 1 -snapshot_directory "$snapname") \
+            >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     fi
     # MAME names the automatic screenshot final.png; its directory may be the
-    # snapshot directory or a per-game folder under it.
+    # snapshot directory or a per-game folder under it. Any PNG is a usable
+    # fallback for a build that names its snapshot another way.
     shot=$(find "$snap" -name final.png -type f 2>/dev/null | sed -n '1p')
-    if [ -z "${shot:-}" ] && [ -f "$PWD/final.png" ]; then
-        shot=$PWD/final.png
-    fi
-    if [ -z "${shot:-}" ] && [ -d "$PWD/snap" ]; then
-        shot=$(find "$PWD/snap" -name final.png -type f 2>/dev/null | sed -n '1p')
+    if [ -z "${shot:-}" ]; then
+        shot=$(find "$snap" -name '*.png' -type f 2>/dev/null | sed -n '1p')
     fi
     if [ ! -s "$shot" ]; then
         emit "fixture=$name device=$device frame=60 result=soft reason=no-snapshot detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | mame_detail)"
@@ -276,7 +284,7 @@ if [ "$#" -ne 4 ]; then
     echo "usage: mame-report.sh MAME FIXTURES RUNNER REPORT_DIR" >&2
     exit 2
 fi
-MAME=$1 FIXTURES=$2 RUNNER=$3 REPORT=$4
+MAME=$(abs_path "$1") FIXTURES=$(abs_path "$2") RUNNER=$(abs_path "$3") REPORT=$4
 mkdir -p "$REPORT"
 SCRATCH=$(mktemp -d) || exit 1
 trap 'rm -rf "$SCRATCH"' EXIT INT TERM HUP
