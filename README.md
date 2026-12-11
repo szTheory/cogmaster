@@ -4,8 +4,8 @@ A Sega Master System and Game Gear emulator core in C: a small library, a headle
 libretro core for RetroArch. One core covers the Mark III, both Master System revisions, the Japanese FM unit,
 the Game Gear and the SG-1000/SC-3000.
 
-**Status.** Runs Master System, Game Gear, SG-1000 and SC-3000 cartridges with sound in RetroArch. Save states work
-in RetroArch: save, load, rewind and run-ahead through the frontend. The runner has no window or speaker;
+**Status.** Runs cartridges for the Master System, Game Gear, SG-1000 and SC-3000 with sound in RetroArch. Save
+states work in RetroArch: save, load, rewind and run-ahead through the frontend. The runner has no window or speaker;
 it reports picture and audio hashes that are the same on every platform. It makes no promise about any single game:
 the core has checked results for hundreds of cartridges and publishes them, failures included, and a title with no
 checked result is listed unknown; the checks are narrow (a game boots, a frame matches, a value appears), never
@@ -42,7 +42,7 @@ On other systems, download `cogmaster-libretro-<os>-<arch>.zip` from the
 ## Play a game
 
 cogmaster ships no BIOS and no game; bring a `.sms` or `.gg` file you own, no BIOS is needed.
-The same steps take `.sg` and `.sc` SG-1000 and SC-3000 cartridge files.
+The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files.
 To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); the real BIOS checks the cartridge header, so some games that run with the
 default lock up under it.
 
