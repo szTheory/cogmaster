@@ -279,6 +279,26 @@ unsigned retro_api_version(void)
     return RETRO_API_VERSION;
 }
 
+/* Whether a content path ends in ext, case-insensitively. The frontend may give
+   in-memory content with no path. */
+static int lr_has_extension(const char *path, const char *ext)
+{
+    size_t n = path != NULL ? strlen(path) : 0u, e = strlen(ext);
+    if (n <= e) {
+        return 0;
+    }
+    for (size_t i = 0u; i < e; i++) {
+        char c = path[n - e + i];
+        if (c >= 'A' && c <= 'Z') {
+            c = (char)(c - 'A' + 'a');
+        }
+        if (c != ext[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* L7627: in-memory content enables frontend archive extraction and patches. */
 void retro_get_system_info(struct retro_system_info *sys)
 {
@@ -288,7 +308,7 @@ void retro_get_system_info(struct retro_system_info *sys)
     memset(sys, 0, sizeof *sys);
     sys->library_name = "cogmaster";
     sys->library_version = COGMASTER_LIBRETRO_VERSION;
-    sys->valid_extensions = "sms|gg|bin|rom";
+    sys->valid_extensions = "sms|gg|bin|rom|sg|sc";
     sys->need_fullpath = false;
     sys->block_extract = false;
 }
@@ -767,12 +787,17 @@ bool retro_load_game(const struct retro_game_info *game)
         }
         media.machine = cart.machine_guess;
         media.region = cart.region_guess;
+        /* A .sg or .sc content name selects the SG-1000 before the machine option overrides. */
+        if (lr_has_extension(game->path, ".sg") || lr_has_extension(game->path, ".sc"))
+            media.machine = COGMASTER_MACHINE_SG1000;
         if (lr_option("cogmaster_machine", "sms2"))
             media.machine = COGMASTER_MACHINE_SMS2;
         if (lr_option("cogmaster_machine", "sms1"))
             media.machine = COGMASTER_MACHINE_SMS1;
         if (lr_option("cogmaster_machine", "gg"))
             media.machine = COGMASTER_MACHINE_GG;
+        if (lr_option("cogmaster_machine", "sg1000"))
+            media.machine = COGMASTER_MACHINE_SG1000;
         if (lr_option("cogmaster_gg_mode", "sms"))
             media.video_mode = COGMASTER_VIDEO_SMS;
         if (lr_option("cogmaster_gg_mode", "gg"))
