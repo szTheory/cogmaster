@@ -548,10 +548,11 @@ run_case() {
   fi
   printf '%b' "$diff" > "$rt/diff.txt"
   : > "$rt/merges"
-  PATH="$shim:$PATH" GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
+  SHIM="$shim" STEP="$work/step.sh" \
+    GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
     VIEW_FILE="$rt/view.json" VIEW_FILE_2="$view2" VIEW_COUNT="$rt/viewcount" \
     AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
-    bash -e "$work/step.sh" > "$rt/out" 2>&1
+    bash -e -c 'gh() { sh "$SHIM/gh" "$@"; }; jq() { sh "$SHIM/jq" "$@"; }; . "$STEP"' > "$rt/out" 2>&1
   rc=$?
   if [ "$rc" -ne "$wantrc" ]
   then echo "policy.dependabot.automerge: $name exited $rc, want $wantrc"; cat "$rt/out"; fail=1; return
