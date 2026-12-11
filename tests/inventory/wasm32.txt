@@ -63,6 +63,7 @@ bus.sg.dahjee_a	bus,portable
 bus.sg.dahjee_b	bus,portable
 bus.sg.ports	bus,portable
 bus.sg.ram	bus,portable
+bus.sg.tie	bus,portable
 bus.stamps	bus,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable

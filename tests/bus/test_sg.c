@@ -12,9 +12,11 @@
 
 #define IMAGE_SIZE 1024u
 #define BOARD_IMAGE_SIZE 32768u
+#define STATE_BUF_SIZE 393216u
 
 static uint8_t image[IMAGE_SIZE];
 static uint8_t board_image[BOARD_IMAGE_SIZE];
+static uint8_t state_buf[STATE_BUF_SIZE];
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -29,8 +31,8 @@ static void test_free(void *user, void *ptr, size_t size)
     free(ptr);
 }
 
-/* A new SG-1000 instance running the image bytes img, size in length. */
-static cogmaster *load_sg_image(const uint8_t *img, size_t size)
+/* A new, unloaded SG-1000 profile. */
+static cogmaster *make_sg(void)
 {
     cogmaster_config cfg;
     memset(&cfg, 0, sizeof cfg);
@@ -42,12 +44,26 @@ static cogmaster *load_sg_image(const uint8_t *img, size_t size)
     if (m == NULL) {
         exit(1);
     }
+    return m;
+}
+
+/* An SG-1000 media record over the image bytes img, size in length. */
+static cogmaster_media sg_media(const uint8_t *img, size_t size)
+{
     cogmaster_media media;
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
     media.image = img;
     media.image_size = size;
     media.machine = COGMASTER_MACHINE_SG1000;
+    return media;
+}
+
+/* A new SG-1000 instance running the image bytes img, size in length. */
+static cogmaster *load_sg_image(const uint8_t *img, size_t size)
+{
+    cogmaster *m = make_sg();
+    cogmaster_media media = sg_media(img, size);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
 }
@@ -230,6 +246,40 @@ static void test_sg_dahjee_b(void)
     cogmaster_destroy(m);
 }
 
+/* Two documented SG-1000 signatures at once are refused before anything is allocated; the same
+   stores without the Castle signature load as Dahjee A. The board RAM then round-trips through
+   the public state API: a saved state restores a byte overwritten after the save. */
+static void test_sg_tie(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores(0x2000u);
+    memset(board_image + 0x2000u, 0xFF, 0x2000u);
+    memcpy(board_image + 0x1CC3u, "ASCII 1986", 10u);
+
+    cogmaster *m = make_sg();
+    cogmaster_media media = sg_media(board_image, sizeof board_image);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+
+    /* The control, with the same stores and fill but no Castle signature, loads as Dahjee A. */
+    memset(board_image + 0x1CC3u, 0, 10u);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_A);
+
+    cogmaster__bus_write(m, 0x2000u, 0x5Au);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 0u && size <= sizeof state_buf);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, sizeof state_buf), COGMASTER_STATUS_OK);
+    cogmaster__bus_write(m, 0x2000u, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0xA5);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x5A);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -238,7 +288,7 @@ int main(int argc, char **argv)
     } cases[] = {
         {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
         {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
-        {"sg_ram", test_sg_ram},
+        {"sg_ram", test_sg_ram},           {"sg_tie", test_sg_tie},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: cogmaster-test-sg-bus <case>\n");

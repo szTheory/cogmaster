@@ -20,7 +20,7 @@ cogmaster_warnings(cogmaster-test-sg-bus)
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an
 # SG-1000 RAM-window board whose window is not answered before the mapper and
 # the work RAM.
-foreach(case IN ITEMS board dahjee_a dahjee_b ram ports)
+foreach(case IN ITEMS board dahjee_a dahjee_b ram ports tie)
   # Timeout: 10 s floor; a fixed handful of bus accesses, run once.
   cogmaster_add_test(NAME bus.sg.${case} COMMAND cogmaster-test-sg-bus sg_${case}
     LABELS bus portable TIMEOUT 10)
