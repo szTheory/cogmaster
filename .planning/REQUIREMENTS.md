@@ -12,7 +12,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 
 - [x] **TUNE-21**: Every CI job timeout is twice its slowest live run from a fresh 40-run read, with the run ID
       recorded beside it, and no timeout is lowered.
-- [ ] **TUNE-22**: The docs budget covers every guide, `docs/hardware/*.md` included, and `docs/conformance.md` is
+- [x] **TUNE-22**: The docs budget covers every guide, `docs/hardware/*.md` included, and `docs/conformance.md` is
       split so every guide sits under one cap with headroom.
 - [x] **TUNE-23**: A pull request whose file listing cannot be fetched is classified `unknown`, so a
       release-pipeline change cannot merge without its rehearsal.
@@ -98,7 +98,7 @@ Acknowledged but not in this milestone's roadmap.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | TUNE-21 | Phase 21 | Complete |
-| TUNE-22 | Phase 21 | Pending |
+| TUNE-22 | Phase 21 | Complete |
 | TUNE-23 | Phase 21 | Complete |
 | TUNE-24 | Phase 21 | Complete |
 | TUNE-25 | Phase 21 | Pending |

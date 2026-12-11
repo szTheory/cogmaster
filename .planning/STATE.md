@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 21
 current_phase_name: Tune-up
 status: executing
-stopped_at: Completed 21-04-PLAN.md
-last_updated: "2026-12-11T01:21:09.978Z"
+stopped_at: Completed 21-05-PLAN.md
+last_updated: "2026-12-11T01:27:24.626Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 21 execution started
-state_head: 6276db7541dafe407e906051d9c39f5f3bbb13b9
+state_head: 2710a7bae86c048e90239a74a2494cd8c92978e2
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 21 (Tune-up) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 21 execution started
 
@@ -281,6 +281,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 21 P02 | 2min | 3 tasks | 4 files |
 | Phase 21 P03 | 14min | 2 tasks | 8 files |
 | Phase 21 P04 | 12min | 2 tasks | 4 files |
+| Phase 21 P05 | 10 | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -379,6 +380,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 21]: Rehearsal runs on release_inputs != 'false'; ci-required allows a skipped rehearsal or cleanup only on release_inputs == "false", so empty and unknown fail closed
 - [Phase 21]: quality.cmake requires ^[0-9]+$ after every ceiling and floor GET, in both the measured loop and the base ratchet loop
 - [Phase 21]: The base value and the head value are validated before the ratchet compares them, so a null base cannot disable the ratchet
+- [Phase 21]: Split docs/conformance.md into docs/ledger.md and a test-data guide by moving sections; kept docs.max_bytes at 38,912 and globbed docs/hardware/*.md under it with the docs.budgets.hardware_over control.
 
 ### Pending Todos
 
@@ -629,8 +631,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T01:21:01.314Z
-Stopped at: Completed 21-04-PLAN.md
+Last session: 2026-12-11T01:27:24.600Z
+Stopped at: Completed 21-05-PLAN.md
 Resume file: None
 v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
 
