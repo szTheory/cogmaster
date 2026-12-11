@@ -5,16 +5,16 @@ milestone_name: SG-1000 and SC-3000
 current_phase: 22
 current_phase_name: The SG-1000 machine
 status: executing
-stopped_at: Completed 22-05-PLAN.md
-last_updated: "2026-12-11T07:16:01.083Z"
+stopped_at: Completed 22-06-PLAN.md
+last_updated: "2026-12-11T07:21:21.955Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 22 execution started
-state_head: 2958aa7783ad3d2d37ca6cd529aedca9d6031a25
+state_head: ae71dd01b2add80ba8febaf3b7f615021abbf825
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 25
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 22 (The SG-1000 machine) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 22 execution started
 
@@ -290,6 +290,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 22 P02 | 45min | 3 tasks | 7 files |
 | Phase 22 P03 | 8min | 3 tasks | 9 files |
 | Phase 22 P05 | 24min | 3 tasks | 15 files |
+| Phase 22 P06 | 30 | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -400,6 +401,7 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 - [Phase 22]: The SG-1000 uses a distinct TMS9918A RGB444 palette and always palette[R7 & 15] backdrop.
 - [Phase 22]: SG frame interrupt and bus origin are line 192 tick 683 with no line interrupt, V/H counter or Pause NMI.
 - [Phase 22]: Only a machine-0/slot-0 cartdb fact becomes SG and ROM_ONLY; board-specific SG slots keep refusing
+- [Phase 22]: The SG wrapper skips the TMS header and colour RAM loop; the SG Graphics II image uses R0 $02/R1 $C0 and the oracle takes its palette from the pinned MAME triples, independent of src/
 
 ### Pending Todos
 
@@ -655,8 +657,8 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 
 ## Session Continuity
 
-Last session: 2026-12-11T07:15:56.277Z
-Stopped at: Completed 22-05-PLAN.md
+Last session: 2026-12-11T07:21:21.899Z
+Stopped at: Completed 22-06-PLAN.md
 Resume file: None
 v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 

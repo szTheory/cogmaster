@@ -37,7 +37,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
       port is open bus.
 - [x] **SGM-05**: The SG-1000 profile's SN76489AN is the discrete chip: 15-bit LFSR with taps `$0003`, reset
       `$4000`, period 0 `$400`, and a fixed documented power-on state.
-- [ ] **SGM-06**: An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000
+- [x] **SGM-06**: An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000
       profile, and no shipped frame or audio pin moves.
 - [x] **SGM-07**: The public header exposes the SG-1000 machine constant, and the state format saves the machine and
       the RAM length.
@@ -109,7 +109,7 @@ Acknowledged but not in this milestone's roadmap.
 | SGM-03 | Phase 22 | Complete |
 | SGM-04 | Phase 22 | Complete |
 | SGM-05 | Phase 22 | Complete |
-| SGM-06 | Phase 22 | Pending |
+| SGM-06 | Phase 22 | Complete |
 | SGM-07 | Phase 22 | Complete |
 | TMS-01 | Phase 23 | Pending |
 | TMS-02 | Phase 23 | Pending |
