@@ -73,6 +73,12 @@ foreach(case IN ITEMS oracle
     # Fault prevented: a Graphics I or II dot, palette entry or backdrop that differs from the oracle,
     # which a picture that merely looks plausible would hide.
     g1 g2 palette backdrop
+    # Fault prevented: a text glyph, border or row that draws a dot other than the pattern bit and
+    # the R7 nibbles give, and a profile that still faults in text instead of drawing it.
+    text_sg
+    # Fault prevented: a multicolour block drawn from the wrong table or nibble order, a missing
+    # backdrop fallback or sprite overlay, and a profile that still faults instead of drawing it.
+    multicolour_sg
     # Fault prevented: a mask, row limit, interval split, mode switch, bring-up or hostile input that
     # moves a dot, repaints an emitted one or makes a call unbounded.
     masks rows intervals switch bringup hostile

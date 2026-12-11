@@ -121,7 +121,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endforeach()
     # The SG-1000 headerless images each have a fixture digest row and a frame row on the export NTSC
     # console, so a lane that drops one fails.
-    foreach(sg_image IN ITEMS sg_modes_g1.sg sg_modes_g2.sg)
+    foreach(sg_image IN ITEMS sg_modes_g1.sg sg_modes_g2.sg sg_modes_text.sg sg_modes_multi.sg)
       if(NOT hashes MATCHES "(^|\n)fixture ${sg_image} sha256 [0-9a-f]+\n")
         message(FATAL_ERROR "fixture matrix missing ${sg_image}")
       endif()

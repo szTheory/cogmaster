@@ -761,6 +761,8 @@ function(fixtures_sg_image name define)
 endfunction()
 fixtures_sg_image(sg_modes_g1 V_SG_G1=1)
 fixtures_sg_image(sg_modes_g2 V_SG_G2=1)
+fixtures_sg_image(sg_modes_text V_SG_TEXT=1)
+fixtures_sg_image(sg_modes_multi V_SG_MULTI=1)
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
@@ -960,12 +962,13 @@ cogmaster_add_test(NAME fixtures.legacy_modes.wrong_hash
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
 
-# Fault prevented: an SG-1000 Graphics I or II picture that disagrees with the closed-form oracle with
-# the TMS palette on any dot, or a runner hash over the headerless .sg that differs from the oracle
-# digest. Both variants are compared through the public API on the SG machine and rejudged by the
-# runner, so a renderer and the digest it prints are judged by one independent answer.
+# Fault prevented: an SG-1000 Graphics I, Graphics II, text or multicolour picture that disagrees
+# with the closed-form oracle with the TMS palette on any dot, or a runner hash over the headerless
+# .sg that differs from the oracle digest. Every variant is compared through the public API on the SG
+# machine and rejudged by the runner, so a renderer and the digest it prints are judged by one
+# independent answer.
 # Timeout: 10 s floor; the headerless image is static from frame 17, provisionally twice a measured run.
-foreach(sg_variant IN ITEMS g1 g2)
+foreach(sg_variant IN ITEMS g1 g2 text multi)
   cogmaster_add_test(NAME fixtures.sg_modes.${sg_variant}.sg
     COMMAND ${CMAKE_COMMAND} -DCASE=legacy -DNAME=sg_modes_${sg_variant}
       -DVARIANT=${sg_variant} -DPROFILE=sg -DFRAMES=20 -DRUNNER=1

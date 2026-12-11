@@ -266,6 +266,8 @@ fixtures.psg_sweep	fixtures,portable,psg
 fixtures.psg_sweep.gg	fixtures,portable,psg
 fixtures.sg_modes.g1.sg	fixtures,portable
 fixtures.sg_modes.g2.sg	fixtures,portable
+fixtures.sg_modes.multi.sg	fixtures,portable
+fixtures.sg_modes.text.sg	fixtures,portable
 fixtures.sg_modes.wrong_hash	fixtures,portable
 fixtures.sports_pad.control.dropped_delta	fixtures,portable
 fixtures.sports_pad.control.pad	fixtures,portable
@@ -669,6 +671,7 @@ vdp.legacy.g2	portable,vdp
 vdp.legacy.hostile	portable,vdp
 vdp.legacy.intervals	portable,vdp
 vdp.legacy.masks	portable,vdp
+vdp.legacy.multicolour_sg	portable,vdp
 vdp.legacy.oracle	portable,vdp
 vdp.legacy.palette	portable,vdp
 vdp.legacy.rows	portable,vdp
@@ -684,6 +687,7 @@ vdp.legacy.sprites.terminator	portable,vdp
 vdp.legacy.sprites.y_wrap	portable,vdp
 vdp.legacy.sprites.zoom	portable,vdp
 vdp.legacy.switch	portable,vdp
+vdp.legacy.text_sg	portable,vdp
 vdp.pause_nmi	portable,vdp
 vdp.port_decode	portable,vdp
 vdp.sprites.bounds_state	portable,vdp

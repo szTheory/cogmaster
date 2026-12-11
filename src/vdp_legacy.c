@@ -1,10 +1,10 @@
-/* Graphics I and Graphics II: the mode select nibbles 0000 and 0010 (SMS-VDP section 7,
-   docs/hardware/video.md), their backgrounds and their sprites. The table addresses are those of
-   the TI TMS9918A data manual, section 2.4.1 and table 3-2, which the Master System video chips
-   keep. Both modes are 192 lines of 32 by 24 cells with no scroll and no left-column mask, so R0
-   bits 5 to 7, R8 and R9 change nothing. Every address is a 32-bit value masked to 14 bits here;
-   the mode 4 address helpers are never used, because their 315-5124 masks apply register bits
-   that mean something else in these modes. */
+/* Graphics I, text, Graphics II and multicolour: the mode select nibbles 0000, 0001, 0010 and 0100
+   (SMS-VDP section 7, docs/hardware/video.md), their backgrounds and their sprites. The table
+   addresses are those of the TI TMS9918A data manual, section 2.4.1, section 2.4.2, section 2.4.3
+   and table 3-2, which the Master System video chips keep. The four modes are 192 lines with no
+   scroll and no left-column mask, so R0 bits 5 to 7, R8 and R9 change nothing. Every address is a
+   32-bit value masked to 14 bits here; the mode 4 address helpers are never used, because their
+   315-5124 masks apply register bits that mean something else in these modes. */
 #include "internal.h"
 
 #define LEGACY_LINES 192u
@@ -200,20 +200,81 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
         }
         return;
     }
+    /* Text, mode select nibble 0001 (TI TMS9918A data manual section 2.4.2 and table 3-2; SMS-VDP
+       section 7): 24 rows of 40 six-dot cells between six dots of left border and ten of right, so
+       6 + 240 + 10 = 256 dots. The name table is at (R2 & 15) << 10 with a 40-byte row stride and
+       the pattern generator at (R4 & 7) << 11. A set glyph bit, at 7 minus the dot's position in
+       its cell, shows R7's high nibble and a clear one R7's low nibble (a zero high nibble falls
+       back to the backdrop, the low nibble). R3 is unused. Text draws no sprite and sets neither
+       sprite flag: the line's SAT scan may still run, but its result is unobservable here. */
+    if (cogmaster__tms(m) && (v->reg[1] & 0x10u) != 0u) {
+        uint32_t name_row = (((uint32_t)v->reg[2] & 15u) << 10) + (line >> 3) * 40u;
+        uint32_t pattern_base = ((uint32_t)v->reg[4] & 7u) << 11;
+        uint32_t pattern_row = line & 7u;
+        uint16_t foreground = legacy_dot(m, (uint32_t)(v->reg[7] >> 4));
+        uint16_t background = legacy_dot(m, (uint32_t)(v->reg[7] & 15u));
+        uint32_t cell = 0u, pos = 0u, pattern = 0u;
+        int started = 0;
+        for (uint32_t x = x0; x < x1; x++) {
+            if (x < 6u || x >= 246u) {
+                dots[x] = background;
+                continue;
+            }
+            int load = 0;
+            if (!started) {
+                uint32_t col = x - 6u;
+                cell = col / 6u;
+                pos = col % 6u;
+                started = 1;
+                load = 1; /* a span that begins mid-cell loads its pattern now */
+            } else if (++pos == 6u) {
+                pos = 0u;
+                cell++;
+                load = 1; /* and one crossing into the next cell loads there */
+            }
+            if (load) {
+                uint32_t name = v->vram[(name_row + cell) & LEGACY_VRAM_MASK];
+                pattern = v->vram[(pattern_base + (name << 3) + pattern_row) & LEGACY_VRAM_MASK];
+            }
+            dots[x] = ((pattern >> (7u - pos)) & 1u) != 0u ? foreground : background;
+        }
+        return;
+    }
     if (x0 == 0u && v->sprite_overflow != 0u && (v->status & LEGACY_STATUS_FIFTH) == 0u) {
         m->vdp.fifth_index = (uint8_t)(v->sprite_overflow - 1u);
         m->vdp.status |= LEGACY_STATUS_FIFTH;
     }
+    /* Multicolour, mode select nibble 0100 (TI TMS9918A data manual section 2.4.3 and table 3-2;
+       preparation SMS-VDP section 7): 64 block columns by 48 block rows of 4 by 4 dots across the
+       whole 256-dot, 192-line field, so there is no border. The name table is as Graphics I,
+       (R2 & 15) << 10 with a 32-byte row stride, but the colour byte lives at the pattern base
+       (R4 & 7) << 11, at name * 8 plus the block row (line >> 2) & 7, not in a colour table. The
+       byte holds one nibble per 4-dot block, the high nibble the left block and the low nibble the
+       right, and nibble 0 shows the backdrop. A sprite dot replaces the block colour exactly as in
+       Graphics I and II, so the fifth-sprite flag and coincidence still work here. */
+    int multicolour = cogmaster__tms(m) && (v->reg[1] & 0x08u) != 0u;
     int graphics2 = (v->reg[0] & 2u) != 0u;
     uint32_t pattern = 0u, colour = 0u;
     uint16_t set = 0u, clear = 0u;
     for (uint32_t x = x0; x < x1; x++) {
-        if (x == x0 || (x & 7u) == 0u) {
-            legacy_cell(m, graphics2, x, line, &pattern, &colour);
-            set = legacy_dot(m, colour >> 4);
-            clear = legacy_dot(m, colour & 15u);
+        if (multicolour) {
+            if (x == x0 || (x & 7u) == 0u) {
+                uint32_t name_at =
+                    (((uint32_t)v->reg[2] & 15u) << 10) | ((line >> 3) << 5) | (x >> 3);
+                uint32_t name = v->vram[name_at & LEGACY_VRAM_MASK];
+                uint32_t colour_at =
+                    (((uint32_t)v->reg[4] & 7u) << 11) | (name << 3) | ((line >> 2) & 7u);
+                colour = v->vram[colour_at & LEGACY_VRAM_MASK];
+            }
+            dots[x] = legacy_dot(m, (x & 4u) != 0u ? (colour & 15u) : (colour >> 4));
+        } else {
+            if (x == x0 || (x & 7u) == 0u) {
+                legacy_cell(m, graphics2, x, line, &pattern, &colour);
+                set = legacy_dot(m, colour >> 4);
+                clear = legacy_dot(m, colour & 15u);
+            }
+            dots[x] = ((pattern >> (7u - (x & 7u))) & 1u) != 0u ? set : clear;
         }
-        dots[x] = ((pattern >> (7u - (x & 7u))) & 1u) != 0u ? set : clear;
         if (v->sprite_count != 0u) {
             uint32_t hits = 0u, sprite = legacy_sprite_dot(m, x, &hits);
             if (hits > 1u) {
