@@ -171,7 +171,8 @@ int main(int argc, char **argv)
     int rc = 2;
     if (a != NULL && b != NULL) {
         if (a_size != b_size) {
-            puts("size differs");
+            printf("size differs: %lu and %lu dots\n", (unsigned long)(a_size / 3u),
+                   (unsigned long)(b_size / 3u));
             rc = 1;
         } else {
             size_t pixels = a_size / 3u;

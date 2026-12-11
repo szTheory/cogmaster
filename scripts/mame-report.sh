@@ -137,14 +137,14 @@ run_one() {
         # shellcheck disable=SC2086 # fixed option words
         (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath hash \
             -rompath roms -video none -sound none -seconds_to_run 1 \
-            -snapshot_directory "$snapname") >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            -snapsize 256x192 -snapshot_directory "$snapname") >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
         # shellcheck disable=SC2086 # fixed option words
         (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$name.sg" -video none -sound none \
-            -seconds_to_run 1 -snapshot_directory "$snapname") \
+            -seconds_to_run 1 -snapsize 256x192 -snapshot_directory "$snapname") \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
@@ -179,7 +179,11 @@ run_one() {
     rc=$?
     if [ "$rc" -eq 1 ]; then
         dot=$(printf '%s\n' "$out" | sed -n 's/^first difference at \([0-9]*,[0-9]*\).*/\1/p' | head -n 1)
-        emit "fixture=$name device=$device frame=60 result=diff first=${dot:-unknown}"
+        if [ -n "$dot" ]; then
+            emit "fixture=$name device=$device frame=60 result=diff first=$dot"
+        else
+            emit "fixture=$name device=$device frame=60 result=diff detail=$(printf '%s\n' "$out" | clean)"
+        fi
     else
         emit "fixture=$name device=$device frame=60 result=error reason=comparator detail=$(printf '%s\n' "$out" | clean)"
     fi
