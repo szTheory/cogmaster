@@ -5,6 +5,7 @@
 # file(CONFIGURE ... NEWLINE_STYLE UNIX) or by the shell, never file(WRITE), which writes CRLF on Windows. Scripts
 # handed to a shell through -c hold no semicolon, which the command list would split.
 find_program(tooling_sh sh REQUIRED)
+find_program(tooling_jq jq REQUIRED)
 set(tooling ${PROJECT_BINARY_DIR}/policy/tooling)
 file(REMOVE_RECURSE ${tooling})
 file(MAKE_DIRECTORY ${tooling})
@@ -593,6 +594,16 @@ exit "$fail"
 ]=])
 file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)
 file(CHMOD ${tooling_dependabot}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+# The step calls bare jq; the configured binary may not be the one on PATH.
+# A shim beside the fake gh resolves it to the one CMake found.
+set(tooling_dependabot_jq [=[
+#!/bin/sh
+exec "@TOOLING_JQ@" "$@"
+]=])
+set(TOOLING_JQ ${tooling_jq})
+file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/jq CONTENT "${tooling_dependabot_jq}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_dependabot}/shim/jq PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
   WORLD_READ WORLD_EXECUTE)
 file(CONFIGURE OUTPUT ${tooling_dependabot}/run.sh CONTENT "${tooling_dependabot_run}" @ONLY NEWLINE_STYLE UNIX)
 cogmaster_add_test(NAME policy.dependabot.automerge
