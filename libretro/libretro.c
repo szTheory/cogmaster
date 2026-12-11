@@ -743,8 +743,9 @@ static void lr_bios(cogmaster_media *media)
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
-    if (media->machine == COGMASTER_MACHINE_GG) {
-        lr_log("a Game Gear has no BIOS support in this release; using fast boot");
+    if (media->machine == COGMASTER_MACHINE_GG ||
+        media->machine == COGMASTER_MACHINE_SG1000) {
+        lr_log("a Game Gear or SG-1000 has no BIOS support in this release; using fast boot");
         return;
     }
     if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) && dir != NULL &&
