@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Master System and Game Gear games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Tune-up
+**Current focus:** Phase 22 — The SG-1000 machine
 
 ## Current Position
 
@@ -598,6 +598,8 @@ sources is `.planning/preparation/DECISIONS.md`; per-plan decisions are in the a
 | 2026-12-10 | Discuss phase 21 (gsd-autonomous); four advisor agents (CI timeouts and critical path, docs budget and conformance split, classifier and quality gate, tooling defects and Dependabot) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/21-tune-up cut from origin/main after the milestone docs PR #62 merged; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-10 | Plan phase 21 (gsd-plan-phase); research skipped (the discuss fan-out did it), seven sequential plans, three checker passes (2 blockers then 11 warnings then 1 warning) and two revisions plus one narrow fix, 7 of 7 requirements covered, decision gate skipped (smart-discuss CONTEXT has no D-NN IDs), post-planning gaps 0 | Claude Code | preset/ivs-flash-sticky (planner claude-opus-5-5, checker claude-haiku-5-5) |
 | 2026-12-10 | Execute phase 21 (gsd-execute-phase); seven sequential plans, one provider 429 resumed from its partial tree, post-merge `cmake --workflow --preset ci` exit 0, code review found CR-01 (contents write dropped, breaking the App token's auto-merge) and 4 warnings, all fixed and re-reviewed clean, verifier passed 28 of 28 must-haves, phase marked complete | Claude Code | preset/ivs-flash-sticky (executors claude-sonnet-5-5, reviewer/fixer/verifier claude-sonnet-5-5) |
+| 2026-12-11 | Ship phase 21 (gsd-autonomous); PR #63 squash-merged on run 48704531732, release PR #64 v0.18.1 auto-merging; first run exposed a refused `fix(ci)` title and a Windows-only fake-gh PATH bug, both fixed and the matrix timeout raised to 180 s from the arm64 lane | Claude Code | preset/ivs-flash-sticky |
+| 2026-12-11 | Discuss phase 22 (gsd-autonomous); five advisor agents (profile/API/state, TMS9918A VDP, SN76489AN, memory and detection, fixtures and oracles) plus an adversarial reconciliation; decisions recorded, no owner prompts; branch phase/22-the-sg-1000-machine cut from origin/main; CONTEXT and DISCUSSION-LOG written | Claude Code | preset/ivs-flash-sticky (advisors claude-sonnet-5-5) |
 | 2026-12-11 | Execute phase 21 plan 21-01 (gsd-execute-phase 21); one fresh 40-run read across five workflows, five raises (ci build 12 to 19, asan 9 to 10, be32 21 to 22, nightly fuzz 5 to 6, release publish 13 to 14), all 24 comments re-cited, no timeout lowered, timeout gate and raise-only comparison exit 0; 2 tasks, 1 commit | Claude Code | preset/ivs-flash-sail |
 | 2026-12-11 | Execute phase 21 plan 21-06 (gsd-execute-phase 21); resumed an interrupted run, verified and committed atomically: literal asset names with grep -Fqx --, digest comma spacing and comment-tolerant job key, --limit 200 on all three gh list calls, compare helper's direct <stdint.h> and small-image exit 2; four policy tests and one libretro control, policy tests in ci and wasm32; cmake --workflow --preset ci exit 0 | Claude Code | preset/ivs-flash-sail |
 
@@ -639,9 +641,9 @@ Items acknowledged and deferred, most recent first (v3.0 acknowledged SEED-017..
 ## Session Continuity
 
 Last session: 2026-12-11T01:52:16.869Z
-Stopped at: Phase 21 complete, ready to plan Phase 22
+Stopped at: Phase 21 complete and released as v0.18.1; Phase 22 discussed, ready to plan
 Resume file: None
-v3.1 phases 21 (tune-up), 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) are planned in ROADMAP.md; next is `/gsd-discuss-phase 21`.
+v3.1 phases 22 (the SG-1000 machine), 23 (TMS text and multicolour) and 24 (ledger, boards and docs) remain; Phase 22 CONTEXT is written on `phase/22-the-sg-1000-machine`.
 
 ## Operator Next Steps
 

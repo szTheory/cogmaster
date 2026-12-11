@@ -26,10 +26,15 @@ colours, the discrete SN76489AN's 15-bit noise and text and multicolour screens.
 
 ## Current State
 
-**v0.18.0 is shipped** (milestone v3.0 "States and rewind", phases 18 to 20, releases v0.16.0, v0.17.0 and v0.18.0; before it
+**v0.18.1 is shipped** (phase 21 tune-up; before it milestone v3.0 "States and rewind", phases 18 to 20, releases v0.16.0, v0.17.0 and v0.18.0; before it
 v2.2 "Legacy video modes", phases 16 and 17, releases v0.15.0 and v0.15.1, v2.1 "Fewer failing cartridges", phases 13 to 15,
 releases v0.14.0 to v0.14.2, and v2.0 "The whole library", phases 5 to 12, releases v0.5.0 to v0.13.0). The public surface is
-API 15, behaviour revision 19 and state format 18. The core plays
+API 15, behaviour revision 19 and state format 18. Phase 21 re-derived every CI job timeout from a fresh 40-run read,
+split `docs/conformance.md` into `docs/ledger.md` plus a shorter conformance guide and put `docs/hardware/*.md` under the
+docs cap, made an unreadable pull-request listing classify `unknown` so the rehearsal cannot be skipped, made a null or
+non-integer `quality.json` limit fail the gate, fixed four tooling defects with a test each, bound the Dependabot
+auto-merge request to the inspected head and re-read it as evidence (the code review caught and fixed a dropped
+`contents: write` permission), and recorded the measured CI critical path; no `src/` change. The core plays
 Sega, Codemasters and Korean-board cartridges (Korean `$A000`, Hicom, Zemina, Nemesis, `korean_nb` and 4 PAK), keeps
 battery and 93C46 EEPROM saves across restarts, supports the Sports Pad, Paddle, 3-D glasses and Light Phaser, boots from
 the user's own BIOS dump on request, and runs the PAL and Japanese FM profiles. The compatibility ledger holds a row with
@@ -98,12 +103,12 @@ MIT-licensed C library that any host can embed.
 - ✓ Save states in RetroArch: libretro serialize and unserialize at a size cached at load and constant from load to unload, `RETRO_MEMORY_SYSTEM_RAM` exported from the accessor with a host-write round trip, the presentation caches left alone by a load, and `.info` `savestate`/`savestate_features` claims each tied to a registered test — v3.0 (Phase 19)
 - ✓ Run-ahead and the deterministic claim: an agent-run RetroArch 1.22.2 session saves, loads, rewinds and runs ahead in single- and second-instance modes with equal picture and sound, and the core info claims `savestate_features = "deterministic"` only because that run and the in-process proof both pass; netplay is not claimed — v3.0 (Phase 20)
 - ✓ Tune-up debt cleared in the first plan: the saved-state offset comment is true, the download scripts time out on a stalled transfer while a permanent failure still fails, and the firmware scan skips a static library by its ar magic while still refusing a real firmware image — v3.0 (Phase 18)
+- ✓ The carried tooling and docs debt is cleared in a patch release with no `src/` change: every CI job timeout re-derived from a fresh 40-run read with no timeout lowered, `docs/conformance.md` split into `docs/ledger.md` plus a shorter conformance guide with the hardware guides under the cap, an unreadable PR listing classified `unknown` and the quality gate failing closed on a null or non-integer limit, four tooling defects fixed with a test each, the Dependabot auto-merge request bound to the inspected head and re-read, and the measured CI critical path written down — v3.1 (Phase 21)
 
 ### Active
 
 <!-- v3.1 "SG-1000 and SC-3000". Full text and traceability: .planning/REQUIREMENTS.md. -->
 
-- [ ] **TUNE-21** to **TUNE-27**: the tune-up (timeouts, docs budget and split, release-input classifier, quality gate integers, remaining tooling defects, Dependabot auto-merge, measured critical path and doc state) — Phase 21
 - [ ] **SGM-01** to **SGM-07**: the SG-1000 machine (content detection, 1 KiB mirrored RAM, TMS palette and port map, discrete SN76489AN, an owned fixture and closed-form oracle, API 16 / state 19) — Phase 22
 - [ ] **TMS-01** to **TMS-04**: TMS9918 text and multicolour modes with owned fixtures and oracles — Phase 23
 - [ ] **SGL-01** to **SGL-05**: the SG-1000 ledger, RAM-window boards, a MAME `sg1000` nightly oracle, a hosted screenshot and the docs — Phase 24
@@ -255,4 +260,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-12-10 after the v3.1 milestone start*
+*Last updated: 2026-12-10 after Phase 21*
