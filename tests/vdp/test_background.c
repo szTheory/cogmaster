@@ -381,7 +381,7 @@ static void sms1_state(void)
         CHECK_EQ_U64(cogmaster__state_load(m, bytes, n), COGMASTER_STATUS_OK);
         CHECK_EQ_HEX(m->bus.data, 0x45u);
         cogmaster *other = make();
-        CHECK_EQ_U64(cogmaster__state_load(other, bytes, n), COGMASTER_STATUS_ERR_STATE_VERSION);
+        CHECK_EQ_U64(cogmaster__state_load(other, bytes, n), COGMASTER_STATUS_ERR_STATE_SIZE);
         cogmaster_destroy(other);
         CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
         CHECK_EQ_HEX(m->bus.data, 0xFFu);

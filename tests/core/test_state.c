@@ -294,15 +294,20 @@ static void expect_refused(const char *what, cogmaster_status want, cogmaster *t
     }
 }
 
-/* The status a state refused on field name reports. The header's version
-   keys are refused by the header pass as a version error; every other field,
-   a bad magic or a checksum mismatch is corruption. */
+/* The status a state refused on field name reports. The header's format pair
+   (format version, header size, behaviour revision) and the profile's other
+   keys are refused by the header pass as a version error; a wrong machine or
+   length is a size error; every other field, a bad magic or a checksum
+   mismatch is corruption. */
 static cogmaster_status refused_status(const char *name)
 {
+    if (strcmp(name, "machine") == 0) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
     static const char *const version_keys[] = {
-        "format_version", "header_size", "total_size", "behaviour_revision",
-        "machine",        "region",      "tv",         "video_mode",
-        "rom_crc32",      "fm_unit",     "boot",       "bios_crc32"};
+        "format_version", "header_size", "total_size", "behaviour_revision", "region",
+        "tv",             "video_mode",  "rom_crc32",   "fm_unit",             "boot",
+        "bios_crc32"};
     for (size_t i = 0; i < sizeof version_keys / sizeof version_keys[0]; i++) {
         if (strcmp(name, version_keys[i]) == 0) {
             return COGMASTER_STATUS_ERR_STATE_VERSION;
@@ -1056,11 +1061,12 @@ static void test_rejects_header(void)
     cogmaster__state_seal(bad, size);
     expect_refused("ticks off the frame count", COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size,
                    target_size);
-    /* A state of the other machine. */
+    /* A state of the other machine: the format pair matches, the machine and
+       the length differ, so the header pass reports a size error. */
     cogmaster *gg = make(COGMASTER_MACHINE_GG);
     run_frames(gg, 60u);
     if (save(gg, bad) == size) {
-        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_VERSION, target, size,
+        expect_refused("other machine", COGMASTER_STATUS_ERR_STATE_SIZE, target, size,
                        target_size);
     }
     cogmaster_destroy(gg);
@@ -1994,6 +2000,18 @@ static void test_public_roundtrip(void)
     CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
     compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
 
+    /* A real format-18 blob is 66 bytes shorter (no ram_length, no reserved
+       tail) and carries the old format-plus-behaviour pair. Its format is
+       checked before its length, so it is a version error, not a size error. */
+    if (size > 66u) {
+        size_t old_size = size - 66u;
+        memcpy(bad, good, old_size);
+        put_le(bad + 8u, 18u, 2u);   /* format_version, header offset 8 */
+        put_le(bad + 16u, 19u, 4u);  /* behaviour_revision, header offset 16 */
+        CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size),
+                     COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+
     cogmaster_destroy(a);
     cogmaster_destroy(b);
 
@@ -2016,6 +2034,12 @@ static void test_public_roundtrip(void)
         CHECK(ssize > 64u && ssize <= BUF);
         if (ssize > 64u && ssize <= BUF) {
             CHECK_EQ_U64(cogmaster_state_save(sa, good, ssize), COGMASTER_STATUS_OK);
+            /* The same format pair on another machine of a different length is
+               a size error, not a version error. */
+            cogmaster *sms2 = make(COGMASTER_MACHINE_SMS2);
+            CHECK_EQ_U64(cogmaster__state_load(sms2, good, ssize),
+                         COGMASTER_STATUS_ERR_STATE_SIZE);
+            cogmaster_destroy(sms2);
             cogmaster *sb = make_with(img_halt, COGMASTER_MACHINE_SG1000, COGMASTER_REGION_AUTO,
                                       COGMASTER_TV_AUTO);
             CHECK_EQ_U64(cogmaster__state_load(sb, good, ssize), COGMASTER_STATUS_OK);

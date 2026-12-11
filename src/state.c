@@ -1,7 +1,7 @@
 /* The internal state visitor over the instance (ARCHITECTURE section 7).
 
    Layout. A 64-byte header, then the body:
-     header  magic, format version, header size, total size, behaviour
+     header  magic, format version 19, header size, total size, behaviour
              revision, API version, profile (machine, region, TV and video
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
@@ -10,9 +10,10 @@
              sprite class, the sprite size and the latched fifth sprite. Each
              sprite slot carries attr before cram, so the fields after vram are
              the appended tail and cram, vram and every later offset moved when
-             state format 17 landed. Then the 8 KiB of work RAM, the board, the
-             mapper registers, on the Sega EEPROM board the chip's command
-             state, and the cartridge RAM
+             state format 17 landed. Then a u16 ram_length and exactly that
+             many work-RAM bytes (1 KiB on the SG-1000, 8 KiB otherwise), the
+             board, the mapper registers, on the Sega EEPROM board the chip's
+             command state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
              then the I/O ports, the synthesiser (cadence phase, ring
              slots, integrator, DC estimate, levels) and the PSG (step
@@ -21,7 +22,8 @@
              the YM2413 at a fixed size (registers, counters, noise, the
              last sum, the user instrument, each of 18 operator slots with
              its derived values and pending requests, the next sample's
-             tick)
+             tick), and last a 64-byte reserved device block, zero-filled, so
+             the format's tail offsets never move again.
    One field list drives every pass (state.h), so they cannot drift apart. A
    struct is never copied as a whole: padding, pointers and the allocator
    never reach the bytes. The emitted field and render cursor are saved so a partially drawn
@@ -357,7 +359,11 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
 
 static void ram_io(struct cogmaster__sio *io, cogmaster *m)
 {
-    for (uint32_t i = 0; i < COGMASTER__RAM_SIZE; i++) {
+    /* The length is derived from the profile at load, so it has no instance
+       member; VALIDATE refuses a body whose ram_length is not the target
+       profile's before APPLY copies any RAM. */
+    fixed(io, "ram_length", m->ram_length, 2u, NULL);
+    for (uint32_t i = 0; i < m->ram_length; i++) {
         cogmaster__sio_u8(io, "ram", &m->ram[i], 0u, UINT8_MAX);
     }
 }
@@ -857,6 +863,9 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
                              (COGMASTER__FIELD_H + 1u) * COGMASTER__FIELD_W, 0u, 0xFFFu);
     cogmaster__sio_u16_block(io, "completed_pixel", &m->completed.pixels[0][0],
                              COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W, 0u, 0xFFFu);
+    /* The 64-byte reserved tail ends the body so no later appended field moves
+       an existing offset. It is zero now and validated as zero. */
+    cogmaster__sio_u8_block(io, "reserved_device", NULL, 64u, 0u, 0u);
 }
 
 /* SIZE, WRITE and RECORD only read through the field pointers, and an
@@ -951,14 +960,17 @@ static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
     return v;
 }
 
-/* The header-only refusal pass, run before the checksum so a same-size buffer
-   of the wrong format reports a version error rather than corruption. The
-   frame and ticks bytes are not refusal keys here: the chained checksum and
-   the body's cross-checks own them. api_version at offset 20 is informational
-   and is not read. */
+/* The header-only refusal pass, run before the checksum so a blob of the wrong
+   format reports a version error rather than corruption. The format and
+   behaviour pair is checked before the length and the machine, so a real
+   format-18 blob of a different length is refused as a version error while a
+   same-format state of another machine or length is refused as a size error.
+   The frame and ticks bytes are not refusal keys here: the chained checksum
+   and the body's cross-checks own them. api_version at offset 20 is
+   informational and is not read. */
 static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size)
 {
-    if (size != cogmaster__state_size(m)) {
+    if (size < STATE_HEADER_SIZE) {
         return COGMASTER_STATUS_ERR_STATE_SIZE;
     }
     if (memcmp(b, state_magic, sizeof state_magic) != 0) {
@@ -966,9 +978,16 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     }
     uint32_t format = header_u32(b, 8u, 2u);
     uint32_t header_size = header_u32(b, 10u, 2u);
-    uint32_t total = header_u32(b, 12u, 4u);
     uint32_t behaviour = header_u32(b, 16u, 4u);
+    if (header_size != STATE_HEADER_SIZE || format != COGMASTER_STATE_FORMAT_VERSION ||
+        behaviour != COGMASTER_BEHAVIOUR_REVISION) {
+        return COGMASTER_STATUS_ERR_STATE_VERSION;
+    }
     uint32_t machine = header_u32(b, 24u, 1u);
+    if (machine != m->machine || size != cogmaster__state_size(m)) {
+        return COGMASTER_STATUS_ERR_STATE_SIZE;
+    }
+    uint32_t total = header_u32(b, 12u, 4u);
     uint32_t region = header_u32(b, 25u, 1u);
     uint32_t tv = header_u32(b, 26u, 1u);
     uint32_t video_mode = header_u32(b, 27u, 1u);
@@ -976,9 +995,7 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     uint32_t fm_unit = header_u32(b, 52u, 1u);
     uint32_t boot = header_u32(b, 53u, 1u);
     uint32_t bios_crc = header_u32(b, 54u, 4u);
-    if (header_size != STATE_HEADER_SIZE || total != (uint32_t)size ||
-        format != COGMASTER_STATE_FORMAT_VERSION || behaviour != COGMASTER_BEHAVIOUR_REVISION ||
-        machine != m->machine || region != m->region || tv != m->tv ||
+    if (total != (uint32_t)size || region != m->region || tv != m->tv ||
         video_mode != m->video_mode || rom_crc != m->cart.crc32 || fm_unit != m->fm_unit ||
         boot != (m->bios.size != 0u ? 1u : 0u) ||
         bios_crc != (m->bios.size != 0u ? m->bios.crc32 : 0u)) {
