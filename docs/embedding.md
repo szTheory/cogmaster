@@ -326,7 +326,7 @@ The record is part of the instance's saved state.
 | 3 | `COGMASTER_FAULT_KIND_ROM_WRITE` | no longer recorded: a write to `$0000`–`$BFFF` that is no register and no enabled cartridge RAM changes nothing; the constant stays |
 | 4 | `COGMASTER_FAULT_KIND_MAPPER_RANGE` | a bank number at or past the end of an image whose page count is not a power of two |
 | 5 | `COGMASTER_FAULT_KIND_ED_UNDEFINED` | the CPU ran an opcode after `$ED` that the Z80 does not define, as an 8 T-state no-operation; `opcode` is that second byte and `pc` the address of the `$ED` |
-| 6 | `COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE` | an enabled display selects text, multicolour, a mixed mode, an invalid text mode, or a legacy mode on native Game Gear video; output is backdrop and frame delivery stays bounded |
+| 6 | `COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE` | an enabled display selects a mode nothing renders: text or multicolour on the Master System 1, the Master System 2, the Game Gear in Master System mode and native Game Gear; a mixed mode (3, 5, 6, 7) or an invalid text mode on any machine; on the SG-1000, the mixed nibbles and any forced nibble 8 to 15, while its text and multicolour draw; output is backdrop and frame delivery stays bounded |
 
 | `device` | Constant | Meaning |
 |---|---|---|
