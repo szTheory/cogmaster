@@ -85,6 +85,8 @@ quality_control(missing_key "{\"ceilings\": {}, \"floors\": {}}\n"
   "tests.absent=lines:${quality_dir}/three.txt" "quality:[ \n]+tests\\.absent.*3")
 quality_control(malformed "{\"ceilings\": "
   "tests.fixture=lines:${quality_dir}/three.txt" "malformed\\.json[ \n]+is[ \n]+not[ \n]+valid")
+quality_control(floor_null "{\"floors\": {\"tests.fixture\": null}}\n"
+  "tests.fixture=lines:${quality_dir}/three.txt" "quality:[ \n]+floor[ \n]+tests\\.fixture:[ \n]+.*is[ \n]+not[ \n]+a[ \n]+non-negative[ \n]+integer")
 
 # The ratchet compares the file with the one on the base branch: a limit that
 # loosens needs a reasons entry for its key that the base does not already
@@ -119,6 +121,8 @@ quality_ratchet(new_reason 0 "${quality_5_grew}" "${quality_4}" "tests\\.fixture
 quality_ratchet(loosened 1 "${quality_5}" "${quality_4}"
   "quality:[ \n]+tests\\.fixture:[ \n]+loosened[ \n]+from[ \n]+4[ \n]+to[ \n]+5")
 quality_ratchet(reused_reason 1 "${quality_5_grew}" "${quality_4_grew}" "quality:[ \n]+tests\\.fixture")
+quality_ratchet(base_null 1 "${quality_5}" "{\"ceilings\": {\"tests.fixture\": null}}\n"
+  "quality:[ \n]+ceiling[ \n]+tests\\.fixture:[ \n]+.*is[ \n]+not[ \n]+a[ \n]+non-negative[ \n]+integer")
 
 # Every public name in the header appears in the embedding guide, and the
 # guide names nothing the header, the version header or the build lacks. The
