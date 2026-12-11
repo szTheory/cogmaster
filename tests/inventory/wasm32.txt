@@ -103,6 +103,7 @@ compat.whole_list.fresh	compat
 compat.whole_list.fresh.self_test	compat
 compat.whole_list.reason	compat
 compat.whole_list.runnable	compat
+compat.whole_list.sg	compat
 core.api.error_changes_nothing	core,portable
 core.api.first_released_sizes	core,portable
 core.api.size_tags	core,portable

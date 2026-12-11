@@ -391,7 +391,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       endif()
     endforeach()
     # 30 fixture and 200 cart passes plus 100 fails are 330 evaluated rows; the counts line says so.
-    if(NOT page MATCHES "Rows: 700\\. Evaluated coverage: 330\\. Own fixtures: 30\\." OR NOT page MATCHES "unevaluated: unknown=170 unsupported=100 skipped=100" OR NOT page MATCHES "SG-1000 entries excluded: 3 ")
+    if(NOT page MATCHES "Rows: 700\\. Evaluated coverage: 330\\. Own fixtures: 30\\." OR NOT page MATCHES "unevaluated: unknown=170 unsupported=100 skipped=100" OR NOT page MATCHES "SG-1000 rows: 0 judged: 0 unknown: 0 \\(no owner dump\\)")
       message(FATAL_ERROR "the counts of the page differ from the construction")
     endif()
     if(page MATCHES "[^\n -~]")
@@ -867,6 +867,12 @@ cogmaster_add_test(NAME compat.whole_list.fresh.self_test
 cogmaster_add_test(NAME compat.whole_list.reason
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=reason
     -DOUT=${PROJECT_BINARY_DIR}/tests/compat-whole-reason -P ${CMAKE_CURRENT_LIST_DIR}/whole_list.cmake
+  LABELS ${compat_labels} TIMEOUT 60)
+# Fault prevented: an SG-1000 identity with no ledger row, an SG row judged without a dump, evidence other than no owner
+# dump, or a mapper that drifts from the catalog slot. Timeout: 60 s floor; the controls read small stand-ins.
+cogmaster_add_test(NAME compat.whole_list.sg
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=sg
+    -DOUT=${PROJECT_BINARY_DIR}/tests/compat-whole-sg -P ${CMAKE_CURRENT_LIST_DIR}/whole_list.cmake
   LABELS ${compat_labels} TIMEOUT 60)
 if(COGMASTER_FIXTURES AND NOT COGMASTER_HYGIENE)
   string(REPLACE ";" "$<SEMICOLON>" compat_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
