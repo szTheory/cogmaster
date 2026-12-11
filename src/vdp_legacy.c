@@ -37,7 +37,7 @@ static const uint16_t tms_palette[16] = {0x000, 0x000, 0x4C2, 0x7D5, 0xE55, 0xF7
 uint16_t cogmaster__legacy_colour(const cogmaster *m, uint32_t nibble)
 {
     nibble &= 15u;
-    if (cogmaster__profile(m).tms) {
+    if (cogmaster__tms(m)) {
         return tms_palette[nibble];
     }
     if (m->machine == COGMASTER_MACHINE_GG && !cogmaster__native_gg(m)) {

@@ -464,12 +464,18 @@ static inline int cogmaster__gun_attached(const cogmaster *m)
 struct cogmaster__profile {
     uint8_t vdp_masks, bus_pullup, tms, legacy_masks;
 };
+/* The one field per-line and per-step code asks for. Kept as its own inline
+   so a hot path costs one compare rather than building the whole struct. */
+static inline int cogmaster__tms(const cogmaster *m)
+{
+    return m->machine == COGMASTER_MACHINE_SG1000;
+}
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {
     struct cogmaster__profile p;
     p.vdp_masks = (uint8_t)(m->machine == COGMASTER_MACHINE_SMS1);
     p.bus_pullup = p.vdp_masks ? 0u : 0xFFu;
-    p.tms = (uint8_t)(m->machine == COGMASTER_MACHINE_SG1000);
+    p.tms = (uint8_t)cogmaster__tms(m);
     p.legacy_masks = (uint8_t)(m->machine == COGMASTER_MACHINE_SMS1 || p.tms);
     return p;
 }
@@ -491,7 +497,7 @@ enum { COGMASTER__VDP_MODE4, COGMASTER__VDP_LEGACY, COGMASTER__VDP_BLOCKED };
 static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
 {
     uint32_t mode = cogmaster__vdp_mode(m);
-    if (cogmaster__profile(m).tms) {
+    if (cogmaster__tms(m)) {
         return (mode == 0u || mode == 2u) ? COGMASTER__VDP_LEGACY : COGMASTER__VDP_BLOCKED;
     }
     int mode4 = cogmaster__profile(m).vdp_masks ? (mode == 8u || mode == 10u || mode == 12u)

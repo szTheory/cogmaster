@@ -2050,7 +2050,7 @@ static void test_public_roundtrip(void)
             CHECK_EQ_U64(blen, 1024u);
             if (bram != NULL && blen == 1024u) {
                 CHECK_EQ_U64(bram[0], (uint8_t)(0u * 7u + 1u));
-                CHECK_EQ_U64(bram[1023], (uint8_t)(1023u * 7u + 1u));
+                CHECK_EQ_U64(bram[1023], (uint8_t)((1023u * 7u + 1u) & 0xFFu));
                 CHECK_EQ_U64(cogmaster_peek(sb, COGMASTER_SPACE_BUS, 0xC400u), bram[0]);
             }
             cogmaster_frame sa_f = frame_at(pixels);

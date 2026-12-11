@@ -743,8 +743,7 @@ static void lr_bios(cogmaster_media *media)
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
-    if (media->machine == COGMASTER_MACHINE_GG ||
-        media->machine == COGMASTER_MACHINE_SG1000) {
+    if (media->machine == COGMASTER_MACHINE_GG || media->machine == COGMASTER_MACHINE_SG1000) {
         lr_log("a Game Gear or SG-1000 has no BIOS support in this release; using fast boot");
         return;
     }
@@ -822,8 +821,7 @@ bool retro_load_game(const struct retro_game_info *game)
            still loads. */
         if (lr_option("cogmaster_fm", "off"))
             media.fm = COGMASTER_FM_OFF;
-        if (lr_option("cogmaster_fm", "on") &&
-            media.machine != COGMASTER_MACHINE_GG &&
+        if (lr_option("cogmaster_fm", "on") && media.machine != COGMASTER_MACHINE_GG &&
             media.machine != COGMASTER_MACHINE_SG1000)
             media.fm = COGMASTER_FM_ON;
         media.image = game->data;

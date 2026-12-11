@@ -211,7 +211,7 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
     print_field("version", info.version, header);
     print_field("region_code", info.region_code, header);
     print_field("rom_size_code", info.rom_size_code, header);
-    printf("machine_guess=%s\n", machine == COGMASTER_MACHINE_GG     ? "gg"
+    printf("machine_guess=%s\n", machine == COGMASTER_MACHINE_GG       ? "gg"
                                  : machine == COGMASTER_MACHINE_SG1000 ? "sg1000"
                                                                        : "sms");
     printf("region_guess=%s\n", info.region_guess == COGMASTER_REGION_JAPAN ? "ntsc-j" : "ntsc-u");

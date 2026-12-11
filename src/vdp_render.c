@@ -19,7 +19,7 @@ static uint16_t vdp_colour(const cogmaster *m, uint32_t index)
    docs/hardware/video.md. */
 uint16_t cogmaster__vdp_backdrop(const cogmaster *m)
 {
-    if (cogmaster__profile(m).tms) {
+    if (cogmaster__tms(m)) {
         return cogmaster__legacy_colour(m, m->vdp.reg[7] & 15u);
     }
     if (m->vdp.display != 0u && cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY) {

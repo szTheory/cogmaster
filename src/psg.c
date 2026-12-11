@@ -29,8 +29,7 @@
    and the step origin at tick 0, which is where the tick count restarts at a
    load and at both kinds of reset (SMS-AUDIO section 2.1). The SG-1000's
    discrete chip powers on silent with its 15-bit register at $4000: a model
-   with no measured seed, documented rather than invented (SMS-AUDIO section
-   2.4). */
+   with no measured seed, documented rather than invented (SMS-AUDIO section 2.4). */
 void cogmaster__psg_reset(cogmaster *m)
 {
     struct cogmaster__psg *p = &m->psg;
@@ -38,20 +37,20 @@ void cogmaster__psg_reset(cogmaster *m)
     for (uint32_t ch = 0u; ch < 4u; ch++) {
         p->att[ch] = PSG_ATT_OFF;
     }
-    p->lfsr = cogmaster__profile(m).tms ? PSG_LFSR_RESET_DISCRETE : PSG_LFSR_RESET;
+    p->lfsr = cogmaster__tms(m) ? PSG_LFSR_RESET_DISCRETE : PSG_LFSR_RESET;
     p->latch = PSG_LATCH_POWER;
 }
 
 /* What channel ch presents: bit 4 is its output, bits 3 to 0 its attenuation.
    On the integrated chip a tone channel whose period is 0 or 1 holds its
-   output high; games play 4-bit samples through it (see SMS-AUDIO section
-   2.2). Its flip-flop keeps counting underneath. The discrete chip has no
+   output high; games play 4-bit samples through it (see SMS-AUDIO section 2.2).
+   Its flip-flop keeps counting underneath. The discrete chip has no
    such override: period 0 reloads $400 and the level follows the flip-flop. */
 uint32_t cogmaster__psg_level(const cogmaster *m, uint32_t ch)
 {
     const struct cogmaster__psg *p = &m->psg;
     uint32_t out = p->out[ch];
-    if (!cogmaster__profile(m).tms && ch < 3u && p->period[ch] < 2u) {
+    if (!cogmaster__tms(m) && ch < 3u && p->period[ch] < 2u) {
         out = 1u;
     }
     return out << 4 | p->att[ch];
@@ -156,7 +155,7 @@ static void psg_step(struct cogmaster__psg *p, int tms)
 void cogmaster__psg_catch_up(cogmaster *m, uint64_t tick)
 {
     struct cogmaster__psg *p = &m->psg;
-    int tms = cogmaster__profile(m).tms;
+    int tms = cogmaster__tms(m);
     while (p->at + PSG_STEP_TICKS <= tick) {
         uint32_t before[4];
         psg_levels(m, before);
@@ -198,7 +197,7 @@ void cogmaster__psg_write(cogmaster *m, uint64_t tick, uint8_t v)
     m->synth.stats.psg_writes =
         m->synth.stats.psg_writes == UINT32_MAX ? UINT32_MAX : m->synth.stats.psg_writes + 1u;
     struct cogmaster__psg *p = &m->psg;
-    int tms = cogmaster__profile(m).tms;
+    int tms = cogmaster__tms(m);
     uint32_t before[4];
     psg_levels(m, before);
     if ((v & 0x80u) != 0u) {

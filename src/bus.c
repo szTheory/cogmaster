@@ -29,7 +29,7 @@
 
 static uint32_t bus_origin_tick(const cogmaster *m)
 {
-    return cogmaster__profile(m).tms ? BUS_ORIGIN_TICK_TMS : BUS_ORIGIN_TICK;
+    return cogmaster__tms(m) ? BUS_ORIGIN_TICK_TMS : BUS_ORIGIN_TICK;
 }
 
 uint32_t cogmaster__frame_ticks(const cogmaster *m)

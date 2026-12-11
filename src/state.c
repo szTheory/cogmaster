@@ -566,7 +566,7 @@ static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels
 static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time time)
 {
     struct cogmaster__psg *p = &m->psg;
-    int tms = cogmaster__profile(m).tms;
+    int tms = cogmaster__tms(m);
     uint64_t at = cogmaster__sio_u64(io, "psg_at", &p->at, 0u, STATE_TICKS_MAX);
     for (uint32_t i = 0u; i < 3u; i++) {
         cogmaster__sio_u16(io, "psg_period", &p->period[i], 0u, 1023u);
@@ -834,7 +834,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     uint8_t int_line = z80_io(io, &m->z80);
     bus_io(io, m, time);
     uint8_t height = vdp_io(io, &m->vdp, int_line, cogmaster__native_gg(m),
-                            cogmaster__profile(m).tms);
+                            cogmaster__tms(m));
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || height == 192u);
     ram_io(io, m);
     mapper_io(io, m);
@@ -868,7 +868,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_check(io, completed == 192u || completed == 224u || completed == 240u);
     cogmaster__sio_check(io, m->machine != COGMASTER_MACHINE_SMS1 || completed == 192u);
     /* The TMS9918A completes 192-line fields only. */
-    cogmaster__sio_check(io, !cogmaster__profile(m).tms || completed == 192u);
+    cogmaster__sio_check(io, !cogmaster__tms(m) || completed == 192u);
     cogmaster__sio_u32(io, "completed_backdrop", &m->completed.backdrop, 0u, 0xFFFu);
     if (io->mode == COGMASTER__SIO_APPLY) {
         m->completed.crop = cogmaster__crop(

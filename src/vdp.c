@@ -48,7 +48,7 @@
 
 static uint32_t vdp_int_tick(const cogmaster *m)
 {
-    return cogmaster__profile(m).tms ? VDP_TMS_INT_TICK : VDP_INT_TICK;
+    return cogmaster__tms(m) ? VDP_TMS_INT_TICK : VDP_INT_TICK;
 }
 
 /* Status flags: bit 7 frame interrupt pending, 6 sprite overflow, 5 sprite
@@ -93,7 +93,7 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     /* The registers as the BIOS leaves them (ARCHITECTURE section 9). The TMS9918A powers on with
        every register zero: Graphics I, display off, backdrop black, tables at $0000, IE0 clear
        (SMS-VDP section 7; MAME tms9928a.cpp sets them all zero), so the SMS hand-off is gated off. */
-    if (!cogmaster__profile(m).tms) {
+    if (!cogmaster__tms(m)) {
         v->reg[2] = 0x0Eu;
         v->reg[10] = 0xFFu;
     }
@@ -149,7 +149,7 @@ static void vdp_irq(cogmaster *m)
 static uint32_t vdp_pending_height(const cogmaster *m)
 {
     const uint8_t *r = m->vdp.reg;
-    if (cogmaster__profile(m).tms) {
+    if (cogmaster__tms(m)) {
         return 192u;
     }
     if (!cogmaster__profile(m).vdp_masks && (r[0] & 6u) == 6u) {
@@ -165,7 +165,7 @@ static uint32_t vdp_pending_height(const cogmaster *m)
 
 static int vdp_rolling(const cogmaster *m)
 {
-    return !cogmaster__profile(m).tms && m->tv == COGMASTER_TV_NTSC && m->vdp.height == 240u;
+    return !cogmaster__tms(m) && m->tv == COGMASTER_TV_NTSC && m->vdp.height == 240u;
 }
 
 /* The line /NMI is asserted on. The Game Gear has no Pause button: in its
@@ -173,7 +173,7 @@ static int vdp_rolling(const cogmaster *m)
    SG-1000 likewise has no Pause NMI and no line interrupt. */
 static uint32_t vdp_nmi_line(const cogmaster *m)
 {
-    if (cogmaster__native_gg(m) || cogmaster__profile(m).tms) {
+    if (cogmaster__native_gg(m) || cogmaster__tms(m)) {
         return UINT32_MAX;
     }
     return cogmaster__frame_lines(m) - 2u;
@@ -181,7 +181,7 @@ static uint32_t vdp_nmi_line(const cogmaster *m)
 
 uint32_t cogmaster__vdp_next_event(const cogmaster *m, uint32_t line, uint32_t t)
 {
-    int tms = cogmaster__profile(m).tms;
+    int tms = cogmaster__tms(m);
     if (line < m->vdp.height && t < 512u) {
         return 512u;
     }
@@ -205,7 +205,7 @@ uint32_t cogmaster__vdp_next_event(const cogmaster *m, uint32_t line, uint32_t t
 
 void cogmaster__vdp_event(cogmaster *m, uint32_t line, uint32_t t)
 {
-    int tms = cogmaster__profile(m).tms;
+    int tms = cogmaster__tms(m);
     /* The documented NTSC-240 counter rolls through 263 values while the
        host keeps a 262-line frame. This state never changes bus deadlines
        (SMS-VDP section 4.4; selected separation in video.md). */
@@ -363,10 +363,10 @@ static void vdp_control_write(cogmaster *m, uint8_t b)
         v->buffer = v->vram[v->addr];
         v->addr = (uint16_t)((v->addr + 1u) & VDP_ADDR_MASK);
     } else if (v->code == VDP_CODE_REGISTER ||
-               (cogmaster__profile(m).tms && v->code == VDP_CODE_CRAM_WRITE)) {
+               (cogmaster__tms(m) && v->code == VDP_CODE_CRAM_WRITE)) {
         uint32_t r = b & 0x0Fu;
         uint8_t value = v->first;
-        if (cogmaster__profile(m).tms) {
+        if (cogmaster__tms(m)) {
             static const uint8_t tms_masks[8] = {0x03u, 0xFBu, 0x0Fu, 0xFFu,
                                                  0x07u, 0x7Fu, 0x07u, 0xFFu};
             if (r >= 8u) {
@@ -400,7 +400,7 @@ static void vdp_data_write(cogmaster *m, uint8_t b)
 {
     struct cogmaster__vdp *v = &m->vdp;
     v->latch = 0u;
-    if (v->code == VDP_CODE_CRAM_WRITE && !cogmaster__profile(m).tms) {
+    if (v->code == VDP_CODE_CRAM_WRITE && !cogmaster__tms(m)) {
         /* Native GG commits both bytes only on an odd address; an even
            write changes the shared latch (SMS-VDP section 6.2). */
         if (cogmaster__native_gg(m)) {
