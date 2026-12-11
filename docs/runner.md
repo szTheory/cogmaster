@@ -424,7 +424,7 @@ diagnose 2 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `first_nonblank` | the first call after which the native crop holds two or more distinct RGB444 values (the first non-blank picture) |
 | `first_change` | the first call whose crop differs from call 1's, the event that makes `boots@F` see two distinct pictures |
 | `distinct600`, `distinct1800` | distinct crops seen by call 600 and by call 1800, counted up to 8 |
-| `ram` | `live` when the 8 KiB of work RAM at `$C000..$DFFF` differs between calls 1740 and 1800, else `still` |
+| `ram` | `live` when the work RAM at `$C000..$DFFF` (8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000) differs between calls 1740 and 1800, else `still` |
 | `fault`, `dev`, `pc` | the first fault's kind, device and address as under [First fault](#first-fault), `pc` as four uppercase hex digits |
 | `pcslot` | where `pc` sat: 0 for `$0000..$00FF`, 1 for `$0100..$3FFF`, 2 for `$4000..$7FFF`, 3 for `$8000..$BFFF`, 4 for `$C000..$FFFF` |
 | `where` | the kind of address the fault names, from its device: `rom` and `slot2` for the cartridge below and from `$8000`, `ram`, `mapper`, `cpu`, `vdp` or `unknown` |

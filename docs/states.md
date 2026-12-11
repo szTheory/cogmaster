@@ -18,9 +18,10 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 - `cogmaster_state_load(cogmaster *m, const void *buf, size_t size)` requires exactly the state size,
   validates every field and only then applies. A refused load leaves the instance byte-identical.
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
-  8 KiB of work RAM. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and
-  `*length` 0; a NULL instance returns `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success
-  `*length` is 8192 and the pointer is `m->ram`: the same pointer across every state load and both resets.
+  work RAM: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000, mirrored through `$FFFF`. Before a
+  load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and `*length` 0; a NULL instance returns
+  `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success `*length` is the machine's length (8192
+  or 1024) and the pointer is `m->ram`: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-19 state of a test-card Master System 2 is
