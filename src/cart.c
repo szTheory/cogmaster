@@ -22,11 +22,12 @@
 /* The 8 KiB bank of the boards that page by bank. */
 #define CART_BANK 8192u
 /* Cartridge RAM: two 16 KiB banks on the Sega board, 8 KiB on the
-   Codemasters board (section 2). The SG-1000 RAM-window boards map 8 KiB
-   (section 2.2). */
+   Codemasters board (section 2). The SG-1000 RAM-window boards map 8 KiB, or
+   2 KiB for Othello, at the window they name (section 2.2). */
 #define CART_RAM_SEGA 32768u
 #define CART_RAM_CODEMASTERS 8192u
 #define CART_RAM_SG 8192u
+#define CART_RAM_SG_OTHELLO 2048u
 #define CART_RAM_EEPROM 128u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
@@ -381,8 +382,8 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
 static const uint8_t cart_sg_castle_signature[10] = {'A', 'S', 'C', 'I', 'I',
                                                      ' ', '1', '9', '8', '6'};
 
-/* The RAM window an SG-1000 board maps: 8 KiB for The Castle and both Dahjee types, none for
-   any other kind (section 2.2). */
+/* The RAM window an SG-1000 board maps: 8 KiB for The Castle and both Dahjee types, 2 KiB
+   mirrored for Othello, none for any other kind (section 2.2). */
 static uint32_t sg_window_ram_size(uint32_t kind)
 {
     switch (kind) {
@@ -390,15 +391,44 @@ static uint32_t sg_window_ram_size(uint32_t kind)
     case COGMASTER__SG_WINDOW_DAHJEE_A:
     case COGMASTER__SG_WINDOW_DAHJEE_B:
         return CART_RAM_SG;
+    case COGMASTER__SG_WINDOW_OTHELLO:
+        return CART_RAM_SG_OTHELLO;
     default:
         return 0u;
     }
 }
 
-/* The window kind an image's documented signature names: none when no probe matches, or tie when
-   two or more do. Reads only the body's own bytes; the scan stops at 32 KiB (section 2.2). */
+/* The window kind a table row names: the four sourced SG-1000 boards sit on the ROM-only board
+   and are selected by their slot (6 Castle, 7 Dahjee A, 8 Dahjee B, 10 Othello). */
+static uint32_t sg_window_slot(uint32_t slot)
+{
+    switch (slot) {
+    case 6u:
+        return COGMASTER__SG_WINDOW_CASTLE;
+    case 7u:
+        return COGMASTER__SG_WINDOW_DAHJEE_A;
+    case 8u:
+        return COGMASTER__SG_WINDOW_DAHJEE_B;
+    case 10u:
+        return COGMASTER__SG_WINDOW_OTHELLO;
+    default:
+        return COGMASTER__SG_WINDOW_NONE;
+    }
+}
+
+/* The window kind an image gets. The hash path runs first: an image the table names is selected by
+   its row alone and is never probed, so Othello (which has no signature) is reachable and a
+   registered plain image cannot be mistaken for a board. With no table row the documented
+   signatures decide: none when no probe matches, or tie when two or more do. Reads only the body's
+   own bytes; the scan stops at 32 KiB (section 2.2). */
 static uint32_t cogmaster__sg_window(const uint8_t *b, size_t body)
 {
+    const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
+    if (fact != NULL) {
+        return fact->machine == 0u && fact->board == COGMASTER_BOARD_ROM_ONLY
+                   ? sg_window_slot(fact->slot)
+                   : COGMASTER__SG_WINDOW_NONE;
+    }
     uint32_t kind = COGMASTER__SG_WINDOW_NONE;
     uint32_t matches = 0u;
     if (body >= CART_SG_CASTLE_SIG + sizeof cart_sg_castle_signature &&
