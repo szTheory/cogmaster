@@ -514,6 +514,8 @@ jobs:
           done
           build/frames/compare build/frames/sg-runner.bmp build/frames/sg-shot.bmp | tee build/frames/sg-compare.txt
           grep -Eq '256x192.*pixel.*equal' build/frames/sg-compare.txt
+          cmake "-DCMD=build/frames/compare;build/frames/sg-shot.bmp;build/frames/sg-runner.bmp;--flip" \
+            -DCODE=1 "-DREGEX=first difference at 7,3:" -P tests/cmake/expect_fail.cmake
       - name: Master System sound recording is non-silent
         run: |
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
