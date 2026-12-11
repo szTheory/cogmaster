@@ -539,7 +539,8 @@ static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels
    period is at most its register's 10 bits (0 to 1023); the tone counter is at
    most 1023 on the integrated SMS/GG chip and at most $400 on the SG-1000's
    discrete SN76489AN, whose period-0 reload is $400; the noise rate counter is
-   at most 64 on the integrated chip and 128 on the discrete one; and the shift
+   at most 64 on the integrated chip and $400 on the discrete one, whose mode-3
+   reload is tone 2's period (0 -> $400); and the shift
    register is at most UINT16_MAX on the integrated chip and 0x7FFF on the
    discrete one's 15-bit register (SMS-AUDIO section 2.1; MAME sn76496.cpp). The
    shift register is never 0: it resets to $8000 ($4000 on SG) and feeds back
@@ -555,7 +556,7 @@ static void psg_io(struct cogmaster__sio *io, cogmaster *m, struct state_time ti
         cogmaster__sio_u16(io, "psg_period", &p->period[i], 0u, 1023u);
     }
     for (uint32_t i = 0u; i < 4u; i++) {
-        uint16_t max = i < 3u ? (tms ? 0x400u : 1023u) : (tms ? 128u : 64u);
+        uint16_t max = i < 3u ? (tms ? 0x400u : 1023u) : (tms ? 0x400u : 64u);
         cogmaster__sio_u16(io, "psg_counter", &p->counter[i], 0u, max);
     }
     uint16_t lfsr =

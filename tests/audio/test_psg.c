@@ -516,11 +516,40 @@ static void refuse_chip_fields(void)
     cogmaster_destroy(target);
 }
 
+/* The discrete SN76489AN in noise mode 3 reloads its noise rate counter from
+   tone 2's period, and a period of 0 reloads $400, so a live SG chip can hold
+   $400 there (SMS-AUDIO section 2.4). Such a state must load: the integrated
+   chip's own bound of 64 is unchanged and one past $400 is still refused. */
+static void sg_noise_mode3_round_trip(void)
+{
+    cogmaster *a = export_sg();
+    a->psg.noise = 3u;
+    a->psg.period[2] = 0u;
+    a->psg.counter[3] = 0x400u;
+    size_t size = cogmaster__state_size(a);
+    CHECK(size > 64u && size <= STATE_BUF);
+    cogmaster *b = export_sg();
+    CHECK_EQ_U64(cogmaster__state_save(a, state_a, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_a, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(b->psg.noise, 3u);
+    CHECK_EQ_U64(b->psg.period[2], 0u);
+    CHECK_EQ_U64(b->psg.counter[3], 0x400u);
+
+    a->psg.counter[3] = 0x401u;
+    expect_refused(a, b, "SG noise counter $401");
+    a->psg.counter[3] = 0x400u;
+    a->psg.counter[2] = 0x401u;
+    expect_refused(a, b, "SG tone counter $401");
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 static void test_state_continue(void)
 {
     continue_between_frames();
     continue_mid_frame();
     refuse_chip_fields();
+    sg_noise_mode3_round_trip();
 }
 
 /* A chip, and its trace log, back at power-on. */
