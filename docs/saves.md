@@ -58,8 +58,9 @@ Other memory IDs, known nonbattery, unknown persistence and unsupported geometry
 return NULL/0. The adapter performs no filesystem I/O.
 
 `RETRO_MEMORY_SAVE_RAM` is the persistent battery bytes above. `RETRO_MEMORY_SYSTEM_RAM` is the writable
-work RAM the frontend exports for achievements and cheats: 8 KiB on the Master System and Game Gear and
-1 KiB on the SG-1000. It is NULL with length 0 before a load and
+RAM the CPU sees at `$C000-$FFFF`, which the frontend exports for achievements and cheats: 8 KiB of work
+RAM on the Master System and Game Gear, 1 KiB on the SG-1000, and the 8 KiB cartridge RAM on a Dahjee B
+SG-1000 board, which replaces the machine's 1 KiB window and mirrors through `$C000-$FFFF`. It is NULL with length 0 before a load and
 after an unload, a stable non-NULL pointer after a load, and a write through it is carried by a save-state
 round trip. Neither is a save file; the frontend decides whether and where to write either one.
 

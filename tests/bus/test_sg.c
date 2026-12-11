@@ -106,6 +106,18 @@ static void test_sg_ram(void)
     cogmaster__bus_out(m, 0x3Eu, 0x30u);
     CHECK_EQ_U64(m->mem_slow, 0u);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xABu);
+
+    /* The host accessor exposes the same 1 KiB the CPU sees: a write through it
+       lands at $C000 and mirrors to $C400. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x6Du;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x6D);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x6D);
+    }
     cogmaster_destroy(m);
 }
 
@@ -225,6 +237,16 @@ static void test_sg_dahjee_a(void)
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x33);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    /* The accessor still reports that 1 KiB machine mirror, not the $2000 window. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x77u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x77);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    }
     cogmaster_destroy(m);
 }
 
@@ -249,6 +271,23 @@ static void test_sg_dahjee_b(void)
     cogmaster__bus_write(m, 0xFFFFu, 0x55u);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFFu), 0x55);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x44);
+
+    /* The host accessor must expose the board's 8 KiB window, the RAM the CPU
+       actually sees: a write through it shows at $C000 and at $FFFF, and the
+       mirror the 1 KiB machine RAM would have made does not apply. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 8192u);
+    if (host != NULL && host_len == 8192u) {
+        CHECK_EQ_HEX(host[0x1FFFu], 0x55);
+        host[0] = 0x66u;
+        host[0x400] = 0x77u;
+        host[0x1FFFu] = 0x99u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x66);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x77);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFFu), 0x99);
+    }
     cogmaster_destroy(m);
 }
 

@@ -289,9 +289,11 @@ size_t cogmaster_state_size(const cogmaster *m);
 cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity);
 /* Restores a state of exactly size bytes; a refused state changes nothing. */
 cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
-/* The writable system RAM: 8 KiB on the Master System and Game Gear, 1 KiB on
-   the SG-1000, mirrored through $FFFF. ERR_NO_CONTENT with *data NULL and
- *length 0 before a load; the pointer is stable across loads and resets. */
+/* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
+   Game Gear, 1 KiB on the SG-1000, or the 8 KiB cartridge RAM on an SG-1000
+   Dahjee B board, which replaces that window and mirrors through it.
+   ERR_NO_CONTENT with *data NULL and *length 0 before a load; the pointer is
+   stable across loads and resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 

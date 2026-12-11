@@ -134,6 +134,16 @@ static void test_castle(const char *dir)
     cogmaster__bus_write(m, 0x9FFFu, 0x22u);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x9FFFu), 0x22);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 0x11);
+    /* The Castle window leaves $C000-$FFFF on the machine's 1 KiB work RAM, and
+       the accessor keeps reporting that RAM at 1024 bytes. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x66u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x66);
+    }
     cogmaster_destroy(m);
 }
 
@@ -154,6 +164,16 @@ static void test_othello(const char *dir)
     cogmaster__bus_write(m, 0x9FFFu, 0x22u);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x9FFFu), 0x22);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x87FFu), 0x22);
+    /* Othello's $8000-$9FFF window leaves the $C000-$FFFF work RAM and its
+       accessor unchanged at 1 KiB. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x66u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x66);
+    }
     cogmaster_destroy(m);
 }
 
