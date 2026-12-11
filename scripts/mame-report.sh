@@ -96,11 +96,13 @@ write_softlist() {
     } >"$hashdir/sg1000.xml"
 }
 
-# The first PNG MAME wrote for a fixture; -snapname may append an index.
-snapshot_of() { set -- "$SCRATCH/snap/$1"*.png; [ -f "$1" ] && printf '%s\n' "$1"; }
+# MAME 0.289 takes no -snapshot option (the released man page lists only
+# -snapname and -snapshot_directory), so the run records its frames with
+# -mngwrite and the last frame is extracted as the picture to compare. A static
+# fixture's last frame is the frame the runner's --png 60 writes.
 
 # Compare one fixture. KIND is plain (raw -cart path) or board (a slot device
-# named by SLOT); RAM is the softlist RAM size for a board fixture.
+# named by SLOT).
 run_one() {
     name=$1 kind=$2 slot=$3
     device=$kind
@@ -113,27 +115,29 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-convert"
         return 0
     fi
-    snap=$SCRATCH/snap
-    mkdir -p "$snap"
+    mng=$SCRATCH/$name.mng
     if [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         "$MAME" sg1000 -cart "sg1000:$name" -hashpath "$SCRATCH/hash" \
-            -rompath "$SCRATCH/roms" -video none -seconds_to_run 1 -snapshot \
-            -snapshot_directory "$snap" -snapname "$name" >/dev/null 2>"$SCRATCH/mame.err" || {
+            -rompath "$SCRATCH/roms" -video none -seconds_to_run 1 -mngwrite "$mng" \
+            >/dev/null 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
         }
     else
         "$MAME" sg1000 -cart "$FIXTURES/$name.sg" -video none -seconds_to_run 1 \
-            -snapshot -snapshot_directory "$snap" -snapname "$name" \
-            >/dev/null 2>"$SCRATCH/mame.err" || {
+            -mngwrite "$mng" >/dev/null 2>"$SCRATCH/mame.err" || {
             emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(clean <"$SCRATCH/mame.err")"
             return 0
         }
     fi
-    shot=$(snapshot_of "$name")
-    if [ -z "${shot:-}" ]; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-snapshot"
+    if [ ! -s "$mng" ]; then
+        emit "fixture=$name device=$device frame=60 result=soft reason=no-movie"
+        return 0
+    fi
+    shot=$SCRATCH/$name-shot.png
+    if ! "$CONVERT" "$mng" -delete 0--2 "$shot" 2>"$SCRATCH/convert.err"; then
+        emit "fixture=$name device=$device frame=60 result=soft reason=no-frame detail=$(clean <"$SCRATCH/convert.err")"
         return 0
     fi
     core_png=$SCRATCH/core-$name.png
