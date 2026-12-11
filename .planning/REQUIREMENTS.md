@@ -35,7 +35,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase.
 - [ ] **SGM-03**: An SG-1000 cartridge draws with the TMS9918 palette and backdrop, not the SMS legacy palette.
 - [x] **SGM-04**: The SG-1000 VDP port map has no V/H counter registers and no `$3E`/`$3F`, and a read of an absent
       port is open bus.
-- [ ] **SGM-05**: The SG-1000 profile's SN76489AN is the discrete chip: 15-bit LFSR with taps `$0003`, reset
+- [x] **SGM-05**: The SG-1000 profile's SN76489AN is the discrete chip: 15-bit LFSR with taps `$0003`, reset
       `$4000`, period 0 `$400`, and a fixed documented power-on state.
 - [ ] **SGM-06**: An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000
       profile, and no shipped frame or audio pin moves.
@@ -108,7 +108,7 @@ Acknowledged but not in this milestone's roadmap.
 | SGM-02 | Phase 22 | Complete |
 | SGM-03 | Phase 22 | Pending |
 | SGM-04 | Phase 22 | Complete |
-| SGM-05 | Phase 22 | Pending |
+| SGM-05 | Phase 22 | Complete |
 | SGM-06 | Phase 22 | Pending |
 | SGM-07 | Phase 22 | Complete |
 | TMS-01 | Phase 23 | Pending |
