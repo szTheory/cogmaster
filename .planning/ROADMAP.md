@@ -149,7 +149,23 @@ format 19.
   3. An SG-1000 cartridge draws with the TMS9918 palette and backdrop, not the SMS legacy palette; the VDP port map has no V/H counter registers and no `$3E`/`$3F`, and a read of an absent port is open bus
   4. The SG-1000 profile's SN76489AN is the discrete chip (15-bit LFSR with taps `$0003`, reset `$4000`, period 0 `$400`, and a fixed documented power-on state), proven by a closed-form PSG test
   5. An owned SG-1000 fixture with Graphics I/II output equals a closed-form oracle on the SG-1000 profile, and every shipped frame and audio pin is unchanged base versus head
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 22-01-PLAN.md — the SG-1000 machine kind, API 16, 1 KiB RAM and the TMS port map
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 22-02-PLAN.md — state format 19, the SG RAM length and the reserved tail
+- [ ] 22-03-PLAN.md — the TMS palette, power-on, masks and frame origin
+- [ ] 22-04-PLAN.md — the discrete SN76489AN profile constants
+- [ ] 22-05-PLAN.md — SG detection through the library, runner and libretro
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 22-06-PLAN.md — the owned headerless .sg fixture, oracle and pins
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 22-07-PLAN.md — the base-vs-head pin proof, docs and release note
 
 ### Phase 23: TMS9918 text and multicolour
 
