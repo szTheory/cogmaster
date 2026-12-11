@@ -30,7 +30,7 @@ observed at the end of this run call, zero for the test card. It is a sampled ob
 it does not prove that every line was enabled. Older 12-byte and 16-byte callers keep their layouts.
 
 The libretro adapter accepts `game.data` and `game.size` in memory, advertises
-`sms|gg|bin|rom`, and keeps `need_fullpath` false. One input poll precedes each
+`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. One input poll precedes each
 frame; D-pad/B/A map to the six pad bits, except that on a Sports Pad or Paddle port the D-pad, left stick and
 mouse become axis deltas. Port-1 Start maps to SMS Pause or native
 GG Start, and Select drives SMS Reset. Pad/none and button descriptors are sent

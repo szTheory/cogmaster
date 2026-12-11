@@ -187,6 +187,12 @@ cogmaster_add_test(NAME docs.api_names.self_test
     -P ${policy_scripts}/expect_fail.cmake
   LABELS policy TIMEOUT 10)
 
+# The embedding guide's advertised content extensions must equal the adapter's,
+# or a reader is told to open a format the core refuses. Reads both files.
+cogmaster_add_test(NAME docs.libretro_extensions
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCHECK=docs_libretro_extensions -P ${policy_scripts}/repository.cmake
+  LABELS policy TIMEOUT 10)
+
 # Each derived file has a notice, each notice has a file, and the libretro
 # .info licence field agrees with both.
 cogmaster_add_test(NAME policy.notices
