@@ -366,8 +366,9 @@ static uint8_t vdp_io(struct cogmaster__sio *io, struct cogmaster__vdp *v, uint8
 
 static void ram_io(struct cogmaster__sio *io, cogmaster *m)
 {
-    /* The length is derived from the profile at load, so it has no instance
-       member; VALIDATE refuses a body whose ram_length is not the target
+    /* The length is fixed by the machine at load and saved in the body; the
+       visitor compares the saved value against the instance's and the loop uses
+       the instance's. VALIDATE refuses a body whose ram_length is not the target
        profile's before APPLY copies any RAM. */
     fixed(io, "ram_length", m->ram_length, 2u, NULL);
     for (uint32_t i = 0; i < m->ram_length; i++) {
