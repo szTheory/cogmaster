@@ -284,7 +284,7 @@ Every slot in the lists maps through the slot table in `tools/cartdb.c` to a boa
 stated reason; that table is the one place that maps a slot to a board. A slot the table does not name fails
 the run, and `--list-slots` prints the names. Stderr prints one `cartdb: slot` line per slot with its seen and
 emitted counts. Compound or incomplete records are counted as seen and not emitted: they get a catalog line, not a table row. The pinned
-conversion has 1,673 candidates (the four owned fixtures included) and 21 compound records.
+conversion has 1,677 candidates (the four owned fixtures included) and 21 compound records.
 
 A row is a binary SHA-1 with fixed-width facts and no title. Titles live in `tests/compat/catalog.tsv`
 (ten tab-separated fields, the title fifth; public records only), which `scripts/compat-update.sh` reads. Identical
@@ -292,9 +292,10 @@ hardware facts with card/cart aliases coalesce. Conflicting board, size, persist
 conversion. The table identifies content; membership makes no gameplay claim. Generator tests use authored
 XML, not commercial bytes, and the owned fixture rows stay out of the catalog. Their public-identity flag is zero.
 Each fixture row in `tests/cart/fixture_facts.txt` is the SHA-1, size, board, machine, region, video, persistence,
-declared size, geometry, the two controller codes and a title; the generator accepts only the four known shapes
-(battery, EEPROM, Sports Pad, Paddle). Editing `sports_pad.asm` or `paddle.asm` changes the image hash, so the
-build fails until the row is re-pinned and the table regenerated.
+declared size, geometry, the two controller codes, the slot and a title; the generator accepts only the five known
+shapes (battery, EEPROM, Sports Pad, Paddle and the four SG-1000 RAM-window boards, which declare a slot of 6, 7, 8
+or 10 and an 8 KiB or 2 KiB window). Editing `sports_pad.asm`, `paddle.asm` or one of the SG-1000 board images
+changes the image hash, so the build fails until the row is re-pinned and the table regenerated.
 `cart.fixture_hash` renames the image and tests the production loader; `cart.fixture_wrong_hash` proves a
 changed expected identity is refused.
 

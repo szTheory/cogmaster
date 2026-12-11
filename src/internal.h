@@ -133,18 +133,31 @@ enum {
     COGMASTER__VDP_CONTROL = 3 /* $BF: control on write, status on read */
 };
 
+/* The SG-1000 RAM-window boards as the scan names them: none, The Castle, Othello, Dahjee A,
+   Dahjee B, and a tie of two or more documented signatures (SMS-CARTRIDGES-AND-PERIPHERALS
+   section 2.2; the slot devices are MAME src/devices/bus/sega8/rom.cpp at the pinned commit). */
+enum {
+    COGMASTER__SG_WINDOW_NONE = 0,
+    COGMASTER__SG_WINDOW_CASTLE,
+    COGMASTER__SG_WINDOW_OTHELLO,
+    COGMASTER__SG_WINDOW_DAHJEE_A,
+    COGMASTER__SG_WINDOW_DAHJEE_B,
+    COGMASTER__SG_WINDOW_TIE
+};
+
 /* The cartridge image, in one allocator buffer padded with $FF to a 16 KiB
    multiple, with the board's cartridge RAM after it in the same buffer. rom
    is NULL when the test card is loaded. Not saved state: it is the media.
    The RAM is state and is saved with the mapper. */
 struct cogmaster__cart {
     uint8_t *rom;
-    uint8_t *ram;      /* the cartridge RAM, or NULL when the board maps none */
-    uint32_t size;     /* bytes in rom, pages times 16 KiB */
-    uint32_t pages;    /* 16 KiB pages in rom */
-    uint32_t ram_size; /* bytes in ram: 0, 8 KiB or 32 KiB, a power of two */
-    uint32_t crc32;    /* of the image after any copier header, before padding */
-    uint32_t board;    /* COGMASTER__BOARD_*, 0 for the test card */
+    uint8_t *ram;       /* the cartridge RAM, or NULL when the board maps none */
+    uint32_t size;      /* bytes in rom, pages times 16 KiB */
+    uint32_t pages;     /* 16 KiB pages in rom */
+    uint32_t ram_size;  /* bytes in ram: 0, 2 KiB, 8 KiB or 32 KiB, a power of two */
+    uint32_t crc32;     /* of the image after any copier header, before padding */
+    uint32_t board;     /* COGMASTER__BOARD_*, 0 for the test card */
+    uint32_t sg_window; /* COGMASTER__SG_WINDOW_*, 0 when no SG-1000 RAM window is mapped */
     uint32_t persistence, persistent_size, persistence_geometry;
     uint64_t generation;
 };
@@ -806,9 +819,12 @@ enum {
 };
 struct cogmaster__scan {
     uint32_t count[COGMASTER__SCAN_FAMILIES];
+    /* Store sites inside the two Dahjee windows: $2000-$3FFF (A) and $D000-$F000 (B). */
+    uint32_t dahjee_a, dahjee_b;
 };
-/* Counts LD (nn),A stores at instruction boundaries over the first 32 KiB of
-   b[0, body), by family. Reads only that span; no allocation. */
+/* Counts absolute store sites at instruction boundaries over the first 32 KiB
+   of b[0, body): LD (nn),A by register family, and every absolute store into
+   the two Dahjee spans. Reads only that span; no allocation. */
 void cogmaster__cart_scan(const uint8_t *b, size_t body, struct cogmaster__scan *out);
 
 /* Copies a probed image into a new allocator buffer described by out, which

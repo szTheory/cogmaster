@@ -48,9 +48,10 @@ square wave faster than the output rate leaves no audible alias. A host hears th
 
 ## The PSG
 
-The sound chip on every machine is the PSG (an SN76489 variant inside the VDP): three tone channels and a noise
-channel. Any write to a port from $40 to $7F reaches it; $7F is the usual port and some games use $7E. Reads of $7E
-and $7F stay the VDP's beam counters.
+The sound chip on the Master System and Game Gear is the PSG (an SN76489 variant inside the VDP): three
+tone channels and a noise channel. The SG-1000 carries the discrete SN76489AN instead, which differs in its
+shift register and period rules (SMS-AUDIO section 2.4). Any write to a port from $40 to $7F reaches it; $7F
+is the usual port and some games use $7E. Reads of $7E and $7F stay the VDP's beam counters.
 
 - **Time.** The chip steps once every 48 ticks (16 Z80 clocks), counted from tick 0 at a load or a reset of either
   kind. It is brought up to date lazily: when a write arrives, every step up to the write's tick runs first, then
@@ -59,15 +60,19 @@ and $7F stay the VDP's beam counters.
   register. The end of a frame runs the chip to the frame's last tick, that tick included, and no further. The
   bus stall a write causes on some chips is not modelled.
 - **Tone.** A channel with period N toggles its output every N steps; the first step toggles every output from 0
-  to 1. A period of 0 or 1 holds the output high at the channel's volume and records nothing, though the counter
-  keeps running underneath. This is the model's choice for the integrated chip, a default that hardware could
-  overturn.
-- **Noise.** A 16-bit shift register that starts at $8000 shifts right once every 32, 64 or 128 steps (control 0,
-  1 or 2) or on tone 2's rising edge (control 3, where a tone 2 period of 0 counts as 1). White noise feeds bits 0
-  and 3 back into the top bit; periodic noise feeds bit 0 back and repeats every 16 shifts, and white noise every
-  57,337. The channel's output is the bit shifted out. Writing the noise control, by latch byte or by data byte,
-  puts the register back to $8000; writing the noise volume does not. That reset rule and the interval counting
-  are defaults, not measured on hardware.
+  to 1. On the integrated chip a period of 0 or 1 holds the output high at the channel's volume and records
+  nothing, though the counter keeps running underneath; this is the model's choice for that chip, a default that
+  hardware could overturn. The SG-1000's discrete chip has no such override: a tone period of 0 reloads $400 (the
+  TI rule) and the level follows the flip-flop like any other period (SMS-AUDIO sections 2.2 and 2.4).
+- **Noise.** A shift register shifts right once every 32, 64 or 128 steps (control 0, 1 or 2) or on tone 2's
+  rising edge (control 3, where a tone 2 period of 0 counts as 1 on the integrated chip). The integrated chip
+  uses 16 bits, starting and resetting to $8000: white noise feeds bits 0 and 3 back into the top bit; periodic
+  noise feeds bit 0 back and repeats every 16 shifts, and white noise every 57,337. The SG-1000's discrete
+  SN76489AN uses 15 bits, starting and resetting to $4000: white noise feeds bits 0 and 1 (taps $0003) into
+  bit 14, and periodic noise feeds bit 0 back; its sequence lengths differ. The channel's output is the bit
+  shifted out. Writing the noise control, by latch byte or by data byte, puts the register back to its reset
+  value; writing the noise volume does not. That reset rule and the interval counting are defaults, not
+  measured on hardware.
 - **Records.** Sources 0 to 3 report `output << 4 | attenuation` as the trace log's level, from the registers
   alone, so changing the volume law or the mix gain moves the samples and none of the records.
 - **Game Gear stereo.** In the Game Gear's own video mode, a write to port $06 brings the chip up to date and sets
@@ -80,11 +85,12 @@ and $7F stay the VDP's beam counters.
 - **Cost.** However fast a game writes the sound ports, a frame takes at most one PSG step per 48 ticks and a
   bounded number of kernel additions per level change, so the work per frame is bounded and no clock is read.
 - **Reset.** A load and both kinds of reset put the chip back to its power-on values: every attenuation off,
-  periods and noise control 0, shift register $8000, counters and outputs clear, a data byte that follows no
-  latch byte writing the volume of channel 1, and the step origin at tick 0, where the tick count restarts. The
-  chip then reports its levels to the synthesiser at tick 0, so what the synthesiser holds is the chip's. After a
-  SOFT reset a held tone falls to silence in the first samples of the next frame, and the volume a game wrote
-  before the reset is heard again when it writes it again.
+  periods and noise control 0, shift register $8000 on the integrated chip or $4000 on the SG-1000's discrete
+  chip, counters and outputs clear, a data byte that follows no latch byte writing the volume of channel 1, and
+  the step origin at tick 0, where the tick count restarts. The chip then reports its levels to the synthesiser
+  at tick 0, so what the synthesiser holds is the chip's. After a SOFT reset a held tone falls to silence in the
+  first samples of the next frame, and the volume a game wrote before the reset is heard again when it writes it
+  again.
 
 ## The FM unit
 

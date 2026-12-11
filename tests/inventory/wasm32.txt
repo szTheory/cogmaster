@@ -58,8 +58,12 @@ bus.halt_bound.di_pal	bus,portable
 bus.halt_bound.ei_masked	bus,portable
 bus.halt_bound.ie_positive	bus,portable
 bus.hostile_vdp_loop	bus,portable
+bus.sg.board	bus,portable
+bus.sg.dahjee_a	bus,portable
+bus.sg.dahjee_b	bus,portable
 bus.sg.ports	bus,portable
 bus.sg.ram	bus,portable
+bus.sg.tie	bus,portable
 bus.stamps	bus,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable
@@ -79,6 +83,7 @@ cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
+cart.sg_board	cart,portable
 compat.csv	compat
 compat.device_key	compat
 compat.device_rejected	compat
@@ -98,6 +103,7 @@ compat.whole_list.fresh	compat
 compat.whole_list.fresh.self_test	compat
 compat.whole_list.reason	compat
 compat.whole_list.runnable	compat
+compat.whole_list.sg	compat
 core.api.error_changes_nothing	core,portable
 core.api.first_released_sizes	core,portable
 core.api.size_tags	core,portable
@@ -151,6 +157,7 @@ docs.budgets.no_quality	policy
 docs.budgets.ratio_below	policy
 docs.budgets.ratio_equal	policy
 docs.budgets.unclassified	policy
+docs.libretro_extensions	policy
 docs.readme_play	portable,runner
 docs.readme_play.self_test	portable,runner
 eeprom.board.banks	mapper,portable
@@ -264,6 +271,7 @@ fixtures.ports.sms-japan	fixtures,portable
 fixtures.ports.sms-pal	fixtures,portable
 fixtures.psg_sweep	fixtures,portable,psg
 fixtures.psg_sweep.gg	fixtures,portable,psg
+fixtures.sg_board	fixtures,portable
 fixtures.sg_modes.g1.sg	fixtures,portable
 fixtures.sg_modes.g2.sg	fixtures,portable
 fixtures.sg_modes.multi.sg	fixtures,portable

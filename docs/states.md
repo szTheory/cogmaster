@@ -18,10 +18,12 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 - `cogmaster_state_load(cogmaster *m, const void *buf, size_t size)` requires exactly the state size,
   validates every field and only then applies. A refused load leaves the instance byte-identical.
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
-  work RAM: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000, mirrored through `$FFFF`. Before a
-  load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL and `*length` 0; a NULL instance returns
-  `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On success `*length` is the machine's length (8192
-  or 1024) and the pointer is `m->ram`: the same pointer across every state load and both resets.
+  RAM the CPU sees at `$C000-$FFFF`: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000
+  mirrored through `$FFFF`, or the 8 KiB cartridge RAM on a Dahjee B SG-1000 board, which replaces the
+  machine's 1 KiB window and mirrors through `$C000-$FFFF`. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL
+  and `*length` 0; a NULL instance returns `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On
+  success `*length` is that window's length (8192 or 1024) and the pointer is the instance's work RAM,
+  or the board's RAM on Dahjee B: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-19 state of a test-card Master System 2 is
@@ -40,6 +42,10 @@ The state is format 19. A 64-byte header is followed by the body:
   work-RAM bytes (1 KiB on the SG-1000, otherwise 8 KiB), the board and mapper registers, the Sega EEPROM
   chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
   YM2413 block when the FM unit is attached, and last a 64-byte zero-filled reserved device block.
+
+The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
+8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
+field and stays format 19.
 
 The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
 renderer rewrites it:
@@ -133,9 +139,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 21. Both numbers are in the header, and a state loads only
+State format 19 pairs with behaviour revision 22. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 21 together once, as this section does.
+behaviour revision 22 together once, as this section does.
 
 - State format rises when the saved byte layout changes; behaviour revision rises when the same inputs
   produce a different frame, audio or state hash.
@@ -146,7 +152,7 @@ behaviour revision 21 together once, as this section does.
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 21 changed rendering, input, sound, fault recording and the sprite state that
+- Behaviour revisions 10 to 22 changed rendering, input, sound, fault recording and the sprite state that
   this format carries; [video](hardware/video.md), [controllers.md](controllers.md), [audio.md](audio.md)
   and this guide describe the current behaviour.
 

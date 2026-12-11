@@ -432,9 +432,9 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 21 adds text and multicolour on the SG-1000; the api v16 case keeps its at-least-20
+    /* Revision 22 adds the SG-1000 RAM-window boards; the api v16 case keeps its at-least-20
        floor because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 21u);
+    CHECK_EQ_U64(v.behaviour, 22u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 

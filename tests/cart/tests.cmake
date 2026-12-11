@@ -89,3 +89,13 @@ foreach(case IN ITEMS defaults region degrade none)
   cogmaster_add_test(NAME cart.device.${case} COMMAND cogmaster-test-cart-device ${case}
     LABELS cart portable TIMEOUT 20)
 endforeach()
+
+# Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
+# instead of taken from its row, or an unregistered one missed by the scan), a window that reads
+# back the wrong byte or mirror, and a tie image that loads instead of being refused.
+add_executable(cogmaster-test-sg-board ${CMAKE_CURRENT_LIST_DIR}/test_sg_board.c)
+target_include_directories(cogmaster-test-sg-board PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-sg-board PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-sg-board)
+cogmaster_add_test(NAME cart.sg_board COMMAND cogmaster-test-sg-board ${PROJECT_BINARY_DIR}/fixtures
+  LABELS cart portable TIMEOUT 10)

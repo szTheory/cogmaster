@@ -2,6 +2,10 @@
 mame-sms 1d7a454ed79e97d35d2a9f127ac029ead94711d6 https://raw.githubusercontent.com/mamedev/mame/1d7a454ed79e97d35d2a9f127ac029ead94711d6/hash/sms.xml f4f67425d9c85b8e118aa3825f866bfc51f09b2c57d7c503f366596efa6d275a
 mame-gamegear 1d7a454ed79e97d35d2a9f127ac029ead94711d6 https://raw.githubusercontent.com/mamedev/mame/1d7a454ed79e97d35d2a9f127ac029ead94711d6/hash/gamegear.xml 3d86324d0d0c4a0fd78409bdecaf565c42edd55aca646d9349fdcff0f371a7a1
 mame-sg1000 1d7a454ed79e97d35d2a9f127ac029ead94711d6 https://raw.githubusercontent.com/mamedev/mame/1d7a454ed79e97d35d2a9f127ac029ead94711d6/hash/sg1000.xml 3ed4fa62100b53c81a1bab4bb43d6e908b04580faaafac68158260b4e0dbd2ad
+# MAME 0.289 released Windows executable (the release ships no Linux binary): a
+# self-extracting archive whose payload is a 64-bit mame.exe, run under Wine by
+# the report-only nightly sg1000 lane. The digest is the release's SHA256SUMS row.
+mame-windows-x64 0.289 https://github.com/mamedev/mame/releases/download/mame0289/mame0289b_x64.exe a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d
 # scripts/fetch-pin.sh NAME DEST downloads a row and verifies its SHA-256 before use.
 #
 # Bump policy: take an LTS patch release when it fixes a security advisory, and move

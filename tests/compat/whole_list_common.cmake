@@ -13,8 +13,8 @@ FNR==1 { fi++ }
 fi==1 { if(NF==2) pc[$1]=$2; next }
 fi==2 {
   split($0,t,"\t")
-  if(t[2]=="sms" || t[2]=="gg") { cat[t[1]]=1; ncat++; if(t[3]=="compound") compc++; else img++ }
-  else if(t[2]=="sg") { sg++; if(t[3]=="compound") sgc++ }
+  if(t[2]=="sms" || t[2]=="gg") { cat[t[1]]=1; cmach[t[1]]=t[2]; ncat++; if(t[3]=="compound") compc++; else img++ }
+  else if(t[2]=="sg") { cat[t[1]]=1; cmach[t[1]]="sg"; sg++; if(t[3]=="compound") sgc++ }
   next
 }
 FNR>1 {
@@ -26,16 +26,45 @@ FNR>1 {
 END {
   split("entries_sms entries_gg entries_sg merged_sms_gg merged_sg compound_sms_gg compound_sg", need, " ")
   for(i=1;i<=7;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
-  for(id in lid) { ncart++; if(!(id in cat)) bad("ledger id " id " is absent from the catalog") }
+  for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else ncart++ }
   for(id in cat) if(!(id in lid)) bad("catalog identity " id " has no ledger row")
   want=pc["entries_sms"]+pc["entries_gg"]-pc["merged_sms_gg"]
   if(ncart!=want) bad("ledger cart identities " ncart " differ from the pin counts " want)
+  want_sg=pc["entries_sg"]-pc["merged_sg"]
+  if(nsg!=want_sg) bad("ledger SG-1000 identities " nsg " differ from the pin counts " want_sg)
   if(ncat!=want) bad("catalog identities " ncat " differ from the pin counts " want)
   if(compc!=pc["compound_sms_gg"]) bad("catalog compound identities " compc " differ from the pin counts " pc["compound_sms_gg"])
   if(img!=want-pc["compound_sms_gg"]) bad("catalog images " img " differ from the pin counts " want-pc["compound_sms_gg"])
   if(sg!=pc["entries_sg"]-pc["merged_sg"] || sgc!=pc["compound_sg"]) bad("catalog SG-1000 lines " sg " (compound " sgc ") differ from the pin counts")
   if(rows*2>=8192) bad("ledger rows " rows " are not below half of the 8192 row cap")
-  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " fixture_rows=" nfx+0
+  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " fixture_rows=" nfx+0
+}
+]==])
+
+# Every SG-1000 catalog identity has exactly one row whose mapper is the catalog slot name when that name is a ledger mapper token,
+# otherwise none. The row may be unknown or a judged pass/fail: the catalog excludes SG-1000 identities until an owner dump is judged,
+# so the first legitimate judgment must not fail this gate. An unknown row carries the evidence no owner dump; a judged row carries
+# the core revision it was judged at.
+set(wl_sg_awk [==[
+function bad(m) { if(++errs<=3) print m }
+FNR==1 { fi++ }
+fi==1 {
+  split($0,t,"\t"); if(t[2]=="sg") { ncat++; cslot[t[1]]=t[4] }
+  next
+}
+FNR>1 {
+  n=split($0,q,"\""); id=q[2]; if(!(id in cslot)) next
+  nrow++; if(++seen[id]>1) bad("SG-1000 identity " id " has more than one ledger row")
+  m=q[n-9]; s=q[n-5]; e=q[n-3]; slot=cslot[id]; want=(slot ~ /^[a-z][a-z0-9_-]*$/ ? slot : "none")
+  if(s !~ /^(pass|fail|unknown|unsupported|infrastructure_error|skipped)$/) bad("SG-1000 row " id " has status " s)
+  if(s=="unknown" && e!="no owner dump") bad("SG-1000 row " id " evidence is not no owner dump")
+  if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
+  if(m!=want) bad("SG-1000 row " id " mapper " m " differs from the catalog slot " want)
+}
+END {
+  for(id in cslot) if(!(id in seen)) bad("SG-1000 identity " id " has no ledger row")
+  if(!ncat || !nrow) bad("no SG-1000 catalog identity or ledger row was compared")
+  print "info sg_catalog=" ncat " sg_rows=" nrow
 }
 ]==])
 
@@ -127,6 +156,12 @@ endfunction()
 
 function(wl_count out info ledger catalog counts work)
   wl_awk(errors infotext "${work}" count "${wl_count_awk}" "${counts}" "${catalog}" "${ledger}")
+  set(${out} "${errors}" PARENT_SCOPE)
+  set(${info} "${infotext}" PARENT_SCOPE)
+endfunction()
+
+function(wl_sg out info ledger catalog work)
+  wl_awk(errors infotext "${work}" sg "${wl_sg_awk}" "${catalog}" "${ledger}")
   set(${out} "${errors}" PARENT_SCOPE)
   set(${info} "${infotext}" PARENT_SCOPE)
 endfunction()

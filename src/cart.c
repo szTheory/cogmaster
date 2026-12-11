@@ -22,9 +22,12 @@
 /* The 8 KiB bank of the boards that page by bank. */
 #define CART_BANK 8192u
 /* Cartridge RAM: two 16 KiB banks on the Sega board, 8 KiB on the
-   Codemasters board (section 2). */
+   Codemasters board (section 2). The SG-1000 RAM-window boards map 8 KiB, or
+   2 KiB for Othello, at the window they name (section 2.2). */
 #define CART_RAM_SEGA 32768u
 #define CART_RAM_CODEMASTERS 8192u
+#define CART_RAM_SG 8192u
+#define CART_RAM_SG_OTHELLO 2048u
 #define CART_RAM_EEPROM 128u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
@@ -324,9 +327,11 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     }
     out->sha1[40] = 0;
     out->title[0] = 0;
-    /* An SG-1000 or SC-3000 cartridge on a plain cartridge slot: the probe names SG and the
-       ROM-only board. A board-specific slot keeps its own refusal below. */
-    if (fact->machine == 0u && fact->slot == 0u) {
+    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on the
+       ROM-only board a sourced SG-1000 RAM-window board reports (its slot is 6, 7, 8 or 10). The
+       probe names SG and the ROM-only board. A board-specific slot the core does not model keeps
+       its own refusal below. */
+    if (fact->machine == 0u && (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY)) {
         out->machine_guess = COGMASTER_MACHINE_SG1000;
         out->board = COGMASTER_BOARD_ROM_ONLY;
         out->board_source = COGMASTER_BOARD_SOURCE_DB;
@@ -364,12 +369,103 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     return guess_board(b, body, out);
 }
 
+/* The SG-1000 RAM-window boards: the documented signature probes, for an image no table row
+   settled (SMS-CARTRIDGES-AND-PERIPHERALS section 2.2; the slot devices are MAME
+   src/devices/bus/sega8/rom.cpp at the pinned commit). The Castle carries the ten ASCII bytes
+   "ASCII 1986" at body offset $1CC3. Dahjee A reads all $FF through $2000-$3FFF, which no
+   arbitrary body satisfies, and stores more than ten times into $2000/$3000. Dahjee B has no
+   fill to corroborate it, so a random 32 KiB body would pass a low store count: it needs at
+   least 64 absolute stores into $D000-$F000 at instruction boundaries. Two or more matches are
+   a tie, which the copy refuses. Only absolute stores are counted; a store through a pointer
+   (LD (HL),r) is not, so an unregistered game that clears its window in a loop is missed and
+   keeps the machine's 1 KiB mirror rather than getting a wrong board. */
+#define CART_SG_CASTLE_SIG 0x1CC3u
+#define CART_SG_DAHJEE_A 0x2000u
+#define CART_SG_DAHJEE_A_END 0x4000u
+#define CART_SG_STORES_MIN 11u
+#define CART_SG_DAHJEE_B_STORES_MIN 64u
+static const uint8_t cart_sg_castle_signature[10] = {'A', 'S', 'C', 'I', 'I',
+                                                     ' ', '1', '9', '8', '6'};
+
+/* The RAM window an SG-1000 board maps: 8 KiB for The Castle and both Dahjee types, 2 KiB
+   mirrored for Othello, none for any other kind (section 2.2). */
+static uint32_t sg_window_ram_size(uint32_t kind)
+{
+    switch (kind) {
+    case COGMASTER__SG_WINDOW_CASTLE:
+    case COGMASTER__SG_WINDOW_DAHJEE_A:
+    case COGMASTER__SG_WINDOW_DAHJEE_B:
+        return CART_RAM_SG;
+    case COGMASTER__SG_WINDOW_OTHELLO:
+        return CART_RAM_SG_OTHELLO;
+    default:
+        return 0u;
+    }
+}
+
+/* The window kind a table row names: the four sourced SG-1000 boards sit on the ROM-only board
+   and are selected by their slot (6 Castle, 7 Dahjee A, 8 Dahjee B, 10 Othello). */
+static uint32_t sg_window_slot(uint32_t slot)
+{
+    switch (slot) {
+    case 6u:
+        return COGMASTER__SG_WINDOW_CASTLE;
+    case 7u:
+        return COGMASTER__SG_WINDOW_DAHJEE_A;
+    case 8u:
+        return COGMASTER__SG_WINDOW_DAHJEE_B;
+    case 10u:
+        return COGMASTER__SG_WINDOW_OTHELLO;
+    default:
+        return COGMASTER__SG_WINDOW_NONE;
+    }
+}
+
+/* The window kind an image gets. The hash path runs first: an image the table names is selected by
+   its row alone and is never probed, so Othello (which has no signature) is reachable and a
+   registered plain image cannot be mistaken for a board. With no table row the documented
+   signatures decide: none when no probe matches, or tie when two or more do. Reads only the body's
+   own bytes; the scan stops at 32 KiB (section 2.2). */
+static uint32_t cogmaster__sg_window(const uint8_t *b, size_t body)
+{
+    const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
+    if (fact != NULL) {
+        return fact->machine == 0u && fact->board == COGMASTER_BOARD_ROM_ONLY
+                   ? sg_window_slot(fact->slot)
+                   : COGMASTER__SG_WINDOW_NONE;
+    }
+    uint32_t kind = COGMASTER__SG_WINDOW_NONE;
+    uint32_t matches = 0u;
+    if (body >= CART_SG_CASTLE_SIG + sizeof cart_sg_castle_signature &&
+        memcmp(b + CART_SG_CASTLE_SIG, cart_sg_castle_signature, sizeof cart_sg_castle_signature) ==
+            0) {
+        kind = COGMASTER__SG_WINDOW_CASTLE;
+        matches++;
+    }
+    struct cogmaster__scan scan;
+    cogmaster__cart_scan(b, body, &scan);
+    int all_ff = body >= CART_SG_DAHJEE_A_END;
+    for (size_t i = CART_SG_DAHJEE_A; all_ff && i < CART_SG_DAHJEE_A_END; i++) {
+        all_ff = b[i] == 0xFFu;
+    }
+    if (all_ff && scan.dahjee_a >= CART_SG_STORES_MIN) {
+        kind = COGMASTER__SG_WINDOW_DAHJEE_A;
+        matches++;
+    }
+    if (scan.dahjee_b >= CART_SG_DAHJEE_B_STORES_MIN) {
+        kind = COGMASTER__SG_WINDOW_DAHJEE_B;
+        matches++;
+    }
+    return matches >= 2u ? COGMASTER__SG_WINDOW_TIE : kind;
+}
+
 cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t n,
                                       const cogmaster_cart_info *p, struct cogmaster__cart *out)
 {
     size_t off = p->body_offset;
     size_t body = n - off;
     uint32_t size = (uint32_t)((body + CART_PAGE - 1u) & ~(size_t)(CART_PAGE - 1u));
+    uint32_t sg_window = COGMASTER__SG_WINDOW_NONE;
     uint32_t ram_size = p->board == COGMASTER__BOARD_SEGA          ? CART_RAM_SEGA
                         : p->board == COGMASTER__BOARD_CODEMASTERS ? CART_RAM_CODEMASTERS
                         : p->board == COGMASTER__BOARD_SEGA_EEPROM ? CART_RAM_EEPROM
@@ -377,6 +473,15 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
+    /* An image the host runs as SG-1000 gets the RAM window its documented signature names, and
+       the window's size, before anything is allocated; two signatures at once are refused. */
+    if (p->machine_guess == COGMASTER_MACHINE_SG1000) {
+        sg_window = cogmaster__sg_window(image + off, body);
+        if (sg_window == COGMASTER__SG_WINDOW_TIE) {
+            return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
+        }
+        ram_size = sg_window_ram_size(sg_window);
+    }
     uint8_t *rom = (uint8_t *)m->allocator.alloc(m->allocator.user, (size_t)size + ram_size);
     if (rom == NULL) {
         return COGMASTER_STATUS_ERR_NO_MEMORY;
@@ -395,6 +500,7 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     out->size = size;
     out->pages = size / CART_PAGE;
     out->ram_size = ram_size;
+    out->sg_window = sg_window;
     out->crc32 = cogmaster__crc32(0u, image + off, body);
     out->board = p->board;
     out->persistence = p->persistence;

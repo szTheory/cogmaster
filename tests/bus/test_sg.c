@@ -1,7 +1,7 @@
-/* The SG-1000 memory map and TMS9918A port decode through the bus, read
-   through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master
-   System and Game Gear mirror and port decode are pinned by the bus, VDP and
-   I/O tests, so this binary covers only the 1 KiB profile. */
+/* The SG-1000 memory map, the RAM-window boards and TMS9918A port decode through the bus, read
+   through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master System and Game Gear
+   mirror and port decode are pinned by the bus, VDP and I/O tests, so this binary covers only the
+   1 KiB profile and the SG-1000 board windows. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,8 +11,12 @@
 #include "../check.h"
 
 #define IMAGE_SIZE 1024u
+#define BOARD_IMAGE_SIZE 32768u
+#define STATE_BUF_SIZE 393216u
 
 static uint8_t image[IMAGE_SIZE];
+static uint8_t board_image[BOARD_IMAGE_SIZE];
+static uint8_t state_buf[STATE_BUF_SIZE];
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -27,8 +31,8 @@ static void test_free(void *user, void *ptr, size_t size)
     free(ptr);
 }
 
-/* A new SG-1000 instance running a 1 KiB HALT image. */
-static cogmaster *load_sg(void)
+/* A new, unloaded SG-1000 profile. */
+static cogmaster *make_sg(void)
 {
     cogmaster_config cfg;
     memset(&cfg, 0, sizeof cfg);
@@ -40,16 +44,36 @@ static cogmaster *load_sg(void)
     if (m == NULL) {
         exit(1);
     }
-    memset(image, 0, sizeof image);
-    image[0] = 0x76u;
+    return m;
+}
+
+/* An SG-1000 media record over the image bytes img, size in length. */
+static cogmaster_media sg_media(const uint8_t *img, size_t size)
+{
     cogmaster_media media;
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
-    media.image = image;
-    media.image_size = sizeof image;
+    media.image = img;
+    media.image_size = size;
     media.machine = COGMASTER_MACHINE_SG1000;
+    return media;
+}
+
+/* A new SG-1000 instance running the image bytes img, size in length. */
+static cogmaster *load_sg_image(const uint8_t *img, size_t size)
+{
+    cogmaster *m = make_sg();
+    cogmaster_media media = sg_media(img, size);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
+}
+
+/* A new SG-1000 instance running a 1 KiB HALT image. */
+static cogmaster *load_sg(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    return load_sg_image(image, sizeof image);
 }
 
 /* $C000-$FFFF is 1 KiB of RAM mirrored: $C000, $C400 and $FC00 alias, and
@@ -82,6 +106,18 @@ static void test_sg_ram(void)
     cogmaster__bus_out(m, 0x3Eu, 0x30u);
     CHECK_EQ_U64(m->mem_slow, 0u);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xABu);
+
+    /* The host accessor exposes the same 1 KiB the CPU sees: a write through it
+       lands at $C000 and mirrors to $C400. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x6Du;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x6D);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x6D);
+    }
     cogmaster_destroy(m);
 }
 
@@ -131,14 +167,173 @@ static void test_sg_ports(void)
     cogmaster_destroy(m);
 }
 
+/* A headerless 32 KiB image with The Castle's documented signature loads as sg on the ROM-only
+   board: the board's 8 KiB window answers $8000-$9FFF, and $A000 stays the ROM-only fill, so a
+   window write never reaches the image. An image without the signature maps no RAM. */
+static void test_sg_board(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    memcpy(board_image + 0x1CC3u, "ASCII 1986", 10u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_CASTLE);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0x8000u, 0x5Au);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 0x5A);
+    cogmaster__bus_write(m, 0x9FFFu, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 0x5A);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x9FFFu), 0xA5);
+
+    /* $A000 is past the 32 KiB image and outside the window: the ROM-only fill. */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 0xFF);
+    cogmaster_destroy(m);
+
+    /* The same image without the signature gets no window and no cartridge RAM. */
+    memset(board_image + 0x1CC3u, 0, 10u);
+    m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
+    CHECK_EQ_U64(m->cart.ram_size, 0u);
+    cogmaster_destroy(m);
+}
+
+/* count LD (nn),A stores beginning at $0100 with target nn, at instruction boundaries. */
+static void put_stores_n(uint16_t target, uint32_t count)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        board_image[0x100u + 3u * i] = 0x32u;
+        board_image[0x101u + 3u * i] = (uint8_t)(target & 0xFFu);
+        board_image[0x102u + 3u * i] = (uint8_t)(target >> 8);
+    }
+}
+
+/* The eleven stores the Dahjee A probe needs. */
+static void put_stores(uint16_t target)
+{
+    put_stores_n(target, 11u);
+}
+
+/* A 32 KiB image with eleven stores into $2000-$3FFF and that span reading all $FF loads as
+   Dahjee A: its 8 KiB window answers $2000-$3FFF, and $C000-$FFFF stays the machine's 1 KiB
+   work-RAM mirror. */
+static void test_sg_dahjee_a(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores(0x2000u);
+    memset(board_image + 0x2000u, 0xFF, 0x2000u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_A);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0x2000u, 0x11u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    cogmaster__bus_write(m, 0x3FFFu, 0x22u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x3FFFu), 0x22);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+
+    /* $C000-$FFFF is the machine's 1 KiB mirror, not the board. */
+    cogmaster__bus_write(m, 0xC000u, 0x33u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x33);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    /* The accessor still reports that 1 KiB machine mirror, not the $2000 window. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 1024u);
+    if (host != NULL && host_len == 1024u) {
+        host[0] = 0x77u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x77);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x11);
+    }
+    cogmaster_destroy(m);
+}
+
+/* A 32 KiB image with 64 stores into $D000-$F000 loads as Dahjee B: its 8 KiB window covers
+   $C000-$FFFF and replaces the machine's 1 KiB mirror, so separate 8 KiB offsets hold separately
+   and the top of the span answers. */
+static void test_sg_dahjee_b(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores_n(0xD000u, 64u);
+    cogmaster *m = load_sg_image(board_image, sizeof board_image);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_B);
+    CHECK_EQ_U64(m->cart.ram_size, 8192u);
+
+    cogmaster__bus_write(m, 0xC000u, 0x33u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    /* A 1 KiB machine mirror would alias $C400 onto $C000; the board's 8 KiB buffer does not. */
+    cogmaster__bus_write(m, 0xC400u, 0x44u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x44);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x33);
+    cogmaster__bus_write(m, 0xFFFFu, 0x55u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFFu), 0x55);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x44);
+
+    /* The host accessor must expose the board's 8 KiB window, the RAM the CPU
+       actually sees: a write through it shows at $C000 and at $FFFF, and the
+       mirror the 1 KiB machine RAM would have made does not apply. */
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(host_len, 8192u);
+    if (host != NULL && host_len == 8192u) {
+        CHECK_EQ_HEX(host[0x1FFFu], 0x55);
+        host[0] = 0x66u;
+        host[0x400] = 0x77u;
+        host[0x1FFFu] = 0x99u;
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x66);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0x77);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xFFFFu), 0x99);
+    }
+    cogmaster_destroy(m);
+}
+
+/* Two documented SG-1000 signatures at once are refused before anything is allocated; the same
+   stores without the Castle signature load as Dahjee A. The board RAM then round-trips through
+   the public state API: a saved state restores a byte overwritten after the save. */
+static void test_sg_tie(void)
+{
+    memset(board_image, 0, sizeof board_image);
+    board_image[0] = 0x76u;
+    put_stores(0x2000u);
+    memset(board_image + 0x2000u, 0xFF, 0x2000u);
+    memcpy(board_image + 0x1CC3u, "ASCII 1986", 10u);
+
+    cogmaster *m = make_sg();
+    cogmaster_media media = sg_media(board_image, sizeof board_image);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+
+    /* The control, with the same stores and fill but no Castle signature, loads as Dahjee A. */
+    memset(board_image + 0x1CC3u, 0, 10u);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_A);
+
+    cogmaster__bus_write(m, 0x2000u, 0x5Au);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 0u && size <= sizeof state_buf);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, sizeof state_buf), COGMASTER_STATUS_OK);
+    cogmaster__bus_write(m, 0x2000u, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0xA5);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0x5A);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"sg_ports", test_sg_ports},
-        {"sg_ram", test_sg_ram},
+        {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
+        {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
+        {"sg_ram", test_sg_ram},           {"sg_tie", test_sg_tie},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: cogmaster-test-sg-bus <case>\n");

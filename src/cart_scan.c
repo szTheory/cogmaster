@@ -1,12 +1,35 @@
-/* The board scan: counts LD (nn),A store sites in the first 32 KiB of a
+/* The board scan: counts absolute store sites in the first 32 KiB of a
    cartridge body, grouped by the register family the target address belongs
-   to. The sweep decodes instruction lengths so an operand byte that happens to
-   be $32 is not a store. Locals only, no allocation, at most 32,768 steps
-   (SMS-CARTRIDGES section 1.4). */
+   to and, separately, by the two Dahjee RAM-window spans. The sweep decodes
+   instruction lengths so an operand byte that happens to be an opcode is not
+   a store. The family count is LD (nn),A ($32); the Dahjee spans also count
+   LD (nn),HL ($22) and the ED-prefixed LD (nn),rr stores ($43, $53, $63,
+   $73). Locals only, no allocation, at most 32,768 steps
+   (SMS-CARTRIDGES section 1.4; SMS-CARTRIDGES-AND-PERIPHERALS section 2.2). */
 #include "internal.h"
 
 /* The opcode scan covers the first 32 KiB (section 1.4). */
 #define SCAN_SPAN 32768u
+
+/* The absolute store instructions the Dahjee span counters read: LD (nn),A,
+   LD (nn),HL, and after ED, LD (nn),rr ($43 BC, $53 DE, $63 HL, $73 SP)
+   (Zilog Z80 CPU User Manual, instruction set tables). */
+static int store_target(const uint8_t *b, size_t i, size_t end, uint32_t *target)
+{
+    if (b[i] == 0x32u && i + 3u <= end) {
+        *target = (uint32_t)b[i + 1u] | (uint32_t)b[i + 2u] << 8;
+        return 1;
+    }
+    if (b[i] == 0x22u && i + 3u <= end) {
+        *target = (uint32_t)b[i + 1u] | (uint32_t)b[i + 2u] << 8;
+        return 1;
+    }
+    if (b[i] == 0xEDu && i + 4u <= end && (b[i + 1u] & 0xCFu) == 0x43u) {
+        *target = (uint32_t)b[i + 2u] | (uint32_t)b[i + 3u] << 8;
+        return 1;
+    }
+    return 0;
+}
 
 /* Bytes in an unprefixed Z80 instruction by opcode: immediate loads and ALU
    operations take 2, 16-bit loads, absolute jumps, calls and loads take 3;
@@ -95,11 +118,25 @@ void cogmaster__cart_scan(const uint8_t *b, size_t body, struct cogmaster__scan 
     for (uint32_t k = 0; k < COGMASTER__SCAN_FAMILIES; k++) {
         out->count[k] = 0u;
     }
+    out->dahjee_a = 0u;
+    out->dahjee_b = 0u;
     while (i < end) {
-        if (b[i] == 0x32u && i + 3u <= end) {
-            int f = family_of((uint32_t)b[i + 1u] | (uint32_t)b[i + 2u] << 8);
-            if (f >= 0) {
-                out->count[f]++;
+        uint32_t target;
+        if (store_target(b, i, end, &target)) {
+            /* Only LD (nn),A names a mapper family; the Dahjee spans take every
+               absolute store above. */
+            if (b[i] == 0x32u) {
+                int f = family_of(target);
+                if (f >= 0) {
+                    out->count[f]++;
+                }
+            }
+            /* The Dahjee A and B probes count the stores that reach their own spans
+               (SMS-CARTRIDGES-AND-PERIPHERALS section 2.2). */
+            if (target >= 0x2000u && target <= 0x3FFFu) {
+                out->dahjee_a++;
+            } else if (target >= 0xD000u && target <= 0xF000u) {
+                out->dahjee_b++;
             }
         }
         i += length_at(b, i, end);

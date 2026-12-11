@@ -42,6 +42,13 @@ The portable screenshot tests prove that matching pixels pass and that wrong scr
 The hosted Game Gear case holds Start on frames 5, 6 and 8 and compares the native 160×144 crop at field
 origin (48,24) with the shared coordinate oracle.
 
+**The SG-1000 case.** One hosted step loads the owned headerless `sg_modes_g2.sg` through the pinned
+RetroArch 1.22.2 and the built core at frame 20, and writes the runner's frame-20 picture with
+`--machine sg1000 --video-mode sms`. Both PNGs go through the same `sips` calls, and `compare.c` must print
+the exact 256×192 every-pixel-equal line. The step's flipped control runs the same comparison with `--flip`
+through `expect_fail.cmake` and must exit 1 naming the first differing dot at (7,3), so the positive result
+cannot pass on any two images.
+
 **Rerunning it.** Rerun the job from the run page, or `gh run rerun <run-id> --failed`. On a Mac with a desktop
 session the same steps run locally from the job's commands, with `-DRETROARCH` pointing at an installed
 `RetroArch.app/Contents/MacOS/RetroArch`.
@@ -68,8 +75,33 @@ committed:
   `serialized` reports run-ahead only, `deterministic` reports neither, and `core_info_savestate_bypass` makes
   `serialized` behave like `deterministic`. Every run exit 0.
 
-On every path the log held `cogmaster: unserialize len=293510 size=293510`, so the frontend asked for exactly the
-cached state size. That observed pair is the one recorded in [states.md](states.md).
+On every path the log held `cogmaster: unserialize len=293510 size=293510`, the frontend asking for exactly the
+cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-19
+size is 293,576 bytes.
+
+## The MAME sg1000 comparison lane
+
+The nightly workflow's `mame-sg1000` job is a report-only cross-check of the SG-1000 picture. It is not a
+required check and never gates a release. It downloads the released MAME 0.289 Windows executable
+`mame0289b_x64.exe` with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
+`a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d`, extracts the 64-bit `mame.exe` from the
+self-extracting archive with `bsdtar`, and runs it under Wine on the Linux runner. MAME ships no Linux
+executable in that release, so the Windows build under Wine is the pinned released binary.
+
+`scripts/mame-report.sh` runs `mame sg1000` on every owned SG-1000 fixture: the four plain `sg_modes` images
+through the raw `-cart` path, and the board images through the board slot device the pinned `hash/sg1000.xml`
+names for them (`castle` for The Castle and the scan-only image, then `othello`, `dahjee_typea` and
+`dahjee_typeb`). The slot devices are mounted through a local software list generated in the report directory
+from the owned images, whose `sg1000_cart` interface, 32 KiB ROM dataarea and board RAM size mirror the pinned
+list. The tie control is not run: the core refuses it by design
+(`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`), and the report records that refusal with the command and its exit
+status instead of a comparison.
+
+Both pictures are converted to raw RGB with ImageMagick, every dot is mapped to one of the sixteen TMS9918A
+palette entries, and the comparison requires every dot equal, naming the first differing dot on a mismatch. A
+missing binary or converter, a MAME command-line change and a comparator read error each become a report line
+and never a red queue: the job uploads the report as the `mame-sg1000-report` artifact and a comparison result
+never changes its exit status.
 
 ## Content rendering and input
 

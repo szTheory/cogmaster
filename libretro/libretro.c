@@ -910,15 +910,18 @@ static cogmaster_battery lr_battery(unsigned id)
     return b;
 }
 
-/* L7826: the writable 8 KiB of work RAM. `cogmaster_get_system_ram` returns
-   the inline array, so its address is stable across a state load and both
-   resets. It is fetched on every call and never cached: an achievements host
-   may hold the pointer across frames, and an unload or reload must not leave
-   it with a stale address. The adapter's `loaded` is not the accessor's:
-   `lr_unload` forgets the frontend game without unloading the core instance,
-   so the accessor still reports its RAM and this flag must gate the export.
-   The outputs stay NULL/0 unless the adapter has a game and the accessor
-   returns OK; the accessor also zeroes them on its own refusals. */
+/* L7826: the writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master
+   System and Game Gear, 1 KiB on the SG-1000, or the 8 KiB cartridge RAM on an
+   SG-1000 Dahjee B board, which replaces that window. `cogmaster_get_system_ram`
+   returns a stable pointer (the inline array, or the board's buffer), so its
+   address is stable across a state load and both resets. It is fetched on every
+   call and never cached: an achievements host may hold the pointer across
+   frames, and an unload or reload must not leave it with a stale address. The
+   adapter's `loaded` is not the accessor's: `lr_unload` forgets the frontend game
+   without unloading the core instance, so the accessor still reports its RAM and
+   this flag must gate the export. The outputs stay NULL/0 unless the adapter has
+   a game and the accessor returns OK; the accessor also zeroes them on its own
+   refusals. */
 static int lr_system_ram(uint8_t **data, size_t *length)
 {
     *data = NULL;

@@ -119,11 +119,46 @@ uint32_t cogmaster__bus_run_frame(cogmaster *m)
 #define BUS_BIOS_OFF 0x08u
 #define BUS_SLOTS_OFF 0xA0u
 
+/* The SG-1000 RAM-window boards: Castle maps 8 KiB at $8000-$9FFF, Othello 2 KiB mirrored
+   through $8000-$9FFF, Dahjee A 8 KiB at $2000-$3FFF, and Dahjee B 8 KiB mirrored over
+   $C000-$FFFF, where it replaces the machine's 1 KiB work-RAM mirror. Every window is answered
+   before the mapper and the machine work RAM (SMS-CARTRIDGES-AND-PERIPHERALS section 2.2; MAME
+   src/devices/bus/sega8/rom.cpp at the pinned commit). offset is a byte inside the board's
+   buffer; a smaller buffer mirrors through its span. */
+static int sg_window_at(const cogmaster *m, uint16_t addr, uint32_t *offset)
+{
+    uint32_t base;
+    switch (m->cart.sg_window) {
+    case COGMASTER__SG_WINDOW_CASTLE:
+    case COGMASTER__SG_WINDOW_OTHELLO:
+        base = 0x8000u;
+        break;
+    case COGMASTER__SG_WINDOW_DAHJEE_A:
+        base = 0x2000u;
+        break;
+    case COGMASTER__SG_WINDOW_DAHJEE_B:
+        base = 0xC000u;
+        break;
+    default:
+        return 0;
+    }
+    uint32_t end = m->cart.sg_window == COGMASTER__SG_WINDOW_DAHJEE_B ? 0x10000u : base + 0x2000u;
+    if ((uint32_t)addr < base || (uint32_t)addr >= end) {
+        return 0;
+    }
+    *offset = ((uint32_t)addr - base) & (m->cart.ram_size - 1u);
+    return 1;
+}
+
 /* Cartridge slots at $0000-$BFFF through the board's mapper, 8 KiB of work
    RAM at $C000 mirrored up to $FFFF (SMS-SYSTEM section 3). Changes
    nothing, so peek shares it. */
 static uint8_t mem_driven(const cogmaster *m, uint16_t addr)
 {
+    uint32_t off;
+    if (sg_window_at(m, addr, &off)) {
+        return m->cart.ram[off];
+    }
     if (addr >= 0xC000u) {
         return m->ram[addr & m->ram_mask];
     }
@@ -153,6 +188,11 @@ void cogmaster__bus_decode(cogmaster *m)
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
+    uint32_t off;
+    if (sg_window_at(m, addr, &off)) {
+        *v = m->cart.ram[off];
+        return 1;
+    }
     if (addr >= 0xC000u) {
         if ((c & BUS_RAM_OFF) != 0u) {
             return 0;
@@ -252,6 +292,12 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 {
     cogmaster__bus_sync(m);
     m->bus.data = v;
+    uint32_t off;
+    /* An SG-1000 RAM-window board's byte is answered before the mapper and the work RAM. */
+    if (sg_window_at(m, addr, &off)) {
+        m->cart.ram[off] = v;
+        return;
+    }
     int cart_on = (m->io.mem_ctrl & BUS_CART_OFF) == 0u;
     if (addr >= 0xC000u) {
         int ram_on = (m->io.mem_ctrl & BUS_RAM_OFF) == 0u;

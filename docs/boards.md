@@ -96,6 +96,34 @@ EEPROM board the same way, with a 128-byte save; the chip is described in [saves
 The image is padded with `$FF` to whole 16 KiB banks, and a bank number past the end selects the bank number
 modulo the bank count. Cartridge RAM starts zeroed at load, is kept by both resets and is part of the saved state.
 
+## SG-1000 RAM-window boards
+
+An SG-1000 cartridge otherwise runs on the ROM-only board and answers no writes. Four sourced boards add
+cartridge RAM through a window in the cartridge's map; the machine's own 1 KiB of work RAM at `$C000` stays
+unless a board replaces it:
+
+- **The Castle.** 8 KiB of board RAM at `$8000`-`$9FFF`.
+- **Othello.** 2 KiB at `$8000`-`$9FFF`, mirrored through that span.
+- **Dahjee A.** 8 KiB at `$2000`-`$3FFF`; the machine's own 1 KiB stays at `$C000`.
+- **Dahjee B.** 8 KiB over `$C000`-`$FFFF`, which replaces the machine's 1 KiB mirror.
+
+The board is chosen hash-first: a whole-image SHA-1 in the table selects its slot, and a registered image is
+never probed. With no hash match the documented probes decide: The Castle by the ten ASCII bytes `ASCII 1986` at
+body `$1CC3`; Dahjee A by `$2000`-`$3FFF` reading all `$FF` and more than ten absolute stores into that span;
+Dahjee B by at least 64 absolute stores into `$D000`-`$F000` in the first 32 KiB, each at an instruction
+boundary. A store is `LD (nn),A` (`$32`), `LD (nn),HL` (`$22`) or an ED-prefixed `LD (nn),rr`; a store through
+a pointer (`LD (HL),r`) is not counted. Two or more matches are refused with
+`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`; a doubtful image never plays. These counts are a heuristic, not a
+guarantee: a body carrying enough instruction-shaped data can still select a board, and a genuine Dahjee image
+that fills its window only through a pointer keeps the machine's 1 KiB mirror. The all-`$FF` fill and the
+ten-byte signature make the Castle and Dahjee A probes far harder to spoof than the Dahjee B count. All four
+report `COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG1000`, so the public board list, the
+API and the state layout do not change.
+
+The SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not modelled. The other three
+SG-1000 boards remain unsupported, below. Sources: preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and
+MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE.
+
 ## Unsupported by design
 
 A table row can name a cartridge this core does not run. The probe returns the unsupported-board status with
@@ -105,8 +133,9 @@ turns that status into exit 77. The slots and their reasons as the table states 
 - **Janggun:** reverse bit 6 vs 7 unresolved (MAME and SMS Power disagree).
 - **Seo Jin:** game select at `$FFF0` and data bit 7 inverted; no hardware dump evidence.
 - **188-in-1:** menu entries 6 and 13 fail in MAME and ares.
-- **SG-1000 boards** (Card Catcher, Castle, both Dahjee types, Level 3, Othello, Terebi Oekaki): a plain SG-1000
-  ROM-only cartridge runs; these boards and the SC-3000's 2 KiB RAM and keyboard are not emulated.
+- **SG-1000 boards** (Card Catcher, BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
+  the four RAM-window boards above are emulated; this card adapter, the BASIC Level 3 board and the Terebi
+  Oekaki board are not.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.

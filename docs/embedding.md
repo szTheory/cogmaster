@@ -30,7 +30,7 @@ observed at the end of this run call, zero for the test card. It is a sampled ob
 it does not prove that every line was enabled. Older 12-byte and 16-byte callers keep their layouts.
 
 The libretro adapter accepts `game.data` and `game.size` in memory, advertises
-`sms|gg|bin|rom`, and keeps `need_fullpath` false. One input poll precedes each
+`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. One input poll precedes each
 frame; D-pad/B/A map to the six pad bits, except that on a Sports Pad or Paddle port the D-pad, left stick and
 mouse become axis deltas. Port-1 Start maps to SMS Pause or native
 GG Start, and Select drives SMS Reset. Pad/none and button descriptors are sent
@@ -43,7 +43,7 @@ The current versions are the ones in the header. API 15 appends the saved-state 
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
-behaviour-20 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+behaviour-22 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.
@@ -51,10 +51,10 @@ and survive a revision change.
 ## Getting it
 
 The H-counter origin's 32-tick translation is a coordinate inference from sourced timing discussions.
-The tick-600 display/scroll/height latches and native GG 240-line LCD freeze are selected sourced models;
-tests establish deterministic implementation, not hardware measurements. The measured IRQ edges remain
-607/608. Moldorian's metadata declares 24 KiB persistent media, but physical bank decoding remains unresolved;
-its persistence query/import is refused rather than guessing a mask or modulo mapping.
+The selected timing and display models, and their sources, are in [video](hardware/video.md); tests establish
+deterministic implementation, not hardware measurements. Moldorian's metadata declares 24 KiB persistent media,
+but physical bank decoding remains unresolved; its persistence query/import is refused rather than guessing a
+mask or modulo mapping.
 
 **Source tree.** `add_subdirectory` or `FetchContent` gives the `cogmaster::cogmaster` target. Only the C compiler
 is needed: an embedding build gets the library alone, without the runner, the tests or this project's warning
@@ -201,15 +201,18 @@ be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front
 of 16 KiB the first 512 bytes are a copier's header and are skipped. The library copies the rest into one buffer
 from your allocator, padded with `$FF` to a multiple of 16 KiB, so you may free your copy once `load` returns.
 The library guesses the cartridge's board from the image (see [Probing an image](boards.md#probing-an-image)) and maps it
-at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000); an image on no supported board returns
-`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
+at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000, mirrored through `$FFFF`); an image on
+no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
+add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
+are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
 `$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; the test card returns `COGMASTER_STATUS_ERR_NO_CONTENT` and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
 `COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
 `COGMASTER_MACHINE_SG1000` (4, the TMS9918A). SMS1 uses the console boot and
 port rules with address masks described in [video](hardware/video.md). The
 SG-1000 has 1 KiB of work RAM and no BIOS or FM unit: a BIOS, FM on, PAL or
-Game Gear video on it returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`.
+Game Gear video on it returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The
+SC-3000's 2 KiB RAM and keyboard and the Megacart mappers are not modelled.
 `region` selects the console's region:
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game
@@ -404,7 +407,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 
 | Function | Can return |

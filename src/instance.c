@@ -265,6 +265,9 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     struct cogmaster__cart cart;
     memset(&cart, 0, sizeof cart);
     if (has_image) {
+        /* The copy path needs the machine the host resolved, which may differ from the probe's
+           guess when the image carries no header or table row. */
+        probe.machine_guess = machine;
         st = cogmaster__cart_copy(m, (const uint8_t *)media->image, media->image_size, &probe,
                                   &cart);
         if (st != COGMASTER_STATUS_OK) {
@@ -428,14 +431,23 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     if (!m->loaded) {
         return COGMASTER_STATUS_ERR_NO_CONTENT;
     }
-    /* The work RAM is deliberately writable: the host may seed or patch it.
-       m->ram is an inline array, so its address is stable from create to
-       destroy. The pointer is copied, not cast, to discard const for this
-       intentionally mutable view. */
+    /* The writable RAM the CPU sees at $C000-$FFFF. On every profile that is the
+       machine's inline work RAM. A Dahjee B SG-1000 cartridge replaces that window
+       with its own 8 KiB buffer (src/bus.c, sg_window_at), so the accessor must
+       return that buffer or a host would patch memory the CPU never reads. Both
+       pointers are stable from create to destroy; the cartridge RAM survives a
+       state load and both resets. The pointer is copied, not cast, to discard
+       const for this intentionally mutable view. */
     uint8_t *writable;
-    const uint8_t *base = m->ram;
+    const uint8_t *base;
+    if (m->cart.sg_window == COGMASTER__SG_WINDOW_DAHJEE_B && m->cart.ram != NULL) {
+        base = m->cart.ram;
+        *length = m->cart.ram_size;
+    } else {
+        base = m->ram;
+        *length = m->ram_length;
+    }
     memcpy(&writable, &base, sizeof writable);
     *data = writable;
-    *length = m->ram_length;
     return COGMASTER_STATUS_OK;
 }

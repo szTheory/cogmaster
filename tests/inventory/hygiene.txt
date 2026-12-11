@@ -19,6 +19,7 @@ compat.whole_list.count	compat,hygiene
 compat.whole_list.fresh	compat,hygiene
 compat.whole_list.fresh.self_test	compat,hygiene
 compat.whole_list.reason	compat,hygiene
+compat.whole_list.sg	compat,hygiene
 digest.format	hygiene
 digest.timeouts	hygiene
 docs.budgets	hygiene,policy

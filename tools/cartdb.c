@@ -36,18 +36,19 @@ struct slot {
 };
 /* The reason a slot carries while its board is being built; no row may ship with it. */
 #define NOT_YET "mapper arm not present"
-#define SG1000 "SG-1000 board; the SG-1000 is not emulated"
+/* The SG-1000 board slots the core does not model: the Card Catcher, Level 3 and Terebi Oekaki. */
+#define SG1000 "SG-1000 board not modelled"
 static const struct slot slots[] = {
     {"codemasters", 1u, COGMASTER_BOARD_CODEMASTERS, ""},
     {"eeprom", 2u, COGMASTER_BOARD_SEGA_EEPROM, ""},
     {"mgear", 3u, 0u, "Master Gear converter, not a game"},
     {"xterminator", 4u, 0u, "X-Terminator cheat device"},
     {"cardcatcher", 5u, 0u, SG1000},
-    {"castle", 6u, 0u, SG1000},
-    {"dahjee_typea", 7u, 0u, SG1000},
-    {"dahjee_typeb", 8u, 0u, SG1000},
+    {"castle", 6u, COGMASTER_BOARD_ROM_ONLY, ""},
+    {"dahjee_typea", 7u, COGMASTER_BOARD_ROM_ONLY, ""},
+    {"dahjee_typeb", 8u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"level3", 9u, 0u, SG1000},
-    {"othello", 10u, 0u, SG1000},
+    {"othello", 10u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"terebi", 11u, 0u, SG1000},
     {"4pak", 12u, COGMASTER_BOARD_4PAK, ""},
     {"hicom", 13u, COGMASTER_BOARD_HICOM, ""},
@@ -621,10 +622,12 @@ static void write_counts(const char *path)
         fail("cannot write counts file");
 }
 
-/* The four owned fixtures, each with its own shape: the Sega battery image (64 KiB, 32 KiB of
+/* The owned fixtures, each with its own shape: the Sega battery image (64 KiB, 32 KiB of
    cart RAM) and the Game Gear 93C46 EEPROM image (64 KiB, 128 bytes), neither naming a controller;
-   and the Sports Pad and Paddle images (32 KiB, a plain ROM board, no save, region left to the
-   header), which name the controller each defaults to. Any other row is not an owned fixture. */
+   the Sports Pad and Paddle images (32 KiB, a plain ROM board, no save, region left to the
+   header), which name the controller each defaults to; and the four SG-1000 RAM-window board
+   images (32 KiB, the ROM-only board, machine 0, one declared RAM window and a slot of 6, 7, 8 or
+   10). Any other row is not an owned fixture. */
 static int owned_fixture(const struct fact *f)
 {
     if (!is_hex40(f->sha))
@@ -633,6 +636,15 @@ static int owned_fixture(const struct fact *f)
         if (f->board == 2u && f->declared == 32768u)
             return 1;
         return f->board == 10u && f->machine == COGMASTER_MACHINE_GG && f->declared == 128u;
+    }
+    /* The four SG-1000 board images: a 32 KiB plain ROM of machine 0 with no region, video 1, no
+       save, one declared window and no controller. Othello's 2 KiB is slot 10; the 8 KiB windows
+       are The Castle and the two Dahjee types, slots 6, 7 and 8. */
+    if (f->bytes == 32768u && f->board == 1u && f->machine == 0u && f->region == 0u &&
+        f->video == 1u && f->persistence == 1u && f->geometry == 0u && !f->ctrl1 && !f->ctrl2) {
+        if ((f->slot == 6u || f->slot == 7u || f->slot == 8u) && f->declared == 8192u)
+            return 1;
+        return f->slot == 10u && f->declared == 2048u;
     }
     if (f->bytes != 32768u || f->board != 1u || f->machine != COGMASTER_MACHINE_SMS2 || f->region ||
         f->persistence || f->declared || f->geometry)
@@ -677,15 +689,15 @@ int main(int argc, char **argv)
                 if (count == CAP)
                     fail("missing fixture facts");
                 struct fact f = {0};
-                int fields =
-                    fscanf(file,
-                           "%40s %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32
-                           " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %255[^\n]",
-                           f.sha, &f.bytes, &f.board, &f.machine, &f.region, &f.video,
-                           &f.persistence, &f.declared, &f.geometry, &f.ctrl1, &f.ctrl2, f.title);
+                int fields = fscanf(
+                    file,
+                    "%40s %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32
+                    " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %" SCNu32 " %255[^\n]",
+                    f.sha, &f.bytes, &f.board, &f.machine, &f.region, &f.video, &f.persistence,
+                    &f.declared, &f.geometry, &f.ctrl1, &f.ctrl2, &f.slot, f.title);
                 if (fields == EOF && rows)
                     break;
-                if (fields != 12)
+                if (fields != 13)
                     fail(rows ? "extra fixture facts" : "invalid owned fixture facts");
                 if (!owned_fixture(&f))
                     fail("invalid owned fixture facts");
