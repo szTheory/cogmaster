@@ -8,3 +8,7 @@ set(COGMASTER_TESTCARD_SHA256_GG 7404ed4adc74d6ccbe99f0e157fe0db873e788958347991
 # card: 256 x 192 RGB, each RGB444 channel times 0x11. runner.png_file checks
 # the IHDR and decodes every pixel back to the card before comparing it.
 set(COGMASTER_TESTCARD_PNG_SHA256_SMS c4d1160ffb76d0d18c6866687250392f54bd685dae4fe222731d516fbe7a5460)
+# SHA-256 of the SG-1000 board fixture sg_board_castle at frame 60, the same
+# crop hash the runner prints for --frames 60 --hash. Computed from the
+# runner's own output and shared by the runner and libretro tests.
+set(COGMASTER_SG_BOARD_SHA256 10e475c765e049d8909d495dd2314a3a0ef1d547de16d1224b166f6c8ee6936f)

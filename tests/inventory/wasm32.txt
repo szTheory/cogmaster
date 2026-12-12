@@ -580,6 +580,8 @@ runner.gun.noshot	portable,runner
 runner.hash.gg	portable,runner
 runner.hash.repeat	portable,runner
 runner.hash.self_test	runner
+runner.hash.sg	portable,runner
+runner.hash.sg.self_test	runner
 runner.hash.sms	portable,runner
 runner.hash_audio	portable,psg,runner
 runner.hash_audio.fm	fm,portable,runner
