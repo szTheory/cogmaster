@@ -34,8 +34,9 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
 6. **Verification is automation-first; the owner verifies nothing by default.** This is settled; do not
    re-propose it. Deterministic checks go in tests; integration, end-to-end and smoke checks go in CI when they
    catch recurring regressions; a check with no recurring value is run once by the agent and recorded as a
-   command and an exit status. The agent makes the judgement calls itself: it reads docs against the code, views
-   images and screenshots, and runs RetroArch. What only a merge can show is confirmed at ship (rule 9), not in
+   command and an exit status. A phase's verification digest covers only the files its must-haves' evidence
+   reads, compiles or executes, directly or transitively, and never the phase's whole changed-file list. The
+   agent makes the judgement calls itself: it reads docs against the code, views images and screenshots, and runs RetroArch. What only a merge can show is confirmed at ship (rule 9), not in
    UAT. Ask the owner only for identity-bound consent (the App key, admin settings, a merge that rule 10's
    auto-merge cannot make) or a run on their own hardware, and say why.
 7. **Proportional gates.** Repository-check code is CMake `-P` or POSIX sh and, from phase 3, stays under a
