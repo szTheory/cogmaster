@@ -299,7 +299,12 @@ set(register_presence_checks
   "tests/inventory/ci.txt|policy.register_presence.appended"
   "tests/inventory/wasm32.txt|policy.register_presence.appended"
   "tests/inventory/ci.txt|policy.register_presence.removed"
-  "tests/inventory/wasm32.txt|policy.register_presence.removed")
+  "tests/inventory/wasm32.txt|policy.register_presence.removed"
+  "tests/inventory/ci.txt|libretro.host.sgboard"
+  "tests/inventory/ci.txt|libretro.host.sgboard.self_test"
+  "tests/inventory/ci.txt|runner.hash.sg"
+  "tests/inventory/ci.txt|runner.hash.sg.self_test"
+  "tests/inventory/wasm32.txt|runner.hash.sg")
 string(REPLACE ";" "$<SEMICOLON>" register_presence_checks "${register_presence_checks}")
 cogmaster_add_test(NAME policy.register_presence
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHECKS=${register_presence_checks}"
