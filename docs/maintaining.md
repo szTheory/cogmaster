@@ -136,6 +136,10 @@ not enumerated, while a header an evidence row names by path (for example `tests
 No automated gate enforces this scope: deriving a transitive closure needs judgement and a guessed gate would be
 brittle (rule 7), so the whole-list, presence and pin gates remain the deterministic checks.
 
+A register (`tests/inventory/*.txt`, `tests/built/expected.txt`, `tests/roms/manifest.txt`) is left out of a digest
+only when `policy.register_presence` names the entries the must-have needs. It ignores growth, so an appended entry
+does not stale the digest, and a removed entry fails the check.
+
 ## Withdrawing a release
 
 A published release is immutable, so a bad one is withdrawn and fixed forward:
