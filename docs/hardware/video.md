@@ -87,7 +87,7 @@ supports only the Mode 4 combinations 1000, 1010 and 1100); and both legacy
 nibbles on native Game Gear video, which has no such modes. The fault's address
 holds the nibble.
 
-Both legacy modes are 192 lines of 32×24 cells with no scroll: R8, R9 and R0
+Graphics I and II are 192 lines of 32×24 cells with no scroll: R8, R9 and R0
 bits 5–7 change nothing, so there is no left-column mask, and a line from 192
 on shows the backdrop, which keeps a mid-frame switch from a 224 or 240-line
 Mode 4 picture inside the name table. R1 bit 6 clear shows the backdrop alone.
@@ -154,33 +154,34 @@ section 2.4.5, the TMS9918A notes `tms9918a.txt` section 4, and MAME's
 `tms9928a.cpp` and `315_5124.cpp` and ares's `tms9918` files, read at the pins
 in PROVENANCE.
 
-The SG-1000's TMS9918A draws Graphics I, text, Graphics II and multicolour, with no Mode 4, no line interrupt and no V/H
-counters. Its sixteen RGB444 colours are copied as facts from MAME's BSD-3
-`src/devices/video/tms9928a.cpp` at pin `1d7a454ed79e` (the R. Nabet table), each encoded
-`(B >> 4) << 8 | (G >> 4) << 4 | (R >> 4)`; medium green `$4C2`, dark blue `$E55`, light red `$77F` and
-white `$FFF` pin the channel order. The backdrop is palette entry `R7 & 15` whether the display is on or
-off, because the chip has no colour RAM. Power-on sets every register to zero: Graphics I, display off, a
-black backdrop and all tables at `$0000`. A control write under code 3 is a register write, R8-R10 do not
-exist, each register keeps only the bits MAME's `tms9928a.cpp` keeps, and Graphics II applies the R3/R4
-index masks through the same `legacy_masks` gate as the 315-5124. The mode nibble is decoded as on the
-Sega chips: Graphics II is R0 bit 1 (M2), text is R1 bit 4 (M1) and multicolour is R1 bit 3 (M3). The
-TMS9918A renders nibbles 0, 1, 2 and 4; nibbles 3, 5, 6 and 7, and any forced nibble 8 to 15 whose R0
-bit 2 the chip does not store, record the unsupported-video-mode fault with the nibble in the address.
-Text renders: names at `(R2 & 15) << 10` forty bytes a row, patterns at `(R4 & 7) << 11`, 24 rows of 40
-six-dot cells between six dots of left border and ten of right, a set glyph bit 7 down to 2 showing R7's
-high nibble and a clear one its low nibble (a zero high nibble falls back to the backdrop), from the TMS
-palette; it draws no sprites and sets no sprite flag. Multicolour renders: the name table as Graphics I
-selects the block, the colour byte sits at the pattern base
-`(R4 & 7) << 11 | name << 3 | (line >> 2) & 7`, 64 block columns by 48 block rows of 4 by 4 pixels
-cover the field, the high nibble is the left block and the low the right, nibble 0 shows the backdrop,
-and sprites stay enabled. MAME instead renders 3, 5, 6 and 7 as its own undocumented TMS models; this
-project faults them and says so. The frame interrupt fires on the last tick of line 192,
-tick 683 of the 684-tick line (MAME places it on the line after the display); the bus origin is that same
-tick, so a frame is still one whole frame long. These are selected models proved by the SG fixtures, not
-console measurements. Sources: preparation SMS-VDP section 7, the TMS9918A notes `tms9918a.txt` section 4,
-and MAME's `tms9928a.cpp` at the pin in PROVENANCE. Those four nibbles are the model's whole video surface: no
-other SG-1000 mode draws, and the machine is NTSC only, with PAL, the SC-3000's 2 KiB RAM and keyboard and the
-Megacart mappers outside the model.
+The SG-1000's TMS9918A draws Graphics I, text, Graphics II and multicolour, with no Mode 4, no line
+interrupt and no V/H counters. Its sixteen RGB444 colours are copied as facts from MAME's BSD-3
+`src/devices/video/tms9928a.cpp` at pin `1d7a454ed79e` (the R. Nabet table), each encoded `(B >> 4)
+<< 8 | (G >> 4) << 4 | (R >> 4)`; medium green `$4C2`, dark blue `$E55`, light red `$77F` and white
+`$FFF` pin the channel order. The backdrop is palette entry `R7 & 15` whether the display is on or
+off, because the chip has no colour RAM. Power-on sets every register to zero: Graphics I, display
+off, a black backdrop and all tables at `$0000`. A control write under code 3 is a register write,
+R8-R10 do not exist, each register keeps only the bits MAME's `tms9928a.cpp` keeps, and Graphics II
+applies the R3/R4 index masks through the same `legacy_masks` gate as the 315-5124. The mode nibble
+is decoded as on the Sega chips: Graphics II is R0 bit 1 (M2), text is R1 bit 4 (M1) and multicolour
+is R1 bit 3 (M3). The TMS9918A renders nibbles 0, 1, 2 and 4; nibbles 3, 5, 6 and 7, and any forced
+nibble 8 to 15 whose R0 bit 2 the chip does not store, record the unsupported-video-mode fault with
+the nibble in the address. Text renders: names at `(R2 & 15) << 10` forty bytes a row, patterns at
+`(R4 & 7) << 11`, 24 rows of 40 six-dot cells between six dots of left border and ten of right, a
+set glyph bit 7 down to 2 showing R7's high nibble and a clear one its low nibble (a zero high
+nibble falls back to the backdrop), from the TMS palette; it draws no sprites and sets no sprite
+flag. Multicolour renders: the name table as Graphics I selects the block, the colour byte sits at
+the pattern base `(R4 & 7) << 11 | name << 3 | (line >> 2) & 7`, 64 block columns by 48 block rows
+of 4 by 4 pixels cover the field, the high nibble is the left block and the low the right, nibble 0
+shows the backdrop, and sprites stay enabled. MAME instead renders 3, 5, 6 and 7 as its own
+undocumented TMS models; this project faults them and says so. The frame interrupt fires on the last
+tick of line 192, tick 683 of the 684-tick line (MAME places it on the line after the display); the
+bus origin is that same tick, so a frame is still one whole frame long. These are selected models
+proved by the SG fixtures, not console measurements. Sources: preparation SMS-VDP section 7, the
+TMS9918A notes `tms9918a.txt` section 4, and MAME's `tms9928a.cpp` at the pin in PROVENANCE. Those
+four nibbles are the model's whole video surface: no other SG-1000 mode draws, and the machine is
+NTSC only, with PAL, the SC-3000's 2 KiB RAM and keyboard and the Megacart mappers outside the
+model.
 
 Sprites share the same cursor. At tick 600 the SAT is scanned for the next
 active line: at most 64 entries and eight retained Y matches. The selected
