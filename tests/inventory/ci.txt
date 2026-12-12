@@ -387,6 +387,8 @@ libretro.host.gun.cursor	libretro,portable
 libretro.host.korean	libretro,portable
 libretro.host.korean_control	libretro,portable
 libretro.host.rgb565	libretro,portable
+libretro.host.sgboard	libretro,portable
+libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
 libretro.host.xrgb8888	libretro,portable
