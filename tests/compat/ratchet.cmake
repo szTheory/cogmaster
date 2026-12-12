@@ -315,6 +315,16 @@ judge(sg_unknown_row_judged "${fx}${sg_judged}" 0)
 string(REPLACE "=0A" "=0B" fx_changed "${fx}")
 judge(sg_sibling_pass_still_protected "${fx_changed}${sg_row}" 2)
 unset(base_text)
+# A verdict on one of the four runnable board slots is accepted: the allowed-slot list is exercised through a named
+# alternative, not only "-", so a typo in it is a failing control and not a silent refusal of a legitimate verdict.
+set(sg_castle_row "${sg_unknown_id},Synthetic,sg,export,ntsc,castle,boots@600,unknown,no owner dump,2026-10-20\n")
+set(sg_castle_judged "${sg_unknown_id},Synthetic,sg,export,ntsc,castle,boots@600,pass,core=0b,2026-10-20\n")
+set(sg_castle_catalog "${sg_unknown_id}\tsg\tnone\tcastle\tSynthetic sg\texcluded\t-\texport\tpad\tpad\n")
+file(WRITE "${OUT}/catalog-sg-castle.tsv" "${catalog_unknown}${catalog_unsupported}${catalog_skipped}${sg_castle_catalog}")
+use(catalog-sg-castle.tsv reasons-open.txt)
+set(base_text "${header}${fx}${sg_castle_row}")
+judge(sg_runnable_slot_judged "${fx}${sg_castle_judged}" 0)
+unset(base_text)
 # A head pass on an SG-1000 identity whose catalog slot the core refuses is refused too: the resolved slot,
 # not the catalog's excluded status, is the key.
 string(REPLACE ",none," ",level3," sg_refused "${sg_judged}")
