@@ -279,4 +279,27 @@ no_title_table_case(comments
   "/* Each cart carries a title, a sha1 and\n   a crc32 that no code reads. */\nint a; // the cart title\n"
   "/* the cart\n   title\n*/ int b; /* sha1 */ int c; // crc32 of the cart\n" "")
 
+# Fault prevented: an append-only register silently losing a named entry a must-have depends on while its
+# verification digest still reads passed. The check asserts the first token of a line exactly, ignores growth,
+# and names the register and entry when one is absent. The controls prove a removed entry fails and growth passes.
+set(register_presence_checks
+  "tests/built/expected.txt|sg_board_castle"
+  "tests/built/expected.txt|sg_board_othello"
+  "tests/built/expected.txt|sg_board_dahjee_a"
+  "tests/built/expected.txt|sg_board_dahjee_b"
+  "tests/built/expected.txt|sg_board_scan"
+  "tests/built/expected.txt|sg_board_tie"
+  "tests/built/expected.txt|sg_modes_g1"
+  "tests/built/expected.txt|sg_modes_g2"
+  "tests/built/expected.txt|sg_modes_text"
+  "tests/built/expected.txt|sg_modes_multi"
+  "tests/roms/manifest.txt|tests/vectors/z80/sst-sample.bin"
+  "tests/inventory/ci.txt|policy.register_presence"
+  "tests/inventory/wasm32.txt|policy.register_presence")
+string(REPLACE ";" "$<SEMICOLON>" register_presence_checks "${register_presence_checks}")
+cogmaster_add_test(NAME policy.register_presence
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHECKS=${register_presence_checks}"
+    -P ${CMAKE_CURRENT_LIST_DIR}/register_presence.cmake
+  LABELS policy TIMEOUT 10)
+
 include(${CMAKE_CURRENT_LIST_DIR}/e2e_cases.cmake)
