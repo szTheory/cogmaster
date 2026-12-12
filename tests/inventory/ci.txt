@@ -518,6 +518,8 @@ policy.quality.tightened	policy
 policy.quality.valid_ceiling	policy
 policy.quality.valid_floor	policy
 policy.register_presence	policy
+policy.register_presence.appended	policy
+policy.register_presence.removed	policy
 policy.wla_fetch.hash	policy
 policy.wla_fetch.permanent	policy
 policy.wla_fetch.transient	policy

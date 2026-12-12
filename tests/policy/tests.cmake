@@ -295,11 +295,55 @@ set(register_presence_checks
   "tests/built/expected.txt|sg_modes_multi"
   "tests/roms/manifest.txt|tests/vectors/z80/sst-sample.bin"
   "tests/inventory/ci.txt|policy.register_presence"
-  "tests/inventory/wasm32.txt|policy.register_presence")
+  "tests/inventory/wasm32.txt|policy.register_presence"
+  "tests/inventory/ci.txt|policy.register_presence.appended"
+  "tests/inventory/wasm32.txt|policy.register_presence.appended"
+  "tests/inventory/ci.txt|policy.register_presence.removed"
+  "tests/inventory/wasm32.txt|policy.register_presence.removed")
 string(REPLACE ";" "$<SEMICOLON>" register_presence_checks "${register_presence_checks}")
 cogmaster_add_test(NAME policy.register_presence
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHECKS=${register_presence_checks}"
     -P ${CMAKE_CURRENT_LIST_DIR}/register_presence.cmake
   LABELS policy TIMEOUT 10)
+
+# Synthetic copies of the three registers. The removal fixture deletes the sg_board_castle line and the append
+# fixture adds a line, so a check that accepts a loss or rejects growth fails. Copies are written with
+# file(CONFIGURE ... NEWLINE_STYLE UNIX) so LF is exact on Windows and the first-token match is not broken.
+set(register_presence_dir ${PROJECT_BINARY_DIR}/policy/register_presence)
+file(REMOVE_RECURSE ${register_presence_dir})
+function(register_presence_copy which)
+  foreach(register tests/built/expected.txt tests/roms/manifest.txt tests/inventory/ci.txt)
+    get_filename_component(dir "${register}" DIRECTORY)
+    file(MAKE_DIRECTORY "${register_presence_dir}/${which}/${dir}")
+    file(READ "${PROJECT_SOURCE_DIR}/${register}" content)
+    string(REGEX REPLACE "\n$" "" content "${content}")
+    if(register STREQUAL "tests/built/expected.txt")
+      if(which STREQUAL "removed")
+        string(REGEX REPLACE "sg_board_castle[^\n]*\n" "" content "${content}\n")
+      else()
+        set(content "${content}\nsg_append_control 0000\n")
+      endif()
+    else()
+      set(content "${content}\n")
+    endif()
+    file(CONFIGURE OUTPUT "${register_presence_dir}/${which}/${register}" CONTENT "${content}"
+      @ONLY NEWLINE_STYLE UNIX)
+  endforeach()
+endfunction()
+register_presence_copy(removed)
+register_presence_copy(appended)
+set(register_presence_control ${CMAKE_CURRENT_LIST_DIR}/register_presence.cmake)
+set(register_presence_removal ${CMAKE_COMMAND} -DROOT=${register_presence_dir}/removed
+  "-DCHECKS=tests/built/expected.txt|sg_board_castle" -P ${register_presence_control})
+string(REPLACE ";" "$<SEMICOLON>" register_presence_removal "${register_presence_removal}")
+cogmaster_add_test(NAME policy.register_presence.removed
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${register_presence_removal}" -DCODE=1
+    "-DREGEX=tests/built/expected.txt does not list sg_board_castle" -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 10)
+cogmaster_add_test(NAME policy.register_presence.appended
+  COMMAND ${CMAKE_COMMAND} -DROOT=${register_presence_dir}/appended
+    "-DCHECKS=tests/built/expected.txt|sg_board_castle" -P ${register_presence_control}
+  LABELS policy TIMEOUT 10)
+set_tests_properties(policy.register_presence.appended PROPERTIES PASS_REGULAR_EXPRESSION "entries present")
 
 include(${CMAKE_CURRENT_LIST_DIR}/e2e_cases.cmake)
