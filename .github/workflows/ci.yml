@@ -125,7 +125,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 19  # 2 x 557 s, slowest of 36 runs, run 48511202080
     strategy:
-      fail-fast: false
+      # A pull request wants the first red fast: one failing leg cancels its siblings
+      # instead of letting five more run to the timeout. A push, a dispatch and the
+      # release call want every leg's result, so they keep the full matrix.
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         include:
           - { runner: ubuntu-26.04, preset: ci, os: linux, arch: x64 }
@@ -353,7 +356,10 @@ jobs:
           cmake "-DFILES=${files%;}" -DCOUNT=8 -DMODE=compare -P tests/cmake/hashes.cmake
 
   wasm32:
-    needs: [changes, build]
+    # No build artifact: this lane compiles its own target from source. Waiting on
+    # `build` bought nothing but the slowest of six legs in front of a 146 s job, which
+    # put it on the critical path. It still fails red if the wasm target breaks.
+    needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor (download); 2 x 146 s, slowest of 36 runs, run 48666312765
