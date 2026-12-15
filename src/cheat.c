@@ -76,7 +76,7 @@ cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c)
     if (c->compare != COGMASTER_CHEAT_ANY && c->compare > 0xFFu) {
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
-    struct cogmaster__cheat_code code;
+    struct cogmaster__cheat_code code = {0};
     code.address = c->address;
     code.data = c->data;
     code.has_compare = (uint8_t)(c->compare != COGMASTER_CHEAT_ANY);
