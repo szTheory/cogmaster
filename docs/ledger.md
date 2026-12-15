@@ -76,6 +76,8 @@ over frames 1 to F, for an owned fixture, no script; a regression lock, never a 
 them. Format 1 files (`ntsc-u|ntsc-j|pal|any`, no `tv`, no `fm`) are still read and always written as format 2;
 `cases` prints a row's fields for readers.
 
+A `drawn@F` predicate (display enabled, no first fault, at least one pixel differing from the frame's first pixel) was evaluated and not adopted because it would change no verdict; `boots` remains the judged library predicate.
+
 Format 2 replaced the single region column (`ntsc-u`, `ntsc-j`, `pal`, `any`) by `region` and `tv` and added
 `fm` to the run configuration. A migrated row keeps its status, evidence and date and gains explicit values.
 `sh scripts/compat-common.sh normalize FILE` reads either format and prints format 2. A `pass` for a PAL row
