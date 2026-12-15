@@ -260,6 +260,52 @@ static void test_cheat_sg_window_refused(void)
     cogmaster_destroy(m);
 }
 
+/* A successful load clears the table, a refused load preserves it, both reset
+   kinds preserve it because the device stays in the slot, and clear empties it. */
+static void test_cheat_lifecycle(void)
+{
+    memset(image_32k, 0, sizeof image_32k);
+    image_32k[0] = 0x76u; /* HALT */
+    image_32k[0x0300] = 0x5Au;
+
+    cogmaster *m = load_image(image_32k, sizeof image_32k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cheat_add(m, 0x0300u, 0x99u, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x99);
+
+    /* The same media loads successfully and clears host input. */
+    cogmaster_media media = media_for(image_32k, sizeof image_32k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x5A);
+
+    /* A load the profile refuses returns before the clear, so the code stays. */
+    CHECK_EQ_U64(cheat_add(m, 0x0300u, 0x99u, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    media.machine = COGMASTER_MACHINE_GG;
+    media.tv = COGMASTER_TV_PAL;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x99);
+    cogmaster_destroy(m);
+
+    /* Both reset kinds keep the code: the device stays in the slot. */
+    m = load_image(image_32k, sizeof image_32k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cheat_add(m, 0x0300u, 0x99u, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x99);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x99);
+
+    /* Clear empties the table, is idempotent on an empty one, and refuses NULL. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0300u), 0x5A);
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_cheat_clear(NULL), COGMASTER_STATUS_ERR_ARGUMENT);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -270,6 +316,7 @@ int main(int argc, char **argv)
         {"bounds", test_cheat_bounds},
         {"tie_break", test_cheat_tie_break},
         {"sg_window_refused", test_cheat_sg_window_refused},
+        {"lifecycle", test_cheat_lifecycle},
     };
     if (argc < 2) {
         fprintf(stderr, "usage: cogmaster-test-cheat <case> [fixtures]\n");

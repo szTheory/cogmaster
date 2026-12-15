@@ -111,6 +111,7 @@ core.api.size_tags	core,portable
 core.api.statuses	core,portable
 core.boot.handoff	core,portable
 core.cheat.bounds	core,portable
+core.cheat.lifecycle	core,portable
 core.cheat.tie_break	core,portable
 core.create.allocator	core,portable
 core.fault.empty_after_create	core,portable

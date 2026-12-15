@@ -54,6 +54,13 @@ cogmaster_add_test(NAME bus.cheat.sg_window_refused
   COMMAND cogmaster-test-cheat sg_window_refused ${PROJECT_BINARY_DIR}/fixtures
   LABELS bus portable TIMEOUT 10)
 
+# Fault prevented: a host's codes kept across a successful load, lost on a
+# refused one or on a soft or power reset, or a clear that leaves one behind.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.lifecycle
+  COMMAND cogmaster-test-cheat lifecycle ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
 # Fault prevented: an SG-1000 with 8 KiB of RAM mirroring, a mapper or 3-D
 # glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an
