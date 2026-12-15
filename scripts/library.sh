@@ -146,6 +146,7 @@ $1 == "rec" {
   if (v == "pass") {
     runpass[key] = 1
     hist[mp SUBSEP (fc == "none" ? 999999 : int((fc - 1) / 60) * 60 + 1)]++
+    histnb[mp SUBSEP (fnb == "none" ? 999999 : int((fnb - 1) / 60) * 60 + 1)]++
     next
   }
   failed++; runfail[key] = 1; rf[failed] = key
@@ -191,12 +192,16 @@ END {
     if (a[2] == 3 && subs[k] < 5) continue
     printf "G %d %s %d %s diag-group: leaf=%s %s=%s rows=%d\n", groups[a[1]], leafkey[a[1]], a[2], (a[2] == 2 ? idx(a[3], wheres) : a[3]), a[1], label[a[2]], a[3], subs[k]
   }
-  # Cross-cuts and the pass histogram: counts only, tagged with sort keys (mapper, class, source, leaf keys, first frame of the bucket).
+  # Cross-cuts and the pass histograms: counts only, tagged with sort keys (mapper, class, source, leaf keys, first frame of the bucket).
   for (k in mc) { split(k, a, SUBSEP); printf "X %s %d diag-other: mapper=%s class=%s rows=%d\n", a[1], a[2], a[1], cn[a[2]], mc[k] }
   for (k in sl) { split(k, a, SUBSEP); printf "S %s %s diag-other: source=%s leaf=%s rows=%d\n", a[1], leafkey[a[2]], a[1], a[2], sl[k] }
   for (k in hist) {
     split(k, a, SUBSEP)
     printf "H %s %d diag-other: pass mapper=%s first_change=%s rows=%d\n", a[1], a[2], a[1], (a[2] == 999999 ? "none" : (a[2] "-" (a[2] + 59))), hist[k]
+  }
+  for (k in histnb) {
+    split(k, a, SUBSEP)
+    printf "H %s %d diag-other: pass mapper=%s first_nonblank=%s rows=%d\n", a[1], a[2], a[1], (a[2] == 999999 ? "none" : (a[2] "-" (a[2] + 59))), histnb[k]
   }
   printf "O diag-other: candidates=%d attempted=%d evaluated=%d malformed=%d malformed_io=%d uncatalogued=%d skipped_excluded=%d noprofile=%d unsupported=%d infrastructure_error=%d title_withheld=%d\n", candidates, attempted, evaluated, bad, mio, unc, excl, nop, unsup, infra, withheld
   # Ledger fail rows of the default profile, keyed like a record: id, machine, region, tv and fm.
