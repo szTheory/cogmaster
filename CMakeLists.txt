@@ -52,6 +52,7 @@ add_library(cogmaster STATIC
   src/battery.c
   src/eeprom.c
   src/cartdb.c
+  src/cheat.c
   src/sha1.c
   src/crc32.c
   src/fault.c

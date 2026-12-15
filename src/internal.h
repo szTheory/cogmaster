@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "cogmaster.h"
+#include "cheat.h"
 #include "opll.h"
 #include "z80.h"
 
@@ -391,6 +392,14 @@ struct cogmaster__gun_stats {
     uint32_t samples, syncs, edges;
 };
 
+/* The instance's read-substitution table; host input, never machine state and
+   never saved. count code lines precede the fixed array so the table is one
+   interval for the state coverage proof. */
+struct cogmaster__cheats {
+    uint32_t count;
+    struct cogmaster__cheat_code code[COGMASTER_CHEAT_MAX];
+};
+
 struct cogmaster {
     cogmaster_allocator allocator; /* the caller's, copied at create */
     uint64_t frame;                /* frames run since load */
@@ -449,6 +458,9 @@ struct cogmaster {
         uint8_t frozen;
         uint16_t pixels[144][160];
     } lcd;
+    /* The read-substitution table: host configuration, outside the state visitor. Placed
+       immediately before the BIOS so no hot offset shifts. */
+    struct cogmaster__cheats cheats;
     /* The boot ROM image; size is 0 when none is attached. Last, so no hot offset shifts. */
     struct cogmaster__bios {
         uint8_t rom[COGMASTER__BIOS_SIZE];
@@ -853,6 +865,14 @@ uint8_t cogmaster__eeprom_read(const struct cogmaster__eeprom *e);
 uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr);
 void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v);
 void cogmaster__mapper_reset(cogmaster *m);
+
+/* The read-substitution table. add appends a decoded code or returns a
+   COGMASTER__CHEAT_* reason, changing nothing on a refusal; apply returns the
+   substituted byte for a matching read; reset clears the table (a successful
+   load does, a SOFT or POWER reset does not). */
+uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *c);
+uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v);
+void cogmaster__cheat_reset(cogmaster *m);
 /* The boards outside the mapper's three switch arms: same contract, same
    address range. reset runs after the registers are cleared. */
 uint8_t cogmaster__mapext_read(const cogmaster *m, uint16_t addr);

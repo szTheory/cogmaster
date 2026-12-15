@@ -15,6 +15,23 @@ set_target_properties(cogmaster-test-sg-bus PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 cogmaster_warnings(cogmaster-test-sg-bus)
 
+# The read-substitution apply path: a registered code changes the byte a
+# cartridge read returns, read through the bus and the internal add.
+add_executable(cogmaster-test-cheat ${CMAKE_CURRENT_LIST_DIR}/test_cheat.c)
+target_include_directories(cogmaster-test-cheat PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-cheat PRIVATE cogmaster::cogmaster)
+set_target_properties(cogmaster-test-cheat PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+cogmaster_warnings(cogmaster-test-cheat)
+
+# Fault prevented: a registered code that fails to change the byte a cartridge
+# read returns, changes a neighbour it does not name, or a peek that disagrees
+# with the CPU read.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.substitutes
+  COMMAND cogmaster-test-cheat substitutes ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
 # Fault prevented: an SG-1000 with 8 KiB of RAM mirroring, a mapper or 3-D
 # glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an
