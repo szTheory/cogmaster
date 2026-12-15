@@ -135,8 +135,8 @@ Memory descriptors are rejected for four reasons:
 - a static descriptor cannot express a runtime-banked cartridge: the top-of-window registers re-point three 16 KiB
   slots, the Korean board re-points `$A000-$BFFF`, the Zemina and 4 PAK boards re-point 8 KiB banks, and the EEPROM
   window opens and closes, so a map sent at load time would describe a bank that no longer answers;
-- the only proof that a frontend applies a descriptor would be a hosted run, and a hosted run cannot gate CI the
-  way the runner's frame hashes do;
+- the only proof that a frontend applies a descriptor would be the macOS-only hosted run, which is not the
+  portable CTest evidence the runner's frame hashes provide;
 - the ABI carries no parameter telling a core what code type a string is, so the core must decode the string itself;
 - a writable ROM descriptor would widen the frontend's write surface and break the read-only mapping the core
   publishes.
