@@ -712,6 +712,7 @@ _Static_assert(sizeof(cogmaster_audio_trace) == (COGMASTER__P == 8 ? 32 : 20), "
 #define COGMASTER__FIRST_SIZE_CART_INFO 52u
 #define COGMASTER__FIRST_SIZE_AUDIO ((uint32_t)(2 * COGMASTER__P + 16))
 #define COGMASTER__FIRST_SIZE_AUDIO_TRACE ((uint32_t)(COGMASTER__P == 8 ? 32 : 20))
+#define COGMASTER__FIRST_SIZE_CHEAT 12u
 _Static_assert(COGMASTER__FIRST_SIZE_CONFIG == offsetof(cogmaster_config, trace_records),
                "config first size");
 _Static_assert(COGMASTER__FIRST_SIZE_MEDIA == 4 * COGMASTER__P, "media first size");
@@ -726,6 +727,11 @@ _Static_assert(COGMASTER__FIRST_SIZE_CART_INFO == offsetof(cogmaster_cart_info, 
 _Static_assert(COGMASTER__FIRST_SIZE_AUDIO == sizeof(cogmaster_audio), "audio first size");
 _Static_assert(COGMASTER__FIRST_SIZE_AUDIO_TRACE == sizeof(cogmaster_audio_trace),
                "audio_trace first size");
+/* cogmaster_cheat: size, address, compare, data and three tail pad bytes. */
+_Static_assert(offsetof(cogmaster_cheat, address) == 4, "cheat.address");
+_Static_assert(offsetof(cogmaster_cheat, compare) == 6, "cheat.compare");
+_Static_assert(offsetof(cogmaster_cheat, data) == 8, "cheat.data");
+_Static_assert(sizeof(cogmaster_cheat) == COGMASTER__FIRST_SIZE_CHEAT, "cheat size");
 
 /* Input structs: OK when the size tag at s is at least first and at most
    4096, and every byte past ours is zero; ERR_STRUCT_SIZE otherwise. */

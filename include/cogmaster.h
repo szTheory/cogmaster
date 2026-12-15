@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 16
+#define COGMASTER_API_VERSION 17
 #define COGMASTER_ABI_VERSION 1
 #define COGMASTER_BEHAVIOUR_REVISION 22
 #define COGMASTER_STATE_FORMAT_VERSION 19
@@ -30,6 +30,8 @@ typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_ERR_STATE_SIZE 10u
 #define COGMASTER_STATUS_ERR_STATE_VERSION 11u
 #define COGMASTER_STATUS_ERR_STATE_CORRUPT 12u
+#define COGMASTER_STATUS_ERR_CHEAT_FULL 13u  /* the fixed code table is full */
+#define COGMASTER_STATUS_ERR_CHEAT_RANGE 14u /* the address can never be patched */
 
 #define COGMASTER_BATTERY_UNKNOWN 0u
 #define COGMASTER_BATTERY_NONE 1u
@@ -266,6 +268,17 @@ typedef struct cogmaster_cart_info {
     uint32_t default_port1, default_port2; /* COGMASTER_DEVICE_*, 0 is a pad */
 } cogmaster_cart_info;
 
+/* A read-substitution code: the cartridge address to match, the byte to
+   substitute, and an optional compare byte the substitution is gated on.
+   COGMASTER_CHEAT_ANY means no compare byte. */
+#define COGMASTER_CHEAT_ANY 0x100u
+typedef struct cogmaster_cheat {
+    uint32_t size;
+    uint16_t address;
+    uint16_t compare; /* COGMASTER_CHEAT_ANY means no compare byte */
+    uint8_t data;
+} cogmaster_cheat;
+
 cogmaster_status cogmaster_get_versions(cogmaster_versions *out);
 cogmaster_status cogmaster_set_input(cogmaster *m, const cogmaster_input *in);
 cogmaster_status cogmaster_create(const cogmaster_config *cfg, cogmaster **out);
@@ -296,6 +309,13 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
    stable across loads and resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
+/* Appends one code to the instance's fixed 64-entry table. Refused with
+   ERR_CHEAT_FULL when the table is full, and with ERR_CHEAT_RANGE when the
+   address can never be patched (at or above $C000 or the cartridge size, an
+   SG-1000 profile, or an SG RAM-window image). A refused add changes nothing. */
+cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c);
+/* Empties the table; NULL is ERR_ARGUMENT and an empty table is OK. */
+cogmaster_status cogmaster_cheat_clear(cogmaster *m);
 
 #ifdef __cplusplus
 }

@@ -42,6 +42,58 @@ uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *
     return COGMASTER__CHEAT_OK;
 }
 
+/* The internal reason as the public status: an address or profile refusal is a
+   range refusal, a full table its own status, and any reason the public path
+   never produces is a malformed argument. */
+static cogmaster_status cheat_status(uint32_t reason)
+{
+    switch (reason) {
+    case COGMASTER__CHEAT_OK:
+        return COGMASTER_STATUS_OK;
+    case COGMASTER__CHEAT_ERR_NO_CONTENT:
+        return COGMASTER_STATUS_ERR_NO_CONTENT;
+    case COGMASTER__CHEAT_ERR_TABLE_FULL:
+        return COGMASTER_STATUS_ERR_CHEAT_FULL;
+    case COGMASTER__CHEAT_ERR_ADDRESS:
+    case COGMASTER__CHEAT_ERR_PROFILE_REFUSED:
+        return COGMASTER_STATUS_ERR_CHEAT_RANGE;
+    default:
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+}
+
+cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c)
+{
+    if (m == NULL || c == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    cogmaster_status st =
+        cogmaster__check_size(c, COGMASTER__FIRST_SIZE_CHEAT, COGMASTER__FIRST_SIZE_CHEAT);
+    if (st != COGMASTER_STATUS_OK) {
+        return st;
+    }
+    /* A compare value is either a byte or COGMASTER_CHEAT_ANY; anything else is
+       neither and is a malformed argument. */
+    if (c->compare != COGMASTER_CHEAT_ANY && c->compare > 0xFFu) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    struct cogmaster__cheat_code code;
+    code.address = c->address;
+    code.data = c->data;
+    code.has_compare = (uint8_t)(c->compare != COGMASTER_CHEAT_ANY);
+    code.compare = code.has_compare != 0u ? (uint8_t)c->compare : 0u;
+    return cheat_status(cogmaster__cheat_add(m, &code));
+}
+
+cogmaster_status cogmaster_cheat_clear(cogmaster *m)
+{
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    cogmaster__cheat_reset(m);
+    return COGMASTER_STATUS_OK;
+}
+
 /* The byte a read at addr returns: the first entry in slot order whose
    address matches and whose compare byte is absent or equal, else v. */
 uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v)
