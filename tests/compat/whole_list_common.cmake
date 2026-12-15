@@ -43,8 +43,9 @@ END {
 
 # Every SG-1000 catalog identity has exactly one row whose mapper is the catalog slot name when that name is a ledger mapper token,
 # otherwise none. The row may be unknown or a judged pass/fail: the catalog excludes SG-1000 identities until an owner dump is judged,
-# so the first legitimate judgment must not fail this gate. An unknown row carries the evidence no owner dump; a judged row carries
-# the core revision it was judged at.
+# so the first legitimate judgment must not fail this gate. A verdict is accepted only on a slot the core runs: "-" or one of the four
+# runnable board slots. A pass or fail on a refused slot would claim a result the core never made. An unknown row carries the evidence
+# no owner dump; a judged row carries the core revision it was judged at.
 set(wl_sg_awk [==[
 function bad(m) { if(++errs<=3) print m }
 FNR==1 { fi++ }
@@ -60,6 +61,9 @@ FNR>1 {
   if(s=="unknown" && e!="no owner dump") bad("SG-1000 row " id " evidence is not no owner dump")
   if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
   if(m!=want) bad("SG-1000 row " id " mapper " m " differs from the catalog slot " want)
+  # Fault prevented: a hand-written verdict for an identity whose catalog slot the core refuses.
+  if(s ~ /^(pass|fail)$/ && slot !~ /^(-|castle|othello|dahjee_typea|dahjee_typeb)$/)
+    bad("SG-1000 row " id " is " s " on a catalog slot the core refuses: " slot)
 }
 END {
   for(id in cslot) if(!(id in seen)) bad("SG-1000 identity " id " has no ledger row")

@@ -387,6 +387,8 @@ libretro.host.gun.cursor	libretro,portable
 libretro.host.korean	libretro,portable
 libretro.host.korean_control	libretro,portable
 libretro.host.rgb565	libretro,portable
+libretro.host.sgboard	libretro,portable
+libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
 libretro.host.xrgb8888	libretro,portable
@@ -517,6 +519,9 @@ policy.quality.reused_reason	policy
 policy.quality.tightened	policy
 policy.quality.valid_ceiling	policy
 policy.quality.valid_floor	policy
+policy.register_presence	policy
+policy.register_presence.appended	policy
+policy.register_presence.removed	policy
 policy.wla_fetch.hash	policy
 policy.wla_fetch.permanent	policy
 policy.wla_fetch.transient	policy
@@ -623,6 +628,8 @@ runner.gun.noshot	portable,runner
 runner.hash.gg	portable,runner
 runner.hash.repeat	portable,runner
 runner.hash.self_test	runner
+runner.hash.sg	portable,runner
+runner.hash.sg.self_test	runner
 runner.hash.sms	portable,runner
 runner.hash_audio	portable,psg,runner
 runner.hash_audio.fm	fm,portable,runner

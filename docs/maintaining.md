@@ -120,6 +120,26 @@ run, not a release gate, and it does not run in CI. An off or unknown row is som
 instance while a release pull request is still in flight. The two checks above still apply: the script reads open
 pull requests and a merged one still pending, but it does not count release assets.
 
+## Verification digests
+
+A phase's verification digest covers only the files its must-haves' evidence reads, compiles or executes,
+directly or transitively, and never the phase's whole changed-file list. Start from each must-have's
+`verification.ref`, then follow the `include()`s, sourced shell helpers and consumed fixtures the commands reach
+until the set stops growing, and list that closure in the verification report's `covered_files`. Recompute it
+with `gsd_run query verification.fingerprint <phase dir> <files...>` and confirm `gsd_run query verification.status
+<phase dir>` reads passed, re-running the status query after every edit to a covered path. That reading is
+provisional until the phase's last plan re-fingerprints the same closure.
+
+The boundary is the files the evidence rows name plus the CMake scripts, shell helpers and fixtures those
+commands execute. A C header reached only through compilation is covered by the tests that compile it and is
+not enumerated, while a header an evidence row names by path (for example `tests/core/state_size.h`) is listed.
+No automated gate enforces this scope: deriving a transitive closure needs judgement and a guessed gate would be
+brittle (rule 7), so the whole-list, presence and pin gates remain the deterministic checks.
+
+A register (`tests/inventory/*.txt`, `tests/built/expected.txt`, `tests/roms/manifest.txt`) is left out of a digest
+only when `policy.register_presence` names the entries the must-have needs. It ignores growth, so an appended entry
+does not stale the digest, and a removed entry fails the check.
+
 ## Withdrawing a release
 
 A published release is immutable, so a bad one is withdrawn and fixed forward:

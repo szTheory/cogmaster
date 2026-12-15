@@ -274,6 +274,24 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 10)
     set_tests_properties(libretro.host.korean_control PROPERTIES DEPENDS libretro.host.korean)
+    # Fault prevented: the core with the sg1000 option loading the SG-1000 board fixture as a Master
+    # System, so a board's window regresses on the delivered frame without the runner noticing.
+    cogmaster_add_test(NAME libretro.host.sgboard
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sgboard
+        ${PROJECT_BINARY_DIR}/fixtures/sg_board_castle.sg 60 ${COGMASTER_SG_BOARD_SHA256}
+      LABELS libretro portable TIMEOUT 60)
+    # Fault prevented: an sgboard mode that passes whatever frame the core delivers. The same run
+    # with a digest of zeros must fail naming the frame digest.
+    string(REPEAT "0" 64 sg_zero)
+    set(sgboard_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-test-libretro-host>
+      $<TARGET_FILE:cogmaster_libretro> sgboard ${PROJECT_BINARY_DIR}/fixtures/sg_board_castle.sg 60
+      ${sg_zero})
+    string(REPLACE ";" "$<SEMICOLON>" sgboard_cmd "${sgboard_cmd}")
+    cogmaster_add_test(NAME libretro.host.sgboard.self_test
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${sgboard_cmd}" -DCODE=1 "-DREGEX=frame digest"
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 60)
+    set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
     # Fault prevented: a frontend user locked out by a BIOS that is merely present (a header-failing game
     # would lock up), a failed load where a warning and a working fast boot would do, a path or a file name
     # read from anywhere but the one system folder, a Game Gear cartridge sent to a BIOS, and a region that

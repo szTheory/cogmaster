@@ -1650,6 +1650,30 @@ cogmaster_add_test(NAME runner.hash.self_test
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS runner TIMEOUT 30)
 
+if(COGMASTER_FIXTURES)
+  # Fault prevented: the SG-1000 board fixture's printed frame 60 hash drifts, so
+  # a board's window stops being a registered regression on the runner.
+  set(runner_sg_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-run> --machine sg1000
+    --frames 60 --hash ${PROJECT_BINARY_DIR}/fixtures/sg_board_castle.sg)
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${runner_sg_cmd}")
+  cogmaster_add_test(NAME runner.hash.sg
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DEXPECTED=${COGMASTER_SG_BOARD_SHA256}
+      -P ${runner_check_hash}
+    LABELS runner portable TIMEOUT 30)
+
+  # Fault prevented: a hash check that passes whatever the runner prints. The SG
+  # frame checked against the SMS card's pin must fail with exit 1 and the
+  # mismatch message.
+  string(REPLACE ";" "\;" inner "${runner_sg_cmd}")
+  set(cmd ${CMAKE_COMMAND} "-DCMD=${inner}" -DEXPECTED=${COGMASTER_TESTCARD_SHA256_SMS}
+    -P ${runner_check_hash})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME runner.hash.sg.self_test
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=hash mismatch"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS runner TIMEOUT 30)
+endif()
+
 # Fault prevented: a lane whose hashes are never compared with the others.
 # Writes build/<preset>/hashes.txt with the SMS and Game Gear hash lines and
 # the fixture image digests, the file CI collects from every lane and
