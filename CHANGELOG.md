@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/szTheory/cogmaster/compare/v0.21.0...v0.21.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **evidence:** clear the v3.1 evidence-tooling debt ([#77](https://github.com/szTheory/cogmaster/issues/77)) ([e4f2c3a](https://github.com/szTheory/cogmaster/commit/e4f2c3aad995e6659a650c2eb71a38217b99c8e8))
+
 ## [0.21.0](https://github.com/szTheory/cogmaster/compare/v0.20.0...v0.21.0) (2026-12-11)
 
 
