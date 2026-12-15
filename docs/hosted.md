@@ -143,11 +143,11 @@ Memory descriptors are rejected for four reasons:
 
 This supersedes the recommendation in `HOSTS-AND-INTEGRATION.md` §7.
 
-Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a format bound:
-anything above it, up to `$E000-$FFFF`, is refused as malformed. An add accepts only an address below `$C000` and
-below the cartridge size, a model bound, because work RAM and the SG window answer before the mapper and a code
-there would be silently inert. The two published Marble Madness codes that decode to `$DFAF` and `$DEEA` are
-therefore decoder tests; an add refuses them.
+Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
+format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add accepts only an address below
+`$C000` and below the cartridge size, a model bound, because work RAM and the SG window answer before the mapper
+and a code there would be silently inert. The two published Marble Madness codes that decode to `$DFAF` and
+`$DEEA` are therefore decoder tests; an add refuses them.
 
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the original
 device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.

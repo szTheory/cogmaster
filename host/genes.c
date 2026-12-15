@@ -31,8 +31,9 @@ static int genes_nibble(char ch)
    the last three digits carry the cloak and the compare. The seventh and
    eighth digits xor to 0x8 (compare on) or 0x0 (compare off); any other value
    is refused. The reference byte is the seventh digit and the ninth digit,
-   ror8(N,2) ^ 0xBA. Six digits carry no compare. The address must be at most
-   $DFFF, the top of the range the format names. */
+   ror8(N,2) ^ 0xBA. Six digits carry no compare. The model accepts addresses
+   up to $DFFF; $E000-$FFFF (the RAM mirror and mapper registers) is refused as
+   a model choice, though the format can encode it. */
 uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code *out)
 {
     uint8_t c[9];

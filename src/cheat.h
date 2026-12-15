@@ -1,13 +1,15 @@
 /* Cheat vocabulary and bounds. Not installed: this header is for the core and
    the in-tree host code, never for an embedder (the public header carries the
-   API). A decoded code names a Z80 address the format can reach; the decoder
-   accepts $0000-$DFFF and refuses the RAM mirror and the mapper registers
-   above it, because the format cannot name them. The apply site is stricter
-   still: only an address below $C000 and below the cartridge size, because
-   work RAM and the SG-1000 RAM window are answered before the mapper read the
-   patch would hook, so a code there would be silently inert. The decoder never
-   sees a cogmaster instance and touches no global; it is a pure function of
-   its arguments. The decode rule itself is described in host/genes.h. */
+   API). The decoder accepts $0000-$DFFF and refuses $E000-$FFFF (the RAM
+   mirror and the mapper registers) as a model choice: the format can encode
+   those addresses, but the model treats $DFFF as the top of the valid range.
+   $C000-$DFFF is accepted by the decoder and refused only at the apply site.
+   The apply site is stricter still: only an address below $C000 and below the
+   cartridge size, because work RAM and the SG-1000 RAM window are answered
+   before the mapper read the patch would hook, so a code there would be
+   silently inert. The decoder never sees a cogmaster instance and touches no
+   global; it is a pure function of its arguments. The decode rule itself is
+   described in host/genes.h. */
 #ifndef COGMASTER_SRC_CHEAT_H
 #define COGMASTER_SRC_CHEAT_H
 
