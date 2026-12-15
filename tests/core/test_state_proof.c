@@ -896,10 +896,9 @@ static const struct cover_allow cover_allowlist[] = {
     {offsetof(struct cogmaster, lcd) + 13u, 1u, "padding after the LCD frozen flag"},
     {offsetof(struct cogmaster, lcd) + sizeof(((struct cogmaster *)0)->lcd) - 2u, 2u,
      "the LCD struct's tail padding"},
-    /* The cheat table and the alignment before it: host input, never visited. */
-    {offsetof(struct cogmaster, lcd) + sizeof(((struct cogmaster *)0)->lcd),
-     offsetof(struct cogmaster, bios) -
-         (offsetof(struct cogmaster, lcd) + sizeof(((struct cogmaster *)0)->lcd)),
+    /* The cheat table exactly: host input, never visited. A future member in
+       either gap shows as a hole instead of being absorbed here. */
+    {offsetof(struct cogmaster, cheats), sizeof(struct cogmaster__cheats),
      "host input, not machine state"},
     {offsetof(struct cogmaster, bios), sizeof(((struct cogmaster *)0)->bios),
      "the BIOS image, size and CRC: firmware, never visited"},
