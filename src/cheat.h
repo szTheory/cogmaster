@@ -1,0 +1,56 @@
+/* Cheat vocabulary and bounds. Not installed: this header is for the core and
+   the in-tree host code, never for an embedder (the public header carries the
+   API). The decoder accepts $0000-$DFFF and refuses $E000-$FFFF (the RAM
+   mirror and the mapper registers) as a model choice: the format can encode
+   those addresses, but the model treats $DFFF as the top of the valid range.
+   $C000-$DFFF is accepted by the decoder and refused only at the apply site.
+   The apply site is stricter still: only an address below $C000 and below the
+   cartridge size, because work RAM and the SG-1000 RAM window are answered
+   before the mapper read the patch would hook, so a code there would be
+   silently inert. The decoder never sees a cogmaster instance and touches no
+   global; it is a pure function of its arguments. The decode rule itself is
+   described in host/genes.h. */
+#ifndef COGMASTER_SRC_CHEAT_H
+#define COGMASTER_SRC_CHEAT_H
+
+#include <stdint.h>
+
+/* The most codes a single instance holds. The bound is the host's list, not a
+   claim about the device's own capacity, which is undocumented. */
+#define COGMASTER_CHEAT_MAX 64u
+
+/* The most characters the decoder reads from a code string. The longest
+   printed form, six digits in three groups, is 15 characters; the bound is one
+   past it so a NUL-terminated string of that form reads its terminator. */
+#define COGMASTER_CHEAT_TEXT_MAX 16u
+
+/* The decoder's address bound, inclusive. */
+#define COGMASTER_CHEAT_ADDR_MAX 0xDFFFu
+
+/* The apply site's exclusive address bound (the add path also checks the
+   cartridge size). */
+#define COGMASTER_CHEAT_APPLY_MAX 0xC000u
+
+/* The closed reason set. Append-only; 0 is accepted. Only the decode-side
+   members are produced by cogmaster__genes_decode today; the rest belong to
+   the add path and are fixed here so the vocabulary never migrates. */
+enum {
+    COGMASTER__CHEAT_OK = 0,
+    COGMASTER__CHEAT_ERR_BAD_LENGTH,
+    COGMASTER__CHEAT_ERR_BAD_DIGIT,
+    COGMASTER__CHEAT_ERR_BAD_CLOAK,
+    COGMASTER__CHEAT_ERR_ADDRESS,
+    COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY,
+    COGMASTER__CHEAT_ERR_TABLE_FULL,
+    COGMASTER__CHEAT_ERR_PROFILE_REFUSED,
+    COGMASTER__CHEAT_ERR_NO_CONTENT
+};
+
+/* A decoded code: the address to match, the byte to substitute, and the
+   optional compare byte the circuit gates the substitution on. */
+struct cogmaster__cheat_code {
+    uint16_t address;
+    uint8_t data, compare, has_compare;
+};
+
+#endif /* COGMASTER_SRC_CHEAT_H */
