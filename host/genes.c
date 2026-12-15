@@ -4,6 +4,7 @@
    struct, and a wrong gate order that names one refusal for another. Nothing
    here makes an instance, reads a clock, allocates or prints. */
 #include <stddef.h>
+#include <string.h>
 
 #include "genes.h"
 
@@ -44,6 +45,12 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     int bad_digit = 0;
     int too_many = 0;
     struct cogmaster__cheat_code code;
+
+    /* Zero the whole object, padding included. The four members leave one
+       trailing padding byte, so a whole-struct copy of an uninitialized local
+       would carry stack residue into the caller's value and make two decodes
+       of the same text differ byte for byte. */
+    memset(&code, 0, sizeof code);
 
     if (text == NULL || out == NULL) {
         return COGMASTER__CHEAT_ERR_NO_CONTENT;

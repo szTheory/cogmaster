@@ -21,7 +21,9 @@
    byte formed from the seventh and ninth digits, 0x0 carries no compare, and
    any other value is refused. Eight digits is the Pro Action Replay shape and
    is refused by name. The out struct is written exactly once, on success; a refusal leaves
-   it byte-identical to what the caller passed. A NULL text or NULL out returns
+   it byte-identical to what the caller passed. On success every byte of it is
+   determined, padding included, so two decodes of the same text compare equal
+   byte for byte and the struct can be hashed or serialized. A NULL text or NULL out returns
    COGMASTER__CHEAT_ERR_NO_CONTENT and writes nothing; the empty string returns
    COGMASTER__CHEAT_ERR_BAD_LENGTH. */
 uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code *out);

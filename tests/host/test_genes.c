@@ -22,18 +22,28 @@ static void check_sentinel(const struct cogmaster__cheat_code *code)
     CHECK(memcmp(code, &sentinel, sizeof *code) == 0);
 }
 
-/* One successful decode: reason 0 and the exact address, data, compare and
-   has_compare. */
+/* One successful decode: reason 0, the exact address, data, compare and
+   has_compare, and the whole struct byte-identical to a zero-padded expected
+   value, padding included. The caller's struct is pre-filled with the sentinel,
+   so a decode that copied stack residue into the padding byte fails here even
+   when the four members are right. */
 static void check_vector(const char *text, uint16_t address, uint8_t data, uint8_t compare,
                          uint8_t has_compare)
 {
     struct cogmaster__cheat_code code;
+    struct cogmaster__cheat_code expected;
     fill_sentinel(&code);
+    memset(&expected, 0, sizeof expected);
+    expected.address = address;
+    expected.data = data;
+    expected.compare = compare;
+    expected.has_compare = has_compare;
     CHECK_EQ_U64(cogmaster__genes_decode(text, &code), COGMASTER__CHEAT_OK);
     CHECK_EQ_HEX(code.address, address);
     CHECK_EQ_HEX(code.data, data);
     CHECK_EQ_HEX(code.compare, compare);
     CHECK_EQ_U64(code.has_compare, has_compare);
+    CHECK(memcmp(&code, &expected, sizeof code) == 0);
 }
 
 /* One refusal: the exact reason, and the out struct byte-identical to the
