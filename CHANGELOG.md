@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/szTheory/cogmaster/compare/v0.22.0...v0.23.0) (2026-12-15)
+
+
+### Features
+
+* **cheats:** settle the route, the provenance and the decoder ([#84](https://github.com/szTheory/cogmaster/issues/84)) ([f64647a](https://github.com/szTheory/cogmaster/commit/f64647aa2d9039f6a07e15b93bffa1e688aaa686))
+
 ## [0.22.0](https://github.com/szTheory/cogmaster/compare/v0.21.1...v0.22.0) (2026-12-15)
 
 
