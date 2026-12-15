@@ -116,6 +116,13 @@ cogmaster_add_test(NAME core.state.battery_flush
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 120)
 
+# Fault prevented: a non-matching code altering the picture, the audio, the
+# counters or the saved bytes.
+# Timeout: 60 s, a provisional floor; no measured run yet.
+cogmaster_add_test(NAME core.state.cheat_negative
+  COMMAND cogmaster-test-state-proof cheat_negative ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 60)
+
 # Fault prevented: host configuration (a cheat code) entering saved bytes, or a
 # state load that clears or restores the code table.
 # Timeout: 60 s, a provisional floor; no measured run yet.

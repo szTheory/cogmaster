@@ -1593,6 +1593,78 @@ static void cheat_not_saved(const char *dir)
     cogmaster_destroy(free_instance);
 }
 
+/* A code whose compare byte never matches is inert: two instances from the
+   same image, one with the never-matching code, run 60 frames to the same
+   picture, the same drained PCM, the same counters and the same saved bytes. */
+static void cheat_negative(const char *dir)
+{
+    size_t n = 0u;
+    if (!read_image(dir, cheat_scenario.fixture, &n)) {
+        return;
+    }
+    cogmaster *plain = make_instance(&cheat_scenario, image_buf, n);
+    cogmaster *coded = make_instance(&cheat_scenario, image_buf, n);
+    if (plain == NULL || coded == NULL) {
+        cogmaster_destroy(plain);
+        cogmaster_destroy(coded);
+        return;
+    }
+
+    const uint32_t addr = 0x0100u;
+    uint32_t byte = cogmaster_peek(coded, COGMASTER_SPACE_BUS, addr);
+    CHECK(byte <= 0xFFu);
+    cogmaster_cheat c;
+    memset(&c, 0, sizeof c);
+    c.size = (uint32_t)sizeof c;
+    c.address = (uint16_t)addr;
+    c.compare = (uint16_t)(byte ^ 0xFFu); /* never equal to the byte it sees */
+    c.data = 0xAAu;
+    CHECK_EQ_U64(cogmaster_cheat_add(coded, &c), COGMASTER_STATUS_OK);
+    /* The code is registered but inert: the byte it claims is the image's. */
+    CHECK_EQ_HEX(cogmaster_peek(coded, COGMASTER_SPACE_BUS, addr), byte);
+
+    for (uint32_t f = 0u; f < 60u; f++) {
+        cogmaster_audio aa;
+        cogmaster_audio ab;
+        memset(&aa, 0, sizeof aa);
+        aa.size = (uint32_t)sizeof aa;
+        aa.samples = pcm_a;
+        aa.capacity = COGMASTER__AUDIO_MAX_FRAMES;
+        memset(&ab, 0, sizeof ab);
+        ab.size = (uint32_t)sizeof ab;
+        ab.samples = pcm_b;
+        ab.capacity = COGMASTER__AUDIO_MAX_FRAMES;
+        CHECK_EQ_U64(cogmaster_run_frame(plain, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_run_frame(coded, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_get_audio(plain, &aa), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_get_audio(coded, &ab), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(aa.written, ab.written);
+        CHECK_EQ_U64(aa.channels, ab.channels);
+        if (aa.written == ab.written && aa.channels == ab.channels && aa.written != 0u) {
+            CHECK(memcmp(pcm_a, pcm_b,
+                         (size_t)aa.written * aa.channels * sizeof pcm_a[0]) == 0);
+        }
+        cogmaster_frame fa;
+        cogmaster_frame fb;
+        grab(plain, 0u, &fa, pic_a);
+        grab(coded, 0u, &fb, pic_b);
+        CHECK(picture_equal(&fa, pic_a, &fb, pic_b));
+    }
+
+    CHECK_EQ_U64(plain->frame, coded->frame);
+    CHECK_EQ_U64(plain->ticks, coded->ticks);
+    size_t size = cogmaster_state_size(plain);
+    if (size == 0u || size > PROOF_BUF) {
+        require(0, &cheat_scenario, 0u, "the state size is unusable");
+    } else {
+        CHECK_EQ_U64(cogmaster_state_save(plain, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_save(coded, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        CHECK(memcmp(state_buf, control_buf, size) == 0);
+    }
+    cogmaster_destroy(plain);
+    cogmaster_destroy(coded);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 5) {
@@ -1620,6 +1692,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "cheat_not_saved") == 0) {
         cheat_not_saved(fixture_dir);
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "cheat_negative") == 0) {
+        cheat_negative(fixture_dir);
         CHECK_DONE();
     }
     if (strcmp(argv[1], "battery_flush") == 0) {
