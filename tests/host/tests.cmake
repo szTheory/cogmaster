@@ -55,6 +55,22 @@ cogmaster_add_test(NAME host.genes.vectors
   COMMAND cogmaster-test-genes vectors
   LABELS host portable TIMEOUT 10)
 
+# Fault prevented: a refusal that names the wrong reason, writes the caller's
+# out struct on failure, reads past the sixteen-character bound, or spells a
+# vocabulary token wrongly, so a host cannot match the token it logs.
+# Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
+cogmaster_add_test(NAME host.genes.refusals
+  COMMAND cogmaster-test-genes refusals
+  LABELS host portable TIMEOUT 10)
+
+# Fault prevented: a decode that accepts one address past 0xDFFF or refuses the
+# bound itself, so a malformed code reaches the apply path or a valid one is
+# dropped.
+# Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
+cogmaster_add_test(NAME host.genes.bounds
+  COMMAND cogmaster-test-genes bounds
+  LABELS host portable TIMEOUT 10)
+
 # The BIOS helper: table lookup, identification by digest and the bounded read.
 # Two owned 8,192-byte files are written at configure time with
 # file(CONFIGURE) (byte-exact on every host; it ends each file in one LF, so
