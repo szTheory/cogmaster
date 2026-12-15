@@ -413,7 +413,9 @@ static void test_cheat_sweep(void)
    changing the table, and the fixed capacity refuses the 65th code. Each
    address bound runs on an instance where that bound is the one that fires:
    $C000 needs a 64 KiB image so cart.size (65536) is not also crossed, and
-   cart.size needs a 32 KiB image so $C000 is above both. */
+   cart.size needs a 32 KiB ROM-only image so $C000 is above both. A 32 KiB
+   banked image proves $8000 stays patchable, because its mapper answers real
+   ROM there through the bank table. */
 static void test_cheat_bounds(void)
 {
     /* The $C000 bound on a 64 KiB image: $BFFF is below both $C000 and
@@ -430,11 +432,12 @@ static void test_cheat_bounds(void)
     CHECK_EQ_HEX(cogmaster__bus_read(big, 0xBFFFu), 0xAA);
     cogmaster_destroy(big);
 
-    /* The cart.size bound on a 32 KiB image: 32767 is accepted, 32768 is
-       refused although it is below $C000. */
+    /* The cart.size bound on a 32 KiB ROM-only image: 32767 is accepted, 32768
+       is refused although it is below $C000. */
     memset(image_32k, 0, sizeof image_32k);
     image_32k[0] = 0x76u; /* HALT */
     cogmaster *mid = load_image(image_32k, sizeof image_32k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(mid->cart.board, COGMASTER__BOARD_ROM_ONLY);
     CHECK_EQ_U64(mid->cart.size, (uint32_t)sizeof image_32k);
     CHECK_EQ_U64(cheat_add(mid, 32767u, 0xAAu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(cogmaster__bus_read(mid, 32767u), 0xAA);
@@ -443,6 +446,25 @@ static void test_cheat_bounds(void)
     CHECK_EQ_U64(mid->cheats.count, 1u);
     CHECK_EQ_HEX(cogmaster__bus_read(mid, 32767u), 0xAA);
     cogmaster_destroy(mid);
+
+    /* A 32 KiB Codemasters image is a banked board with two pages: slot 2
+       powers up on page 0, so $8000 reads real ROM and an add there is
+       accepted even though 32768 is the image size. The apply bound still
+       refuses $C000. */
+    memset(image_32k, 0, sizeof image_32k);
+    image_32k[0] = 0x11u;
+    image_32k[0x7FE0u] = 2u;    /* two 16 KiB pages */
+    image_32k[0x7FE3u] = 0x93u; /* a 1993 header year */
+    cogmaster *cm = load_image(image_32k, sizeof image_32k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cm->cart.board, COGMASTER__BOARD_CODEMASTERS);
+    CHECK_EQ_U64(cm->cart.pages, 2u);
+    CHECK_EQ_HEX(cogmaster_peek(cm, COGMASTER_SPACE_BUS, 0x8000u), 0x11);
+    CHECK_EQ_U64(cheat_add(cm, 0x8000u, 0xAAu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(cm, 0x8000u), 0xAA);
+    CHECK_EQ_U64(cheat_add(cm, 0xC000u, 0xBBu, COGMASTER_CHEAT_ANY),
+                 COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(cm->cheats.count, 1u);
+    cogmaster_destroy(cm);
 
     /* An SG-1000 profile answers its RAM window before the funnel, so no code
        can be patched on it. */

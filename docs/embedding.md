@@ -413,7 +413,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 | `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
-| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | the address can never be patched: at or above `$C000` or the cartridge size, an SG-1000 profile, or an SG RAM-window image |
+| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, an SG-1000 profile, or an SG RAM-window image |
 
 | Function | Can return |
 |---|---|

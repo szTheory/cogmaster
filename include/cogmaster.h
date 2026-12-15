@@ -311,8 +311,9 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with
    ERR_CHEAT_FULL when the table is full, and with ERR_CHEAT_RANGE when the
-   address can never be patched (at or above $C000 or the cartridge size, an
-   SG-1000 profile, or an SG RAM-window image). A refused add changes nothing. */
+   address can never be patched (at or above $C000, or at or above the image
+   size on a board that cannot bank, an SG-1000 profile, or an SG RAM-window
+   image). A refused add changes nothing. */
 cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c);
 /* Empties the table; NULL is ERR_ARGUMENT and an empty table is OK. */
 cogmaster_status cogmaster_cheat_clear(cogmaster *m);
