@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/szTheory/cogmaster/compare/v0.21.1...v0.22.0) (2026-12-15)
+
+
+### Features
+
+* **diagnose:** measure the first_nonblank pass histogram ([#79](https://github.com/szTheory/cogmaster/issues/79)) ([d63893e](https://github.com/szTheory/cogmaster/commit/d63893e486d24548190bcf121c0370e5b5120054))
+
 ## [0.21.1](https://github.com/szTheory/cogmaster/compare/v0.21.0...v0.21.1) (2026-12-15)
 
 
