@@ -61,10 +61,11 @@ static void vectors(void)
     check_vector("008   A6E   E6E", 0x18A6u, 0x00u, 0x01u, 1u);
 }
 
-/* Every refusal vector with its own reason, then the closed token table. The
-   sixteen-byte buffer has no terminator: nine digits and seven cosmetic
-   characters fill it, so the digit gate never fires and the loop reaching the
-   bound is the only gate that can refuse it. */
+/* Every refusal vector with its own reason, then the closed token table. Two
+   sixteen-byte buffers have no terminator: one is nine digits and seven
+   cosmetic characters, the other opens with a bad digit. Both are refused as
+   BAD_LENGTH, because the text bound is established before the digit and
+   count gates. */
 static void refusals(void)
 {
     char big[4096];
@@ -98,6 +99,12 @@ static void refusals(void)
 
     memcpy(unterminated, "008-A6E-E6E", 11);
     memset(unterminated + 11, ' ', 5);
+    check_refusal(unterminated, COGMASTER__CHEAT_ERR_BAD_LENGTH);
+
+    /* The bound outranks a bad digit: no terminator within the read window is
+       BAD_LENGTH even when the first character is not hex. */
+    memset(unterminated, '0', sizeof unterminated);
+    unterminated[0] = 'G';
     check_refusal(unterminated, COGMASTER__CHEAT_ERR_BAD_LENGTH);
 
     fill_sentinel(&code);

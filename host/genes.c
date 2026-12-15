@@ -40,12 +40,18 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     uint32_t i = 0;
     uint32_t address;
     uint32_t data;
+    int bad_digit = 0;
+    int too_many = 0;
     struct cogmaster__cheat_code code;
 
     if (text == NULL || out == NULL) {
         return COGMASTER__CHEAT_ERR_NO_CONTENT;
     }
 
+    /* The text bound is established before any content gate: a buffer with no
+       terminator within the bound is refused as BAD_LENGTH whatever it holds.
+       A bad digit and a tenth digit are recorded and the scan continues, so
+       the bound is known before either is named. */
     for (i = 0; i < COGMASTER_CHEAT_TEXT_MAX; i++) {
         char ch = text[i];
         int v;
@@ -57,10 +63,12 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
         }
         v = genes_nibble(ch);
         if (v < 0) {
-            return COGMASTER__CHEAT_ERR_BAD_DIGIT;
+            bad_digit = 1;
+            continue;
         }
         if (n == 9u) {
-            return COGMASTER__CHEAT_ERR_BAD_LENGTH;
+            too_many = 1;
+            continue;
         }
         c[n] = (uint8_t)v;
         n++;
@@ -68,6 +76,12 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     /* A loop that reached the bound found no terminator, so the string may
        run on past everything we are willing to read. */
     if (i == COGMASTER_CHEAT_TEXT_MAX) {
+        return COGMASTER__CHEAT_ERR_BAD_LENGTH;
+    }
+    if (bad_digit != 0) {
+        return COGMASTER__CHEAT_ERR_BAD_DIGIT;
+    }
+    if (too_many != 0) {
         return COGMASTER__CHEAT_ERR_BAD_LENGTH;
     }
 
