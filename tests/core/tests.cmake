@@ -116,6 +116,13 @@ cogmaster_add_test(NAME core.state.battery_flush
           ${PROJECT_BINARY_DIR}/tests/state-saves
   LABELS core portable TIMEOUT 120)
 
+# Fault prevented: host configuration (a cheat code) entering saved bytes, or a
+# state load that clears or restores the code table.
+# Timeout: 60 s, a provisional floor; no measured run yet.
+cogmaster_add_test(NAME core.state.cheat_not_saved
+  COMMAND cogmaster-test-state-proof cheat_not_saved ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 60)
+
 # Fault prevented: a saved struct byte that no pass visits and no reviewed
 # allowlist entry names, so a later field addition hides in padding.
 # Timeout: 60 s floor; 2 x 0.04 s, slowest of 7 runs, run 48475404538.

@@ -1522,6 +1522,77 @@ static void cost_case(const char *dir, const char *mode, uint32_t count)
     cogmaster_destroy(m);
 }
 
+static const struct scenario cheat_scenario = {"cheat-sms2",
+                                               "boot_to_play.sms",
+                                               COGMASTER_MACHINE_SMS2,
+                                               COGMASTER_REGION_AUTO,
+                                               COGMASTER_TV_AUTO,
+                                               KIND_PLAIN,
+                                               0,
+                                               0,
+                                               0,
+                                               0u};
+
+/* A code is host configuration, not machine state. Two states saved from one
+   instance, one before and one after a code is added with no frame between,
+   are byte-identical; the size and format do not move; a load leaves the
+   table in force and a code-free instance's blob equals the saved one. */
+static void cheat_not_saved(const char *dir)
+{
+    size_t n = 0u;
+    if (!read_image(dir, cheat_scenario.fixture, &n)) {
+        return;
+    }
+    cogmaster *m = make_instance(&cheat_scenario, image_buf, n);
+    if (m == NULL) {
+        return;
+    }
+    run_some(m, 60u);
+    size_t size = cogmaster_state_size(m);
+    if (size == 0u || size > PROOF_BUF) {
+        require(0, &cheat_scenario, 0u, "the state size is unusable");
+        cogmaster_destroy(m);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(m, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+
+    const uint32_t addr = 0x0100u;
+    uint32_t byte = cogmaster_peek(m, COGMASTER_SPACE_BUS, addr);
+    CHECK(byte <= 0xFFu);
+    cogmaster_cheat c;
+    memset(&c, 0, sizeof c);
+    c.size = (uint32_t)sizeof c;
+    c.address = (uint16_t)addr;
+    c.compare = COGMASTER_CHEAT_ANY;
+    c.data = (uint8_t)(byte ^ 0xFFu);
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &c), COGMASTER_STATUS_OK);
+
+    /* State B, saved without running a frame, must equal state A. */
+    CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK(memcmp(state_buf, control_buf, size) == 0);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+
+    /* A load changes no registration: the code still substitutes and a save
+       after the load still equals A. */
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, addr), c.data);
+    CHECK_EQ_U64(cogmaster_state_save(m, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK(memcmp(state_buf, file_bytes, size) == 0);
+    cogmaster_destroy(m);
+
+    /* A second code-free instance over the same image, run the same 60 frames,
+       saves a blob equal to A: the code never enters the blob. */
+    cogmaster *free_instance = make_instance(&cheat_scenario, image_buf, n);
+    if (free_instance == NULL) {
+        return;
+    }
+    run_some(free_instance, 60u);
+    CHECK_EQ_U64(cogmaster_state_save(free_instance, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK(memcmp(state_buf, file_bytes, size) == 0);
+    cogmaster_destroy(free_instance);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2 || argc > 5) {
@@ -1545,6 +1616,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "trace_cleared") == 0) {
         trace_cleared();
+        CHECK_DONE();
+    }
+    if (strcmp(argv[1], "cheat_not_saved") == 0) {
+        cheat_not_saved(fixture_dir);
         CHECK_DONE();
     }
     if (strcmp(argv[1], "battery_flush") == 0) {
