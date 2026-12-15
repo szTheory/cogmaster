@@ -214,12 +214,19 @@ schedule other than one Monday cron, a missing `dry_run` input, an App token or 
 
 ## CI speed
 
-The critical path of a pull request run is the longest `needs:` chain, not the longest single job. From a fresh read
-of 40 successful runs, the normal-pull-request chain is changes (27 s), build (557 s), wasm32 (146 s), hash-equality
-(14 s) and CI required (7 s), 751 s end to end; a pull request that changes a release input adds the rehearsal, so its
-chain is changes (27 s), build (557 s), rehearsal (382 s), cleanup (12 s) and CI required (7 s), 985 s. be32 is the
-longest single job at 632 s, but it runs beside build and does not lengthen the path. Run 48511202080, which held the
-557 s build, took 997 s of wall clock.
+The critical path of a pull request run is the longest `needs:` chain, not the longest single job. `wasm32` needs only
+`changes`: it compiles its own target and downloads no build artifact, so it no longer waits behind the slowest of the
+six build legs. The normal-pull-request chain is therefore changes, build, retroarch and CI required, with `be32` and
+`hash-equality` running beside it. Derived from the job durations of run 49578148708 (changes 4 s, build 557 s,
+retroarch 55 s, CI required 2 s) that is about 620 s, against the 751 s the old chain measured. Run 49630058533, the
+change's own run, is structural evidence rather than a wall-clock figure: `wasm32` started 15 s in and finished in
+124 s where it used to start only after the slowest build leg, but its 31 minutes were dominated by macOS queueing (the
+two macOS legs waited 15 and 20 minutes for a runner). A pull request that changes a release input adds the rehearsal,
+so its chain is changes, build, rehearsal, cleanup and CI required. `be32` is the longest single job, but it runs
+beside build and does not lengthen the path.
+
+The six-leg build matrix fails fast on a pull request: the first failing leg cancels its siblings. A push, a
+`workflow_dispatch` and the release call keep the full matrix, because they want every leg's result.
 
 Those numbers come from `sh scripts/ci-durations.sh <workflow file> 40`, which reads the last 40 successful runs of
 each job; a conditional job with fewer successes is read over the runs it has. The static analyzer and the tree scan
