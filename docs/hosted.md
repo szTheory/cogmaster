@@ -121,3 +121,33 @@ from frame 4 against the independent oracle. Its final digest equals the runner'
 It also checks descriptor and pad/none claims, disconnected pads and missing input
 callbacks. This is in-process integration evidence; the real RetroArch job
 described above remains the separate frontend check.
+
+## Cheats
+
+A typed Game Gear Game Genie code becomes a read substitution on the cartridge bus. The adapter implements
+`retro_cheat_set` and `retro_cheat_reset`; it decodes the typed string through the shared host helper and hands the
+library instance a bounded set of decoded triples. The instance owns that set and consults it on the cartridge
+read path, the one place every board's cartridge byte passes, so a substitution follows the bank the mapper is
+answering at the moment of the read. Memory descriptors are not exported and `memory_descriptors` stays false.
+
+Memory descriptors are rejected for four reasons:
+
+- a static descriptor cannot express a runtime-banked cartridge: the top-of-window registers re-point three 16 KiB
+  slots, the Korean board re-points `$A000-$BFFF`, the Zemina and 4 PAK boards re-point 8 KiB banks, and the EEPROM
+  window opens and closes, so a map sent at load time would describe a bank that no longer answers;
+- the only proof that a frontend applies a descriptor would be a hosted run, and a hosted run cannot gate CI the
+  way the runner's frame hashes do;
+- the ABI carries no parameter telling a core what code type a string is, so the core must decode the string itself;
+- a writable ROM descriptor would widen the frontend's write surface and break the read-only mapping the core
+  publishes.
+
+This supersedes the recommendation in `HOSTS-AND-INTEGRATION.md` §7.
+
+Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a format bound:
+anything above it, up to `$E000-$FFFF`, is refused as malformed. An add accepts only an address below `$C000` and
+below the cartridge size, a model bound, because work RAM and the SG window answer before the mapper and a code
+there would be silently inert. The two published Marble Madness codes that decode to `$DFAF` and `$DEEA` are
+therefore decoder tests; an add refuses them.
+
+The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the original
+device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.
