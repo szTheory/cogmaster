@@ -341,6 +341,7 @@ fuzz.regress.state	fuzz,portable
 host.aim	host,portable
 host.bios	host,portable
 host.eyes	host,portable
+host.genes.vectors	host,portable
 host.palette	host,portable
 install.consumer	install
 install.consumer.cxx	install
