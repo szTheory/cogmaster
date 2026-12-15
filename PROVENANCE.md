@@ -55,7 +55,7 @@ IDs resolve in §10.
 | MiSTer SMS core `8443a0d19a88` [PV.10] | No `LICENSE` file; `rtl/T80/*` BSD (Daniel Wallner), `rtl/jt89` GPL-3 (Jotego), `rtl/VM2413` and the rest unmarked; framework `sys/` GPL | **Facts only**: VDP, mapper and I/O behaviour read from docs and commit messages; no RTL is opened past its header except T80, which is not needed (the Z80 is own code against the vectors) |
 | SMS Power! wiki and documents [PV.11] | No site licence stated; documents carry their authors' names and sometimes their own terms | Facts in our own words with a citation; a short quote with attribution; prose and tables are not copied |
 | Sega official documents [PV.12] | Copyright Sega; archived scans | Facts in our own words with a citation |
-| MAME `plugins/cheat/cheat_simple.lua` @`701cae983fdc844788fb9f6b2a2a85100128d927` | No per-file header; MAME's `COPYING` defaults unheadered files to GPL-2 | No — opened once on 2026-12-15 to check its licence and discarded; nothing used or reproduced. No further MAME cheat file may be opened; a later cross-check must use a file with an explicit BSD-3 header (`cheat.cpp` at `1d7a454ed79e` qualifies) |
+| MAME `plugins/cheat/cheat_simple.lua` @`701cae983fdc844788fb9f6b2a2a85100128d927` | No per-file header; MAME's `COPYING` defaults unheadered files to GPL-2 | No — opened once on 2026-12-15 to check its licence and discarded; nothing used or reproduced. No further MAME cheat file may be opened; a later cross-check must use MAME's `src/frontend/mame/cheat.cpp` at `1d7a454ed79e` (its file header records BSD-3 at that pin), never a file under `plugins/cheat/` |
 
 No GPL, LGPL, non-commercial or unlicensed source was used or copied. One file, the MAME plugin in §2, was opened
 only to read its licence header and discarded unused; it is recorded because that read crosses rule 1.
@@ -67,7 +67,8 @@ only to read its licence header and discarded unused; it is recorded because tha
   (GPL-2; built only as a fetched fixture, ASSET_POLICY §3), WLA-DX and SDCC as tools only.
 - **MAME cheat plugin:** `plugins/cheat/*` is never read past its licence header; the one file opened was
   `cheat_simple.lua` (§2), read only to its licence header and discarded, and nothing from it is used. A later
-  cross-check must use a file with an explicit BSD-3 header, such as `cheat.cpp` at `1d7a454ed79e`.
+  cross-check must use MAME's `src/frontend/mame/cheat.cpp` at `1d7a454ed79e` (its file header records BSD-3 at
+  that pin), never a file under `plugins/cheat/`.
 - **Non-commercial:** Genesis Plus GX (`LICENSE.txt`: "may not be sold, nor used in a commercial product") [PV.13];
   PicoDrive. Never opened; run only as released libretro cores, used as oracles.
 - **Closed:** Emulicious, Kega Fusion, MasterGear. Their changelogs and documentation are T4 facts; the
