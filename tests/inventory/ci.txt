@@ -51,6 +51,13 @@ bios.hostile	bios,portable
 bios.load	bios,portable
 bios.slow_flag	bios,portable
 bios.state	bios,portable
+bus.cheat.bank	bus,portable
+bus.cheat.cart_off	bus,portable
+bus.cheat.cart_ram	bus,portable
+bus.cheat.fetch	bus,portable
+bus.cheat.no_fault	bus,portable
+bus.cheat.no_match	bus,portable
+bus.cheat.peek	bus,portable
 bus.cheat.sg_window_refused	bus,portable
 bus.cheat.substitutes	bus,portable
 bus.frame_origin	bus,portable

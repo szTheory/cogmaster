@@ -26,10 +26,59 @@ cogmaster_warnings(cogmaster-test-cheat)
 
 # Fault prevented: a registered code that fails to change the byte a cartridge
 # read returns, changes a neighbour it does not name, or a peek that disagrees
-# with the CPU read.
+# with the CPU read, on any profile the cartridge answer reaches.
 # Timeout: 10 s floor, provisional: no measured run yet.
 cogmaster_add_test(NAME bus.cheat.substitutes
   COMMAND cogmaster-test-cheat substitutes ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a compare byte that differs from the image byte
+# substituting anyway, or a code patching an address it does not name.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.no_match
+  COMMAND cogmaster-test-cheat no_match ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a substitution answering while $3E bit 6 has the cartridge
+# off, so a read returns a byte no device drives.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.cart_off
+  COMMAND cogmaster-test-cheat cart_off ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a peek that moves the beam, records a fault or counts an
+# open-bus read, so observing a patched byte changes the run.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.peek
+  COMMAND cogmaster-test-cheat peek ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a substituted read recorded as a fault, so a host tracing a
+# run learns of an unmapped read that never happened.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.no_fault
+  COMMAND cogmaster-test-cheat no_fault ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a substitution sitting on the cartridge-RAM branch instead
+# of the cartridge answer, patching a RAM byte the ROM never supplied.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.cart_ram
+  COMMAND cogmaster-test-cheat cart_ram ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a banked-board substitution that ignores the mapped bank, or
+# that stops patching the Sega board's fixed first 1 KiB.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.bank
+  COMMAND cogmaster-test-cheat bank ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a code patching a data byte but not the fetched operand, so
+# the substituted value never changes execution.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.fetch
+  COMMAND cogmaster-test-cheat fetch ${PROJECT_BINARY_DIR}/fixtures
   LABELS bus portable TIMEOUT 10)
 
 # Fault prevented: an address the core can never patch accepted, so the code is

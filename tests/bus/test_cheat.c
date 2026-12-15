@@ -13,11 +13,21 @@
 #define IMAGE_SIZE_SG 1024u
 #define IMAGE_SIZE_32K 32768u
 #define IMAGE_SIZE_64K 65536u
+#define IMAGE_SIZE_128K 131072u
+#define FIXTURE_MAX (512u * 1024u)
+#define SWEEP_SIZE 65536u
 
 static uint8_t image[IMAGE_SIZE];
 static uint8_t image_sg[IMAGE_SIZE_SG];
 static uint8_t image_32k[IMAGE_SIZE_32K];
 static uint8_t image_64k[IMAGE_SIZE_64K];
+static uint8_t image_128k[IMAGE_SIZE_128K];
+static uint8_t bios_buf[8192];
+static uint8_t fixture_buf[FIXTURE_MAX];
+static uint8_t baseline[SWEEP_SIZE];
+
+/* The fixtures directory from argv, or NULL when the case needs no file. */
+static const char *fixtures_dir;
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -69,6 +79,49 @@ static cogmaster *load_image(const uint8_t *img, size_t size, uint32_t machine)
     return m;
 }
 
+/* The same, with an 8 KiB BIOS attached. */
+static cogmaster *load_image_bios(const uint8_t *img, size_t size, uint32_t machine,
+                                  const uint8_t *bios, size_t bios_size)
+{
+    cogmaster *m = make_instance();
+    cogmaster_media media = media_for(img, size, machine);
+    media.bios = bios;
+    media.bios_size = bios_size;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* A new instance running the named fixture from the fixtures directory. */
+static cogmaster *load_fixture(const char *name)
+{
+    char path[4096];
+    if (fixtures_dir == NULL) {
+        fprintf(stderr, "cheat: no fixtures directory for %s\n", name);
+        check_failures++;
+        return NULL;
+    }
+    int written = snprintf(path, sizeof path, "%s/%s", fixtures_dir, name);
+    if (written < 0 || (size_t)written >= sizeof path) {
+        fprintf(stderr, "cheat: fixture path too long: %s/%s\n", fixtures_dir, name);
+        check_failures++;
+        return NULL;
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        fprintf(stderr, "cheat: missing fixture %s\n", path);
+        check_failures++;
+        return NULL;
+    }
+    size_t n = fread(fixture_buf, 1u, sizeof fixture_buf, f);
+    fclose(f);
+    if (n == 0u) {
+        fprintf(stderr, "cheat: cannot read fixture %s\n", path);
+        check_failures++;
+        return NULL;
+    }
+    return load_image(fixture_buf, n, COGMASTER_MACHINE_SMS2);
+}
+
 /* A new Master System instance over the 16 KiB ROM-only image, whose first
    byte is HALT so the program stands still. */
 static cogmaster *load_rom_only(void)
@@ -93,13 +146,18 @@ static cogmaster_status cheat_add(cogmaster *m, uint16_t address, uint8_t data, 
 
 /* One registered code changes the byte a CPU cartridge read and a peek return;
    a compare that matches substitutes, an absent compare substitutes, an
-   unmatched address still reads the image. */
+   unmatched address still reads the image. The same substitution holds on
+   every profile the cartridge answer reaches: SMS2 fast, SMS2 behind an 8 KiB
+   BIOS whose byte at $0100 is $FF (the SMS2 ANDs the two outputs, so the
+   substituted byte survives), and a 32 KiB Game Gear image. An SG-1000 refuses
+   the add instead, because its RAM window answers before the cartridge. */
 static void test_cheat_substitutes(void)
 {
     memset(image, 0, sizeof image);
     image[0] = 0x76u; /* HALT */
     image[0x0100] = 0x01u;
     image[0x0102] = 0x33u;
+
     cogmaster *m = load_rom_only();
 
     struct cogmaster__cheat_code a = {0x0100u, 0xAAu, 0x01u, 1u};
@@ -117,7 +175,240 @@ static void test_cheat_substitutes(void)
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0102u), 0x55);
 
     cogmaster_destroy(m);
+
+    /* SMS2 with an 8 KiB BIOS: the BIOS boot leaves $3E at $E0 with the
+       cartridge hidden, so the write below enables both, and the SMS2 ANDs
+       the cartridge output with the BIOS byte $FF, which keeps $AA. */
+    memset(bios_buf, 0xFF, sizeof bios_buf);
+    m = load_image_bios(image, sizeof image, COGMASTER_MACHINE_SMS2, bios_buf, sizeof bios_buf);
+    CHECK_EQ_U64(m->bios.size, (uint32_t)sizeof bios_buf);
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, 0x01u), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    cogmaster_destroy(m);
+
+    /* A Game Gear over a 32 KiB image. */
+    memset(image_32k, 0, sizeof image_32k);
+    image_32k[0] = 0x76u; /* HALT */
+    image_32k[0x0100] = 0x01u;
+    m = load_image(image_32k, sizeof image_32k, COGMASTER_MACHINE_GG);
+    CHECK_EQ_U64(m->machine, COGMASTER_MACHINE_GG);
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, 0x01u), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    cogmaster_destroy(m);
+
+    /* An SG-1000 profile refuses the add: the window answers before the
+       cartridge answer, so a code there can never be applied. */
+    memset(image_sg, 0, sizeof image_sg);
+    image_sg[0] = 0x76u; /* HALT */
+    m = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SG1000);
+    CHECK_EQ_U64(cheat_add(m, 0x0000u, 0xAAu, COGMASTER_CHEAT_ANY),
+                 COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    cogmaster_destroy(m);
 }
+
+/* A code whose compare byte differs from the image byte never matches, and a
+   code at another address never touches this one: both reads return the image
+   byte. */
+static void test_cheat_no_match(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x11u;
+    image[0x0102] = 0x22u;
+    cogmaster *m = load_rom_only();
+
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, 0x00u), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0x11);
+
+    CHECK_EQ_U64(cheat_add(m, 0x0200u, 0xBBu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0102u), 0x22);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0100u), 0x11);
+    cogmaster_destroy(m);
+}
+
+/* With $3E bit 6 set the cartridge is off, so a matching code cannot answer;
+   clearing the bit restores both the cartridge and the substitution. */
+static void test_cheat_cart_off(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x11u;
+    cogmaster *m = load_rom_only();
+
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0x3Eu, 0x40u);
+    CHECK_EQ_U64(m->io.mem_ctrl, 0x40u);
+    CHECK(cogmaster__bus_read(m, 0x0100u) != 0xAAu);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    cogmaster_destroy(m);
+}
+
+/* A peek observes the substituted byte without reading the bus: the beam
+   position, the first-fault state and every counter stay as they were. */
+static void test_cheat_peek(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x11u;
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+
+    uint32_t t = m->bus.t;
+    uint32_t fault_present = m->fault_present;
+    struct cogmaster__counters counters = m->counters;
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0100u), 0xAA);
+    CHECK_EQ_U64(m->bus.t, t);
+    CHECK_EQ_U64(m->fault_present, fault_present);
+    CHECK(memcmp(&m->counters, &counters, sizeof counters) == 0);
+    cogmaster_destroy(m);
+}
+
+/* A substituted read is not a fault and leaves the first-fault record as it
+   was. */
+static void test_cheat_no_fault(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x11u;
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(cheat_add(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+
+    struct cogmaster__fault before = m->fault;
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    CHECK(memcmp(&m->fault, &before, sizeof before) == 0);
+    cogmaster_destroy(m);
+}
+
+/* An enabled Sega cartridge-RAM read at $8000 substitutes, and with $FFFC b3
+   clear the same read answers the image again: the substitution sits on the
+   cartridge answer, not on the cartridge-RAM branch. The image is 128 KiB so
+   cart.size does not refuse the $8000 add. */
+static void test_cheat_cart_ram(void)
+{
+    static const uint8_t magic[8] = {0x54u, 0x4Du, 0x52u, 0x20u, 0x53u, 0x45u, 0x47u, 0x41u};
+    memset(image_128k, 0xFF, sizeof image_128k);
+    image_128k[0] = 0x76u; /* HALT */
+    memcpy(image_128k + 0x7FF0u, magic, sizeof magic);
+
+    cogmaster *m = load_image(image_128k, sizeof image_128k, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_SEGA);
+    CHECK_EQ_U64(m->cart.size, (uint32_t)sizeof image_128k);
+
+    cogmaster__bus_write(m, 0xFFFCu, 0x08u);
+    CHECK_EQ_U64(m->mapper.ctrl & 0x08u, 0x08u);
+    /* With cartridge RAM enabled the board answers its (zeroed) RAM byte. */
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x8000u), 0x00);
+    CHECK_EQ_U64(cheat_add(m, 0x8000u, 0xA5u, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x8000u), 0xA5);
+
+    /* Clearing b3 answers the image byte at $8000 instead, and the
+       substitution sits above that answer too. */
+    cogmaster__bus_write(m, 0xFFFCu, 0x00u);
+    CHECK_EQ_U64(m->mapper.ctrl & 0x08u, 0u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x8000u), 0xA5);
+    /* With the table cleared the board's own answer is visible: the image's
+       $FF, not cartridge RAM. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x8000u), 0xFF);
+    cogmaster_destroy(m);
+}
+
+/* The banked Sega board substitutes at $4400 only while the code's compare
+   matches the mapped bank's stamp, and a code at $0000 changes the fixed first
+   1 KiB whatever slot 1 maps. */
+static void test_cheat_bank(void)
+{
+    cogmaster *m = load_fixture("mapper_sega.sms");
+    if (m == NULL) {
+        return;
+    }
+    CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_SEGA);
+    CHECK_EQ_U64(m->cart.pages, 32u);
+
+    m->mapper.bank[1] = 5u;
+    CHECK_EQ_U64(cheat_add(m, 0x4400u, 0xA5u, 5u), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x4400u), 0xA5);
+
+    m->mapper.bank[1] = 6u;
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x4400u), 0x06);
+
+    m->mapper.bank[1] = 5u;
+    CHECK_EQ_U64(cheat_add(m, 0x0000u, 0x5Au, COGMASTER_CHEAT_ANY), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), 0x5A);
+    cogmaster_destroy(m);
+}
+
+/* A patched instruction operand changes execution: the program stores 2 where
+   it stores 1 with no code. The image is 1 KiB ROM-only, the smallest
+   accepted. */
+static void test_cheat_fetch(void)
+{
+    static const uint8_t prog[] = {0x3Eu, 0x01u, 0x32u, 0x00u, 0xC0u, 0x76u};
+
+    memset(image_sg, 0, sizeof image_sg);
+    memcpy(image_sg, prog, sizeof prog);
+    cogmaster *m = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_ROM_ONLY);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x01);
+    cogmaster_destroy(m);
+
+    memset(image_sg, 0, sizeof image_sg);
+    memcpy(image_sg, prog, sizeof prog);
+    m = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cheat_add(m, 0x0001u, 0x02u, 0x01u), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x02);
+    cogmaster_destroy(m);
+}
+
+/* A full 64-code table cannot read outside itself: every one of the 65,536
+   addresses returns its expected byte, patched where a code names it and its
+   baseline byte everywhere else, with no fault. */
+static void test_cheat_sweep(void)
+{
+    memset(image, 0, sizeof image);
+    for (uint32_t i = 0u; i < sizeof image; i++) {
+        image[i] = (uint8_t)(i * 7u + 3u);
+    }
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    for (uint32_t a = 0u; a < SWEEP_SIZE; a++) {
+        baseline[a] = (uint8_t)cogmaster_peek(m, COGMASTER_SPACE_BUS, a);
+    }
+    cogmaster_destroy(m);
+
+    m = load_rom_only();
+    for (uint32_t i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
+        uint16_t addr = (uint16_t)(0x0100u + i * 0x0040u);
+        CHECK_EQ_U64(cheat_add(m, addr, (uint8_t)(baseline[addr] ^ 0xFFu), COGMASTER_CHEAT_ANY),
+                     COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+
+    for (uint32_t a = 0u; a < SWEEP_SIZE; a++) {
+        uint8_t want = baseline[a];
+        if (a >= 0x0100u && a <= 0x0100u + (COGMASTER_CHEAT_MAX - 1u) * 0x0040u &&
+            ((a - 0x0100u) % 0x0040u) == 0u) {
+            want = (uint8_t)(baseline[a] ^ 0xFFu);
+        }
+        uint8_t got = (uint8_t)cogmaster_peek(m, COGMASTER_SPACE_BUS, a);
+        if (got != want) {
+            fprintf(stderr, "sweep: address $%04X returned $%02X, expected $%02X\n",
+                    (unsigned)a, (unsigned)got, (unsigned)want);
+            check_failures++;
+            break;
+        }
+    }
+    CHECK_EQ_U64(m->fault_present, 0u);
+    cogmaster_destroy(m);
+}
+
 
 /* Every address the cartridge-read funnel can never patch is refused without
    changing the table, and the fixed capacity refuses the 65th code. Each
@@ -313,6 +604,14 @@ int main(int argc, char **argv)
         void (*run)(void);
     } cases[] = {
         {"substitutes", test_cheat_substitutes},
+        {"no_match", test_cheat_no_match},
+        {"cart_off", test_cheat_cart_off},
+        {"peek", test_cheat_peek},
+        {"no_fault", test_cheat_no_fault},
+        {"cart_ram", test_cheat_cart_ram},
+        {"bank", test_cheat_bank},
+        {"fetch", test_cheat_fetch},
+        {"sweep", test_cheat_sweep},
         {"bounds", test_cheat_bounds},
         {"tie_break", test_cheat_tie_break},
         {"sg_window_refused", test_cheat_sg_window_refused},
@@ -321,6 +620,9 @@ int main(int argc, char **argv)
     if (argc < 2) {
         fprintf(stderr, "usage: cogmaster-test-cheat <case> [fixtures]\n");
         return 2;
+    }
+    if (argc >= 3) {
+        fixtures_dir = argv[2];
     }
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {
