@@ -57,17 +57,17 @@ IDs resolve in §10.
 | Sega official documents [PV.12] | Copyright Sega; archived scans | Facts in our own words with a citation |
 | MAME `plugins/cheat/cheat_simple.lua` @`701cae983fdc844788fb9f6b2a2a85100128d927` | No per-file header; MAME's `COPYING` defaults unheadered files to GPL-2 | No — opened once on 2026-12-15 to check its licence and discarded; nothing used or reproduced. No further MAME cheat file may be opened; a later cross-check must use a file with an explicit BSD-3 header (`cheat.cpp` at `1d7a454ed79e` qualifies) |
 
-No GPL, LGPL, non-commercial or unlicensed source was opened, with one recorded exception: the MAME plugin file in this
-section, opened only to read its licence header and discarded unused.
+No GPL, LGPL, non-commercial or unlicensed source was used or copied. One file, the MAME plugin in §2, was opened
+only to read its licence header and discarded unused; it is recorded because that read crosses rule 1.
 
 ## 3. Excluded or unknown (read only up to the licence header; never copied)
 "Unknown" counts as excluded until the upstream adds a notice.
 - **GPL/LGPL:** Gearsystem (GPL-3), SMS Plus and smsplus-gx (GPL), MEKA, blastem (GPL), Mednafen (GPL), Mesen2
   (GPL-3), Osmose, the GPL cores inside BizHawk, jt89 and the MiSTer framework, the ZEXALL exerciser source
   (GPL-2; built only as a fetched fixture, ASSET_POLICY §3), WLA-DX and SDCC as tools only.
-- **MAME cheat plugin:** `plugins/cheat/*` is never opened. The one exception, `cheat_simple.lua`, was opened once to
-  read its licence header and discarded (§2); nothing from it is used. A later cross-check must use a file with an
-  explicit BSD-3 header, such as `cheat.cpp` at `1d7a454ed79e`.
+- **MAME cheat plugin:** `plugins/cheat/*` is never read past its licence header; the one file opened was
+  `cheat_simple.lua` (§2), read only to its licence header and discarded, and nothing from it is used. A later
+  cross-check must use a file with an explicit BSD-3 header, such as `cheat.cpp` at `1d7a454ed79e`.
 - **Non-commercial:** Genesis Plus GX (`LICENSE.txt`: "may not be sold, nor used in a commercial product") [PV.13];
   PicoDrive. Never opened; run only as released libretro cores, used as oracles.
 - **Closed:** Emulicious, Kega Fusion, MasterGear. Their changelogs and documentation are T4 facts; the
