@@ -1,6 +1,6 @@
 /* Host Game Genie helper, outside the core's determinism boundary: nothing
-   here is hashed or saved. The adapter and the runner decode a typed code with
-   it. This is the one host header that includes a core-internal header
+   here is hashed or saved. The adapter and the runner will decode a typed code
+   with it. This is the one host header that includes a core-internal header
    (../src/cheat.h) on purpose, so those two callers get the closed reason
    vocabulary and the bounds without reaching into src/ themselves. */
 #ifndef COGMASTER_HOST_GENES_H

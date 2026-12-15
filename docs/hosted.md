@@ -124,11 +124,11 @@ described above remains the separate frontend check.
 
 ## Cheats
 
-A typed Game Gear Game Genie code becomes a read substitution on the cartridge bus. The adapter implements
-`retro_cheat_set` and `retro_cheat_reset`; it decodes the typed string through the shared host helper and hands the
-library instance a bounded set of decoded triples. The instance owns that set and consults it on the cartridge
-read path, the one place every board's cartridge byte passes, so a substitution follows the bank the mapper is
-answering at the moment of the read. Memory descriptors are not exported and `memory_descriptors` stays false.
+The chosen route is `retro_cheat_set` and `retro_cheat_reset` over an instance-owned table. The adapter will
+decode a typed Game Gear Game Genie code through the shared host helper and hand the library instance a bounded
+set of decoded triples; the instance will own that set and consult it on the cartridge read path, the one place
+every board's cartridge byte passes, so a substitution follows the bank the mapper is answering at the moment of
+the read. Memory descriptors are not exported and `memory_descriptors` stays false.
 
 Memory descriptors are rejected for four reasons:
 
@@ -144,10 +144,10 @@ Memory descriptors are rejected for four reasons:
 This supersedes the recommendation in `HOSTS-AND-INTEGRATION.md` §7.
 
 Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
-format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add accepts only an address below
+format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add will accept only an address below
 `$C000` and below the cartridge size, a model bound, because work RAM and the SG window answer before the mapper
 and a code there would be silently inert. The two published Marble Madness codes that decode to `$DFAF` and
-`$DEEA` are therefore decoder tests; an add refuses them.
+`$DEEA` are therefore decoder tests; an add will refuse them.
 
-The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the original
-device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.
+The table will hold 64 entries. That number is the host list's bound, not a claim about how many codes the
+original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.
