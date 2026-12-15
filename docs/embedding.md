@@ -39,7 +39,9 @@ Their reconnection follows the same Pause arming rule as the library. Port 2 nev
 controls. RetroArch Restart calls SOFT on SMS and POWER on GG; Select changes only the supported physical
 Reset level and cannot restart the CPU. Both restart kinds preserve cartridge RAM.
 The current versions are the ones in the header. API 15 appends the saved-state calls and
-`cogmaster_get_system_ram`; API 16 appends the SG-1000 machine constant, `COGMASTER_MACHINE_SG1000`.
+`cogmaster_get_system_ram`; API 16 appends the SG-1000 machine constant, `COGMASTER_MACHINE_SG1000`;
+API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_cheat_add` and
+`cogmaster_cheat_clear`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
@@ -124,6 +126,7 @@ First released sizes, where P is the pointer size (4 or 8):
 | `cogmaster_run_result` | 12 |
 | `cogmaster_fault` | 32 |
 | `cogmaster_cart_info` | 52 |
+| `cogmaster_cheat` | 12 |
 | `cogmaster_audio` (output) | 2 × P + 16 |
 | `cogmaster_audio_trace` (output) | 32 on 64-bit, 20 on 32-bit |
 
@@ -409,6 +412,8 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
+| `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
+| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | the address can never be patched: at or above `$C000` or the cartridge size, an SG-1000 profile, or an SG RAM-window image |
 
 | Function | Can return |
 |---|---|
@@ -429,6 +434,11 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `cogmaster_state_load(m, buf, size)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_STATE_SIZE, ERR_STATE_VERSION, ERR_STATE_CORRUPT |
 | `cogmaster_get_system_ram(m, data, length)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_peek(m, space, addr)` | a byte, 0 to 255, or a value above 255 (no status) |
+| `cogmaster_cheat_add(m, c)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE, ERR_NO_CONTENT, ERR_CHEAT_FULL, ERR_CHEAT_RANGE |
+| `cogmaster_cheat_clear(m)` | OK, ERR_ARGUMENT |
+
+The code table holds 64 codes; when more than one matches a read, the first code in slot order answers.
+An add is refused transactionally, so a refused code leaves the table as it was.
 
 ## Version numbers
 
@@ -464,17 +474,19 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `image_size`, `body_offset`, `header_at`, `checksum`, `checksum_ok`, `product_code`, `version`, `region_code`,
 `rom_size_code`, `machine_guess`, `region_guess`, `board`, `identified`, `public_identity`, `persistence`,
 `persistent_size`, `persistence_geometry`, `video_mode`, `sha1`, `title`, `board_source`, `board_candidate`, `scan_sega`,
-`scan_candidate`, `scan_runner_up`, `unsupported_id`, `unsupported_reason`); the functions `cogmaster_get_versions`,
+`scan_candidate`, `scan_runner_up`, `unsupported_id`, `unsupported_reason`) and `cogmaster_cheat`
+(`size`, `address`, `compare`, `data`); the functions `cogmaster_get_versions`,
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
 `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
 `cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
-`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load` and `cogmaster_get_system_ram`; the constants `COGMASTER_MACHINE_AUTO`, `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_SMS1`, `COGMASTER_MACHINE_GG`,
+`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, `cogmaster_get_system_ram`,
+`cogmaster_cheat_add` and `cogmaster_cheat_clear`; the constants `COGMASTER_MACHINE_AUTO`, `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_SMS1`, `COGMASTER_MACHINE_GG`,
 `COGMASTER_MACHINE_SG1000`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
 `COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT`, `COGMASTER_GLASSES_LEFT`, `COGMASTER_DEVICE_LIGHT_PHASER`,
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
-`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
-above, the thirteen `COGMASTER_STATUS_*` values above and the
+`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
+above, the fifteen `COGMASTER_STATUS_*` values above and the
 version macros above.
 
 Video queries describe the same completed image, with initial black 192-line

@@ -226,3 +226,12 @@ target_link_libraries(cogmaster-test-api-v16 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v16)
 # Timeout: 10 s floor; the load path is a fixed 1 KiB image, run once.
 cogmaster_add_test(NAME abi.api_v16 COMMAND cogmaster-test-api-v16 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the size-tagged cheat struct, its statuses or its two entry
+# points going unpinned, so a host built against the previous header misreads
+# the registration surface.
+add_executable(cogmaster-test-api-v17 ${PROJECT_SOURCE_DIR}/tests/api/v17.c)
+target_link_libraries(cogmaster-test-api-v17 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v17)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v17 COMMAND cogmaster-test-api-v17 LABELS abi portable TIMEOUT 10)

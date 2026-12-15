@@ -27,8 +27,7 @@ uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *
     if (m == NULL || m->loaded == 0u) {
         return COGMASTER__CHEAT_ERR_NO_CONTENT;
     }
-    if (m->machine == COGMASTER_MACHINE_SG1000 ||
-        m->cart.sg_window != COGMASTER__SG_WINDOW_NONE) {
+    if (m->machine == COGMASTER_MACHINE_SG1000 || m->cart.sg_window != COGMASTER__SG_WINDOW_NONE) {
         return COGMASTER__CHEAT_ERR_PROFILE_REFUSED;
     }
     if (m->cheats.count >= COGMASTER_CHEAT_MAX) {
