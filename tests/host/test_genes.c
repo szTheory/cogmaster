@@ -46,13 +46,14 @@ static void check_refusal(const char *text, uint32_t reason)
     check_sentinel(&code);
 }
 
-/* The five nine-digit worked codes and the six-digit form, then the padded
-   fifteen-character spelling of the first code. The padded form is the
-   accepting side of the sixteen-character text bound: a decoder that stopped
-   one character early would refuse it. */
+/* The five nine-digit worked codes and the six-digit form, the padded
+   fifteen-character spelling of the first code, and a lowercase spelling. The
+   padded form is the accepting side of the sixteen-character text bound: a
+   decoder that stopped one character early would refuse it. */
 static void vectors(void)
 {
     check_vector("008-A6E-E6E", 0x18A6u, 0x00u, 0x01u, 1u);
+    check_vector("008-a6e-e6e", 0x18A6u, 0x00u, 0x01u, 1u);
     check_vector("05F-AF2-888", 0xDFAFu, 0x05u, 0x00u, 0u);
     check_vector("00E-EA2-888", 0xDEEAu, 0x00u, 0x00u, 0u);
     check_vector("008-1DC-91D", 0x381Du, 0x00u, 0xDDu, 1u);
