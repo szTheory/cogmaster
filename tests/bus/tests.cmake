@@ -81,6 +81,13 @@ cogmaster_add_test(NAME bus.cheat.fetch
   COMMAND cogmaster-test-cheat fetch ${PROJECT_BINARY_DIR}/fixtures
   LABELS bus portable TIMEOUT 10)
 
+# Fault prevented: a full 64-code table reading outside itself at one of the
+# 65,536 addresses, so a patched read returns a byte no device supplied.
+# Timeout: 60 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.sweep
+  COMMAND cogmaster-test-cheat sweep ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 60)
+
 # Fault prevented: an address the core can never patch accepted, so the code is
 # silently inert; a refusal that mutates the table; or a 65th code stored past
 # the fixed capacity instead of refused.

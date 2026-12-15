@@ -1641,8 +1641,7 @@ static void cheat_negative(const char *dir)
         CHECK_EQ_U64(aa.written, ab.written);
         CHECK_EQ_U64(aa.channels, ab.channels);
         if (aa.written == ab.written && aa.channels == ab.channels && aa.written != 0u) {
-            CHECK(memcmp(pcm_a, pcm_b,
-                         (size_t)aa.written * aa.channels * sizeof pcm_a[0]) == 0);
+            CHECK(memcmp(pcm_a, pcm_b, (size_t)aa.written * aa.channels * sizeof pcm_a[0]) == 0);
         }
         cogmaster_frame fa;
         cogmaster_frame fb;

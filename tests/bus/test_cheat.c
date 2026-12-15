@@ -399,8 +399,8 @@ static void test_cheat_sweep(void)
         }
         uint8_t got = (uint8_t)cogmaster_peek(m, COGMASTER_SPACE_BUS, a);
         if (got != want) {
-            fprintf(stderr, "sweep: address $%04X returned $%02X, expected $%02X\n",
-                    (unsigned)a, (unsigned)got, (unsigned)want);
+            fprintf(stderr, "sweep: address $%04X returned $%02X, expected $%02X\n", (unsigned)a,
+                    (unsigned)got, (unsigned)want);
             check_failures++;
             break;
         }
@@ -408,7 +408,6 @@ static void test_cheat_sweep(void)
     CHECK_EQ_U64(m->fault_present, 0u);
     cogmaster_destroy(m);
 }
-
 
 /* Every address the cartridge-read funnel can never patch is refused without
    changing the table, and the fixed capacity refuses the 65th code. Each
