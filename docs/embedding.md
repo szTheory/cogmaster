@@ -93,7 +93,7 @@ cfg.size = (uint32_t)sizeof cfg;
 There is no init macro, and a brace initialiser or a struct copy does not zero padding. The size tag lets a
 program built against one header run with a library built from another.
 
-**Input structs** (`cogmaster_config`, `cogmaster_media`, and `cogmaster_frame` for its tag):
+**Input structs** (`cogmaster_config`, `cogmaster_media`, `cogmaster_cheat`, and `cogmaster_frame` for its tag):
 
 - A size below the struct's first released size returns `COGMASTER_STATUS_ERR_STRUCT_SIZE`.
 - A size between the first released size and the library's own: the fields the caller's header lacks read as
@@ -130,7 +130,7 @@ First released sizes, where P is the pointer size (4 or 8):
 | `cogmaster_audio` (output) | 2 × P + 16 |
 | `cogmaster_audio_trace` (output) | 32 on 64-bit, 20 on 32-bit |
 
-Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 68.
+Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 76.
 
 Fields are fixed-width integers and pointers; enumerations travel as `uint32_t` and zero is the default of every
 input field. Statuses, constants and fields are only ever appended.
@@ -438,7 +438,8 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `cogmaster_cheat_clear(m)` | OK, ERR_ARGUMENT |
 
 The code table holds 64 codes; when more than one matches a read, the first code in slot order answers.
-An add is refused transactionally, so a refused code leaves the table as it was.
+An add is refused transactionally, so a refused code leaves the table as it was. A successful
+`cogmaster_load` clears the table; a refused load and both reset kinds leave it as it was.
 
 ## Version numbers
 

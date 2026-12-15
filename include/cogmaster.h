@@ -313,7 +313,8 @@ uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* a
    ERR_CHEAT_FULL when the table is full, and with ERR_CHEAT_RANGE when the
    address can never be patched (at or above $C000, or at or above the image
    size on a board that cannot bank, an SG-1000 profile, or an SG RAM-window
-   image). A refused add changes nothing. */
+   image). A refused add changes nothing. A successful cogmaster_load clears
+   the table; a refused load and both reset kinds preserve it. */
 cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c);
 /* Empties the table; NULL is ERR_ARGUMENT and an empty table is OK. */
 cogmaster_status cogmaster_cheat_clear(cogmaster *m);
