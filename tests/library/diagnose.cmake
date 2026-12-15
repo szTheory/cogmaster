@@ -252,6 +252,37 @@ elseif(CASE STREQUAL taxonomy)  # canned runner lines through the real library.s
   if(NOT stray_rc EQUAL 1 OR diag_out STREQUAL "")
     message(FATAL_ERROR "a fail row with no leaf must exit 1 after printing its totals: ${stray_rc} ${stray_totals}")
   endif()
+  # Fault prevented: a malformed or absent first_nonblank slipping into classification. Four canned lines share one shape: a flat
+  # pass lands in the none bucket, a static non-blank fail is printed, and an otherwise identical line with first_nonblank=abc, or
+  # with the key renamed so it is absent, is counted malformed and printed nowhere.
+  set(fnb_fail "diagnose 2 verdict600=fail first_display=1 first_nonblank=100 first_change=100 distinct600=1 distinct1800=1 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}")
+  string(REPLACE "first_nonblank=100" "first_nonblank=abc" fnb_bad "${fnb_fail}")
+  string(REPLACE "first_nonblank=100" "first_blank=100" fnb_absent "${fnb_fail}")
+  file(MAKE_DIRECTORY "${OUT}/fnb")
+  set(fnb_rows  # stem|title|canned line; the stem repeats into a 40-character hex id, distinct from the single-digit prefixes
+    "e0|Flat pass|diagnose 2 verdict600=pass first_display=1 first_nonblank=none first_change=none distinct600=1 distinct1800=1 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}"
+    "d0|Non-blank fail|${fnb_fail}"
+    "c0|Malformed value|${fnb_bad}"
+    "b0|Absent field|${fnb_absent}")
+  foreach(row IN LISTS fnb_rows)
+    string(REPLACE "|" ";" row "${row}")
+    list(POP_FRONT row stem title line)
+    string(REPEAT "${stem}" 20 id)
+    file(WRITE "${OUT}/fnb/${stem}.sms" "x")
+    file(WRITE "${OUT}/fnb/${stem}.sms.probe" "identity_sha1=${id}\nregion_guess=ntsc-u\n")
+    file(WRITE "${OUT}/fnb/${stem}.sms.line" "${line}\n")
+    file(APPEND "${OUT}/catalog.tsv" "${id}\tsms\tnone\t-\t${title}\tunknown\t-\texport\tpad\tpad\n")
+  endforeach()
+  diag_call("${OUT}/fnb" "COGMASTER_LIBRARY_RUN=${OUT}/wrapper.sh" COGMASTER_LIBRARY_EMULATOR=sh)
+  diag_expect("rc=${diag_rc}\n${diag_out}" "rc=0\nlibrary-diagnose 1 core="
+    "candidates=4 attempted=4 evaluated=2 malformed=2" "diag-other: pass mapper=none first_nonblank=none rows=1"
+    "diag: title=Non-blank fail group=static_no_fault.alive_still ")
+  foreach(rejected "diag: title=Malformed value " "diag: title=Absent field ")
+    string(FIND "${diag_out}" "${rejected}" at)
+    if(NOT at EQUAL -1)
+      message(FATAL_ERROR "a rejected first_nonblank row was printed: ${rejected}\n${diag_out}")
+    endif()
+  endforeach()
 elseif(CASE MATCHES "^leak_(name|path|bytes|digest)$")  # the planted leak goes into real captured output of an empty library
   set(class "${CMAKE_MATCH_1}")
   diag_standin()
