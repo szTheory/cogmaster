@@ -32,6 +32,28 @@ cogmaster_add_test(NAME bus.cheat.substitutes
   COMMAND cogmaster-test-cheat substitutes ${PROJECT_BINARY_DIR}/fixtures
   LABELS bus portable TIMEOUT 10)
 
+# Fault prevented: an address the core can never patch accepted, so the code is
+# silently inert; a refusal that mutates the table; or a 65th code stored past
+# the fixed capacity instead of refused.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.bounds
+  COMMAND cogmaster-test-cheat bounds ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
+# Fault prevented: a later code shadowing an earlier match at the same address,
+# or a failed compare byte treated as a match, so the wrong byte is substituted.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.tie_break
+  COMMAND cogmaster-test-cheat tie_break ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
+# Fault prevented: an SMS2 host forcing an SG RAM-window image past the address
+# bounds and getting a code the window answers before the patch, silently inert.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.sg_window_refused
+  COMMAND cogmaster-test-cheat sg_window_refused ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
 # Fault prevented: an SG-1000 with 8 KiB of RAM mirroring, a mapper or 3-D
 # glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an

@@ -53,6 +53,7 @@ bios.hostile	bios,portable
 bios.load	bios,portable
 bios.slow_flag	bios,portable
 bios.state	bios,portable
+bus.cheat.sg_window_refused	bus,portable
 bus.cheat.substitutes	bus,portable
 bus.frame_origin	bus,portable
 bus.halt_bound.di	bus,portable
@@ -111,6 +112,8 @@ core.api.first_released_sizes	core,portable
 core.api.size_tags	core,portable
 core.api.statuses	core,portable
 core.boot.handoff	core,portable
+core.cheat.bounds	core,portable
+core.cheat.tie_break	core,portable
 core.create.allocator	core,portable
 core.fault.empty_after_create	core,portable
 core.fault.first_wins	core,portable
