@@ -233,7 +233,7 @@ elseif(CASE STREQUAL taxonomy)  # canned runner lines through the real library.s
     "diag: title=${t80} group=dark_no_fault.latch_miss " "diag: title=- group=dark_no_fault.late "
     "diag-other: mapper=none class=input_mismatch rows=1\ndiag-other: mapper=none class=fault_no_display rows=5\ndiag-other: mapper=none class=fault_static rows=4\ndiag-other: mapper=none class=fault_alive rows=1\ndiag-other: mapper=none class=dark_no_fault rows=4\ndiag-other: mapper=none class=static_no_fault rows=3\n"
     "diag-other: source=default leaf=fault_alive.mapper_range.mapper rows=1" "diag-other: source=db leaf=fault_no_display.unmapped_read.cart rows=5"
-    "diag-other: pass mapper=none first_change=61-120 rows=1")
+    "diag-other: pass mapper=none first_change=61-120 rows=1" "diag-other: pass mapper=none first_nonblank=61-120 rows=1")
   string(REGEX MATCHALL "diag-group: leaf=[a-z_.]+ rows=[0-9]+" leaves "${diag_out}")
   list(TRANSFORM leaves REPLACE "^diag-group: leaf=([a-z_.]+) rows=.*$" "\\1")
   string(REGEX MATCHALL "\ndiag: title=[^\n]*" dl "${diag_out}")
