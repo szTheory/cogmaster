@@ -205,7 +205,7 @@ elseif(CASE STREQUAL taxonomy)  # canned runner lines through the real library.s
     "main|1|9|none|T9|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=1 distinct1800=1 ram=still fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}"
     "main|1|a|none|Ta|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=1 distinct1800=1 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}\r"
     "main|1|b|sega|Tb|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}"
-    "main|1|c|none|Tc|diagnose 2 verdict600=pass first_display=100 first_nonblank=100 first_change=75 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}"
+    "main|1|c|none|Tc|diagnose 2 verdict600=pass first_display=100 first_nonblank=100 first_change=10 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail}"
     "main|1|d|none|Td|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=bogus source=db${tail}"
     "main|1|e|none|Te|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=db${tail} extra=1"
     "main|1|f|none|Tf|diagnose 2 verdict600=fail first_display=100 first_nonblank=100 first_change=100 distinct600=2 distinct1800=2 ram=live fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none${tail}"
@@ -233,7 +233,7 @@ elseif(CASE STREQUAL taxonomy)  # canned runner lines through the real library.s
     "diag: title=${t80} group=dark_no_fault.latch_miss " "diag: title=- group=dark_no_fault.late "
     "diag-other: mapper=none class=input_mismatch rows=1\ndiag-other: mapper=none class=fault_no_display rows=5\ndiag-other: mapper=none class=fault_static rows=4\ndiag-other: mapper=none class=fault_alive rows=1\ndiag-other: mapper=none class=dark_no_fault rows=4\ndiag-other: mapper=none class=static_no_fault rows=3\n"
     "diag-other: source=default leaf=fault_alive.mapper_range.mapper rows=1" "diag-other: source=db leaf=fault_no_display.unmapped_read.cart rows=5"
-    "diag-other: pass mapper=none first_change=61-120 rows=1" "diag-other: pass mapper=none first_nonblank=61-120 rows=1")
+    "diag-other: pass mapper=none first_change=1-60 rows=1" "diag-other: pass mapper=none first_nonblank=61-120 rows=1")
   string(REGEX MATCHALL "diag-group: leaf=[a-z_.]+ rows=[0-9]+" leaves "${diag_out}")
   list(TRANSFORM leaves REPLACE "^diag-group: leaf=([a-z_.]+) rows=.*$" "\\1")
   string(REGEX MATCHALL "\ndiag: title=[^\n]*" dl "${diag_out}")
