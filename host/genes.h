@@ -17,10 +17,10 @@
    only cosmetic characters and are skipped; hex is case-insensitive. The gates
    run in one fixed order: text bound, digit, count, cloak, address. Six digits
    decode data and address with no compare. Nine digits also take a cloak from
-   the sixth and seventh digits: 0x8 turns the compare on with the reference
-   byte from the last three digits, 0x0 carries no compare, and any other value
-   is refused. Eight digits is the Pro Action Replay shape and is refused by
-   name. The out struct is written exactly once, on success; a refusal leaves
+   the seventh and eighth digits: 0x8 turns the compare on, with the reference
+   byte formed from the seventh and ninth digits, 0x0 carries no compare, and
+   any other value is refused. Eight digits is the Pro Action Replay shape and
+   is refused by name. The out struct is written exactly once, on success; a refusal leaves
    it byte-identical to what the caller passed. A NULL text or NULL out returns
    COGMASTER__CHEAT_ERR_NO_CONTENT and writes nothing; the empty string returns
    COGMASTER__CHEAT_ERR_BAD_LENGTH. */

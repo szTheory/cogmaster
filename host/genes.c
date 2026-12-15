@@ -28,11 +28,11 @@ static int genes_nibble(char ch)
    interfacing device for a computer games system, claim 22). The first two
    digits are the data byte. The last four address digits are read with the
    fourth moved to the front and its four bits inverted. For a nine-digit code
-   the sixth and seventh digits form a cloak: equal values mean the compare is
-   on, the reference byte is built from the last three digits (rotating their
-   eight bits right by two and xoring $BA), and a cloak other than 8 or 0 is
-   refused. Six digits carry no compare. The address must be at most $DFFF,
-   the top of the range the format names. */
+   the last three digits carry the cloak and the compare. The seventh and
+   eighth digits xor to 0x8 (compare on) or 0x0 (compare off); any other value
+   is refused. The reference byte is the seventh digit and the ninth digit,
+   ror8(N,2) ^ 0xBA. Six digits carry no compare. The address must be at most
+   $DFFF, the top of the range the format names. */
 uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code *out)
 {
     uint8_t c[9];
