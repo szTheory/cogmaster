@@ -33,6 +33,53 @@ cogmaster_add_test(NAME hygiene.tree.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene TIMEOUT 60)
 
+# Fault prevented: a LICENSE naming the scaffold holder instead of the project's
+# own, which shipped in every release archive. A throwaway repository holds a
+# copy of scripts/hygiene.sh and a LICENSE with the expected copyright line.
+set(hygiene_licence ${CMAKE_BINARY_DIR}/hygiene/licence_holder)
+file(REMOVE_RECURSE ${hygiene_licence})
+file(MAKE_DIRECTORY ${hygiene_licence}/scripts)
+file(COPY ${CMAKE_SOURCE_DIR}/scripts/hygiene.sh DESTINATION ${hygiene_licence}/scripts)
+execute_process(COMMAND ${GIT_EXECUTABLE} init -q ${hygiene_licence} COMMAND_ERROR_IS_FATAL ANY)
+file(WRITE ${hygiene_licence}/LICENSE "Copyright (c) 2026 cogmaster contributors\n")
+set(hygiene_cmd ${COGMASTER_SH} -c "cd \"$1\" && sh scripts/hygiene.sh --tree" sh ${hygiene_licence})
+cogmaster_add_test(NAME hygiene.licence_holder COMMAND ${hygiene_cmd} LABELS hygiene TIMEOUT 60)
+
+# Fault prevented: a holder rule that only checks the expected line is present,
+# so a second scaffold copyright line passes. The same tree is scanned twice,
+# once with the scaffold identity alone and once beside the correct line; each
+# must exit 1 naming the scaffold holder, so another rule failing cannot
+# satisfy the control.
+set(hygiene_licence_cases ${CMAKE_BINARY_DIR}/hygiene/licence_holder_cases)
+file(REMOVE_RECURSE ${hygiene_licence_cases})
+file(MAKE_DIRECTORY ${hygiene_licence_cases}/scripts)
+file(COPY ${CMAKE_SOURCE_DIR}/scripts/hygiene.sh DESTINATION ${hygiene_licence_cases}/scripts)
+execute_process(COMMAND ${GIT_EXECUTABLE} init -q ${hygiene_licence_cases} COMMAND_ERROR_IS_FATAL ANY)
+set(hygiene_licence_check [=[
+dir=$1
+n=0
+check() {
+  case $1 in
+    alone) printf 'Copyright (c) 2026 muhtari contributors\n' > "$dir/LICENSE" ;;
+    beside) printf 'Copyright (c) 2026 cogmaster contributors\nCopyright (c) 2026 muhtari contributors\n' > "$dir/LICENSE" ;;
+  esac
+  rc=0
+  out=$(cd "$dir" && sh scripts/hygiene.sh --tree 2>&1) || rc=$?
+  if [ "$rc" -ne 1 ] || ! printf '%s\n' "$out" | grep -Fq 'hygiene: scaffold licence holder present: LICENSE'
+  then
+    echo "hygiene.licence_holder.self_test: $1 exited $rc: $out"
+    exit 1
+  fi
+  n=$((n + 1))
+}
+check alone
+check beside
+echo "hygiene.licence_holder.self_test: $n scaffold licences named"
+]=])
+cogmaster_add_test(NAME hygiene.licence_holder.self_test
+  COMMAND ${COGMASTER_SH} -c "${hygiene_licence_check}" sh ${hygiene_licence_cases}
+  LABELS hygiene TIMEOUT 60)
+
 # Fault prevented: a commit that moves the .planning submodule pointer reported as an
 # unreadable file. A gitlink is a commit id, not content; git show cannot read it, so a
 # throwaway repository stages one and the pre-commit scan must pass.

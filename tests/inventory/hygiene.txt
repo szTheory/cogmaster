@@ -36,6 +36,8 @@ hygiene.byte_run.over	hygiene
 hygiene.byte_run.split	hygiene
 hygiene.byte_run.under	hygiene
 hygiene.format	hygiene
+hygiene.licence_holder	hygiene
+hygiene.licence_holder.self_test	hygiene
 hygiene.no_float	hygiene
 hygiene.no_float.self_test	hygiene
 hygiene.submodule_pointer	hygiene
