@@ -40,7 +40,8 @@ static const char synopsis[] =
     "  --diagnose           run 1800 frames and print one line of boot facts\n"
     "  --eyes               after the last frame, print how often each 3-D glasses eye showed\n"
     "  --mailbox            stop when the RAM mailbox reports done; print its records\n"
-    "  --cheat CODE         a Game Gear Game Genie code applied after load; not with --expect,\n"
+    "  --cheat CODE         a Game Gear Game Genie or Pro Action Replay code applied after load; "
+    "not with --expect,\n"
     "                       --probe or --diagnose\n"
     "  --probe              print the file's header fields and digests; run nothing\n"
     "  --help               print this text and the exit statuses\n"
@@ -222,8 +223,8 @@ static int check_combination(const cogmaster__run_options *o)
     if (o->cheat_given && (o->expect != NULL || o->probe || o->diagnose)) {
         return usage("--cheat does not take --expect, --probe or --diagnose");
     }
-    /* Without content there is no cartridge read to patch, so a code is a usage
-       error rather than an accepted no-op on the test card. */
+    /* Without content there is no cartridge read to apply a code to, so a code
+       is a usage error rather than an accepted no-op on the test card. */
     if (o->cheat_given && o->file == NULL) {
         return usage("--cheat needs a cartridge file");
     }
@@ -390,15 +391,12 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             if (value == NULL || *value == '\0' || o->cheat_given)
                 return usage("--cheat needs one code");
             if (cogmaster__cheat_decode(value, &decoded) != COGMASTER__CHEAT_OK)
-                return usage("--cheat is not a Game Gear Game Genie code");
-            /* Phase 35 accepts Pro Action Replay here and flips this gate. Until then a
-               successfully decoded 8-digit code is refused with the same sentence, so the
-               shipped runner's behaviour does not change early. */
-            if (decoded.kind != COGMASTER__CHEAT_KIND_GAME_GENIE)
-                return usage("--cheat is not a Game Gear Game Genie code");
+                return usage(
+                    "--cheat is not a Game Gear Game Genie code or a Pro Action Replay code");
             o->cheat_address = decoded.address;
             o->cheat_data = decoded.data;
             o->cheat_compare = decoded.compare;
+            o->cheat_kind = decoded.kind;
             o->cheat_has_compare = decoded.has_compare;
             o->cheat_given = 1;
             i++;

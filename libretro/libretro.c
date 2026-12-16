@@ -185,10 +185,12 @@ static void lr_free(void *user, void *ptr, size_t size)
 /* The frontend's typed codes, one slot per index. This is a bounded mirror used
    only to rebuild the instance table on every set and reset: the instance table
    stays the single source of truth the CPU consults, and nothing here is saved
-   or hashed. `compare` is meaningful only when `has_compare` is set. */
+   or hashed. `compare` is meaningful only when `has_compare` is set; `kind`
+   records which decode produced the slot, Game Genie or Pro Action Replay, and
+   is host input like the rest, never written to a state or a hash. */
 static struct {
     uint16_t address, compare;
-    uint8_t data, has_compare, present, enabled;
+    uint8_t data, has_compare, present, enabled, kind;
 } lr_cheat[COGMASTER_CHEAT_MAX];
 
 /* Empties the mirror and, when an instance exists, the instance table. The one
@@ -243,6 +245,7 @@ static void lr_cheat_rebuild(void)
         c.size = (uint32_t)sizeof c;
         c.address = lr_cheat[i].address;
         c.data = lr_cheat[i].data;
+        c.kind = lr_cheat[i].kind;
         c.compare = lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
         status = cogmaster_cheat_add(inst, &c);
         if (status != COGMASTER_STATUS_OK) {
@@ -812,42 +815,14 @@ void retro_cheat_reset(void)
     lr_cheat_clear();
 }
 
-/* Whether the input is the eight-digit Pro Action Replay shape after the same
-   cosmetic strip the decoder uses: only hex digits, hyphens and spaces, exactly
-   eight digits, and a terminator inside COGMASTER_CHEAT_TEXT_MAX. The scan is
-   bounded by that constant, so a hostile string without a terminator in the
-   bound is not this shape (the decoder returns bad_length for it). Phase 35
-   accepts the shape here; until then every eight-digit input logs the retired
-   pro_action_replay word, well-formed or not, exactly as the old decoder did. */
-static int lr_cheat_eight_digits(const char *text)
-{
-    uint32_t n = 0u;
-    uint32_t i;
-    for (i = 0u; i < COGMASTER_CHEAT_TEXT_MAX; i++) {
-        char ch = text[i];
-        if (ch == '\0') {
-            break;
-        }
-        if (ch == '-' || ch == ' ') {
-            continue;
-        }
-        if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
-            n++;
-            if (n > 8u) {
-                return 0;
-            }
-        } else {
-            return 0;
-        }
-    }
-    return i < COGMASTER_CHEAT_TEXT_MAX && n == 8u;
-}
-
 /* L7779: the frontend owns the index list; the adapter decodes one code and
    rebuilds the instance table. An index outside the bound, an empty code and a
    malformed code are all no-ops on the picture. A refused decode logs only its
    closed token, never the text; the decoder reads at most COGMASTER_CHEAT_TEXT_MAX
-   characters, so a hostile string is bounded here too. */
+   characters, so a hostile string is bounded here too. A well-formed code the
+   core refuses on this content is dropped by the rebuild with the shipped fixed
+   word `cheat range`, exactly as a refused Game Genie add is, so no new refusal
+   word reaches the player and the typed string is never logged. */
 void retro_cheat_set(unsigned index, bool enabled, const char *code)
 {
     struct cogmaster__cheat_code decoded;
@@ -860,31 +835,16 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
     if (code == NULL || code[0] == '\0') {
         return;
     }
-    /* Phase 35 accepts Pro Action Replay here and flips this gate. Until then
-       the whole eight-digit class logs the same retired refusal word the old
-       decoder produced, so a malformed shape (a non-00 prefix or an address
-       outside work RAM) does not leak the new decode refusal word one release
-       early. */
-    if (lr_cheat_eight_digits(code)) {
-        lr_log(cogmaster__cheat_token(COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY));
-        return;
-    }
     reason = cogmaster__cheat_decode(code, &decoded);
     if (reason != COGMASTER__CHEAT_OK) {
         lr_log(cogmaster__cheat_token(reason));
-        return;
-    }
-    /* A second line of defence for any eight-digit form the counter above
-       cannot see: a decoded non-Game-Genie kind still logs the retired word and
-       never reaches the mirror. Phase 35 flips this gate too. */
-    if (decoded.kind != COGMASTER__CHEAT_KIND_GAME_GENIE) {
-        lr_log(cogmaster__cheat_token(COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY));
         return;
     }
     lr_cheat[index].address = decoded.address;
     lr_cheat[index].data = decoded.data;
     lr_cheat[index].compare = decoded.compare;
     lr_cheat[index].has_compare = decoded.has_compare;
+    lr_cheat[index].kind = decoded.kind;
     lr_cheat[index].present = 1u;
     lr_cheat[index].enabled = enabled ? 1u : 0u;
     lr_cheat_rebuild();

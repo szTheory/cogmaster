@@ -372,6 +372,7 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
         cheat.address = opt->cheat_address;
         cheat.data = opt->cheat_data;
         cheat.compare = opt->cheat_has_compare ? opt->cheat_compare : COGMASTER_CHEAT_ANY;
+        cheat.kind = opt->cheat_kind;
         if (cogmaster_cheat_add(m, &cheat) != COGMASTER_STATUS_OK) {
             fprintf(stderr, "cogmaster-run: the --cheat code cannot be applied here\n");
             status = COGMASTER__EXIT_USAGE;

@@ -300,12 +300,17 @@ if(TARGET cogmaster_libretro)
     # nothing. The adapter and the library cannot drift on the add-refusal word:
     # the one refusal reachable through the rebuild is pinned to the fixed
     # `cheat range`, its SG-profile case proved through the exported work-RAM
-    # size, while the two distinguishable tokens stay future-proofing.
+    # size, while the two distinguishable tokens stay future-proofing. The
+    # Pro Action Replay sub-case fails when an eight-digit code never reaches the
+    # table, its picture does not change, a disable does not return the baseline,
+    # or a state load loses the patch.
     # Timeout: 60 s floor; provisional until measured.
     cogmaster_add_test(NAME libretro.cheat.set
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat
         ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
         ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
+        ${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
+        ${COGMASTER_CHEAT_RAM_BASELINE_SHA256} ${COGMASTER_CHEAT_RAM_ON_SHA256}
       LABELS libretro portable TIMEOUT 60)
     # Fault prevented: a refused load that quietly keeps the code, one that
     # silently loses it, a host-layer edge left to chance, and a fixed word

@@ -125,13 +125,13 @@ described above remains the separate frontend check.
 ## Cheats
 
 The chosen route is `retro_cheat_set` and `retro_cheat_reset` over an instance-owned table. The adapter
-decodes a typed Game Gear Game Genie code through the shared host helper and hands the library instance a
-bounded set of decoded triples; the instance owns that set and consults it on the cartridge read path, the one
-place every board's cartridge byte passes, so a substitution follows the bank the mapper is answering at the
-moment of the read. A Pro Action Replay entry is consulted at a second point rather than on that path: the library
-writes its data byte to work RAM once per frame at the frame interrupt and re-applies it after a state load.
-Both are work-RAM writes, so a game that deselects work RAM through `$3E` bit 4 sees neither until it
-reselects it.
+decodes a typed Game Gear Game Genie code or a Pro Action Replay code through the shared host helper and stores
+both kinds in the one table through those two entry points. A Game Genie entry is a bounded set of decoded triples
+the instance consults on the cartridge read path, the one place every board's cartridge byte passes, so a
+substitution follows the bank the mapper is answering at the moment of the read. A Pro Action Replay entry is
+consulted at a second point rather than on that path: the library writes its data byte to work RAM once per frame
+at the frame interrupt and re-applies it after a state load. Both of those are work-RAM writes, so a game that
+deselects work RAM through `$3E` bit 4 sees neither until it reselects it.
 Memory descriptors are not exported and `memory_descriptors` stays false.
 
 Memory descriptors are rejected for four reasons:
@@ -153,9 +153,9 @@ SG-1000 profile at every address for both kinds, and a Game Genie add also refus
 at every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
-real cartridge byte to substitute. The two published Marble Madness codes that decode to `$DFAF` and `$DEEA` are
-therefore decoder tests; an add refuses them. The adapter route does not yet accept the eight-digit Pro Action
-Replay code; a later release adds it.
+real cartridge byte to substitute. A Pro Action Replay add has one bound: the address must lie inside
+`$C000-$DFFF`, the work RAM answered before the mapper, and an address outside it is refused at decode. The two
+published Marble Madness codes that decode to `$DFAF` and `$DEEA` are therefore decoder tests; an add refuses them.
 
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the
 original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.

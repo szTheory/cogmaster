@@ -217,6 +217,7 @@ fixtures.boot_to_play.mailbox	fixtures,portable
 fixtures.boot_to_play.pad2	fixtures,portable
 fixtures.boot_to_play.wrong_hash	fixtures,portable
 fixtures.cheat_compare	fixtures,portable
+fixtures.cheat_ram	fixtures,portable
 fixtures.fm_sweep.gg	fixtures,fm,portable
 fixtures.fm_sweep.sms-export	fixtures,fm,portable
 fixtures.fm_sweep.sms-japan	fixtures,fm,portable
@@ -596,6 +597,9 @@ runner.cheat.hostile	portable,runner
 runner.cheat.isolation	portable,runner
 runner.cheat.mailbox	portable,runner
 runner.cheat.negative	portable,runner
+runner.cheat.ram_frame	portable,runner
+runner.cheat.ram_mailbox	portable,runner
+runner.cheat.ram_negative	portable,runner
 runner.device.auto	portable,runner
 runner.device.default	portable,runner
 runner.device.names	portable,runner
