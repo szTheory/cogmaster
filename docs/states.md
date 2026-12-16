@@ -149,6 +149,22 @@ State format 19 pairs with behaviour revision 22. Both numbers are in the header
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
 behaviour revision 22 together once, as this section does.
 
+`COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
+came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
+`COGMASTER_STATE_FORMAT_VERSION` are the numbers the program was compiled against. At run time,
+`cogmaster_get_versions` fills a `cogmaster_versions` with the library's own:
+
+| Field | Meaning |
+|---|---|
+| `library_major`, `library_minor`, `library_patch` | The release. `library_major` is 0 before version 1. |
+| `api` | Rises with every addition to the header; never falls. |
+| `abi` | Changes only when a released signature, layout or value changes; appending to a size-tagged struct is not such a change. |
+| `behaviour` | Changes when the same inputs give a different frame, audio or state hash. |
+| `state` | The save-state byte layout. |
+
+`api`, `abi`, `behaviour` and `state` start at 1, so zero means absent: a field that a library older than your
+header does not know stays at the zero you wrote.
+
 - State format rises when the saved byte layout changes; behaviour revision rises when the same inputs
   produce a different frame, audio or state hash.
 - API versions only append names and never invalidate a state. API 4 to 14 appended the fault constants,
