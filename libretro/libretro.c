@@ -834,6 +834,13 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
         lr_log(cogmaster__cheat_token(reason));
         return;
     }
+    /* Phase 35 accepts Pro Action Replay here and flips this gate. Until then a
+       decoded 8-digit code logs the same retired refusal word the old decoder
+       produced and never reaches the mirror. */
+    if (decoded.kind != COGMASTER__CHEAT_KIND_GAME_GENIE) {
+        lr_log(cogmaster__cheat_token(COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY));
+        return;
+    }
     lr_cheat[index].address = decoded.address;
     lr_cheat[index].data = decoded.data;
     lr_cheat[index].compare = decoded.compare;
