@@ -152,6 +152,14 @@ cogmaster_add_test(NAME core.cheat.lifecycle
   COMMAND cogmaster-test-cheat lifecycle ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 10)
 
+# Fault prevented: a state load that leaves the patch missing until the next
+# frame, a re-apply that ignores the restored $3E, or a second instance
+# inheriting the first instance's codes.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.reapply
+  COMMAND cogmaster-test-cheat reapply ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
 # Fault prevented: an SG-1000 with 8 KiB of RAM mirroring, a mapper or 3-D
 # glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an
