@@ -209,10 +209,13 @@ no_title_table)
     if(code ~ /(->|[.])cart([^A-Za-z0-9_]|$)|cartdb|cart_fact|sha1|crc32|product|serial|title|checksum/ || (FILENAME ~ /gun\.c$/ && code ~ /\] *= *[{"]/)) { f=FILENAME; sub(/^.*\//,"",f); print "no_title_table: " f ":" FNR ": " $0; bad=1 } }
   END { exit bad }' "$DIR/gun.c" "$DIR/ports.c" "$DIR/io.c" "$DIR/vdp.c" "$DIR/vdp_render.c" ;;
 cheat_module_strings)
-  # A title-keyed table needs a string literal; this module is pure arithmetic and its only literals are #include paths.
-  [ -f "$DIR/cheat.c" ] || fail 'cheat_module_strings: src/cheat.c is missing'
-  hits=$(grep -n '"' "$DIR/cheat.c" | grep -v '^[0-9]*:[[:space:]]*#include ' || true)
-  [ -z "$hits" ] || { printf '%s\n' "$hits" >&2; fail 'cheat_module_strings: src/cheat.c carries a string literal outside its #include lines'; } ;;
+  # A title-keyed table is the cheat module's plausible use for a string literal; a numeric-keyed (CRC) table needs none,
+  # so this check catches the literal case only, in both module files.
+  for f in "$DIR/cheat.c" "$DIR/cheat.h"; do
+    [ -f "$f" ] || fail "cheat_module_strings: $f is missing"
+    hits=$(grep -n '"' "$f" | grep -v '^[0-9]*:[[:space:]]*#include ' || true)
+    [ -z "$hits" ] || { printf '%s\n' "$hits" >&2; fail "cheat_module_strings: ${f##*/} carries a string literal outside its #include lines"; }
+  done ;;
 claims_scoped)
   # Wording follows is_experimental in both states and never over-claims or names a planning label; a literal tripwire (a reworded claim passes; the lines are joined, so a hard wrap hides nothing). The page is read by its non-table lines: a table row prints a catalog title.
   r=$ROOT/README.md; i=$ROOT/libretro/cogmaster_libretro.info.in; q=$(mktemp -d); p=$q/compatibility.md; trap 'rm -rf "$q"' EXIT; grep -v '^|' "$ROOT/docs/compatibility.md" > "$p" || true
