@@ -1,5 +1,9 @@
 /* Dot-by-dot comparison of two raw 8-bit RGB pictures for the report-only MAME
-   sg1000 lane. Both files hold one three-byte RGB triple per dot, no header.
+   comparison lane (SG-1000 and Game Gear). Both files hold one three-byte RGB
+   triple per dot, no header. The row width comes from --width N when given,
+   else from the known geometries (256x192 and 160x144), else from the old
+   256-or-pixels inference; 160x144 is 23,040 dots, also a multiple of 256, so
+   the geometry must be checked first.
 
    Each triple is mapped to one of the sixteen TMS9918A palette entries before
    the pictures are compared, so a channel-order or quantisation difference in
@@ -55,11 +59,27 @@ struct compare_result {
     size_t diff_dot;
 };
 
-/* Resolves the row width for a picture of `pixels` dots. */
+/* Resolves the row width for a picture of `pixels` dots. An explicit width
+   wins when it divides the picture. Otherwise the known geometries decide
+   before the width main has always inferred, because 160x144 is 23,040 dots
+   and 23,040 is also a multiple of 256. */
 static int picture_width(size_t pixels, long explicit_width, size_t *width)
 {
-    (void)explicit_width;
-    *width = pixels % 256u == 0u ? 256u : pixels;
+    if (explicit_width >= 0) {
+        if (explicit_width == 0 || pixels % (size_t)explicit_width != 0u) {
+            fprintf(stderr, "mame_compare: width %ld does not divide %lu dots\n", explicit_width,
+                    (unsigned long)pixels);
+            return 2;
+        }
+        *width = (size_t)explicit_width;
+        return 0;
+    }
+    if (pixels == 256u * 192u)
+        *width = 256u;
+    else if (pixels == 160u * 144u)
+        *width = 160u;
+    else
+        *width = pixels % 256u == 0u ? 256u : pixels;
     return 0;
 }
 
@@ -230,17 +250,47 @@ static int self_test(void)
     return 0;
 }
 
+/* Parses a positive width no larger than one picture row. */
+static long parse_width(const char *text)
+{
+    char *end = NULL;
+    long value = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || value <= 0 || value > 8192)
+        return -1;
+    return value;
+}
+
+static void usage(void)
+{
+    fputs("usage: mame_compare [--width N] FIRST.rgb SECOND.rgb | mame_compare --self-test\n",
+          stderr);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--self-test") == 0)
         return self_test();
-    if (argc != 3) {
-        fputs("usage: mame_compare FIRST.rgb SECOND.rgb | mame_compare --self-test\n", stderr);
+    long explicit_width = -1;
+    int first = 1;
+    if (argc > 1 && strcmp(argv[1], "--width") == 0) {
+        if (argc != 5) {
+            usage();
+            return 2;
+        }
+        explicit_width = parse_width(argv[2]);
+        if (explicit_width < 0) {
+            usage();
+            return 2;
+        }
+        first = 3;
+    }
+    if (argc != first + 2) {
+        usage();
         return 2;
     }
     size_t a_size = 0u, b_size = 0u;
-    uint8_t *a = read_rgb(argv[1], &a_size);
-    uint8_t *b = read_rgb(argv[2], &b_size);
+    uint8_t *a = read_rgb(argv[first], &a_size);
+    uint8_t *b = read_rgb(argv[first + 1], &b_size);
     int rc = 2;
     if (a != NULL && b != NULL) {
         if (a_size != b_size) {
@@ -251,7 +301,7 @@ int main(int argc, char **argv)
             size_t pixels = a_size / 3u;
             size_t width = 0u;
             struct compare_result result;
-            if (picture_width(pixels, -1, &width) != 0) {
+            if (picture_width(pixels, explicit_width, &width) != 0) {
                 rc = 2;
             } else {
                 rc = compare_rgb(a, b, pixels, width, &result);
