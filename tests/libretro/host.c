@@ -793,6 +793,22 @@ static void cheat_boot_hash(char hex[65])
     hash_frame(hex);
 }
 
+/* A load the core refuses after retro_load_game's leading unload: the probe
+   succeeds before the options apply, then the profile rejects PAL on a Game
+   Gear (src/instance.c). Isolated here so a later clamp of PAL on a Game Gear
+   can repoint it at the 8 KiB image the X-Terminator rule refuses. Both option
+   globals are cleared so later cases do not inherit the profile. */
+static bool cheat_refuse_load(const struct retro_game_info *game)
+{
+    bool loaded;
+    option_machine = "gg";
+    option_region = "pal";
+    loaded = p_load_game(game);
+    option_machine = NULL;
+    option_region = NULL;
+    return loaded;
+}
+
 static int cheat_test(const char *path, const char *baseline, const char *on)
 {
     static uint8_t image[32768];
@@ -982,6 +998,77 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
         check_string("cheat state load survives digest", hex, on);
         free(state_buf);
     }
+
+    /* The SG-1000 profile's add refusal: the 1 KiB 0x76 HALT image with a .sg
+       name selects the profile, its exported work-RAM size proves it, and an
+       add is refused with the fixed word, never the typed code. */
+    {
+        static uint8_t sg_halt[1024];
+        unsigned before;
+        memset(sg_halt, 0x76, sizeof sg_halt);
+        game.path = "game.sg";
+        game.data = sg_halt;
+        game.size = sizeof sg_halt;
+        CHECK(p_load_game(&game));
+        CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 1024u);
+        before = log_lines;
+        p_cheat_set(0u, true, CHEAT_ON);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat range") != NULL);
+        CHECK(strstr(last_log, CHEAT_ON) == NULL);
+    }
+
+    CHECK_EQ_U64(video_bad, 0u);
+    p_unload_game();
+    p_deinit();
+    return check_failures != 0 ? 1 : 0;
+}
+
+/* A load the adapter refuses drops the active code with one fixed word, never
+   the typed code; the next successful load boots at the pinned baseline
+   without re-sending, and re-sending restores the patched picture. */
+static int cheat_failed_load_test(const char *path, const char *baseline, const char *on)
+{
+    static uint8_t image[32768];
+    struct retro_game_info game = {0};
+    FILE *f = fopen(path, "rb");
+    char hex[65];
+    if (f == NULL) {
+        return 1;
+    }
+    size_t n = fread(image, 1u, sizeof image, f);
+    CHECK_EQ_U64(n, sizeof image);
+    CHECK_EQ_U64(fclose(f), 0u);
+    game.data = image;
+    game.size = n;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat failed load on digest", hex, on);
+
+    {
+        unsigned before = log_lines;
+        CHECK_EQ_U64(cheat_refuse_load(&game), 0u);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat clear") != NULL);
+        CHECK(strstr(last_log, CHEAT_ON) == NULL);
+    }
+
+    /* The refused load ran lr_unload, so a later successful load starts with
+       no code in force. */
+    cheat_reload(&game);
+    cheat_boot_hash(hex);
+    check_string("cheat failed load baseline digest", hex, baseline);
+
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat failed load restore digest", hex, on);
 
     CHECK_EQ_U64(video_bad, 0u);
     p_unload_game();
@@ -1256,6 +1343,15 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : cheat_test(argv[3], argv[4], argv[5]);
+        module_close();
+        return rc;
+    }
+    if (argc == 6 && strcmp(argv[2], "cheat_failed_load") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : cheat_failed_load_test(argv[3], argv[4], argv[5]);
         module_close();
         return rc;
     }

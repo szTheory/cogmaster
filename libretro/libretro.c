@@ -201,6 +201,27 @@ static void lr_cheat_clear(void)
     }
 }
 
+/* The word a refused add logs, from the closed vocabulary: the public status,
+   or NULL when nothing is logged. ERR_CHEAT_FULL and ERR_NO_CONTENT are mapped
+   for the two statuses the public surface can tell apart, but neither is
+   reachable from lr_cheat_rebuild, which clears the table first, bounds the
+   walk by COGMASTER_CHEAT_MAX and returns early when nothing is loaded, so the
+   two tokens are future-proofing only. ERR_ARGUMENT and ERR_STRUCT_SIZE are
+   impossible from cogmaster_cheat_add through this call site and log nothing. */
+static const char *lr_cheat_refusal(cogmaster_status status)
+{
+    switch (status) {
+    case COGMASTER_STATUS_ERR_CHEAT_FULL:
+        return "table_full";
+    case COGMASTER_STATUS_ERR_NO_CONTENT:
+        return "no_content";
+    case COGMASTER_STATUS_ERR_CHEAT_RANGE:
+        return "cheat range";
+    default:
+        return NULL;
+    }
+}
+
 /* Rebuilds the instance table from the mirror in index order, so the lowest
    enabled match wins exactly as the core documents. A slot the core refuses
    cannot be patched on this content: it is dropped with a fixed word, never the
@@ -214,6 +235,7 @@ static void lr_cheat_rebuild(void)
     (void)cogmaster_cheat_clear(inst);
     for (i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
         cogmaster_cheat c;
+        cogmaster_status status;
         if (!lr_cheat[i].present || !lr_cheat[i].enabled) {
             continue;
         }
@@ -222,14 +244,37 @@ static void lr_cheat_rebuild(void)
         c.address = lr_cheat[i].address;
         c.data = lr_cheat[i].data;
         c.compare = lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
-        if (cogmaster_cheat_add(inst, &c) != COGMASTER_STATUS_OK) {
-            lr_log("cheat range");
+        status = cogmaster_cheat_add(inst, &c);
+        if (status != COGMASTER_STATUS_OK) {
+            const char *word = lr_cheat_refusal(status);
+            if (word != NULL) {
+                lr_log(word);
+            }
             lr_cheat[i].present = 0u;
         }
     }
 }
 
-/* Frees the frame buffers and forgets the loaded game. */
+/* Whether any mirror slot holds a code. retro_load_game reads this before its
+   leading lr_unload clears the mirror, so a refused load names the drop only
+   when the player had a code to lose. */
+static int lr_cheat_any(void)
+{
+    unsigned i;
+    for (i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
+        if (lr_cheat[i].present) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Frees the frame buffers and forgets the loaded game. A code from the previous
+   content must never reach the next one, so the cheat mirror is cleared here:
+   load, unload and deinit all pass through. The drop is not named here, because
+   this also runs at the head of every load and on a plain unload or deinit; only
+   a refused load, which costs the player a code, logs `cheat clear`, from
+   retro_load_game's failure returns. */
 static void lr_unload(void)
 {
     free(native);
@@ -240,8 +285,6 @@ static void lr_unload(void)
     eye_mem = eye_mix = eye_pic[0] = eye_pic[1] = NULL;
     stereo = last_eye = 0u;
     lr_cursors();
-    /* A code from the previous content must never reach the next one; load,
-       unload and deinit all clear through here. */
     lr_cheat_clear();
     memset(&aim_rect, 0, sizeof aim_rect);
     port_device[0] = port_device[1] = COGMASTER_DEVICE_PAD;
@@ -847,9 +890,20 @@ bool retro_load_game(const struct retro_game_info *game)
     enum retro_pixel_format format = LR_PIXEL_FORMAT;
     cogmaster_media media;
     size_t dots;
+    int had;
 
+    /* The leading unload cleans the previous game and clears the cheat mirror,
+       so record here whether a code is about to be dropped. The word is logged
+       only on a failure return: a refused load costs the player a code, while a
+       successful load replaces it silently like any other per-game state. The
+       guard reads this captured flag, never the mirror, because the leading
+       unload has already emptied it. */
+    had = lr_cheat_any();
     lr_unload();
     if (inst == NULL || (game != NULL && (game->data == NULL || game->size == 0u))) {
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     memset(&media, 0, sizeof media);
@@ -859,6 +913,9 @@ bool retro_load_game(const struct retro_game_info *game)
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
         if (cogmaster_probe(game->data, game->size, &cart) != COGMASTER_STATUS_OK) {
+            if (had) {
+                lr_log("cheat clear");
+            }
             return false;
         }
         media.machine = cart.machine_guess;
@@ -909,6 +966,9 @@ bool retro_load_game(const struct retro_game_info *game)
     if (cogmaster_load(inst, &media) != COGMASTER_STATUS_OK ||
         cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK || info.fps_num == 0u) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     /* The frontend calls retro_serialize_size once and allocates once, so the
@@ -917,10 +977,16 @@ bool retro_load_game(const struct retro_game_info *game)
     serialize_size = cogmaster_state_size(inst);
     if (serialize_size == 0u) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     if (env_cb == NULL || !env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     (void)env_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, lr_ports);
@@ -931,6 +997,9 @@ bool retro_load_game(const struct retro_game_info *game)
     pixels = (lr_pixel *)malloc(dots * sizeof *pixels);
     if (native == NULL || pixels == NULL) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     /* A failed allocation costs the 3-D views only: every frame then goes out as it is. */

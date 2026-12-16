@@ -154,7 +154,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     message(FATAL_ERROR "the merged page must equal a fresh generation, differ from the initial page and stay under the cap")
   endif()
   file(WRITE "${OUT}/allow.empty" "")
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "COMPAT_CATALOG=${OUT}/catalog.tsv" "COMPAT_REASONS=${ROOT}/tests/compat/reasons.txt" sh "${ROOT}/scripts/compat-ratchet.sh" "${OUT}/standin-initial.csv" "${OUT}/standin/ledger.csv"
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "COMPAT_CATALOG=${OUT}/catalog.tsv" "COMPAT_REASONS=${ROOT}/tests/compat/reasons.txt" "COMPAT_SLOTS=${ROOT}/tests/compat/slots.txt" sh "${ROOT}/scripts/compat-ratchet.sh" "${OUT}/standin-initial.csv" "${OUT}/standin/ledger.csv"
     "${OUT}/allow.empty" 2026-11-11 16 16 RESULT_VARIABLE rc OUTPUT_QUIET)
   if(NOT rc STREQUAL "0")
     message(FATAL_ERROR "the merged ledger must pass the ratchet: ${rc}")

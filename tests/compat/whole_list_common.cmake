@@ -43,9 +43,9 @@ END {
 
 # Every SG-1000 catalog identity has exactly one row whose mapper is the catalog slot name when that name is a ledger mapper token,
 # otherwise none. The row may be unknown or a judged pass/fail: the catalog excludes SG-1000 identities until an owner dump is judged,
-# so the first legitimate judgment must not fail this gate. A verdict is accepted only on a slot the core runs: "-" or one of the four
-# runnable board slots. A pass or fail on a refused slot would claim a result the core never made. An unknown row carries the evidence
-# no owner dump; a judged row carries the core revision it was judged at.
+# so the first legitimate judgment must not fail this gate. A verdict is accepted only on a slot the core runs: "-" or a name in the
+# shared slots file the shell ratchet reads too. A pass or fail on a refused slot would claim a result the core never made. An unknown
+# row carries the evidence no owner dump; a judged row carries the core revision it was judged at.
 set(wl_sg_awk [==[
 function bad(m) { if(++errs<=3) print m }
 FNR==1 { fi++ }
@@ -62,7 +62,7 @@ FNR>1 {
   if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
   if(m!=want) bad("SG-1000 row " id " mapper " m " differs from the catalog slot " want)
   # Fault prevented: a hand-written verdict for an identity whose catalog slot the core refuses.
-  if(s ~ /^(pass|fail)$/ && slot !~ /^(-|castle|othello|dahjee_typea|dahjee_typeb)$/)
+  if(s ~ /^(pass|fail)$/ && slot !~ /^(-|@wl_allow@)$/)
     bad("SG-1000 row " id " is " s " on a catalog slot the core refuses: " slot)
 }
 END {
@@ -164,7 +164,21 @@ function(wl_count out info ledger catalog counts work)
   set(${info} "${infotext}" PARENT_SCOPE)
 endfunction()
 
-function(wl_sg out info ledger catalog work)
+# Fault prevented: a missing, empty or comment-only slots file read as an empty allowed set by the CMake leg, unlike the shell loader.
+function(wl_sg out info ledger catalog slots work)
+  set(${out} "" PARENT_SCOPE)
+  set(${info} "" PARENT_SCOPE)
+  if(NOT EXISTS "${slots}")
+    set(${out} "slots file ${slots} is missing" PARENT_SCOPE)
+    return()
+  endif()
+  # Only the name lines reach the alternation: the header comment and any blank line never count as a slot.
+  file(STRINGS "${slots}" names REGEX "^[a-z][a-z0-9_]*$")
+  if(names STREQUAL "")
+    set(${out} "slots file ${slots} is empty" PARENT_SCOPE)
+    return()
+  endif()
+  string(REPLACE ";" "|" wl_allow "${names}")
   wl_awk(errors infotext "${work}" sg "${wl_sg_awk}" "${catalog}" "${ledger}")
   set(${out} "${errors}" PARENT_SCOPE)
   set(${info} "${infotext}" PARENT_SCOPE)

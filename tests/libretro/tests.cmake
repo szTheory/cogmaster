@@ -294,12 +294,25 @@ if(TARGET cogmaster_libretro)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
-    # core cannot patch instead of dropping it, or does not accept both the
-    # nine- and six-digit forms, so retro_cheat_set is a published entry point
-    # that changes nothing.
+    # core cannot patch instead of dropping it, does not accept both the nine-
+    # and six-digit forms, or lets a refused load drop the player's codes
+    # silently, so retro_cheat_set is a published entry point that changes
+    # nothing. The adapter and the library cannot drift on the add-refusal word:
+    # the one refusal reachable through the rebuild is pinned to the fixed
+    # `cheat range`, its SG-profile case proved through the exported work-RAM
+    # size, while the two distinguishable tokens stay future-proofing.
     # Timeout: 60 s floor; provisional until measured.
     cogmaster_add_test(NAME libretro.cheat.set
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat
+        ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+        ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
+      LABELS libretro portable TIMEOUT 60)
+    # Fault prevented: a refused load that quietly keeps the code, one that
+    # silently loses it, a host-layer edge left to chance, and a fixed word
+    # that echoes the typed string.
+    # Timeout: 60 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.cheat.failed_load
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat_failed_load
         ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
         ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
       LABELS libretro portable TIMEOUT 60)
