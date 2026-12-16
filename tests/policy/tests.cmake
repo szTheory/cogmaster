@@ -290,6 +290,7 @@ no_title_table_case(comments
 # Fault prevented: an append-only register silently losing a named entry a must-have depends on while its
 # verification digest still reads passed. The check asserts the first token of a line exactly, ignores growth,
 # and names the register and entry when one is absent. The controls prove a removed entry fails and growth passes.
+# The wasm32 twin of the SG self-test is named so an inventory edit that drops it cannot pass unnoticed.
 set(register_presence_checks
   "tests/built/expected.txt|sg_board_castle"
   "tests/built/expected.txt|sg_board_othello"
@@ -312,7 +313,8 @@ set(register_presence_checks
   "tests/inventory/ci.txt|libretro.host.sgboard.self_test"
   "tests/inventory/ci.txt|runner.hash.sg"
   "tests/inventory/ci.txt|runner.hash.sg.self_test"
-  "tests/inventory/wasm32.txt|runner.hash.sg")
+  "tests/inventory/wasm32.txt|runner.hash.sg"
+  "tests/inventory/wasm32.txt|runner.hash.sg.self_test")
 string(REPLACE ";" "$<SEMICOLON>" register_presence_checks "${register_presence_checks}")
 cogmaster_add_test(NAME policy.register_presence
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHECKS=${register_presence_checks}"
