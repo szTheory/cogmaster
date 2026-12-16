@@ -762,8 +762,8 @@ static int content_test(const char *path, const char *digest)
    hostile input is refused with a closed token and never echoed; and a state
    load neither drops nor duplicates the table. The fixture paints its picture
    once at startup, so a code takes effect on the next boot; both reset kinds
-   preserve the instance table (Phase 29). Loaded exactly as frame_test loads it,
-   at the 256 x 192 crop. */
+   preserve the instance table, so the code stays in force across the reboot.
+   Loaded exactly as frame_test loads it, at the 256 x 192 crop. */
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
