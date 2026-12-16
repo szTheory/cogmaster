@@ -363,6 +363,20 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
     media.bios = bios;
     media.bios_size = bios != NULL ? (size_t)COGMASTER_BIOS_SIZE : 0u;
     int status = load_status(cogmaster_load(m, &media), image, image_size);
+    /* The code is added once, after a successful load and before the first frame. A refused
+       code is a bad command line: nothing ran, so the status is usage 2. The fixed sentence
+       never echoes the typed text. */
+    if (status == COGMASTER__EXIT_OK && opt->cheat_given) {
+        cogmaster_cheat cheat = {0};
+        cheat.size = (uint32_t)sizeof cheat;
+        cheat.address = opt->cheat_address;
+        cheat.data = opt->cheat_data;
+        cheat.compare = opt->cheat_has_compare ? opt->cheat_compare : COGMASTER_CHEAT_ANY;
+        if (cogmaster_cheat_add(m, &cheat) != COGMASTER_STATUS_OK) {
+            fprintf(stderr, "cogmaster-run: the --cheat code cannot be applied here\n");
+            status = COGMASTER__EXIT_USAGE;
+        }
+    }
     /* auto takes the library's default for this content, already degraded to a pad when the
        machine and region cannot take it; the call is made once, so a later frame never changes it.
      */

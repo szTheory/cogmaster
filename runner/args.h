@@ -36,6 +36,11 @@ typedef struct cogmaster__run_options {
     int boot_given;               /* --boot was spelled, fast or bios */
     int boot_bios;                /* --boot bios: start from the BIOS image named by bios */
     const char *bios;             /* --bios FILE, or NULL */
+    uint16_t cheat_address;       /* --cheat CODE decoded at parse time */
+    uint8_t cheat_data;
+    uint16_t cheat_compare;
+    int cheat_has_compare;        /* the nine-digit form carries a compare byte */
+    int cheat_given;              /* --cheat was spelled */
     cogmaster__png_request *pngs; /* room for one per argument */
     uint32_t png_count;
     int printed; /* --help or --version ran; nothing else to do */
