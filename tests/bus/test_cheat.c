@@ -820,7 +820,9 @@ static void test_cheat_kind(void)
    frame, at the frame origin, and nothing before it: absent before the first
    run, visible afterwards through peek and the exported RAM, restored after a
    host poke, and absent again after clear. The write records no fault, moves
-   no beam and leaves the bus last-data byte as the last CPU cycle set it. */
+   no beam, advances no counter and leaves the bus last-data byte as the last
+   CPU cycle set it. A guest store to the same byte in the same frame wins,
+   because it runs after the frame-origin write. */
 static void test_cheat_write_frame(void)
 {
     memset(image, 0, sizeof image);
@@ -850,10 +852,19 @@ static void test_cheat_write_frame(void)
     CHECK_EQ_U64(m->fault_present, 0u);
     CHECK_EQ_U64(m->frame, 1u);
 
-    /* The write neither records a fault nor touches the bus last-data byte. */
+    /* The write neither records a fault, moves the beam, changes a counter nor
+       touches the bus last-data byte. */
     m->bus.data = 0x5Au;
+    uint64_t at = m->bus.at;
+    uint32_t line = m->bus.line;
+    uint32_t t = m->bus.t;
+    struct cogmaster__counters counters = m->counters;
     cogmaster__cheat_write_ram(m);
     CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->bus.at, at);
+    CHECK_EQ_U64(m->bus.line, line);
+    CHECK_EQ_U64(m->bus.t, t);
+    CHECK(memcmp(&m->counters, &counters, sizeof counters) == 0);
     CHECK_EQ_U64(m->fault_present, 0u);
 
     /* A host poke between frames is overwritten by the next frame's write. */
@@ -872,6 +883,27 @@ static void test_cheat_write_frame(void)
     CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(ram[0x0100], 0x77);
     cogmaster_destroy(m);
+
+    /* The write runs at the frame origin, before the frame's CPU: the guest
+       stores $01 to the same work-RAM byte later in the frame, so its store
+       wins and the byte is $01 at the frame boundary. A write moved after the
+       CPU would leave the code's $42. */
+    static const uint8_t prog[] = {0x3Eu, 0x01u, 0x32u, 0x00u, 0xC1u, 0x76u};
+    memset(image_sg, 0, sizeof image_sg);
+    memcpy(image_sg, prog, sizeof prog);
+    cogmaster *guest = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cheat_add_kind(guest, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(guest, NULL), COGMASTER_STATUS_OK);
+    uint8_t *guest_ram = NULL;
+    size_t guest_ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(guest, &guest_ram, &guest_ram_length),
+                 COGMASTER_STATUS_OK);
+    CHECK(guest_ram != NULL);
+    CHECK(guest_ram_length >= 0x0101u);
+    CHECK_EQ_HEX(guest_ram[0x0100], 0x01);
+    cogmaster_destroy(guest);
 }
 
 /* The write's selection rules: $3E bit 4 leaves work RAM deselected and the

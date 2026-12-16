@@ -89,8 +89,9 @@ cogmaster_add_test(NAME bus.cheat.sweep
   LABELS bus portable TIMEOUT 60)
 
 # Fault prevented: a stored Pro Action Replay byte that never reaches work RAM,
-# lands on every add instead of once per frame, vanishes after a host poke, or
-# whose write changes the bus last-data byte, records a fault or moves the beam.
+# lands on every add instead of once per frame, vanishes after a host poke, is
+# written after the frame's CPU so the guest's own store loses to it, or whose
+# write changes the bus last-data byte, records a fault or moves the beam.
 # Timeout: 10 s floor, provisional: no measured run yet.
 cogmaster_add_test(NAME bus.cheat.write_frame
   COMMAND cogmaster-test-cheat write_frame ${PROJECT_BINARY_DIR}/fixtures
