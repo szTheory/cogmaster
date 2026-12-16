@@ -393,10 +393,10 @@ jobs:
   # A real frontend shows the same frame the runner hashes: RetroArch from
   # the pinned DMG runs the built core with no content, and its screenshot,
   # decoded by sips, equals the runner's frame pixel for pixel. A CI step,
-  # not a CTest, so nothing skips itself off macOS.
+  # not a CTest, so nothing skips itself off macOS. It runs when the build
+  # did: a skipped need skips this job, so a docs-only change never reaches it.
   retroarch:
-    needs: [changes, build]
-    if: needs.changes.outputs.heavy == 'true'
+    needs: [build]
     runs-on: macos-15
     timeout-minutes: 5  # 5-minute floor (download); 2 x 83 s, slowest of 36 runs, run 48552643104
     steps:
