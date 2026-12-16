@@ -3,7 +3,8 @@
 # owned SG-1000 fixture and the owned Game Gear fixture, run the same image
 # through cogmaster-run, map both pictures to the TMS9918A palette and compare
 # every dot. The Game Gear row uses MAME's gamegear driver at 160x144 and gives
-# the comparator that width. It writes one line per fixture to
+# the comparator that width and the rgb444 palette mode, because the Game Gear's
+# own palette is not the TMS9918A's. It writes one line per fixture to
 # REPORT_DIR/report.txt and always exits 0.
 #
 #   scripts/mame-report.sh MAME FIXTURES RUNNER REPORT_DIR
@@ -209,9 +210,11 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
         return 0
     fi
+    # The Game Gear row compares 12-bit RGB444 values directly: its palette is
+    # not the TMS9918A's sixteen, and both writers expand each nibble by 0x11.
     width_arg=
-    [ "$machine" = gg ] && width_arg="--width 160"
-    # shellcheck disable=SC2086 # a fixed option pair, or nothing
+    [ "$machine" = gg ] && width_arg="--palette rgb444 --width 160"
+    # shellcheck disable=SC2086 # fixed option words, or nothing
     out=$("$MAME_COMPARE" $width_arg "$SCRATCH/mame-$name.rgb" "$SCRATCH/core-$name.rgb" 2>&1) && {
         emit "fixture=$name device=$device frame=60 result=match"
         return 0
@@ -327,6 +330,26 @@ self_test() {
         echo "mame-report self-test: no soft line for a missing converter" >&2
         return 1
     }
+    # The Game Gear comparison path must hand the comparator both --palette
+    # rgb444 and --width 160. A stub comparator fails unless both are present,
+    # so a dropped flag turns this row into a written error, not a match.
+    gg_mame=$SCRATCH/mame-gg-stub
+    printf '#!/bin/sh\nmkdir -p snap-boot_to_play && printf x > snap-boot_to_play/final.png\n' > "$gg_mame"
+    gg_convert=$SCRATCH/convert-gg-stub
+    printf '#!/bin/sh\nfor a in "$@"; do\n  case $a in RGB:*) : > "${a#RGB:}" ;; esac\ndone\n' > "$gg_convert"
+    gg_runner=$SCRATCH/runner-gg-stub
+    printf '#!/bin/sh\nexit 0\n' > "$gg_runner"
+    gg_compare=$SCRATCH/compare-gg-stub
+    printf '#!/bin/sh\np=0 r=0 w=0 n=0\nfor a in "$@"; do\n  case $a in\n    --palette) p=1 ;;\n    rgb444) r=1 ;;\n    --width) w=1 ;;\n    160) n=1 ;;\n  esac\ndone\n[ "$p" -eq 1 ] && [ "$r" -eq 1 ] && [ "$w" -eq 1 ] && [ "$n" -eq 1 ] || exit 3\n' > "$gg_compare"
+    chmod +x "$gg_mame" "$gg_convert" "$gg_runner" "$gg_compare"
+    MAME=$gg_mame CONVERT=$gg_convert RUNNER=$gg_runner MAME_COMPARE=$gg_compare
+    : >"$REPORT/report.txt"
+    run_one boot_to_play.gg gg - gg
+    grep -q 'fixture=boot_to_play device=cart frame=60 result=match' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the Game Gear row did not pass --palette rgb444 --width 160" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
     # The tie line follows the runner's exit status: a stub runner covers the
     # refusal (77), the regression that loads the tie (0) and any other failure.
     dd if=/dev/zero of="$FIXTURES/sg_board_tie.sg" bs=32768 count=1 2>/dev/null || return 1
@@ -344,7 +367,7 @@ self_test() {
     tie_case 77 "result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
     tie_case 0 "result=loaded reason=tie-accepted"
     tie_case 5 "result=soft reason=runner-error"
-    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear row and tie exits pass"
+    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear palette wiring and tie exits pass"
     return 0
 }
 

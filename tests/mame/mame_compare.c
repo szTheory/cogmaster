@@ -5,21 +5,28 @@
    256-or-pixels inference; 160x144 is 23,040 dots, also a multiple of 256, so
    the geometry must be checked first.
 
-   Each triple is mapped to one of the sixteen TMS9918A palette entries before
-   the pictures are compared, so a channel-order or quantisation difference in
-   how an emulator writes its PNG is not mistaken for a picture difference:
+   The palette mode decides how a triple is read. The default tms mode maps
+   each triple to one of the sixteen TMS9918A palette entries, so a channel-order
+   or quantisation difference in how an emulator writes its PNG is not mistaken
+   for a picture difference:
      - MAME's snapshot writes the palette's 8-bit triple;
      - cogmaster-run's --png writes each four-bit RGB444 channel times 0x11.
-   A dot that matches neither form of any entry is named as a difference.
+   A dot that matches neither form of any entry is named as a difference. The
+   Game Gear's own palette is not the TMS9918A's, so --palette rgb444 compares
+   the 12-bit values directly: both writers expand each four-bit channel by
+   0x11, so that comparison is exact. A dot whose channels are not a nibble
+   times 0x11 is named as a difference.
 
-   The palette facts are copied from tests/fixtures/legacy.c, which records them
-   from MAME's BSD-3 src/devices/video/tms9928a.cpp at pin 1d7a454ed79e. This
-   tool includes no core header. */
+   The TMS palette facts are copied from tests/fixtures/legacy.c, which records
+   them from MAME's BSD-3 src/devices/video/tms9928a.cpp at pin 1d7a454ed79e.
+   This tool includes no core header. */
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+enum palette_mode { PALETTE_TMS, PALETTE_RGB444 };
 
 struct tms_rgb {
     uint8_t r, g, b;
@@ -47,6 +54,18 @@ static int palette_index(uint8_t r, uint8_t g, uint8_t b)
             return (int)i;
     }
     return -1;
+}
+
+/* A triple the runner's RGB444 expansion can produce: each channel is a nibble
+   times 0x11. The Game Gear's own palette is such a triple; the TMS9918A's fixed
+   sixteen are not all of them. Returns 0 and fills `value` when the triple is
+   exact, -1 otherwise. */
+static int rgb444_value(uint8_t r, uint8_t g, uint8_t b, uint16_t *value)
+{
+    if (r % 0x11u != 0u || g % 0x11u != 0u || b % 0x11u != 0u)
+        return -1;
+    *value = (uint16_t)((r / 0x11u) | ((g / 0x11u) << 4) | ((b / 0x11u) << 8));
+    return 0;
 }
 
 /* What one comparison found: the row width it used, the row count, and the
@@ -83,11 +102,11 @@ static int picture_width(size_t pixels, long explicit_width, size_t *width)
     return 0;
 }
 
-/* Compares two pictures of `pixels` dots and `width` dots a row. Prints the
-   first differing dot and returns 0 on a match, 1 on a difference, 2 on an
-   argument error. */
+/* Compares two pictures of `pixels` dots and `width` dots a row in `mode`.
+   Prints the first differing dot and returns 0 on a match, 1 on a difference,
+   2 on an argument error. */
 static int compare_rgb(const uint8_t *a, const uint8_t *b, size_t pixels, size_t width,
-                       struct compare_result *result)
+                       enum palette_mode mode, struct compare_result *result)
 {
     result->width = width;
     result->height = 0u;
@@ -99,6 +118,26 @@ static int compare_rgb(const uint8_t *a, const uint8_t *b, size_t pixels, size_t
     result->height = pixels / width;
     for (size_t i = 0u; i < pixels; i++) {
         const uint8_t *pa = a + 3u * i, *pb = b + 3u * i;
+        if (mode == PALETTE_RGB444) {
+            uint16_t va = 0u, vb = 0u;
+            int oka = rgb444_value(pa[0], pa[1], pa[2], &va);
+            int okb = rgb444_value(pb[0], pb[1], pb[2], &vb);
+            if (oka != 0 || okb != 0) {
+                result->diff_dot = i;
+                printf("first difference at %lu,%lu: %s is not an RGB444 colour\n",
+                       (unsigned long)(i % width), (unsigned long)(i / width),
+                       oka != 0 ? "the first picture" : "the second picture");
+                return 1;
+            }
+            if (va != vb) {
+                result->diff_dot = i;
+                printf("first difference at %lu,%lu: RGB444 0x%03x, expected 0x%03x\n",
+                       (unsigned long)(i % width), (unsigned long)(i / width), (unsigned)vb,
+                       (unsigned)va);
+                return 1;
+            }
+            continue;
+        }
         int ia = palette_index(pa[0], pa[1], pa[2]);
         int ib = palette_index(pb[0], pb[1], pb[2]);
         if (ia < 0 || ib < 0) {
@@ -153,14 +192,23 @@ static uint8_t *read_rgb(const char *path, size_t *size)
 
 /* Two small in-memory pictures prove a match, a one-dot mismatch and a flip
    control, and that the runner's RGB444 expansion maps to the same entry. A
-   full Game Gear picture proves the 160x144 geometry is read as 160 dots a row,
-   not 256, and that a reference shifted one dot left fails naming dot 0. */
+   full Game Gear picture, filled from Game Gear palette colours rather than
+   TMS9918A ones, proves the 160x144 geometry is read as 160 dots a row, not
+   256, that a reference shifted one dot left fails naming dot 0, and that the
+   rgb444 mode matches where the tms mode cannot. */
 static int self_test(void)
 {
     static uint8_t pic[8][3];
     static uint8_t same[8][3];
     static uint8_t expanded[8][3];
     static uint8_t flip[8][3];
+    /* Fourteen Game Gear palette values: each channel is a nibble times 0x11,
+       and none is one of the sixteen TMS9918A entries. */
+    static const struct tms_rgb gg_triples[14] = {
+        {85, 0, 0},   {0, 170, 0}, {0, 0, 255},  {255, 255, 0}, {0, 85, 85},
+        {85, 0, 85},  {85, 85, 0}, {255, 0, 0},  {0, 255, 0},   {0, 0, 85},
+        {85, 85, 85}, {170, 0, 0}, {0, 170, 85}, {170, 0, 170},
+    };
     for (unsigned i = 0u; i < 8u; i++) {
         const struct tms_rgb *c = &tms_triples[2u + i];
         pic[i][0] = c->r;
@@ -178,21 +226,23 @@ static int self_test(void)
     }
     int failures = 0;
     struct compare_result result;
-    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &result) != 0)
+    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, PALETTE_TMS, &result) != 0)
         failures++;
-    if (compare_rgb(&pic[0][0], &expanded[0][0], 8u, 4u, &result) != 0)
+    if (compare_rgb(&pic[0][0], &expanded[0][0], 8u, 4u, PALETTE_TMS, &result) != 0)
         failures++;
     same[3][0] = tms_triples[15].r;
     same[3][1] = tms_triples[15].g;
     same[3][2] = tms_triples[15].b;
     /* The mismatch names dot 3 (row 0, column 3 of a four-dot row). */
-    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &result) != 1 || result.diff_dot != 3u)
+    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, PALETTE_TMS, &result) != 1 ||
+        result.diff_dot != 3u)
         failures++;
     /* The flip control: only dot 5 is no palette colour at all. */
     flip[5][0] = 1;
     flip[5][1] = 2;
     flip[5][2] = 3;
-    if (compare_rgb(&pic[0][0], &flip[0][0], 8u, 4u, &result) != 1 || result.diff_dot != 5u)
+    if (compare_rgb(&pic[0][0], &flip[0][0], 8u, 4u, PALETTE_TMS, &result) != 1 ||
+        result.diff_dot != 5u)
         failures++;
 
     /* The Game Gear geometry: 160 x 144 is 23,040 dots, and 23,040 is also a
@@ -209,10 +259,10 @@ static int self_test(void)
         return 1;
     }
     for (size_t i = 0u; i < gg_pixels; i++) {
-        const struct tms_rgb *c = &tms_triples[2u + (i % 14u)];
+        const struct tms_rgb *c = &gg_triples[i % 14u];
         size_t column = i % 160u;
         size_t source = column + 1u < 160u ? i + 1u : i - column;
-        const struct tms_rgb *s = &tms_triples[2u + (source % 14u)];
+        const struct tms_rgb *s = &gg_triples[source % 14u];
         gg[3u * i + 0u] = c->r;
         gg[3u * i + 1u] = c->g;
         gg[3u * i + 2u] = c->b;
@@ -226,10 +276,16 @@ static int self_test(void)
     size_t width = 0u;
     if (picture_width(gg_pixels, -1, &width) != 0 || width != 160u)
         failures++;
-    if (compare_rgb(gg, gg_copy, gg_pixels, 160u, &result) != 0 || result.width != 160u ||
-        result.height != 144u)
+    if (compare_rgb(gg, gg_copy, gg_pixels, 160u, PALETTE_RGB444, &result) != 0 ||
+        result.width != 160u || result.height != 144u)
         failures++;
-    if (compare_rgb(gg, gg_shift, gg_pixels, 160u, &result) != 1 || result.diff_dot != 0u)
+    /* The same Game Gear picture is not readable as a TMS9918A palette picture,
+       so this control fails if the rgb444 mode above is dropped. */
+    if (compare_rgb(gg, gg_copy, gg_pixels, 160u, PALETTE_TMS, &result) != 1 ||
+        result.diff_dot != 0u)
+        failures++;
+    if (compare_rgb(gg, gg_shift, gg_pixels, 160u, PALETTE_RGB444, &result) != 1 ||
+        result.diff_dot != 0u)
         failures++;
     else
         puts("mame_compare self-test: one-dot shift control names dot 0,0");
@@ -245,8 +301,8 @@ static int self_test(void)
         fprintf(stderr, "mame_compare self-test: %d failures\n", failures);
         return 1;
     }
-    puts("mame_compare self-test: match, expansion, mismatch, flip, one-dot shift and width "
-         "controls pass");
+    puts("mame_compare self-test: match, expansion, mismatch, flip, the Game Gear palette, "
+         "one-dot shift and width controls pass");
     return 0;
 }
 
@@ -260,9 +316,20 @@ static long parse_width(const char *text)
     return value;
 }
 
+/* Parses a palette mode name, or -1 when it names none. */
+static int parse_palette(const char *text)
+{
+    if (strcmp(text, "tms") == 0)
+        return PALETTE_TMS;
+    if (strcmp(text, "rgb444") == 0)
+        return PALETTE_RGB444;
+    return -1;
+}
+
 static void usage(void)
 {
-    fputs("usage: mame_compare [--width N] FIRST.rgb SECOND.rgb | mame_compare --self-test\n",
+    fputs("usage: mame_compare [--width N] [--palette tms|rgb444] FIRST.rgb SECOND.rgb | "
+          "mame_compare --self-test\n",
           stderr);
 }
 
@@ -271,18 +338,27 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "--self-test") == 0)
         return self_test();
     long explicit_width = -1;
+    int palette = PALETTE_TMS;
     int first = 1;
-    if (argc > 1 && strcmp(argv[1], "--width") == 0) {
-        if (argc != 5) {
+    while (first < argc && argv[first][0] == '-') {
+        if (strcmp(argv[first], "--width") == 0 && first + 1 < argc) {
+            explicit_width = parse_width(argv[first + 1]);
+            if (explicit_width < 0) {
+                usage();
+                return 2;
+            }
+            first += 2;
+        } else if (strcmp(argv[first], "--palette") == 0 && first + 1 < argc) {
+            palette = parse_palette(argv[first + 1]);
+            if (palette < 0) {
+                usage();
+                return 2;
+            }
+            first += 2;
+        } else {
             usage();
             return 2;
         }
-        explicit_width = parse_width(argv[2]);
-        if (explicit_width < 0) {
-            usage();
-            return 2;
-        }
-        first = 3;
     }
     if (argc != first + 2) {
         usage();
@@ -304,7 +380,7 @@ int main(int argc, char **argv)
             if (picture_width(pixels, explicit_width, &width) != 0) {
                 rc = 2;
             } else {
-                rc = compare_rgb(a, b, pixels, width, &result);
+                rc = compare_rgb(a, b, pixels, width, (enum palette_mode)palette, &result);
             }
         }
     }

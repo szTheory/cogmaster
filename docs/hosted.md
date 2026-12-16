@@ -96,15 +96,18 @@ from the owned images, whose `sg1000_cart` interface, 32 KiB ROM dataarea and bo
 list. It also runs `mame gamegear` on the owned `boot_to_play.gg` through the raw `-cart` path, snapping the
 Game Gear's native 160x144 LCD after the same one-second run and writing the runner's frame-60 picture with
 `--machine gg --video-mode gg`. The Game Gear crop is 160x144, so the comparator is given `--width 160`
-explicitly rather than inferring a row width. The tie control is not run: the core refuses it by design
+explicitly rather than inferring a row width, and it is given `--palette rgb444` because the Game Gear's own
+palette is not the TMS9918A's. The tie control is not run: the core refuses it by design
 (`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`), and the report records that refusal with the command and its exit
 status instead of a comparison.
 
-Both pictures are converted to raw RGB with ImageMagick, every dot is mapped to one of the sixteen TMS9918A
-palette entries, and the comparison requires every dot equal, naming the first differing dot on a mismatch. A
-missing binary or converter, a MAME command-line change and a comparator read or width error each become a
-report line and never a red queue: the job uploads the report as the `mame-compare-report` artifact and a
-comparison result never changes its exit status.
+The SG-1000 pictures are converted to raw RGB with ImageMagick and every dot is mapped to one of the sixteen
+TMS9918A palette entries. The Game Gear picture is compared as a 12-bit RGB444 value per dot instead: both
+writers expand each four-bit channel by `0x11`, so a direct comparison is exact, and the Game Gear palette is
+not the TMS9918A's sixteen. Each comparison requires every dot equal, naming the first differing dot on a
+mismatch. A missing binary or converter, a MAME command-line change, a missing fixture and a comparator read,
+width or palette error each become a report line and never a red queue: the job uploads the report as the
+`mame-compare-report` artifact and a comparison result never changes its exit status.
 
 ## Content rendering and input
 
