@@ -1,11 +1,11 @@
 #!/bin/sh
 # The report-only MAME comparison lane: run the released MAME binary over every
 # owned SG-1000 fixture and the owned Game Gear fixture, run the same image
-# through cogmaster-run, map both pictures to the TMS9918A palette and compare
-# every dot. The Game Gear row uses MAME's gamegear driver at 160x144 and gives
-# the comparator that width and the rgb444 palette mode, because the Game Gear's
-# own palette is not the TMS9918A's. It writes one line per fixture to
-# REPORT_DIR/report.txt and always exits 0.
+# through cogmaster-run, and compare every dot. The SG-1000 rows map both
+# pictures to the TMS9918A palette; the Game Gear row uses MAME's gamegear
+# driver at 160x144 and gives the comparator that width and the rgb444 palette
+# mode, because the Game Gear's own palette is not the TMS9918A's. It writes one
+# line per fixture to REPORT_DIR/report.txt and always exits 0.
 #
 #   scripts/mame-report.sh MAME FIXTURES RUNNER REPORT_DIR
 #   scripts/mame-report.sh --self-test
