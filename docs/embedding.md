@@ -41,7 +41,8 @@ Reset level and cannot restart the CPU. Both restart kinds preserve cartridge RA
 The current versions are the ones in the header. API 15 appends the saved-state calls and
 `cogmaster_get_system_ram`; API 16 appends the SG-1000 machine constant, `COGMASTER_MACHINE_SG1000`;
 API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_cheat_add` and
-`cogmaster_cheat_clear`.
+`cogmaster_cheat_clear`. API 18 grows `cogmaster_cheat` to 16 bytes with a `kind` field and appends
+`COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
@@ -52,9 +53,7 @@ and survive a revision change.
 
 ## Getting it
 
-The H-counter origin's 32-tick translation is a coordinate inference from sourced timing discussions.
-The selected timing and display models, and their sources, are in [video](hardware/video.md); tests establish
-deterministic implementation, not hardware measurements. Moldorian's metadata declares 24 KiB persistent media,
+Moldorian's metadata declares 24 KiB persistent media,
 but physical bank decoding remains unresolved; its persistence query/import is refused rather than guessing a
 mask or modulo mapping.
 
@@ -129,6 +128,20 @@ First released sizes, where P is the pointer size (4 or 8):
 | `cogmaster_cheat` | 12 |
 | `cogmaster_audio` (output) | 2 × P + 16 |
 | `cogmaster_audio_trace` (output) | 32 on 64-bit, 20 on 32-bit |
+
+The `cogmaster_cheat` contract:
+
+| Field | Meaning |
+|---|---|
+| `size` | 16 now, 12 first released |
+| `address` | the address to match or write |
+| `compare` | the Game Genie gate byte or `COGMASTER_CHEAT_ANY`; a Pro Action Replay code requires `COGMASTER_CHEAT_ANY` |
+| `data` | the byte to substitute or write |
+| `kind` | `COGMASTER_CHEAT_KIND_GAME_GENIE` (0, the default and what a 12-byte caller reads) or `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY` (1) |
+
+A Pro Action Replay code is a work-RAM write. A caller passing the first released 12 bytes is accepted and
+behaves as a Game Genie add, because a `kind` outside the declared size reads as zero. Capacity and the
+first-match tie-break are in [cheats.md](cheats.md).
 
 Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 76.
 
@@ -413,7 +426,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 | `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
-| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, an SG-1000 profile, or an SG RAM-window image |
+| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 profile is refused for both kinds; a Pro Action Replay add is admitted inside `$C000`-`$DFFF` work RAM |
 
 | Function | Can return |
 |---|---|
@@ -490,13 +503,6 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 above, the fifteen `COGMASTER_STATUS_*` values above and the
 version macros above.
 
-Video queries describe the same completed image, with initial black 192-line
-geometry before the first completion. Height writes latch at final-line tick
-600 for the next field; writes at the tick miss that latch. The completed
-image remains stable while a following raster is in progress. SMS PAL pixel
-aspect is 2950000:2128137; NTSC is 8:7. See [video](hardware/video.md) for
-the selected latch model, extended name tables and fixed host deadlines.
-
 The libretro adapter reports the completed field geometry and notifies changes during
 `retro_run`, continuing delivery if the frontend rejects the notification. Conversion
 storage is fixed at load for 256×240. Game Gear defaults to the native 160×144 LCD
@@ -504,5 +510,5 @@ crop with 6:5 pixels (4:3 display); the square-pixel option gives 10:9.
 The full-field option reveals normally hidden VDP content using the selected pixel
 aspect without changing native emulation or its hashes. These options take effect
 on the next frame. Machine, region/timing and Game Gear mode options require content
-reload. SMS PAL uses PAR 2950000:2128137. The adapter drains `cogmaster_get_audio`
+reload. The adapter drains `cogmaster_get_audio`
 every frame before the video work and keeps no pacing state of its own.
