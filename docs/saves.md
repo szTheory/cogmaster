@@ -62,7 +62,8 @@ RAM the CPU sees at `$C000-$FFFF`, which the frontend exports for achievements a
 RAM on the Master System and Game Gear, 1 KiB on the SG-1000, and the 8 KiB cartridge RAM on a Dahjee B
 SG-1000 board, which replaces the machine's 1 KiB window and mirrors through `$C000-$FFFF`. It is NULL with length 0 before a load and
 after an unload, a stable non-NULL pointer after a load, and a write through it is carried by a save-state
-round trip. Neither is a save file; the frontend decides whether and where to write either one.
+round trip. Neither is a save file; the frontend decides whether and where to write either one. A cheat is host
+configuration, not a save; [the cheats guide](cheats.md) states the contract.
 
 The `.info` declares `libretro_saves`, and `libretro.span.battery`, `.eeprom` and `.plain`
 guard the claim: for the 32 KiB battery fixture, the 128-byte EEPROM fixture and a plain
