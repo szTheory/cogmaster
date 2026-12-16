@@ -249,6 +249,13 @@ cogmaster_add_test(NAME policy.dependabot.self_test
 cogmaster_add_test(NAME policy.no_title_table
   COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_DIR}/src -DCHECK=no_title_table -P ${policy_scripts}/repository.cmake
   LABELS policy TIMEOUT 10)
+
+# Fault prevented: a title-keyed table hiding in the cheat module, which the no_title_table file list cannot scan
+# because that pattern rejects the mapper access the module uses legitimately. A title-keyed table needs a string
+# literal, and the module's only literals are its two #include paths, so any other quote fails.
+cogmaster_add_test(NAME policy.cheat_no_strings
+  COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_DIR}/src -DCHECK=cheat_module_strings -P ${policy_scripts}/repository.cmake
+  LABELS policy TIMEOUT 10)
 function(no_title_table_case name gun ports regex)
   set(dir ${PROJECT_BINARY_DIR}/policy/no_title_table_${name})
   file(REMOVE_RECURSE ${dir})

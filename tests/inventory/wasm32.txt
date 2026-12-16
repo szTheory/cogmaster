@@ -417,6 +417,7 @@ policy.bios_dir_reads.self_test	policy
 policy.bios_table	policy
 policy.bios_table.self_test.doc	policy
 policy.bios_table.self_test.table	policy
+policy.cheat_no_strings	policy
 policy.claims_scoped	policy
 policy.claims_scoped.self_test	policy
 policy.classify.unknown	policy
