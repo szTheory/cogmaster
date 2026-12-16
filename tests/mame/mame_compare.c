@@ -45,35 +45,58 @@ static int palette_index(uint8_t r, uint8_t g, uint8_t b)
     return -1;
 }
 
+/* What one comparison found: the row width it used, the row count, and the
+   first differing dot (SIZE_MAX when every dot matched). The self-test reads
+   the width here, so a picture misread as another geometry fails on its
+   assertion rather than only in the printed line. */
+struct compare_result {
+    size_t width;
+    size_t height;
+    size_t diff_dot;
+};
+
+/* Resolves the row width for a picture of `pixels` dots. */
+static int picture_width(size_t pixels, long explicit_width, size_t *width)
+{
+    (void)explicit_width;
+    *width = pixels % 256u == 0u ? 256u : pixels;
+    return 0;
+}
+
 /* Compares two pictures of `pixels` dots and `width` dots a row. Prints the
    first differing dot and returns 0 on a match, 1 on a difference, 2 on an
    argument error. */
 static int compare_rgb(const uint8_t *a, const uint8_t *b, size_t pixels, size_t width,
-                       size_t *diff_dot)
+                       struct compare_result *result)
 {
+    result->width = width;
+    result->height = 0u;
+    result->diff_dot = (size_t)-1;
     if (width == 0u || pixels == 0u || pixels % width != 0u) {
         fputs("mame_compare: bad picture size\n", stderr);
         return 2;
     }
+    result->height = pixels / width;
     for (size_t i = 0u; i < pixels; i++) {
         const uint8_t *pa = a + 3u * i, *pb = b + 3u * i;
         int ia = palette_index(pa[0], pa[1], pa[2]);
         int ib = palette_index(pb[0], pb[1], pb[2]);
         if (ia < 0 || ib < 0) {
-            *diff_dot = i;
+            result->diff_dot = i;
             printf("first difference at %lu,%lu: %s is not a TMS palette triple\n",
                    (unsigned long)(i % width), (unsigned long)(i / width),
                    ia < 0 ? "the first picture" : "the second picture");
             return 1;
         }
         if (ia != ib) {
-            *diff_dot = i;
+            result->diff_dot = i;
             printf("first difference at %lu,%lu: palette entry %d, expected %d\n",
                    (unsigned long)(i % width), (unsigned long)(i / width), ib, ia);
             return 1;
         }
     }
-    printf("%lux%lu, every dot equal\n", (unsigned long)width, (unsigned long)(pixels / width));
+    printf("%lux%lu, every dot equal\n", (unsigned long)result->width,
+           (unsigned long)result->height);
     return 0;
 }
 
@@ -109,7 +132,9 @@ static uint8_t *read_rgb(const char *path, size_t *size)
 }
 
 /* Two small in-memory pictures prove a match, a one-dot mismatch and a flip
-   control, and that the runner's RGB444 expansion maps to the same entry. */
+   control, and that the runner's RGB444 expansion maps to the same entry. A
+   full Game Gear picture proves the 160x144 geometry is read as 160 dots a row,
+   not 256, and that a reference shifted one dot left fails naming dot 0. */
 static int self_test(void)
 {
     static uint8_t pic[8][3];
@@ -132,28 +157,76 @@ static int self_test(void)
         expanded[i][2] = (uint8_t)(((c->b >> 4) & 15u) * 0x11u);
     }
     int failures = 0;
-    size_t dot = (size_t)-1;
-    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &dot) != 0)
+    struct compare_result result;
+    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &result) != 0)
         failures++;
-    if (compare_rgb(&pic[0][0], &expanded[0][0], 8u, 4u, &dot) != 0)
+    if (compare_rgb(&pic[0][0], &expanded[0][0], 8u, 4u, &result) != 0)
         failures++;
     same[3][0] = tms_triples[15].r;
     same[3][1] = tms_triples[15].g;
     same[3][2] = tms_triples[15].b;
     /* The mismatch names dot 3 (row 0, column 3 of a four-dot row). */
-    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &dot) != 1 || dot != 3u)
+    if (compare_rgb(&pic[0][0], &same[0][0], 8u, 4u, &result) != 1 || result.diff_dot != 3u)
         failures++;
     /* The flip control: only dot 5 is no palette colour at all. */
     flip[5][0] = 1;
     flip[5][1] = 2;
     flip[5][2] = 3;
-    if (compare_rgb(&pic[0][0], &flip[0][0], 8u, 4u, &dot) != 1 || dot != 5u)
+    if (compare_rgb(&pic[0][0], &flip[0][0], 8u, 4u, &result) != 1 || result.diff_dot != 5u)
         failures++;
+
+    /* The Game Gear geometry: 160 x 144 is 23,040 dots, and 23,040 is also a
+       multiple of 256, so a width-blind inference reads it as 90 rows of 256. */
+    const size_t gg_pixels = 160u * 144u;
+    uint8_t *gg = (uint8_t *)malloc(3u * gg_pixels);
+    uint8_t *gg_copy = (uint8_t *)malloc(3u * gg_pixels);
+    uint8_t *gg_shift = (uint8_t *)malloc(3u * gg_pixels);
+    if (gg == NULL || gg_copy == NULL || gg_shift == NULL) {
+        free(gg);
+        free(gg_copy);
+        free(gg_shift);
+        fputs("mame_compare self-test: out of memory\n", stderr);
+        return 1;
+    }
+    for (size_t i = 0u; i < gg_pixels; i++) {
+        const struct tms_rgb *c = &tms_triples[2u + (i % 14u)];
+        size_t column = i % 160u;
+        size_t source = column + 1u < 160u ? i + 1u : i - column;
+        const struct tms_rgb *s = &tms_triples[2u + (source % 14u)];
+        gg[3u * i + 0u] = c->r;
+        gg[3u * i + 1u] = c->g;
+        gg[3u * i + 2u] = c->b;
+        gg_copy[3u * i + 0u] = c->r;
+        gg_copy[3u * i + 1u] = c->g;
+        gg_copy[3u * i + 2u] = c->b;
+        gg_shift[3u * i + 0u] = s->r;
+        gg_shift[3u * i + 1u] = s->g;
+        gg_shift[3u * i + 2u] = s->b;
+    }
+    size_t width = 0u;
+    if (picture_width(gg_pixels, -1, &width) != 0 || width != 160u)
+        failures++;
+    if (compare_rgb(gg, gg_copy, gg_pixels, 160u, &result) != 0 || result.width != 160u ||
+        result.height != 144u)
+        failures++;
+    if (compare_rgb(gg, gg_shift, gg_pixels, 160u, &result) != 1 || result.diff_dot != 0u)
+        failures++;
+    else
+        puts("mame_compare self-test: one-dot shift control names dot 0,0");
+    if (picture_width(gg_pixels, 256, &width) != 0 || width != 256u)
+        failures++;
+    if (picture_width(gg_pixels, 7, &width) != 2)
+        failures++;
+    free(gg);
+    free(gg_copy);
+    free(gg_shift);
+
     if (failures != 0) {
         fprintf(stderr, "mame_compare self-test: %d failures\n", failures);
         return 1;
     }
-    puts("mame_compare self-test: match, expansion, mismatch and flip controls pass");
+    puts("mame_compare self-test: match, expansion, mismatch, flip, one-dot shift and width "
+         "controls pass");
     return 0;
 }
 
@@ -176,9 +249,13 @@ int main(int argc, char **argv)
             rc = 1;
         } else {
             size_t pixels = a_size / 3u;
-            size_t width = pixels % 256u == 0u ? 256u : pixels;
-            size_t dot = (size_t)-1;
-            rc = compare_rgb(a, b, pixels, width, &dot);
+            size_t width = 0u;
+            struct compare_result result;
+            if (picture_width(pixels, -1, &width) != 0) {
+                rc = 2;
+            } else {
+                rc = compare_rgb(a, b, pixels, width, &result);
+            }
         }
     }
     free(a);
