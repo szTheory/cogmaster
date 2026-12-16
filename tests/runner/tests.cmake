@@ -1716,21 +1716,28 @@ if(CMAKE_SCRIPT_MODE_FILE)
       endif()
       set(refusal_out "${out}" PARENT_SCOPE)
     endfunction()
-    # 00C82606 is a well-formed 8-digit Pro Action Replay code. Phase 33 refuses it
-    # here exactly as it refuses a malformed code; phase 35 accepts it and this case
-    # is that gate's witness.
-    foreach(bad IN ITEMS "008-A6E-E6G" "05F-AF2-888" "00C82606")
-      if(bad STREQUAL "008-A6E-E6G" OR bad STREQUAL "00C82606")
-        set(sentence "--cheat is not a Game Gear Game Genie code")
-      else()
-        set(sentence "the --cheat code cannot be applied here")
-      endif()
-      expect_cheat_refusal(2 "${sentence}" --frames 60 --hash --cheat ${bad} ${IMAGE})
+    # A code the decoder names itself: an illegal hex digit, an illegal
+    # character, an eight-digit code whose first two digits are not zero and an
+    # eight-digit code whose address is outside work RAM. Each is the fixed
+    # decode sentence, and none echoes the typed value.
+    set(decode_sentence "--cheat is not a Game Gear Game Genie code or a Pro Action Replay code")
+    foreach(bad IN ITEMS "008-A6E-E6G" "008-A6E-E6X" "01C2002A" "0080002A")
+      expect_cheat_refusal(2 "${decode_sentence}" --frames 60 --hash --cheat ${bad} ${IMAGE})
       string(FIND "${refusal_out}" "${bad}" at)
       if(NOT at EQUAL -1)
         message(FATAL_ERROR "a --cheat refusal echoed its input\n${refusal_out}")
       endif()
     endforeach()
+    # A well-formed nine-digit Game Genie code whose address the core refuses on
+    # this image keeps the fixed application sentence, so the refusal vocabulary
+    # did not grow.
+    expect_cheat_refusal(2 "the --cheat code cannot be applied here"
+      --frames 60 --hash --cheat 05F-AF2-888 ${IMAGE})
+    # A well-formed eight-digit Pro Action Replay code that the core refuses on
+    # this content (the SG-1000 profile refuses every code) keeps the same
+    # application sentence and the documented usage status.
+    expect_cheat_refusal(2 "the --cheat code cannot be applied here"
+      --frames 60 --hash --machine sg1000 --cheat 00C2002A ${IMAGE})
     expect_cheat_refusal(2 "--cheat needs one code" --frames 60 --hash --cheat)
     # An empty value must be refused as empty, not read as the next argument; it
     # is spelled directly here because a function call drops a trailing "".
@@ -1747,11 +1754,18 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_cheat_refusal(2 "--cheat needs a cartridge file" --frames 60 --hash
       --cheat 008-A6E-E6E)
   elseif(CASE STREQUAL "cheat_help")
+    # Both accepted formats and the ledger exclusion are named, without pinning
+    # the exact line layout.
     execute_process(COMMAND ${EMULATOR} ${RUN} --help RESULT_VARIABLE rc
       OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)  --cheat CODE ")
       message(FATAL_ERROR "cheat_help: --help does not name --cheat CODE: exit ${rc}\n${out}${err}")
     endif()
+    foreach(word IN ITEMS "Game Genie" "Pro Action Replay" "not with --expect" "--probe or --diagnose")
+      if(NOT out MATCHES "${word}")
+        message(FATAL_ERROR "cheat_help: --help does not name '${word}': exit ${rc}\n${out}${err}")
+      endif()
+    endforeach()
   elseif(CASE STREQUAL "cheat_isolation")
     # Cheat evidence is its own path: every ledger-bearing or diagnostic option
     # is a usage error, so a cheat-assisted ledger run is structurally impossible.
@@ -1904,7 +1918,7 @@ if(COGMASTER_FIXTURES)
 
   # Fault prevented: a malformed or unappliable --cheat that crashes, runs a
   # frame, exits with an added status, or echoes its hostile input.
-  # Timeout: 30 s floor; seven short invocations that run nothing.
+  # Timeout: 30 s floor; ten short invocations that run nothing.
   cogmaster_add_test(NAME runner.cheat.hostile
     COMMAND ${CMAKE_COMMAND} -DCASE=cheat_hostile
       "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
@@ -1912,8 +1926,8 @@ if(COGMASTER_FIXTURES)
       -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 30)
 
-  # Fault prevented: --help losing the --cheat row, so the flag is undocumented
-  # where hosts look for it.
+  # Fault prevented: --help losing the --cheat row or naming only one accepted
+  # format, so the flag is undocumented where hosts look for it.
   # Timeout: 10 s floor; one short run.
   cogmaster_add_test(NAME runner.cheat.help
     COMMAND ${CMAKE_COMMAND} -DCASE=cheat_help
