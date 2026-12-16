@@ -771,6 +771,8 @@ static int content_test(const char *path, const char *digest)
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
+/* Nine digits, compare $03: the fixture's $01 does not match. */
+#define CHEAT_COMPARE_MISS "008-A6E-E66"
 /* Decodes to $9000 on this 32 KiB ROM_ONLY image: the core refuses it. */
 #define CHEAT_RANGE "000-006-000"
 
@@ -830,6 +832,14 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
     p_cheat_set(0u, true, CHEAT_ON_SHORT);
     cheat_boot_hash(hex);
     check_string("cheat six-digit digest", hex, on);
+
+    /* A compare byte that does not match the fixture's $01 leaves the picture at
+       the baseline, so the adapter's has_compare/compare mapping is exercised:
+       dropping the gate would substitute $00 and show the on picture. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_COMPARE_MISS);
+    cheat_boot_hash(hex);
+    check_string("cheat compare miss digest", hex, baseline);
 
     /* X: the fresh-load picture of a distinct code, needed to tell a cleared
        mirror from a merely cleared instance table below. */
