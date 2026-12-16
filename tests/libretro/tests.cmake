@@ -305,6 +305,15 @@ if(TARGET cogmaster_libretro)
         ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
         ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
       LABELS libretro portable TIMEOUT 60)
+    # Fault prevented: a refused load that quietly keeps the code, one that
+    # silently loses it, a host-layer edge left to chance, and a fixed word
+    # that echoes the typed string.
+    # Timeout: 60 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.cheat.failed_load
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat_failed_load
+        ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+        ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
+      LABELS libretro portable TIMEOUT 60)
     # Fault prevented: a frontend user locked out by a BIOS that is merely present (a header-failing game
     # would lock up), a failed load where a warning and a working fast boot would do, a path or a file name
     # read from anywhere but the one system folder, a Game Gear cartridge sent to a BIOS, and a region that

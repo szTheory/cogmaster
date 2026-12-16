@@ -255,9 +255,23 @@ static void lr_cheat_rebuild(void)
     }
 }
 
+/* Whether any mirror slot holds a code: a refused load runs lr_unload first, so
+   the drop is named only when the player had a code to lose. */
+static int lr_cheat_any(void)
+{
+    unsigned i;
+    for (i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
+        if (lr_cheat[i].present) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Frees the frame buffers and forgets the loaded game. */
 static void lr_unload(void)
 {
+    int had;
     free(native);
     native = NULL;
     free(pixels);
@@ -267,8 +281,14 @@ static void lr_unload(void)
     stereo = last_eye = 0u;
     lr_cursors();
     /* A code from the previous content must never reach the next one; load,
-       unload and deinit all clear through here. */
+       unload and deinit all clear through here. The word names a dropped code
+       and is logged once: the second lr_unload inside retro_load_game's failure
+       branch finds the mirror already empty. */
+    had = lr_cheat_any();
     lr_cheat_clear();
+    if (had) {
+        lr_log("cheat clear");
+    }
     memset(&aim_rect, 0, sizeof aim_rect);
     port_device[0] = port_device[1] = COGMASTER_DEVICE_PAD;
     status_logged = 0;
