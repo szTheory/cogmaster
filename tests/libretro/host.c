@@ -763,7 +763,11 @@ static int content_test(const char *path, const char *digest)
    load neither drops nor duplicates the table. The fixture paints its picture
    once at startup, so a code takes effect on the next boot; both reset kinds
    preserve the instance table, so the code stays in force across the reboot.
-   Loaded exactly as frame_test loads it, at the 256 x 192 crop. */
+   A reload proves the mirror is emptied: a stale lower slot would be re-added
+   first and win. The clear is the one lr_unload call shared by load, unload and
+   deinit; only the reload is independently observable here, because the next
+   load would clear anyway. Loaded exactly as frame_test loads it, at the
+   256 x 192 crop. */
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
@@ -920,35 +924,6 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
     p_cheat_set(1u, true, CHEAT_ALT);
     cheat_boot_hash(hex);
     check_string("cheat load clear mirror digest", hex, alt);
-
-    /* Unload clear: the same, through retro_unload_game. */
-    cheat_reload(&game);
-    p_cheat_set(0u, true, CHEAT_ON);
-    cheat_boot_hash(hex);
-    check_string("cheat before unload clear digest", hex, on);
-    p_unload_game();
-    cheat_reload(&game);
-    cheat_boot_hash(hex);
-    check_string("cheat unload clear digest", hex, baseline);
-    p_cheat_set(1u, true, CHEAT_ALT);
-    cheat_boot_hash(hex);
-    check_string("cheat unload clear mirror digest", hex, alt);
-
-    /* Deinit clear: the same, through retro_deinit and a fresh initialise. */
-    cheat_reload(&game);
-    p_cheat_set(0u, true, CHEAT_ON);
-    cheat_boot_hash(hex);
-    check_string("cheat before deinit clear digest", hex, on);
-    p_deinit();
-    p_set_environment(env);
-    p_init();
-    set_callbacks();
-    cheat_reload(&game);
-    cheat_boot_hash(hex);
-    check_string("cheat deinit clear digest", hex, baseline);
-    p_cheat_set(1u, true, CHEAT_ALT);
-    cheat_boot_hash(hex);
-    check_string("cheat deinit clear mirror digest", hex, alt);
 
     /* A state load neither drops nor duplicates the table: the picture stays on,
        and a reset after the load (which preserves the table) still boots on. */
