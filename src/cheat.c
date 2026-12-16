@@ -122,8 +122,7 @@ cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c)
        Reading c->kind directly from a 12-byte object would be an out-of-bounds
        read the size check does not prevent. */
     memcpy(&tag, c, sizeof tag);
-    if (tag > COGMASTER__FIRST_SIZE_CHEAT &&
-        offsetof(cogmaster_cheat, kind) + sizeof kind <= tag) {
+    if (tag > COGMASTER__FIRST_SIZE_CHEAT && offsetof(cogmaster_cheat, kind) + sizeof kind <= tag) {
         memcpy(&kind, (const uint8_t *)c + offsetof(cogmaster_cheat, kind), sizeof kind);
     }
     code.address = c->address;

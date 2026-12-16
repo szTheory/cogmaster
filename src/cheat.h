@@ -51,10 +51,7 @@ enum {
 /* The kind of a stored code. Game Genie is a read substitution and is zero, the
    default of every input field. Pro Action Replay is a work-RAM write. The
    values match the public COGMASTER_CHEAT_KIND_* constants. */
-enum {
-    COGMASTER__CHEAT_KIND_GAME_GENIE = 0,
-    COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY = 1
-};
+enum { COGMASTER__CHEAT_KIND_GAME_GENIE = 0, COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY = 1 };
 
 /* A decoded code: the address to match or write, the byte to substitute or
    write, the optional compare byte a Game Genie substitution is gated on, and

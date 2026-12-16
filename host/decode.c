@@ -106,8 +106,8 @@ uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code 
         if (c[0] != 0u || c[1] != 0u) {
             return COGMASTER__CHEAT_ERR_BAD_PREFIX;
         }
-        address = ((uint32_t)c[2] << 12) | ((uint32_t)c[3] << 8) | ((uint32_t)c[4] << 4) |
-                  (uint32_t)c[5];
+        address =
+            ((uint32_t)c[2] << 12) | ((uint32_t)c[3] << 8) | ((uint32_t)c[4] << 4) | (uint32_t)c[5];
         data = ((uint32_t)c[6] << 4) | (uint32_t)c[7];
         code.address = (uint16_t)address;
         code.data = (uint8_t)data;

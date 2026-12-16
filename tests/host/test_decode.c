@@ -108,10 +108,9 @@ static void refusals(void)
     char big[4096];
     char unterminated[COGMASTER_CHEAT_TEXT_MAX];
     struct cogmaster__cheat_code code;
-    static const char *const tokens[] = {"ok",         "bad_length",      "bad_digit",
-                                         "bad_cloak",  "address",         "pro_action_replay",
-                                         "table_full", "profile_refused", "no_content",
-                                         "bad_prefix"};
+    static const char *const tokens[] = {
+        "ok",         "bad_length",      "bad_digit",  "bad_cloak", "address", "pro_action_replay",
+        "table_full", "profile_refused", "no_content", "bad_prefix"};
     uint32_t i;
     uint32_t j;
 
