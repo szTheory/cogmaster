@@ -44,7 +44,7 @@ rule as a model that reproduces every published example rather than as a stateme
 ## Address bounds
 
 Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
-format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add refuses an SG-1000 profile and an
+format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an SG-1000 profile and an
 SG RAM-window image outright, at every address. On the Master System and Game Gear it accepts only an address below
 `$C000`, and on a board that cannot bank it also requires the address below the cartridge size. Both are model
 bounds: work RAM answers at `$C000` and up before the mapper, and a non-banking board pads above the image with
