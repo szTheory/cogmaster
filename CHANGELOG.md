@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/szTheory/cogmaster/compare/v0.27.0...v0.28.0) (2026-12-16)
+
+
+### Features
+
+* **cheat:** accept Pro Action Replay codes in both hosts and document the contract ([#99](https://github.com/szTheory/cogmaster/issues/99)) ([a6aad9e](https://github.com/szTheory/cogmaster/commit/a6aad9eceaf81da0a0ecaf2d50cf54e00718774c))
+
 ## [0.27.0](https://github.com/szTheory/cogmaster/compare/v0.26.0...v0.27.0) (2026-12-16)
 
 
