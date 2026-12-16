@@ -53,6 +53,7 @@ cogmaster_add_test(NAME docs.budgets
   LABELS policy TIMEOUT 10)
 
 include(${CMAKE_CURRENT_LIST_DIR}/budget_cases.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/cheat_strings_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/firmware_release_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/tooling_cases.cmake)
 

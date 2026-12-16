@@ -418,6 +418,8 @@ policy.bios_table	policy
 policy.bios_table.self_test.doc	policy
 policy.bios_table.self_test.table	policy
 policy.cheat_no_strings	policy
+policy.cheat_no_strings.self_test.clean	policy
+policy.cheat_no_strings.self_test.literal	policy
 policy.claims_scoped	policy
 policy.claims_scoped.self_test	policy
 policy.classify.unknown	policy
