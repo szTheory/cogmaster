@@ -78,6 +78,9 @@ a saved state. The consequences:
   the second runs unpatched and its picture differs;
 - with no code active, a run is byte-identical to an unmodified run.
 
+Both writes are model writes to the console's work RAM, so a game that deselects work RAM through `$3E` bit 4
+sees neither the per-frame write nor the load re-apply until it reselects it.
+
 ## Formats not supported
 
 **X-Terminator**, the 8 KiB Game Gear cheat-device image, is still deferred.

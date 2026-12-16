@@ -130,6 +130,8 @@ bounded set of decoded triples; the instance owns that set and consults it on th
 place every board's cartridge byte passes, so a substitution follows the bank the mapper is answering at the
 moment of the read. A Pro Action Replay entry is consulted at a second point rather than on that path: the library
 writes its data byte to work RAM once per frame at the frame interrupt and re-applies it after a state load.
+Both are work-RAM writes, so a game that deselects work RAM through `$3E` bit 4 sees neither until it
+reselects it.
 Memory descriptors are not exported and `memory_descriptors` stays false.
 
 Memory descriptors are rejected for four reasons:
