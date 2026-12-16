@@ -1645,6 +1645,9 @@ static void cheat_not_saved(const char *dir)
             extra++;
         }
         CHECK_EQ_U64(extra, 0u);
+        /* The re-save is valid, not merely different: a load-back passes the
+           header and body-CRC checks, which proves the patch resealed them. */
+        CHECK_EQ_U64(cogmaster_state_load(m, control_buf, size), COGMASTER_STATUS_OK);
     }
     cogmaster_destroy(m);
 
