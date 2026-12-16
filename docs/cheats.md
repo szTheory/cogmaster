@@ -9,8 +9,8 @@ refusals, the decode, the two address bounds, the model choices behind the table
 
 A code is **six, eight or nine hexadecimal digits**. The printed grouping `XXX-XXX` or `XXX-XXX-XXX` is cosmetic,
 as are spaces: hyphens and spaces are stripped and letters are case-insensitive. An **eight-digit string is the Pro
-Action Replay shape** (`00AAAADD`); the library now decodes and stores it as its own kind, though the RAM write
-lands in a later release and a shipped host still declines it this release.
+Action Replay shape** (`00AAAADD`); the library decodes and stores it as its own kind and writes its data byte to
+the work-RAM address once per frame at the frame interrupt, though a shipped host still declines it this release.
 
 A refused value produces a stable token and the token is never an echo of the typed string. The decoder refuses:
 
@@ -68,7 +68,8 @@ A code is host configuration: it is not machine state and it is not guest input,
 a saved state. The consequences:
 
 - a state load **neither clears nor doubles** the set, because the table lives outside the state and a load leaves
-  it exactly as the host set it;
+  it exactly as the host set it, and it **re-applies every active Pro Action Replay code** immediately after the
+  restored memory is in place, so the patch is back before the next frame;
 - a soft or power **reset preserves** the set, because the device stays in the cartridge slot;
 - a successful new content load clears it, so a new game never inherits the previous one's codes;
 - **rewind** replays with the current set, not the set as it was at the saved frame, so a rewind across a code
@@ -79,9 +80,7 @@ a saved state. The consequences:
 
 ## Formats not supported
 
-**X-Terminator**, the 8 KiB Game Gear cheat-device image, is still deferred. The eight-digit **Pro Action Replay**
-code (`00AAAADD`) names an address in `$C000-$DFFF` and a value to write there; the library now decodes and stores
-it as its own kind, and the RAM write is a later release, so it changes nothing on the read path this version.
+**X-Terminator**, the 8 KiB Game Gear cheat-device image, is still deferred.
 
 ## The Game Gear device
 
