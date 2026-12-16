@@ -113,7 +113,8 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
 does not exist is a refusal and exits 77. A missing cartridge is still exit 1. A `--cheat` value that is malformed or
-cannot be applied is a usage error and its text is never printed.
+cannot be applied is a usage error and its text is never printed. `--cheat` without a cartridge is also a usage
+error, because there is no cartridge read to patch.
 
 ## Frame hash
 

@@ -222,6 +222,11 @@ static int check_combination(const cogmaster__run_options *o)
     if (o->cheat_given && (o->expect != NULL || o->probe || o->diagnose)) {
         return usage("--cheat does not take --expect, --probe or --diagnose");
     }
+    /* Without content there is no cartridge read to patch, so a code is a usage
+       error rather than an accepted no-op on the test card. */
+    if (o->cheat_given && o->file == NULL) {
+        return usage("--cheat needs a cartridge file");
+    }
     if (o->diagnose) {
         if (o->file == NULL) {
             return usage("--diagnose needs a file");

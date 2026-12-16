@@ -1692,6 +1692,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     expect_cheat_refusal(2 "--cheat needs one code" --frames 60 --hash
       --cheat 008-A6E-E6E --cheat 008-A6E-E6E ${IMAGE})
+    # A well-formed code with no cartridge has no cartridge read to patch: usage
+    # 2, not an inert success on the test card.
+    expect_cheat_refusal(2 "--cheat needs a cartridge file" --frames 60 --hash
+      --cheat 008-A6E-E6E)
   elseif(CASE STREQUAL "cheat_help")
     execute_process(COMMAND ${EMULATOR} ${RUN} --help RESULT_VARIABLE rc
       OUTPUT_VARIABLE out ERROR_VARIABLE err)
