@@ -18,6 +18,7 @@
 #include "bios.h"
 #include "cogmaster.h"
 #include "eyes.h"
+#include "genes.h"
 #include "libretro.h"
 #include "palette.h"
 
@@ -181,6 +182,53 @@ static void lr_free(void *user, void *ptr, size_t size)
     free(ptr);
 }
 
+/* The frontend's typed codes, one slot per index. This is a bounded mirror used
+   only to rebuild the instance table on every set and reset: the instance table
+   stays the single source of truth the CPU consults, and nothing here is saved
+   or hashed. `compare` is meaningful only when `has_compare` is set. */
+static struct {
+    uint16_t address, compare;
+    uint8_t data, has_compare, present, enabled;
+} lr_cheat[COGMASTER_CHEAT_MAX];
+
+/* Empties the mirror and, when an instance exists, the instance table. The one
+   path behind retro_cheat_reset and every content change. */
+static void lr_cheat_clear(void)
+{
+    memset(lr_cheat, 0, sizeof lr_cheat);
+    if (inst != NULL) {
+        (void)cogmaster_cheat_clear(inst);
+    }
+}
+
+/* Rebuilds the instance table from the mirror in index order, so the lowest
+   enabled match wins exactly as the core documents. A slot the core refuses
+   cannot be patched on this content: it is dropped with a fixed word, never the
+   code the frontend typed, and the walk never restarts. */
+static void lr_cheat_rebuild(void)
+{
+    unsigned i;
+    if (inst == NULL || !loaded) {
+        return;
+    }
+    (void)cogmaster_cheat_clear(inst);
+    for (i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
+        cogmaster_cheat c;
+        if (!lr_cheat[i].present || !lr_cheat[i].enabled) {
+            continue;
+        }
+        memset(&c, 0, sizeof c);
+        c.size = (uint32_t)sizeof c;
+        c.address = lr_cheat[i].address;
+        c.data = lr_cheat[i].data;
+        c.compare = lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
+        if (cogmaster_cheat_add(inst, &c) != COGMASTER_STATUS_OK) {
+            lr_log("cheat range");
+            lr_cheat[i].present = 0u;
+        }
+    }
+}
+
 /* Frees the frame buffers and forgets the loaded game. */
 static void lr_unload(void)
 {
@@ -192,6 +240,9 @@ static void lr_unload(void)
     eye_mem = eye_mix = eye_pic[0] = eye_pic[1] = NULL;
     stereo = last_eye = 0u;
     lr_cursors();
+    /* A code from the previous content must never reach the next one; load,
+       unload and deinit all clear through here. */
+    lr_cheat_clear();
     memset(&aim_rect, 0, sizeof aim_rect);
     port_device[0] = port_device[1] = COGMASTER_DEVICE_PAD;
     status_logged = 0;
@@ -715,13 +766,38 @@ bool retro_unserialize(const void *data, size_t len)
 
 void retro_cheat_reset(void)
 {
+    lr_cheat_clear();
 }
 
+/* L7779: the frontend owns the index list; the adapter decodes one code and
+   rebuilds the instance table. An index outside the bound, an empty code and a
+   malformed code are all no-ops on the picture. A refused decode logs only its
+   closed token, never the text; the decoder reads at most COGMASTER_CHEAT_TEXT_MAX
+   characters, so a hostile string is bounded here too. */
 void retro_cheat_set(unsigned index, bool enabled, const char *code)
 {
-    (void)index;
-    (void)enabled;
-    (void)code;
+    struct cogmaster__cheat_code decoded;
+    uint32_t reason;
+
+    if (index >= COGMASTER_CHEAT_MAX) {
+        lr_log("cheat index");
+        return;
+    }
+    if (code == NULL || code[0] == '\0') {
+        return;
+    }
+    reason = cogmaster__genes_decode(code, &decoded);
+    if (reason != COGMASTER__CHEAT_OK) {
+        lr_log(cogmaster__genes_token(reason));
+        return;
+    }
+    lr_cheat[index].address = decoded.address;
+    lr_cheat[index].data = decoded.data;
+    lr_cheat[index].compare = decoded.compare;
+    lr_cheat[index].has_compare = decoded.has_compare;
+    lr_cheat[index].present = 1u;
+    lr_cheat[index].enabled = enabled ? 1u : 0u;
+    lr_cheat_rebuild();
 }
 
 /* Boots from a BIOS when the player asked for it. The system folder is the only place read, the

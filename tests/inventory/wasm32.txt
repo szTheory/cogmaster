@@ -210,6 +210,7 @@ fixtures.boot_to_play.input	fixtures,portable
 fixtures.boot_to_play.mailbox	fixtures,portable
 fixtures.boot_to_play.pad2	fixtures,portable
 fixtures.boot_to_play.wrong_hash	fixtures,portable
+fixtures.cheat_compare	fixtures,portable
 fixtures.fm_sweep.gg	fixtures,fm,portable
 fixtures.fm_sweep.sms-export	fixtures,fm,portable
 fixtures.fm_sweep.sms-japan	fixtures,fm,portable
@@ -577,6 +578,12 @@ runner.bios.boot	portable,runner
 runner.bios.grammar	portable,runner
 runner.bios.no_path_echo	portable,runner
 runner.bios.refusals	portable,runner
+runner.cheat.changes_frame	portable,runner
+runner.cheat.help	portable,runner
+runner.cheat.hostile	portable,runner
+runner.cheat.isolation	portable,runner
+runner.cheat.mailbox	portable,runner
+runner.cheat.negative	portable,runner
 runner.device.auto	portable,runner
 runner.device.default	portable,runner
 runner.device.names	portable,runner

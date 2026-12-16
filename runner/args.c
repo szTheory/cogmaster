@@ -10,6 +10,7 @@
 #include "cogmaster.h"
 #include "diag.h"
 #include "exit_status.h"
+#include "genes.h"
 
 static const char synopsis[] =
     "usage: cogmaster-run [--machine NAME] [--region NAME] --frames N [OPTION]... [FILE]\n"
@@ -39,6 +40,8 @@ static const char synopsis[] =
     "  --diagnose           run 1800 frames and print one line of boot facts\n"
     "  --eyes               after the last frame, print how often each 3-D glasses eye showed\n"
     "  --mailbox            stop when the RAM mailbox reports done; print its records\n"
+    "  --cheat CODE         a Game Gear Game Genie code applied after load; not with --expect,\n"
+    "                       --probe or --diagnose\n"
     "  --probe              print the file's header fields and digests; run nothing\n"
     "  --help               print this text and the exit statuses\n"
     "  --version            print the version\n";
@@ -215,6 +218,15 @@ static int set_file(cogmaster__run_options *o, const char *path)
 /* Checks the combination once every argument is read. */
 static int check_combination(const cogmaster__run_options *o)
 {
+    /* Cheat evidence is its own invocation: never a ledger, probe or diagnose run. */
+    if (o->cheat_given && (o->expect != NULL || o->probe || o->diagnose)) {
+        return usage("--cheat does not take --expect, --probe or --diagnose");
+    }
+    /* Without content there is no cartridge read to patch, so a code is a usage
+       error rather than an accepted no-op on the test card. */
+    if (o->cheat_given && o->file == NULL) {
+        return usage("--cheat needs a cartridge file");
+    }
     if (o->diagnose) {
         if (o->file == NULL) {
             return usage("--diagnose needs a file");
@@ -371,6 +383,20 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             i++;
         } else if (strcmp(arg, "--mailbox") == 0) {
             o->mailbox = 1;
+        } else if (strcmp(arg, "--cheat") == 0) {
+            /* Decode here, at parse time, so a bad code is usage 2 before any frame. The
+               refusal text is fixed and never includes the value. */
+            struct cogmaster__cheat_code decoded;
+            if (value == NULL || *value == '\0' || o->cheat_given)
+                return usage("--cheat needs one code");
+            if (cogmaster__genes_decode(value, &decoded) != COGMASTER__CHEAT_OK)
+                return usage("--cheat is not a Game Gear Game Genie code");
+            o->cheat_address = decoded.address;
+            o->cheat_data = decoded.data;
+            o->cheat_compare = decoded.compare;
+            o->cheat_has_compare = decoded.has_compare;
+            o->cheat_given = 1;
+            i++;
         } else if (strcmp(arg, "--eyes") == 0) {
             o->eyes = 1;
         } else if (strcmp(arg, "--diagnose") == 0) {

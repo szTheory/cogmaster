@@ -85,6 +85,7 @@ cogmaster-run --help | --version
 | `--trace first-fault` | After each frame, read the core's first-fault record; stop at the first fault and print it, described under [First fault](#first-fault). |
 | `--eyes` | After the last frame, print one line `eyes frames=F none=N left=L right=R flips=X last=left\|right\|none`: how many frames reported each 3-D glasses eye, how many frames showed a non-zero eye different from the last non-zero one, and the last eye shown. It only counts: `--hash`, `--png` and `--expect` stay the plain picture and nothing is composed. It is a usage error with `--probe`. |
 | `--mailbox` | After each frame, read the RAM mailbox a diagnostic ROM fills; stop at the first frame whose status reads done after reading running, and print the mailbox, described under [Mailbox](#mailbox). |
+| `--cheat CODE` | Apply one Game Gear Game Genie code to the cartridge read after the content loads. The accepted forms are six digits (`008-A6E`) and nine (`008-A6E-E6E`); a code is a usage error with `--expect`, `--probe` or `--diagnose`, so no ledger, probe or diagnose run is ever cheat-assisted. |
 | `--diagnose` | Run 1800 frames and print one line of boot facts, described under [Diagnose](#diagnose). Give it only with a file and the profile options `--machine`, `--region`, `--fm`, `--video-mode`, `--port1` and `--port2`. |
 | `--probe` | Print the file's header fields and digests, described under [Probe](#probe), and run nothing. Give it only with a file. |
 | `--expect FILE` | Judge accepted bounded frame, RAM, mailbox and boot observations. |
@@ -111,7 +112,9 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
   never print the path.
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
-does not exist is a refusal and exits 77. A missing cartridge is still exit 1.
+does not exist is a refusal and exits 77. A missing cartridge is still exit 1. A `--cheat` value that is malformed or
+cannot be applied is a usage error and its text is never printed. `--cheat` without a cartridge is also a usage
+error, because there is no cartridge read to patch.
 
 ## Frame hash
 

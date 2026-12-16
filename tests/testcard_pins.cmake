@@ -17,3 +17,14 @@ set(COGMASTER_TESTCARD_PNG_SHA256_SMS c4d1160ffb76d0d18c6866687250392f54bd685dae
 # crop hash the runner prints for --frames 60 --hash. Computed from the
 # runner's own output and shared by the runner and libretro tests.
 set(COGMASTER_SG_BOARD_SHA256 10e475c765e049d8909d495dd2314a3a0ef1d547de16d1224b166f6c8ee6936f)
+# SHA-256 of the cheat_compare fixture at frame 60 with no code active, the same
+# crop hash the runner prints for --frames 60 --hash. A runner-output regression
+# lock like the SG-1000 board pin, not an independent oracle: it is the anchor
+# the code-on frame is judged against, and it is never derived from a cheat run.
+set(COGMASTER_CHEAT_BASELINE_SHA256 65e086a8214d3b048990ae7549f270cb0629fbafcc7cfac786490ff45cc04154)
+# SHA-256 of the cheat_compare fixture at frame 60 with 008-A6E-E6E active, the
+# same crop hash the runner prints for --frames 60 --hash --cheat 008-A6E-E6E.
+# A runner-output regression lock like the baseline pin, not an independent
+# oracle: the proof of the substitution is this digest differing from
+# COGMASTER_CHEAT_BASELINE_SHA256, not this literal alone.
+set(COGMASTER_CHEAT_ON_SHA256 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f330cc100a7e70ece2e6e4)
