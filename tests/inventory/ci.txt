@@ -63,6 +63,7 @@ bus.cheat.sg_window_refused	bus,portable
 bus.cheat.substitutes	bus,portable
 bus.cheat.sweep	bus,portable
 bus.cheat.write_frame	bus,portable
+bus.cheat.write_select	bus,portable
 bus.frame_origin	bus,portable
 bus.halt_bound.di	bus,portable
 bus.halt_bound.di_pal	bus,portable
@@ -124,6 +125,7 @@ core.cheat.bounds	core,portable
 core.cheat.kind	core,portable
 core.cheat.lifecycle	core,portable
 core.cheat.tie_break	core,portable
+core.cheat.write_order	core,portable
 core.create.allocator	core,portable
 core.fault.empty_after_create	core,portable
 core.fault.first_wins	core,portable

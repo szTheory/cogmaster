@@ -91,8 +91,9 @@ static cogmaster *load_image_bios(const uint8_t *img, size_t size, uint32_t mach
     return m;
 }
 
-/* A new instance running the named fixture from the fixtures directory. */
-static cogmaster *load_fixture(const char *name)
+/* A new instance running the named fixture from the fixtures directory under
+   the caller's machine. */
+static cogmaster *load_fixture_machine(const char *name, uint32_t machine)
 {
     char path[4096];
     if (fixtures_dir == NULL) {
@@ -119,7 +120,13 @@ static cogmaster *load_fixture(const char *name)
         check_failures++;
         return NULL;
     }
-    return load_image(fixture_buf, n, COGMASTER_MACHINE_SMS2);
+    return load_image(fixture_buf, n, machine);
+}
+
+/* The same, as the Master System 2 profile every existing case runs. */
+static cogmaster *load_fixture(const char *name)
+{
+    return load_fixture_machine(name, COGMASTER_MACHINE_SMS2);
 }
 
 /* A new Master System instance over the 16 KiB ROM-only image, whose first
@@ -863,6 +870,128 @@ static void test_cheat_write_frame(void)
     cogmaster_destroy(m);
 }
 
+/* The write's selection rules: $3E bit 4 leaves work RAM deselected and the
+   write lands nowhere; a window that does not cover the address does not block
+   work RAM; and a window that does cover it holds the byte in the window's own
+   buffer, visible through peek rather than shadowed. The last case injects the
+   table entry directly, the injected-test state the window-aware seam exists
+   for: a public Pro Action Replay add on an SG-1000 profile is refused. */
+static void test_cheat_write_select(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    /* $3E bit 4 set: the RAM chip is deselected and the byte stays put. */
+    cogmaster *m = load_rom_only();
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0x3Eu, 0x10u);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0x10);
+    ram[0x0100] = 0x11u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x11);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    cogmaster_destroy(m);
+
+    /* A Castle window covers $8000-$9FFF only, so $C000 is still work RAM. */
+    memset(image_64k, 0, sizeof image_64k);
+    image_64k[0] = 0x76u; /* HALT */
+    m = load_image(image_64k, sizeof image_64k, COGMASTER_MACHINE_SMS2);
+    m->cart.sg_window = COGMASTER__SG_WINDOW_CASTLE;
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x5Au, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    ram = NULL;
+    ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0], 0x5A);
+    cogmaster_destroy(m);
+
+    /* Dahjee B's window covers $C000-$FFFF, so the byte lands in the board's
+       own buffer, which is what the exported RAM returns on that profile. */
+    m = load_fixture_machine("sg_board_dahjee_b.sg", COGMASTER_MACHINE_SG1000);
+    if (m == NULL) {
+        return;
+    }
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_B);
+    CHECK(m->cart.ram != NULL);
+    m->cheats.code[0].address = 0xC000u;
+    m->cheats.code[0].data = 0x99u;
+    m->cheats.code[0].compare = 0u;
+    m->cheats.code[0].has_compare = 0u;
+    m->cheats.code[0].kind = COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY;
+    m->cheats.count = 1u;
+    m->cheats.par_count = 1u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x99);
+    ram = NULL;
+    ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_HEX(ram[0], 0x99);
+    cogmaster_destroy(m);
+}
+
+/* Slot order and the kind filter: two entries at one address leave the later
+   slot's byte, an adjacent address keeps its own, a Game Genie entry writes no
+   RAM, the bus last-data byte and the counters do not move, the read tie-break
+   is unchanged, and a cleared table writes nothing. */
+static void test_cheat_write_order(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x11u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x22u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC101u, 0x33u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 4u);
+    CHECK_EQ_U64(m->cheats.par_count, 3u);
+
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    m->bus.data = 0x5Au;
+    uint32_t count = m->cheats.count;
+    uint32_t par_count = m->cheats.par_count;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x22);
+    CHECK_EQ_HEX(ram[0x0101], 0x33);
+    CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    CHECK_EQ_U64(m->cheats.count, count);
+    CHECK_EQ_U64(m->cheats.par_count, par_count);
+
+    /* The read path's first-match tie-break did not move with the write. */
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+
+    /* A cleared table writes nothing: a poked byte survives. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    ram[0x0100] = 0x77u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x77);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -879,6 +1008,8 @@ int main(int argc, char **argv)
         {"fetch", test_cheat_fetch},
         {"sweep", test_cheat_sweep},
         {"write_frame", test_cheat_write_frame},
+        {"write_select", test_cheat_write_select},
+        {"write_order", test_cheat_write_order},
         {"bounds", test_cheat_bounds},
         {"kind", test_cheat_kind},
         {"tie_break", test_cheat_tie_break},

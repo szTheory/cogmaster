@@ -96,6 +96,22 @@ cogmaster_add_test(NAME bus.cheat.write_frame
   COMMAND cogmaster-test-cheat write_frame ${PROJECT_BINARY_DIR}/fixtures
   LABELS bus portable TIMEOUT 10)
 
+# Fault prevented: a write that ignores the restored $3E bit 4 and patches a
+# deselected RAM chip, or one shadowed by an SG RAM window's own RAM buffer
+# instead of landing in it.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME bus.cheat.write_select
+  COMMAND cogmaster-test-cheat write_select ${PROJECT_BINARY_DIR}/fixtures
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: a later slot losing to an earlier one at a shared address, an
+# adjacent address clobbered, a Game Genie entry writing RAM, or a zero-count
+# table still touching memory.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.write_order
+  COMMAND cogmaster-test-cheat write_order ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
 # Fault prevented: an address the core can never patch accepted, so the code is
 # silently inert; a refusal that mutates the table; or a 65th code stored past
 # the fixed capacity instead of refused.
