@@ -59,10 +59,16 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
     } else if (m->cart.sg_window != COGMASTER__SG_WINDOW_NONE ||
                c->address >= COGMASTER_CHEAT_APPLY_MAX ||
                (m->cart.board == COGMASTER__BOARD_ROM_ONLY && c->address >= m->cart.size)) {
-        /* A Game Genie add refuses the SG RAM window (it answers at $8000), an
-           address at or above $C000 (work RAM answers before the mapper read)
-           and, on a board that cannot bank, an address past the image size
-           (ROM_ONLY pads above the image with $FF). */
+        /* A Game Genie add refuses the SG RAM window (its base varies by board:
+           $8000-$9FFF on Castle and Othello, $2000-$3FFF on Dahjee A and, on
+           Dahjee B, the whole $C000-$FFFF interval; a window covering $C000-$DFFF
+           would mask a Pro Action Replay write, so phase 34 must confirm the
+           intended behaviour), an address at or above $C000 (work RAM answers
+           before the mapper read) and, on a board that cannot bank, an address
+           past the image size (ROM_ONLY pads above the image with $FF). A
+           windowed image loads only as an SG-1000, which the profile check above
+           already refuses, so this window branch defends the injected-test state
+           rather than distinguishing a public load path. */
         return COGMASTER__CHEAT_ERR_ADDRESS;
     }
     stored = *c;
