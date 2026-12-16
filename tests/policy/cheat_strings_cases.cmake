@@ -4,7 +4,7 @@
 set(cheat_cases ${PROJECT_BINARY_DIR}/policy/cheat_no_strings)
 file(REMOVE_RECURSE ${cheat_cases})
 file(WRITE ${cheat_cases}/clean/cheat.c
-  "#include \"internal.h\"\n\n#include \"cheat.h\"\n\nint cheat_unit;\n")
+  "#  include \"internal.h\"\n\n#include\t\"cheat.h\"\n\nint cheat_unit;\n")
 file(WRITE ${cheat_cases}/clean/cheat.h
   "#include <stdint.h>\n\nint cheat_unit;\n")
 file(WRITE ${cheat_cases}/dirty/cheat.c

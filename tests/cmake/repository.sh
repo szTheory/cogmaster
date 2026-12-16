@@ -213,7 +213,7 @@ cheat_module_strings)
   # so this check catches the literal case only, in both module files.
   for f in "$DIR/cheat.c" "$DIR/cheat.h"; do
     [ -f "$f" ] || fail "cheat_module_strings: $f is missing"
-    hits=$(grep -n '"' "$f" | grep -v '^[0-9]*:[[:space:]]*#include ' || true)
+    hits=$(grep -n '"' "$f" | grep -v '^[0-9]*:[[:space:]]*#[[:space:]]*include[[:space:]]' || true)
     [ -z "$hits" ] || { printf '%s\n' "$hits" >&2; fail "cheat_module_strings: ${f##*/} carries a string literal outside its #include lines"; }
   done ;;
 claims_scoped)
