@@ -49,7 +49,7 @@ SG RAM-window image outright, at every address. On the Master System and Game Ge
 `$C000`, and on a board that cannot bank it also requires the address below the cartridge size. Both are model
 bounds: work RAM answers at `$C000` and up before the mapper, and a non-banking board pads above the image with
 `$FF`, so a code there has no real cartridge byte to substitute. [The hosted Cheats section](hosted.md#cheats) gives
-the route and the four reasons for these bounds in full.
+the route, the four reasons memory descriptors are rejected, and both bounds in full.
 
 ## Capacity and matching
 
