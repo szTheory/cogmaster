@@ -19,6 +19,7 @@ A refused value produces a stable token and the token is never an echo of the ty
 - a cloak nibble other than `0` or `8` on a nine-digit code;
 - an address above `$DFFF`;
 - a full table;
+- an SG-1000 profile or an SG RAM-window image, at every address;
 - a malformed or over-long string.
 
 ## The decode
@@ -43,10 +44,12 @@ rule as a model that reproduces every published example rather than as a stateme
 ## Address bounds
 
 Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
-format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add accepts only an address below
-`$C000` and below the cartridge size, a model bound, because work RAM and the SG window answer before the mapper
-and a code there would be silently inert. [The hosted Cheats section](hosted.md#cheats) gives the route and the
-four reasons for these bounds in full.
+format can encode `$E000-$FFFF`, but the model refuses it as malformed. An add refuses an SG-1000 profile and an
+SG RAM-window image outright, at every address. On the Master System and Game Gear it accepts only an address below
+`$C000`, and on a board that cannot bank it also requires the address below the cartridge size. Both are model
+bounds: work RAM answers at `$C000` and up before the mapper, and a non-banking board pads above the image with
+`$FF`, so a code there has no real cartridge byte to substitute. [The hosted Cheats section](hosted.md#cheats) gives
+the route and the four reasons for these bounds in full.
 
 ## Capacity and matching
 
