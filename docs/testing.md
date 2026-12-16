@@ -104,6 +104,10 @@ emulator scales are measured on the hosted runners: the tests a lane shares with
 6.7 times as long under `qemu-ppc` (the slowest, the libretro host tests, up to 7.3 times) and 4.3 times as long
 under wasmtime. Each scale is the largest ratio rounded up; `CMakePresets.json` cites the runs.
 
+The `format` workflow is not a lane and adds no test: `cmake --workflow --preset format` configures with the
+`hygiene` preset's tool discovery, builds, and runs `hygiene.format` alone. It is the local format check, for a
+contributor who wants only that gate.
+
 ### Comparing hashes across lanes
 
 Playing rows cover the owned boot fixture with released input, each pad separately,

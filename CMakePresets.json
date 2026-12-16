@@ -47,6 +47,11 @@
       }
     },
     {
+      "name": "format",
+      "inherits": "hygiene",
+      "$comment": "The hygiene preset's tool discovery and missing-tool failure, for the local format check alone; its test preset runs only hygiene.format."
+    },
+    {
       "name": "asan",
       "inherits": "base",
       "cacheVariables": {
@@ -158,6 +163,7 @@
     { "name": "ci", "configurePreset": "ci" },
     { "name": "ci-msvc", "configurePreset": "ci-msvc" },
     { "name": "hygiene", "configurePreset": "hygiene" },
+    { "name": "format", "configurePreset": "format" },
     { "name": "asan", "configurePreset": "asan" },
     { "name": "nofp", "configurePreset": "nofp" },
     { "name": "be32", "configurePreset": "be32" },
@@ -232,6 +238,13 @@
         "outputJUnitFile": "${sourceDir}/build/${presetName}/junit.xml"
       },
       "filter": { "include": { "label": "^hygiene$" } },
+      "execution": { "noTestsAction": "error", "jobs": "" }
+    },
+    {
+      "name": "format",
+      "configurePreset": "format",
+      "output": { "outputOnFailure": true },
+      "filter": { "include": { "name": "^hygiene\\.format$" } },
       "execution": { "noTestsAction": "error", "jobs": "" }
     },
     {
@@ -342,6 +355,14 @@
         { "type": "configure", "name": "hygiene" },
         { "type": "build", "name": "hygiene" },
         { "type": "test", "name": "hygiene" }
+      ]
+    },
+    {
+      "name": "format",
+      "steps": [
+        { "type": "configure", "name": "format" },
+        { "type": "build", "name": "format" },
+        { "type": "test", "name": "format" }
       ]
     },
     {
