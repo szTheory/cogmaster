@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/szTheory/cogmaster/compare/v0.23.0...v0.24.0) (2026-12-16)
+
+
+### Features
+
+* **cheat:** apply registered codes on the cartridge read ([#87](https://github.com/szTheory/cogmaster/issues/87)) ([d87a970](https://github.com/szTheory/cogmaster/commit/d87a970fea3623393e680b3bf7bfad528691e648))
+
 ## [0.23.0](https://github.com/szTheory/cogmaster/compare/v0.22.0...v0.23.0) (2026-12-15)
 
 
