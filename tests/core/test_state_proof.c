@@ -1578,6 +1578,43 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, addr), c.data);
     CHECK_EQ_U64(cogmaster_state_save(m, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, file_bytes, size) == 0);
+
+    /* A Pro Action Replay entry is host input too. Its entry and the cached
+       count never enter the blob, and a load re-applies it at once, honoring
+       the restored $3E. The writable RAM the CPU reads is the accessor's
+       pointer, so offset $0100 is the byte the code names at $C100. */
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length > 0x0100u);
+    uint8_t ram_before = ram[0x0100];
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    cogmaster_cheat par;
+    memset(&par, 0, sizeof par);
+    par.size = (uint32_t)sizeof par;
+    par.address = 0xC100u;
+    par.data = (uint8_t)(ram_before ^ 0xFFu);
+    par.compare = COGMASTER_CHEAT_ANY;
+    par.kind = COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &par), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 1u);
+
+    /* Saved without running a frame, the state still equals A: the entry and
+       its count never enter the blob and the size and format do not move. */
+    CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK(memcmp(state_buf, control_buf, size) == 0);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+
+    /* A load re-applies the entry with no frame in between. The second save
+       writes control_buf, so state_buf still holds A for the comparison below,
+       and the unchanged size proves the write lives in RAM, not the format. */
+    ram[0x0100] = (uint8_t)(par.data ^ 0x5Au);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], par.data);
+    CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
     cogmaster_destroy(m);
 
     /* A second code-free instance over the same image, run the same 60 frames,
@@ -1649,6 +1686,11 @@ static void cheat_negative(const char *dir)
         CHECK(picture_equal(&fa, pic_a, &fb, pic_b));
     }
 
+    /* Neither instance holds a Pro Action Replay entry, so the frame write
+       path's count test is never taken by this Game Genie-only table. */
+    CHECK_EQ_U64(plain->cheats.par_count, 0u);
+    CHECK_EQ_U64(coded->cheats.par_count, 0u);
+
     CHECK_EQ_U64(plain->frame, coded->frame);
     CHECK_EQ_U64(plain->ticks, coded->ticks);
     size_t size = cogmaster_state_size(plain);
@@ -1659,6 +1701,20 @@ static void cheat_negative(const char *dir)
         CHECK_EQ_U64(cogmaster_state_save(coded, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
         CHECK(memcmp(state_buf, control_buf, size) == 0);
     }
+
+    /* A refused Pro Action Replay add changes nothing: $BFFF touches work RAM
+       but lies outside the admitted $C000-$DFFF interval. */
+    uint32_t coded_count = coded->cheats.count;
+    cogmaster_cheat par;
+    memset(&par, 0, sizeof par);
+    par.size = (uint32_t)sizeof par;
+    par.address = 0xBFFFu;
+    par.data = 0x42u;
+    par.compare = COGMASTER_CHEAT_ANY;
+    par.kind = COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY;
+    CHECK_EQ_U64(cogmaster_cheat_add(coded, &par), COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(coded->cheats.par_count, 0u);
+    CHECK_EQ_U64(coded->cheats.count, coded_count);
     cogmaster_destroy(plain);
     cogmaster_destroy(coded);
 }

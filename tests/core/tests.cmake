@@ -117,14 +117,17 @@ cogmaster_add_test(NAME core.state.battery_flush
   LABELS core portable TIMEOUT 120)
 
 # Fault prevented: a non-matching code altering the picture, the audio, the
-# counters or the saved bytes.
+# counters or the saved bytes, or a refused Pro Action Replay add counted as
+# active so the frame write path runs on a table that holds only a Game Genie
+# code.
 # Timeout: 60 s, a provisional floor; no measured run yet.
 cogmaster_add_test(NAME core.state.cheat_negative
   COMMAND cogmaster-test-state-proof cheat_negative ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
 
-# Fault prevented: host configuration (a cheat code) entering saved bytes, or a
-# state load that clears or restores the code table.
+# Fault prevented: host configuration including a Pro Action Replay entry or
+# its count entering saved bytes, or a state load that clears or restores the
+# code table instead of re-applying the patch from the restored RAM.
 # Timeout: 60 s, a provisional floor; no measured run yet.
 cogmaster_add_test(NAME core.state.cheat_not_saved
   COMMAND cogmaster-test-state-proof cheat_not_saved ${PROJECT_BINARY_DIR}/fixtures
