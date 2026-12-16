@@ -7,20 +7,21 @@ refusals, the decode, the two address bounds, the model choices behind the table
 
 ## Accepted codes and refusals
 
-A code is **six or nine hexadecimal digits**. The printed grouping `XXX-XXX` or `XXX-XXX-XXX` is cosmetic, as are
-spaces: hyphens and spaces are stripped and letters are case-insensitive. An **eight-digit string is the Pro
-Action Replay shape** (`00AAAADD`), not a Game Gear Game Genie code, so it is refused rather than guessed.
+A code is **six, eight or nine hexadecimal digits**. The printed grouping `XXX-XXX` or `XXX-XXX-XXX` is cosmetic,
+as are spaces: hyphens and spaces are stripped and letters are case-insensitive. An **eight-digit string is the Pro
+Action Replay shape** (`00AAAADD`); the library now decodes and stores it as its own kind, though the RAM write
+lands in a later release and a shipped host still declines it this release.
 
 A refused value produces a stable token and the token is never an echo of the typed string. The decoder refuses:
 
-- a wrong length: anything other than six or nine digits after the hyphens and spaces are stripped, including the
-  eight-digit Pro Action Replay shape;
+- a wrong length: anything other than six, eight or nine digits after the hyphens and spaces are stripped;
 - a non-hex character, including the `?` a printed code may use as a placeholder;
 - a cloak nibble other than `0` or `8` on a nine-digit code;
 - an address above `$DFFF`;
 - a malformed or over-long string.
 
-An add refuses a full table, and it refuses an SG-1000 profile or an SG RAM-window image outright, at every address.
+An add refuses a full table. An SG-1000 profile is refused at every address for both kinds; a Game Genie add also
+refuses an SG RAM-window image outright at every address.
 
 ## The decode
 
@@ -43,13 +44,14 @@ rule as a model that reproduces every published example rather than as a stateme
 
 ## Address bounds
 
-Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
-format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an SG-1000 profile and an
-SG RAM-window image outright, at every address. On the Master System and Game Gear it accepts only an address below
-`$C000`, and on a board that cannot bank it also requires the address below the cartridge size. Both are model
-bounds: work RAM answers at `$C000` and up before the mapper, and a non-banking board pads above the image with
-`$FF`, so a code there has no real cartridge byte to substitute. [The hosted Cheats section](hosted.md#cheats) gives
-the route, the four reasons memory descriptors are rejected, and both bounds in full.
+For a Game Genie code, two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as
+a model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
+SG-1000 profile at every address for both kinds; a Game Genie add also refuses an SG RAM-window image outright, at
+every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
+cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
+`$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
+real cartridge byte to substitute. [The hosted Cheats section](hosted.md#cheats) gives the route, the four reasons
+memory descriptors are rejected, and both bounds in full.
 
 ## Capacity and matching
 
@@ -75,10 +77,9 @@ a saved state. The consequences:
 
 ## Formats not supported
 
-**Pro Action Replay** writes RAM rather than substituting a read: its code is eight hex digits (`00AAAADD`), an
-address in `$C000-$DFFF` and a value written once per frame at VBlank. It is deferred, together with
-**X-Terminator**, the 8 KiB Game Gear cheat-device image. This version models one read-substitution format: it
-refuses RAM addresses at the apply bound rather than guessing how the device answers a RAM read.
+**X-Terminator**, the 8 KiB Game Gear cheat-device image, is still deferred. The eight-digit **Pro Action Replay**
+code (`00AAAADD`) names an address in `$C000-$DFFF` and a value to write there; the library now decodes and stores
+it as its own kind, and the RAM write is a later release, so it changes nothing on the read path this version.
 
 ## The Game Gear device
 
@@ -90,8 +91,9 @@ System and Game Gear profiles, but nothing here claims an official Master System
 
 - There is no bundled cheat **database** and no **per-title** code table; the host supplies the codes.
 - There is no cheat search or editor UI; that is frontend work.
-- There is no Genesis or NES Game Genie decode, no **converter** between formats, and no second format. An
-  eight-digit code is refused rather than translated.
+- There is no Genesis or NES Game Genie decode, no **converter** between formats, and no second Game Genie
+  format. The eight-digit Pro Action Replay shape is decoded and stored as its own kind, not translated into a
+  Game Genie code.
 - A cheat is not a **compatibility** proof: reaching a scene proves nothing about the scene, so no code produces a
   plays-correctly or compatibility verdict.
 
