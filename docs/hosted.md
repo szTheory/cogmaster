@@ -128,7 +128,9 @@ The chosen route is `retro_cheat_set` and `retro_cheat_reset` over an instance-o
 decodes a typed Game Gear Game Genie code through the shared host helper and hands the library instance a
 bounded set of decoded triples; the instance owns that set and consults it on the cartridge read path, the one
 place every board's cartridge byte passes, so a substitution follows the bank the mapper is answering at the
-moment of the read. Memory descriptors are not exported and `memory_descriptors` stays false.
+moment of the read. A Pro Action Replay entry is consulted at a second point rather than on that path: the library
+writes its data byte to work RAM once per frame at the frame interrupt and re-applies it after a state load.
+Memory descriptors are not exported and `memory_descriptors` stays false.
 
 Memory descriptors are rejected for four reasons:
 
