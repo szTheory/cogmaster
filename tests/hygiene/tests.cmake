@@ -33,9 +33,9 @@ cogmaster_add_test(NAME hygiene.tree.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene TIMEOUT 60)
 
-# Fault prevented: a LICENSE naming the scaffold holder instead of the project's
-# own, which shipped in every release archive. A throwaway repository holds a
-# copy of scripts/hygiene.sh and a LICENSE with the expected copyright line.
+# Fault prevented: a tree scan that cannot read a correct LICENSE, so the
+# holder check never fires on a good tree. A throwaway repository holds a copy
+# of scripts/hygiene.sh and a LICENSE with the expected copyright line.
 set(hygiene_licence ${CMAKE_BINARY_DIR}/hygiene/licence_holder)
 file(REMOVE_RECURSE ${hygiene_licence})
 file(MAKE_DIRECTORY ${hygiene_licence}/scripts)
@@ -46,9 +46,10 @@ set(hygiene_cmd ${COGMASTER_SH} -c "cd \"$1\" && sh scripts/hygiene.sh --tree" s
 cogmaster_add_test(NAME hygiene.licence_holder COMMAND ${hygiene_cmd} LABELS hygiene TIMEOUT 60)
 
 # Fault prevented: a holder rule that only checks the expected line is present,
-# so a second scaffold copyright line passes. The same tree is scanned twice,
-# once with the scaffold identity alone and once beside the correct line; each
-# must exit 1 naming the scaffold holder, so another rule failing cannot
+# so a second scaffold copyright line passes, or one that never fires on a
+# LICENSE with no holder at all. The same tree is scanned three times: the
+# scaffold identity alone, it beside the correct line, and an empty LICENSE.
+# Each must exit 1 naming its own finding, so another rule failing cannot
 # satisfy the control.
 set(hygiene_licence_cases ${CMAKE_BINARY_DIR}/hygiene/licence_holder_cases)
 file(REMOVE_RECURSE ${hygiene_licence_cases})
@@ -62,19 +63,25 @@ check() {
   case $1 in
     alone) printf 'Copyright (c) 2026 muhtari contributors\n' > "$dir/LICENSE" ;;
     beside) printf 'Copyright (c) 2026 cogmaster contributors\nCopyright (c) 2026 muhtari contributors\n' > "$dir/LICENSE" ;;
+    empty) : > "$dir/LICENSE" ;;
+  esac
+  case $1 in
+    alone|beside) want='hygiene: scaffold licence holder present: LICENSE' ;;
+    empty) want='hygiene: licence holder is not cogmaster contributors: LICENSE' ;;
   esac
   rc=0
   out=$(cd "$dir" && sh scripts/hygiene.sh --tree 2>&1) || rc=$?
-  if [ "$rc" -ne 1 ] || ! printf '%s\n' "$out" | grep -Fq 'hygiene: scaffold licence holder present: LICENSE'
+  if [ "$rc" -ne 1 ] || ! printf '%s\n' "$out" | grep -Fq "$want"
   then
-    echo "hygiene.licence_holder.self_test: $1 exited $rc: $out"
+    echo "hygiene.licence_holder.self_test: $1 exited $rc, wanted $want: $out"
     exit 1
   fi
   n=$((n + 1))
 }
 check alone
 check beside
-echo "hygiene.licence_holder.self_test: $n scaffold licences named"
+check empty
+echo "hygiene.licence_holder.self_test: $n licence faults named"
 ]=])
 cogmaster_add_test(NAME hygiene.licence_holder.self_test
   COMMAND ${COGMASTER_SH} -c "${hygiene_licence_check}" sh ${hygiene_licence_cases}
