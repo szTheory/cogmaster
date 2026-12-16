@@ -18,7 +18,7 @@
 #include "bios.h"
 #include "cogmaster.h"
 #include "eyes.h"
-#include "genes.h"
+#include "decode.h"
 #include "libretro.h"
 #include "palette.h"
 
@@ -812,6 +812,37 @@ void retro_cheat_reset(void)
     lr_cheat_clear();
 }
 
+/* Whether the input is the eight-digit Pro Action Replay shape after the same
+   cosmetic strip the decoder uses: only hex digits, hyphens and spaces, exactly
+   eight digits, and a terminator inside COGMASTER_CHEAT_TEXT_MAX. The scan is
+   bounded by that constant, so a hostile string without a terminator in the
+   bound is not this shape (the decoder returns bad_length for it). Phase 35
+   accepts the shape here; until then every eight-digit input logs the retired
+   pro_action_replay word, well-formed or not, exactly as the old decoder did. */
+static int lr_cheat_eight_digits(const char *text)
+{
+    uint32_t n = 0u;
+    uint32_t i;
+    for (i = 0u; i < COGMASTER_CHEAT_TEXT_MAX; i++) {
+        char ch = text[i];
+        if (ch == '\0') {
+            break;
+        }
+        if (ch == '-' || ch == ' ') {
+            continue;
+        }
+        if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
+            n++;
+            if (n > 8u) {
+                return 0;
+            }
+        } else {
+            return 0;
+        }
+    }
+    return i < COGMASTER_CHEAT_TEXT_MAX && n == 8u;
+}
+
 /* L7779: the frontend owns the index list; the adapter decodes one code and
    rebuilds the instance table. An index outside the bound, an empty code and a
    malformed code are all no-ops on the picture. A refused decode logs only its
@@ -829,9 +860,25 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
     if (code == NULL || code[0] == '\0') {
         return;
     }
-    reason = cogmaster__genes_decode(code, &decoded);
+    /* Phase 35 accepts Pro Action Replay here and flips this gate. Until then
+       the whole eight-digit class logs the same retired refusal word the old
+       decoder produced, so a malformed shape (a non-00 prefix or an address
+       outside work RAM) does not leak the new decode refusal word one release
+       early. */
+    if (lr_cheat_eight_digits(code)) {
+        lr_log(cogmaster__cheat_token(COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY));
+        return;
+    }
+    reason = cogmaster__cheat_decode(code, &decoded);
     if (reason != COGMASTER__CHEAT_OK) {
-        lr_log(cogmaster__genes_token(reason));
+        lr_log(cogmaster__cheat_token(reason));
+        return;
+    }
+    /* A second line of defence for any eight-digit form the counter above
+       cannot see: a decoded non-Game-Genie kind still logs the retired word and
+       never reaches the mirror. Phase 35 flips this gate too. */
+    if (decoded.kind != COGMASTER__CHEAT_KIND_GAME_GENIE) {
+        lr_log(cogmaster__cheat_token(COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY));
         return;
     }
     lr_cheat[index].address = decoded.address;

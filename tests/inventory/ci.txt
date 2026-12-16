@@ -9,6 +9,7 @@ abi.api_v14	abi,portable
 abi.api_v15	abi,portable
 abi.api_v16	abi,portable
 abi.api_v17	abi,portable
+abi.api_v18	abi,portable
 abi.api_v2	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
@@ -119,6 +120,7 @@ core.api.size_tags	core,portable
 core.api.statuses	core,portable
 core.boot.handoff	core,portable
 core.cheat.bounds	core,portable
+core.cheat.kind	core,portable
 core.cheat.lifecycle	core,portable
 core.cheat.tie_break	core,portable
 core.create.allocator	core,portable
@@ -355,10 +357,12 @@ fuzz.regress.save	fuzz,portable
 fuzz.regress.state	fuzz,portable
 host.aim	host,portable
 host.bios	host,portable
+host.decode.bounds	host,portable
+host.decode.par_refusals	host,portable
+host.decode.par_vectors	host,portable
+host.decode.refusals	host,portable
+host.decode.vectors	host,portable
 host.eyes	host,portable
-host.genes.bounds	host,portable
-host.genes.refusals	host,portable
-host.genes.vectors	host,portable
 host.palette	host,portable
 install.consumer	install
 install.consumer.cxx	install

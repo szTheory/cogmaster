@@ -129,7 +129,7 @@ endif()
 # position-independent and hidden, as the libretro module links them.
 if(COGMASTER_BUILD_RUNNER OR COGMASTER_BUILD_LIBRETRO)
   add_library(cogmaster-host STATIC host/palette.c host/eyes.c host/aim.c host/bios.c
-    host/genes.c)
+    host/decode.c)
   target_include_directories(cogmaster-host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/host)
   set_target_properties(cogmaster-host PROPERTIES
     C_VISIBILITY_PRESET hidden

@@ -1,16 +1,16 @@
-/* Host Game Genie decoder. Faults prevented: a code string read without a
-   bound (the caller's buffer may have no terminator within 16 bytes), a
-   locale-dependent digit test, a refusal that still writes the caller's out
-   struct, and a wrong gate order that names one refusal for another. Nothing
-   here makes an instance, reads a clock, allocates or prints. */
+/* Host cheat decoder. Faults prevented: a code string read without a bound (the
+   caller's buffer may have no terminator within 16 bytes), a locale-dependent
+   digit test, a refusal that still writes the caller's out struct, and a wrong
+   gate order that names one refusal for another. Nothing here makes an
+   instance, reads a clock, allocates or prints. */
 #include <stddef.h>
 #include <string.h>
 
-#include "genes.h"
+#include "decode.h"
 
 /* One hex digit, 0 to 15, else -1. Written out rather than calling a
    locale-sensitive character-class function. */
-static int genes_nibble(char ch)
+static int decode_nibble(char ch)
 {
     if (ch >= '0' && ch <= '9') {
         return ch - '0';
@@ -32,10 +32,16 @@ static int genes_nibble(char ch)
    the last three digits carry the cloak and the compare. The seventh and
    eighth digits xor to 0x8 (compare on) or 0x0 (compare off); any other value
    is refused. The reference byte is the seventh digit and the ninth digit,
-   ror8(N,2) ^ 0xBA. Six digits carry no compare. The model accepts addresses
-   up to $DFFF; $E000-$FFFF (the RAM mirror and mapper registers) is refused as
-   a model choice, though the format can encode it. */
-uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code *out)
+   ror8(N,2) ^ 0xBA. Six digits carry no compare.
+
+   An eight-digit code is a Pro Action Replay code (SMS Power Pro Action Replay
+   page): the leading two digits are zero, the next four are a work-RAM address
+   in $C000-$DFFF and the last two are the data byte. It writes work RAM rather
+   than substituting a cartridge read, so it carries no compare and its kind is
+   COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY. The model accepts Game Genie
+   addresses up to $DFFF; $E000-$FFFF (the RAM mirror and mapper registers) is
+   refused as a model choice, though the format can encode it. */
+uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code *out)
 {
     uint8_t c[9];
     uint32_t n = 0;
@@ -69,7 +75,7 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
         if (ch == '-' || ch == ' ') {
             continue;
         }
-        v = genes_nibble(ch);
+        v = decode_nibble(ch);
         if (v < 0) {
             bad_digit = 1;
             continue;
@@ -94,7 +100,25 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     }
 
     if (n == 8u) {
-        return COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY;
+        /* Pro Action Replay: the two leading digits are a format tag and must
+           be zero, then address and data. A leading digit that is not zero is
+           refused by prefix rather than read as a Game Genie form. */
+        if (c[0] != 0u || c[1] != 0u) {
+            return COGMASTER__CHEAT_ERR_BAD_PREFIX;
+        }
+        address =
+            ((uint32_t)c[2] << 12) | ((uint32_t)c[3] << 8) | ((uint32_t)c[4] << 4) | (uint32_t)c[5];
+        data = ((uint32_t)c[6] << 4) | (uint32_t)c[7];
+        code.address = (uint16_t)address;
+        code.data = (uint8_t)data;
+        code.compare = 0u;
+        code.has_compare = 0u;
+        code.kind = COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY;
+        if (address < COGMASTER_CHEAT_APPLY_MAX || address > COGMASTER_CHEAT_ADDR_MAX) {
+            return COGMASTER__CHEAT_ERR_ADDRESS;
+        }
+        *out = code;
+        return COGMASTER__CHEAT_OK;
     }
     if (n != 6u && n != 9u) {
         return COGMASTER__CHEAT_ERR_BAD_LENGTH;
@@ -107,6 +131,7 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     code.data = (uint8_t)data;
     code.compare = 0u;
     code.has_compare = 0u;
+    code.kind = COGMASTER__CHEAT_KIND_GAME_GENIE;
 
     if (n == 9u) {
         uint32_t cloak = (uint32_t)(c[6] ^ c[7]);
@@ -128,7 +153,7 @@ uint32_t cogmaster__genes_decode(const char *text, struct cogmaster__cheat_code 
     return COGMASTER__CHEAT_OK;
 }
 
-const char *cogmaster__genes_token(uint32_t reason)
+const char *cogmaster__cheat_token(uint32_t reason)
 {
     switch (reason) {
     case COGMASTER__CHEAT_OK:
@@ -149,6 +174,8 @@ const char *cogmaster__genes_token(uint32_t reason)
         return "profile_refused";
     case COGMASTER__CHEAT_ERR_NO_CONTENT:
         return "no_content";
+    case COGMASTER__CHEAT_ERR_BAD_PREFIX:
+        return "bad_prefix";
     default:
         return NULL;
     }

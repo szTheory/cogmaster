@@ -235,3 +235,12 @@ target_link_libraries(cogmaster-test-api-v17 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v17)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v17 COMMAND cogmaster-test-api-v17 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: API 18's 16-byte cheat struct, its kind field and the two
+# kind constants going unpinned, so a host built against the previous header
+# cannot tell kind is read and a 12-byte legacy caller stays a Game Genie add.
+add_executable(cogmaster-test-api-v18 ${PROJECT_SOURCE_DIR}/tests/api/v18.c)
+target_link_libraries(cogmaster-test-api-v18 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v18)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v18 COMMAND cogmaster-test-api-v18 LABELS abi portable TIMEOUT 10)

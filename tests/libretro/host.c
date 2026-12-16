@@ -940,8 +940,11 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
             "008-A6E-E6Z", /* an illegal hex digit */
             "008 A6E E6@", /* an illegal character among cosmetic spaces */
             overlong,      /* 100 characters, all hex, no terminator in 16 */
+            "00C82606",    /* a well-formed PAR code, refused until phase 35 */
+            "008-1DC-91",  /* a malformed PAR shape (address $81DC), same word until phase 35 */
         };
-        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length"};
+        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length",
+                                          "pro_action_replay", "pro_action_replay"};
         for (size_t b = 0u; b < sizeof bad_values / sizeof bad_values[0]; b++) {
             unsigned before;
             cheat_reload(&game);

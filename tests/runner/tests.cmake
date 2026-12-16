@@ -1669,8 +1669,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
       endif()
       set(refusal_out "${out}" PARENT_SCOPE)
     endfunction()
-    foreach(bad IN ITEMS "008-A6E-E6G" "05F-AF2-888")
-      if(bad STREQUAL "008-A6E-E6G")
+    # 00C82606 is a well-formed 8-digit Pro Action Replay code. Phase 33 refuses it
+    # here exactly as it refuses a malformed code; phase 35 accepts it and this case
+    # is that gate's witness.
+    foreach(bad IN ITEMS "008-A6E-E6G" "05F-AF2-888" "00C82606")
+      if(bad STREQUAL "008-A6E-E6G" OR bad STREQUAL "00C82606")
         set(sentence "--cheat is not a Game Gear Game Genie code")
       else()
         set(sentence "the --cheat code cannot be applied here")

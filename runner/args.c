@@ -10,7 +10,7 @@
 #include "cogmaster.h"
 #include "diag.h"
 #include "exit_status.h"
-#include "genes.h"
+#include "decode.h"
 
 static const char synopsis[] =
     "usage: cogmaster-run [--machine NAME] [--region NAME] --frames N [OPTION]... [FILE]\n"
@@ -389,7 +389,12 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             struct cogmaster__cheat_code decoded;
             if (value == NULL || *value == '\0' || o->cheat_given)
                 return usage("--cheat needs one code");
-            if (cogmaster__genes_decode(value, &decoded) != COGMASTER__CHEAT_OK)
+            if (cogmaster__cheat_decode(value, &decoded) != COGMASTER__CHEAT_OK)
+                return usage("--cheat is not a Game Gear Game Genie code");
+            /* Phase 35 accepts Pro Action Replay here and flips this gate. Until then a
+               successfully decoded 8-digit code is refused with the same sentence, so the
+               shipped runner's behaviour does not change early. */
+            if (decoded.kind != COGMASTER__CHEAT_KIND_GAME_GENIE)
                 return usage("--cheat is not a Game Gear Game Genie code");
             o->cheat_address = decoded.address;
             o->cheat_data = decoded.data;

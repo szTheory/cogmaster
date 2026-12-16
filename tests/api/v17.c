@@ -57,7 +57,7 @@ static cogmaster_status load_sg(cogmaster *m, const void *image, size_t n)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 17u);
+    CHECK(COGMASTER_API_VERSION >= 17u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
     CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 22u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
@@ -65,11 +65,20 @@ int main(void)
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_CHEAT_RANGE, 14u);
     CHECK_EQ_U64(COGMASTER_CHEAT_ANY, 0x100u);
 
+    /* The versions twin that v14-v16 carry. The API is at least 17; behaviour
+       and state stay exact because neither moves. */
+    cogmaster_versions v = {0};
+    v.size = (uint32_t)sizeof v;
+    CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
+    CHECK(v.api >= 17u);
+    CHECK_EQ_U64(v.behaviour, 22u);
+    CHECK_EQ_U64(v.state, 19u);
+
     CHECK_EQ_U64(offsetof(cogmaster_cheat, size), 0u);
     CHECK_EQ_U64(offsetof(cogmaster_cheat, address), 4u);
     CHECK_EQ_U64(offsetof(cogmaster_cheat, compare), 6u);
     CHECK_EQ_U64(offsetof(cogmaster_cheat, data), 8u);
-    CHECK_EQ_U64(sizeof(cogmaster_cheat), 12u);
+    CHECK(sizeof(cogmaster_cheat) >= 12u);
 
     /* A 16 KiB ROM-only image: HALT at $0000 and $01 at $0100. */
     static uint8_t image[16384];
@@ -116,7 +125,10 @@ int main(void)
     /* The four documented refusals. */
     CHECK_EQ_U64(cogmaster_cheat_add(NULL, &code), COGMASTER_STATUS_ERR_ARGUMENT);
     cogmaster_cheat short_size = code;
-    short_size.size = (uint32_t)sizeof code - 1u;
+    /* 11 is one below the first released 12-byte size, so a caller built
+       against API 17 is refused as a struct-size error even after the struct
+       grows. */
+    short_size.size = 11u;
     CHECK_EQ_U64(cogmaster_cheat_add(m, &short_size), COGMASTER_STATUS_ERR_STRUCT_SIZE);
     cogmaster_cheat bad_compare = code;
     bad_compare.compare = 0x101u;
