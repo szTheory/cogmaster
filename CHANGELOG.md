@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/szTheory/cogmaster/compare/v0.25.1...v0.26.0) (2026-12-16)
+
+
+### Features
+
+* **cheat:** decode Pro Action Replay and publish API 18 ([#95](https://github.com/szTheory/cogmaster/issues/95)) ([106581a](https://github.com/szTheory/cogmaster/commit/106581a2973c010cfe756c0d20fc7925ff83f23c))
+
 ## [0.25.1](https://github.com/szTheory/cogmaster/compare/v0.25.0...v0.25.1) (2026-12-16)
 
 
