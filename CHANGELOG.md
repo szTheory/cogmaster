@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/szTheory/cogmaster/compare/v0.26.0...v0.27.0) (2026-12-16)
+
+
+### Features
+
+* **cheat:** write Pro Action Replay codes to work RAM each frame ([#97](https://github.com/szTheory/cogmaster/issues/97)) ([d07f2e7](https://github.com/szTheory/cogmaster/commit/d07f2e76f814a3db6d44a300a6bf629f2c8e5f39))
+
 ## [0.26.0](https://github.com/szTheory/cogmaster/compare/v0.25.1...v0.26.0) (2026-12-16)
 
 
