@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/szTheory/cogmaster/compare/v0.25.0...v0.25.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **hosted:** pin the cheat edges and share one slot list ([#93](https://github.com/szTheory/cogmaster/issues/93)) ([5c3a89b](https://github.com/szTheory/cogmaster/commit/5c3a89b5d31afc56500fe206bfce067bee3396fd))
+
 ## [0.25.0](https://github.com/szTheory/cogmaster/compare/v0.24.0...v0.25.0) (2026-12-16)
 
 
