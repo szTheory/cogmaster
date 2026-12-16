@@ -723,7 +723,6 @@ static void test_cheat_kind(void)
     CHECK_EQ_U64(cogmaster_cheat_add(m, &legacy), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.count, 1u);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
-    legacy.size = (uint32_t)sizeof legacy;
     legacy.address = 0xC000u;
     legacy.size = 12u;
     CHECK_EQ_U64(cogmaster_cheat_add(m, &legacy), COGMASTER_STATUS_ERR_CHEAT_RANGE);
