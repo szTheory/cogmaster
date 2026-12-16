@@ -104,8 +104,7 @@ END {
       if(seen[1,key] && seen[2,key] && old!=now && old!="unknown" && !(old=="fail" && now=="pass") && !rel(key) && !allowed[key]) bad();
       # Fault prevented: a head pass or fail for an id whose catalog still says unsupported or skipped, so a board that does not exist is credited.
       if(seen[2,key] && now ~ /^(pass|fail)$/ && cs[ids[key]] ~ /^(unsupported|skipped)$/) bad();
-      # Fault prevented: a hand-written verdict for an SG-1000 identity the core refuses. The catalog status of an SG-1000 line is excluded, so the guard keys on the resolved catalog slot.
-      # Fault prevented: a refused slot hidden by a stale second list, or a missing, empty or comment-only list read as an empty allowed set.
+      # Fault prevented: a hand-written verdict for an SG-1000 identity the core refuses (the catalog status of an SG-1000 line is excluded, so the guard keys on the resolved catalog slot), and a refused slot hidden by a stale second list or a missing, empty or comment-only list read as an empty allowed set.
       if(seen[2,key] && now ~ /^(pass|fail)$/ && cm[ids[key]]=="sg" && cslot[ids[key]] != "-" && !(cslot[ids[key]] in sl)) bad();
       # Fault prevented: hiding a failure by deleting its row (per key: another row of the id does not excuse it), calling an unsupported row passing with no board behind it, and a pin bump that deadlocks on the base judge (rel releases a row only on a retired token and a catalog change).
       if(seen[1,key] && old ~ /^(fail|unsupported|skipped)$/ && now!=old && !(old=="fail" && now=="pass") && !rel(key)) bad();
