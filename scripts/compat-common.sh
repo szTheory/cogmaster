@@ -2,7 +2,7 @@
 # Shared bounded quoted CSV, read as format 1 or 2, written as 2: a row names the whole run profile, one parser serves every reader. No private execution.
 set -eu
 export LC_ALL=C
-export COMPAT_CATALOG="${COMPAT_CATALOG:-tests/compat/catalog.tsv}" COMPAT_REASONS="${COMPAT_REASONS:-tests/compat/reasons.txt}"
+export COMPAT_CATALOG="${COMPAT_CATALOG:-tests/compat/catalog.tsv}" COMPAT_REASONS="${COMPAT_REASONS:-tests/compat/reasons.txt}" COMPAT_SLOTS="${COMPAT_SLOTS:-tests/compat/slots.txt}"
 mode=$1; shift
 for input do
   [ -f "$input" ] && [ "$(wc -c < "$input")" -le 4194304 ] || { echo 'compat: invalid ledger input' >&2; exit 2; }
@@ -36,6 +36,7 @@ function predicate(s, machine, region, p,n,a,b,t,frame,address,value,cfg,fm) {
   return cfg "/" parameter (value!=""?"=" value:"")
 }
 function reasons(r) { if(!loaded++) while((r=(getline line < ENVIRON["COMPAT_REASONS"]))!=0) { if(r<0) bad(); if(line !~ /^#/ && line!="") { split(line,rs," "); ok[rs[1]]=rs[2] } } }
+function slots(r) { if(!slots_loaded++) while((r=(getline line < ENVIRON["COMPAT_SLOTS"]))!=0) { if(r<0) bad(); if(line !~ /^#/ && line!="") { sl[line]=1; sn++ } } if(!sn) bad() }
 function rel(k, s) { s=statuses[1,k]; return (s=="unsupported" && ok[substr(evid[1,k],8)]=="retired" && cs[ids[k]]!="unsupported") || (s=="skipped" && cs[ids[k]]!="skipped") }
 function emit(k, j,line) { line=""; for(j=1;j<=10;j++) line=line (j>1?",":"") quote(r[k,j]); print line }
 BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date"; header="id,title,machine,region,tv,mapper,predicate,status,evidence,date"; empty="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"; if(mode!="normalize" && mode!="cases" && mode!="docs" && mode!="ratchet" && mode!="results" && mode!="update") bad();
@@ -87,7 +88,7 @@ END {
   if(failed) exit 2; if(NR==0) bad();
   if(mode=="update" && (stage!=2 || ENVIRON["COMPAT_REV"] !~ /^[0-9a-f]+$/ || length(ENVIRON["COMPAT_REV"])!=40)) bad();
   if(mode=="ratchet") {
-    today=day(ENVIRON["COMPAT_TODAY"]); base=ENVIRON["COMPAT_BASE_REV"]; head=ENVIRON["COMPAT_HEAD_REV"]; reasons();
+    today=day(ENVIRON["COMPAT_TODAY"]); base=ENVIRON["COMPAT_BASE_REV"]; head=ENVIRON["COMPAT_HEAD_REV"]; reasons(); slots();
     if(stage<2 || stage>3 || base !~ /^[0-9]+$/ || head !~ /^[0-9]+$/ || head+0>4294967295 || head+0<base+0 || !locked) bad();
     while((readline=(getline line < ENVIRON["COMPAT_ALLOW"]))!=0) {
       if(readline<0 || ++allow_rows>4096 || length(line)>4096) bad(); if(line ~ /^#/ || line=="") continue; n=split(line,a," "); pt=(a[4] ~ /^(export|japan)\/(ntsc|pal)$/); if(n<6+pt || a[n-1] !~ /^behaviour-rev=[0-9]+$/ || a[n] !~ /^expires=/) bad();
@@ -104,7 +105,8 @@ END {
       # Fault prevented: a head pass or fail for an id whose catalog still says unsupported or skipped, so a board that does not exist is credited.
       if(seen[2,key] && now ~ /^(pass|fail)$/ && cs[ids[key]] ~ /^(unsupported|skipped)$/) bad();
       # Fault prevented: a hand-written verdict for an SG-1000 identity the core refuses. The catalog status of an SG-1000 line is excluded, so the guard keys on the resolved catalog slot.
-      if(seen[2,key] && now ~ /^(pass|fail)$/ && cm[ids[key]]=="sg" && cslot[ids[key]] !~ /^(-|castle|othello|dahjee_typea|dahjee_typeb)$/) bad();
+      # Fault prevented: a refused slot hidden by a stale second list, or a missing, empty or comment-only list read as an empty allowed set.
+      if(seen[2,key] && now ~ /^(pass|fail)$/ && cm[ids[key]]=="sg" && cslot[ids[key]] != "-" && !(cslot[ids[key]] in sl)) bad();
       # Fault prevented: hiding a failure by deleting its row (per key: another row of the id does not excuse it), calling an unsupported row passing with no board behind it, and a pin bump that deadlocks on the base judge (rel releases a row only on a retired token and a catalog change).
       if(seen[1,key] && old ~ /^(fail|unsupported|skipped)$/ && now!=old && !(old=="fail" && now=="pass") && !rel(key)) bad();
       if(stage==3 && ids[key] ~ /^fixture\// && ((seen[2,key] && now ~ /^(pass|fail)$/) || seen[3,key]) && (!seen[2,key] || !seen[3,key] || now!=statuses[3,key] || values[2,key]!=values[3,key])) bad();

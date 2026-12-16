@@ -1,5 +1,7 @@
 # Fault prevented: passing cases disappear or change protected values under aliases.
 file(MAKE_DIRECTORY "${OUT}")
+# The judge reads its shared slot list by absolute path too, so no case depends on the working directory.
+set(ENV{COMPAT_SLOTS} "${ROOT}/tests/compat/slots.txt")
 # The judge reads its closed reasons and its catalog by absolute path, so no case depends on the working directory. The stand-ins are
 # small: three catalog identities (unknown, unsupported, skipped) in the shape of the real catalog, and the reasons of the cases below.
 string(REPEAT a 40 unknown_id)
@@ -333,6 +335,22 @@ file(WRITE "${OUT}/catalog-sg-refused.tsv" "${catalog_unknown}${catalog_unsuppor
 use(catalog-sg-refused.tsv reasons-open.txt)
 set(base_text "${header}${fx}${sg_row}")
 judge(sg_refused_slot_verdict "${fx}${sg_refused}" 2)
+unset(base_text)
+# Fault prevented: an unreadable or empty shared slots file read as an empty allowed set, so a refused slot's verdict passes.
+set(ENV{COMPAT_SLOTS} "${OUT}/slots-missing.txt")
+judge(slots_missing "${row}" 2)
+set(ENV{COMPAT_SLOTS} "${ROOT}/tests/compat/slots.txt")
+file(WRITE "${OUT}/slots-empty.txt" "")
+set(ENV{COMPAT_SLOTS} "${OUT}/slots-empty.txt")
+judge(slots_empty "${row}" 2)
+set(ENV{COMPAT_SLOTS} "${ROOT}/tests/compat/slots.txt")
+# Fault prevented: a stale second list that accepts a slot the core refuses; the allowed set comes from the file, not a literal.
+file(WRITE "${OUT}/slots-othello.txt" "othello\n")
+use(catalog-sg-castle.tsv reasons-open.txt)
+set(base_text "${header}${fx}${sg_castle_row}")
+set(ENV{COMPAT_SLOTS} "${OUT}/slots-othello.txt")
+judge(slots_narrow "${fx}${sg_castle_judged}" 2)
+set(ENV{COMPAT_SLOTS} "${ROOT}/tests/compat/slots.txt")
 unset(base_text)
 message(STATUS "compat.ratchet: the unknown SG-1000 row is not locked")
 message(STATUS "compat.ratchet: ${catalog_cases} catalog cases")

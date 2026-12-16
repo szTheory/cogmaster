@@ -42,7 +42,7 @@ fi
 COGMASTER_CATALOG=${COGMASTER_CATALOG:-$root/tests/compat/catalog.tsv}
 # Fault prevented: a judge that reads its catalog and reasons from the working directory, which the owner may run from anywhere.
 export COGMASTER_CATALOG
-export COMPAT_CATALOG=$COGMASTER_CATALOG COMPAT_REASONS=$root/tests/compat/reasons.txt
+export COMPAT_CATALOG=$COGMASTER_CATALOG COMPAT_REASONS=$root/tests/compat/reasons.txt COMPAT_SLOTS=$root/tests/compat/slots.txt
 if [ "$1" = diagnose ]; then
   # Fault prevented: counts from a runner that does not match HEAD. The runner is rebuilt unless a test names one; build output is
   # discarded because configure prints the build directory.
