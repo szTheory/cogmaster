@@ -756,18 +756,20 @@ static int content_test(const char *path, const char *digest)
 }
 
 /* The adapter's cheat entry points over the owned comparison image: the full
-   lifecycle. A typed code reaches the instance table and changes the delivered
-   frame; disabling it, resetting, or changing content returns to the pinned
-   picture; both accepted lengths decode; the first match in slot order wins;
-   hostile input is refused with a closed token and never echoed; and a state
-   load leaves the table in force. The fixture paints its picture once at
+   Game Genie lifecycle. A typed code reaches the instance table and changes the
+   delivered frame; disabling it, resetting, or changing content returns to the
+   pinned picture; both accepted lengths decode; the first match in slot order
+   wins; hostile input is refused with a closed token and never echoed; and a
+   state load leaves the table in force. The fixture paints its picture once at
    startup, so a code takes effect on the next boot; both reset kinds preserve
    the instance table, so the code stays in force across the reboot. A reload
    proves the mirror is emptied: a stale lower slot would be re-added first and
    win. The clear is the one lr_unload call shared by load, unload and deinit;
    only the reload is independently observable here, because the next load
    would clear anyway. Loaded exactly as frame_test loads it, at the 256 x 192
-   crop. */
+   crop. The Pro Action Replay sub-case then loads the work-RAM fixture from
+   ram_path and proves the eight-digit kind rides the mirror into the instance
+   table, changes the picture, returns on disable and survives a state load. */
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
@@ -775,6 +777,9 @@ static int content_test(const char *path, const char *digest)
 #define CHEAT_COMPARE_MISS "008-A6E-E66"
 /* Decodes to $9000 on this 32 KiB ROM_ONLY image: the core refuses it. */
 #define CHEAT_RANGE "000-006-000"
+/* An eight-digit Pro Action Replay code for the work-RAM fixture: prefix 00,
+   address $C200, data $2A. On the SG-1000 profile the add is refused. */
+#define CHEAT_RAM_ON "00C2002A"
 
 /* Reloads the same image; a failed load counts as a failure. */
 static void cheat_reload(const struct retro_game_info *game)
@@ -809,11 +814,15 @@ static bool cheat_refuse_load(const struct retro_game_info *game)
     return loaded;
 }
 
-static int cheat_test(const char *path, const char *baseline, const char *on)
+static int cheat_test(const char *path, const char *baseline, const char *on, const char *ram_path,
+                      const char *ram_baseline, const char *ram_on)
 {
     static uint8_t image[32768];
+    static uint8_t ram_image[32768];
     struct retro_game_info game = {0};
+    struct retro_game_info ram_game = {0};
     FILE *f = fopen(path, "rb");
+    FILE *rf;
     char hex[65], alt[65];
     size_t state_size;
     unsigned char *state_buf;
@@ -825,6 +834,15 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
     CHECK_EQ_U64(fclose(f), 0u);
     game.data = image;
     game.size = n;
+    rf = fopen(ram_path, "rb");
+    if (rf == NULL) {
+        return 1;
+    }
+    size_t ram_n = fread(ram_image, 1u, sizeof ram_image, rf);
+    CHECK_EQ_U64(ram_n, sizeof ram_image);
+    CHECK_EQ_U64(fclose(rf), 0u);
+    ram_game.data = ram_image;
+    ram_game.size = ram_n;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -931,7 +949,9 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
 
     /* Malformed and hostile input: a closed token in the log, the input never
        echoed, and the picture unchanged. The over-long value has no terminator
-       inside the decoder's bound. */
+       inside the decoder's bound. The two eight-digit forms are named by the
+       decoder itself, a non-zero prefix as bad_prefix and an address outside
+       work RAM as address, so the refusal vocabulary did not grow for a host. */
     {
         char overlong[101];
         memset(overlong, 'A', sizeof overlong - 1u);
@@ -940,11 +960,11 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
             "008-A6E-E6Z", /* an illegal hex digit */
             "008 A6E E6@", /* an illegal character among cosmetic spaces */
             overlong,      /* 100 characters, all hex, no terminator in 16 */
-            "00C82606",    /* a well-formed PAR code, refused until phase 35 */
-            "008-1DC-91",  /* a malformed PAR shape (address $81DC), same word until phase 35 */
+            "01C82606",    /* a malformed PAR shape: prefix 01, not 00 */
+            "008-1DC-91",  /* a malformed PAR shape: address $81DC outside work RAM */
         };
-        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length",
-                                          "pro_action_replay", "pro_action_replay"};
+        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length", "bad_prefix",
+                                          "address"};
         for (size_t b = 0u; b < sizeof bad_values / sizeof bad_values[0]; b++) {
             unsigned before;
             cheat_reload(&game);
@@ -1002,6 +1022,56 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
         free(state_buf);
     }
 
+    /* Pro Action Replay over the work-RAM fixture: an eight-digit code reaches
+       the instance table and changes the delivered frame, disabling it returns
+       the baseline picture, and a state saved before the code existed restores
+       the pre-write byte, which the immediate post-load re-apply turns into the
+       code's byte with no frame run. That byte is the primary proof: S0 held the
+       fixture's own $01 and only the re-apply can make it $2A without a frame.
+       The reset-and-run hash after the load is the secondary proof, because
+       p_reset preserves the table and the restarted fixture repaints the code-on
+       colour, so the hash cannot be the restored static picture alone. $C200 is
+       the fixture's observable byte (it writes its own $01 there before the
+       first frame); the exported window starts at $C000, so index 0x200 is that
+       byte. */
+    cheat_reload(&ram_game);
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+    check_string("cheat ram baseline digest", hex, ram_baseline);
+    state_size = p_serialize_size();
+    CHECK(state_size != 0u);
+    state_buf = (unsigned char *)malloc(state_size);
+    CHECK(state_buf != NULL);
+    if (state_buf != NULL) {
+        CHECK_EQ_U64(p_serialize(state_buf, state_size), 1u);
+        p_cheat_set(0u, true, CHEAT_RAM_ON);
+        cheat_boot_hash(hex);
+        check_string("cheat ram on digest", hex, ram_on);
+        if (strcmp(ram_on, ram_baseline) == 0) {
+            fprintf(stderr, "cheat ram: the code does not change the picture\n");
+            check_failures++;
+        }
+        p_cheat_set(0u, false, CHEAT_RAM_ON);
+        cheat_boot_hash(hex);
+        check_string("cheat ram disabled digest", hex, ram_baseline);
+        p_cheat_set(0u, true, CHEAT_RAM_ON);
+        cheat_boot_hash(hex);
+        check_string("cheat ram re-enabled digest", hex, ram_on);
+        CHECK_EQ_U64(p_unserialize(state_buf, state_size), 1u);
+        {
+            const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+            CHECK(ram != NULL);
+            if (ram != NULL) {
+                CHECK_EQ_HEX(ram[0x200], 0x2Au);
+            }
+        }
+        cheat_boot_hash(hex);
+        check_string("cheat ram state load survives digest", hex, ram_on);
+        free(state_buf);
+    }
+
     /* The SG-1000 profile's add refusal: the 1 KiB 0x76 HALT image with a .sg
        name selects the profile, its exported work-RAM size proves it, and an
        add is refused with the fixed word, never the typed code. */
@@ -1019,6 +1089,13 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
         CHECK_EQ_U64(log_lines, before + 1u);
         CHECK(strstr(last_log, "cheat range") != NULL);
         CHECK(strstr(last_log, CHEAT_ON) == NULL);
+        /* A well-formed Pro Action Replay add is refused on the same profile with
+           the same shipped fixed word, never the typed code. */
+        before = log_lines;
+        p_cheat_set(0u, true, CHEAT_RAM_ON);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat range") != NULL);
+        CHECK(strstr(last_log, CHEAT_RAM_ON) == NULL);
     }
 
     CHECK_EQ_U64(video_bad, 0u);
@@ -1340,12 +1417,14 @@ int main(int argc, char **argv)
         return rc;
     }
 
-    if (argc == 6 && strcmp(argv[2], "cheat") == 0) {
+    if (argc == 9 && strcmp(argv[2], "cheat") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL ? 1 : cheat_test(argv[3], argv[4], argv[5]);
+        int rc = missing != NULL
+                     ? 1
+                     : cheat_test(argv[3], argv[4], argv[5], argv[6], argv[7], argv[8]);
         module_close();
         return rc;
     }
