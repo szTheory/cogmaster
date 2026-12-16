@@ -1610,6 +1610,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
         message(FATAL_ERROR "control: a missing cartridge under the marker should exit 1 and print its path, got exit ${rc}\n${out}${err}")
       endif()
     endif()
+  elseif(CASE STREQUAL "cheat_negative")
+    # The no-code control for the owned comparison fixture: its frame 60 digest
+    # is the pinned baseline and its mailbox shows the guest read the original
+    # byte (record 01 = 0001), so a code-on change can be told from a moved
+    # fixture. The pin is a literal in testcard_pins.cmake, never a cheat run.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --hash ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 60 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "cheat_negative: --hash ${IMAGE}: exit ${rc}\n${out}${err}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL EXPECTED)
+      message(FATAL_ERROR "cheat_negative: hash mismatch: expected ${EXPECTED} got ${CMAKE_MATCH_1}\n${out}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
+      message(FATAL_ERROR "cheat_negative: --mailbox ${IMAGE}: exit ${rc}, no crc=ok or record 01=0001 flags=1\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "version")
     expect_exit(0 "^cogmaster-run [0-9]+\\.[0-9]+\\.[0-9]+\n$" --version)
   else()
@@ -1672,6 +1691,20 @@ if(COGMASTER_FIXTURES)
     COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=hash mismatch"
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS runner TIMEOUT 30)
+
+  # Fault prevented: the cheat comparison fixture's no-code picture or its
+  # unpatched read drifts, so every code-on proof in this phase has no
+  # independent anchor. The digest is the literal baseline pin and the same
+  # run's mailbox shows the guest read the original $01 byte.
+  string(REPLACE ";" "$<SEMICOLON>" cheat_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+  # Timeout: 30 s floor; two short runs of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.negative
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_negative
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+      -DEXPECTED=${COGMASTER_CHEAT_BASELINE_SHA256}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
 endif()
 
 # Fault prevented: a lane whose hashes are never compared with the others.
