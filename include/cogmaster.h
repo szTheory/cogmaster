@@ -315,10 +315,12 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with
    ERR_CHEAT_FULL when the table is full, and with ERR_CHEAT_RANGE when the
-   address can never be patched (at or above $C000, or at or above the image
-   size on a board that cannot bank, an SG-1000 profile, or an SG RAM-window
-   image). A refused add changes nothing. A successful cogmaster_load clears
-   the table; a refused load and both reset kinds preserve it. */
+   address can never be patched: for a Game Genie code, at or above $C000, at
+   or above the image size on a board that cannot bank, or an SG RAM-window
+   image; a Pro Action Replay code is admitted only inside $C000-$DFFF; an
+   SG-1000 profile is refused for both kinds. A refused add changes nothing. A
+   successful cogmaster_load clears the table; a refused load and both reset
+   kinds preserve it. */
 cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c);
 /* Empties the table; NULL is ERR_ARGUMENT and an empty table is OK. */
 cogmaster_status cogmaster_cheat_clear(cogmaster *m);

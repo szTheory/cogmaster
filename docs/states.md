@@ -63,7 +63,10 @@ The cartridge image itself is media, not state; its CRC-32 in the header ties a 
 made it. Padding, pointers, the allocator and the host's trace log and undrained PCM are never copied.
 
 Cheat codes are host configuration and are not stored in the state; [the cheats guide](cheats.md#state-rewind-and-run-ahead)
-states the load, reset, rewind and run-ahead contract.
+states the load, reset, rewind and run-ahead contract. A load re-applies every active Pro Action Replay code to
+the restored work RAM, so a save taken straight after a load can differ from the loaded state at the patched
+work-RAM bytes and in the body checksum; with no Pro Action Replay code active, a save, load and re-save is
+byte-identical.
 
 ## In RetroArch
 

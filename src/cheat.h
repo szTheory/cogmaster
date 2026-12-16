@@ -3,13 +3,15 @@
    API). The decoder accepts $0000-$DFFF and refuses $E000-$FFFF (the RAM
    mirror and the mapper registers) as a model choice: the format can encode
    those addresses, but the model treats $DFFF as the top of the valid range.
-   $C000-$DFFF is accepted by the decoder and refused only at the apply site.
-   The apply site is stricter still: only an address below $C000 and, on a
-   board that cannot bank, below the image size, because work RAM and the
-   SG-1000 RAM window are answered before the mapper read the patch would hook,
-   so a code there would be silently inert. The decoder never sees a cogmaster
-   instance and touches no global; it is a pure function of its arguments. The
-   decode rule itself is described in host/decode.h. */
+   A Game Genie add refuses $C000-$DFFF at the apply site; a Pro Action
+   Replay add is admitted only inside it and written to work RAM once per
+   frame. The apply site for a Game Genie code is stricter still: only an
+   address below $C000 and, on a board that cannot bank, below the image size,
+   because work RAM and the SG-1000 RAM window are answered before the mapper
+   read the patch would hook, so a code there would be silently inert. The
+   decoder never sees a cogmaster instance and touches no global; it is a pure
+   function of its arguments. The decode rule itself is described in
+   host/decode.h. */
 #ifndef COGMASTER_SRC_CHEAT_H
 #define COGMASTER_SRC_CHEAT_H
 

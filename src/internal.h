@@ -392,11 +392,14 @@ struct cogmaster__gun_stats {
     uint32_t samples, syncs, edges;
 };
 
-/* The instance's read-substitution table; host input, never machine state and
-   never saved. count code lines precede the fixed array so the table is one
-   interval for the state coverage proof. */
+/* The instance's cheat table: Game Genie read substitutions and Pro Action
+   Replay work-RAM writes; host input, never machine state and never saved.
+   count code lines precede the fixed array so the table is one interval for
+   the state coverage proof; par_count caches how many of those lines are Pro
+   Action Replay entries, so a frame with none returns at one compare. */
 struct cogmaster__cheats {
     uint32_t count;
+    uint32_t par_count;
     struct cogmaster__cheat_code code[COGMASTER_CHEAT_MAX];
 };
 
@@ -785,6 +788,11 @@ uint32_t cogmaster__frame_lines(const cogmaster *m);
 void cogmaster__bus_sync(cogmaster *m);
 void cogmaster__bus_decode(cogmaster *m);
 
+/* A device write to work RAM that is not a CPU cycle: answers the SG RAM window first, then work
+   RAM when $3E bit 4 leaves it selected, and writes nothing otherwise. No beam sync, no fault
+   record and no bus last-data update. */
+void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v);
+
 /* Runs the Z80 until the frame deadline and returns the overshoot in ticks;
    the next frame's deadline is one frame after this one's. */
 uint32_t cogmaster__bus_run_frame(cogmaster *m);
@@ -891,6 +899,11 @@ uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *
 uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_code *c,
                                    uint32_t kind);
 uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v);
+/* The once-per-frame Pro Action Replay write: returns at the cached count when
+   no Pro Action Replay entry is stored, otherwise writes every one of them to
+   work RAM in slot order. Allocates nothing, records no fault and leaves the
+   bus's last-data byte alone. */
+void cogmaster__cheat_write_ram(cogmaster *m);
 void cogmaster__cheat_reset(cogmaster *m);
 /* The boards outside the mapper's three switch arms: same contract, same
    address range. reset runs after the registers are cleared. */

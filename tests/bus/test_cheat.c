@@ -16,6 +16,7 @@
 #define IMAGE_SIZE_128K 131072u
 #define FIXTURE_MAX (512u * 1024u)
 #define SWEEP_SIZE 65536u
+#define STATE_BUF 400000u
 
 static uint8_t image[IMAGE_SIZE];
 static uint8_t image_sg[IMAGE_SIZE_SG];
@@ -25,6 +26,9 @@ static uint8_t image_128k[IMAGE_SIZE_128K];
 static uint8_t bios_buf[8192];
 static uint8_t fixture_buf[FIXTURE_MAX];
 static uint8_t baseline[SWEEP_SIZE];
+static uint8_t state_s0[STATE_BUF];
+static uint8_t state_s1[STATE_BUF];
+static uint8_t state_s2[STATE_BUF];
 
 /* The fixtures directory from argv, or NULL when the case needs no file. */
 static const char *fixtures_dir;
@@ -91,8 +95,9 @@ static cogmaster *load_image_bios(const uint8_t *img, size_t size, uint32_t mach
     return m;
 }
 
-/* A new instance running the named fixture from the fixtures directory. */
-static cogmaster *load_fixture(const char *name)
+/* A new instance running the named fixture from the fixtures directory under
+   the caller's machine. */
+static cogmaster *load_fixture_machine(const char *name, uint32_t machine)
 {
     char path[4096];
     if (fixtures_dir == NULL) {
@@ -119,7 +124,13 @@ static cogmaster *load_fixture(const char *name)
         check_failures++;
         return NULL;
     }
-    return load_image(fixture_buf, n, COGMASTER_MACHINE_SMS2);
+    return load_image(fixture_buf, n, machine);
+}
+
+/* The same, as the Master System 2 profile every existing case runs. */
+static cogmaster *load_fixture(const char *name)
+{
+    return load_fixture_machine(name, COGMASTER_MACHINE_SMS2);
 }
 
 /* A new Master System instance over the 16 KiB ROM-only image, whose first
@@ -805,6 +816,321 @@ static void test_cheat_kind(void)
     cogmaster_destroy(m);
 }
 
+/* One stored Pro Action Replay entry writes its byte to work RAM on the next
+   frame, at the frame origin, and nothing before it: absent before the first
+   run, visible afterwards through peek and the exported RAM, restored after a
+   host poke, and absent again after clear. The write records no fault, moves
+   no beam, advances no counter and leaves the bus last-data byte as the last
+   CPU cycle set it. A guest store to the same byte in the same frame wins,
+   because it runs after the frame-origin write. */
+static void test_cheat_write_frame(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length >= 0x0101u);
+
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 1u);
+    CHECK_EQ_HEX(ram[0x0100], 0x00);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+
+    cogmaster_run_result result;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x42);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    CHECK_EQ_HEX(m->ram[0x0100u & m->ram_mask], 0x42);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    CHECK_EQ_U64(m->frame, 1u);
+
+    /* The write neither records a fault, moves the beam, advances time, changes
+       a counter nor touches the bus last-data byte. Leave the bus one access
+       behind m->ticks, as it stands between Z80 accesses: a stray bus_sync
+       inside the write would consume that delta and move the beam, and a write
+       that advances no time leaves m->ticks itself unchanged. */
+    m->bus.data = 0x5Au;
+    m->ticks += 4u;
+    uint64_t ticks = m->ticks;
+    uint64_t at = m->bus.at;
+    uint32_t line = m->bus.line;
+    uint32_t t = m->bus.t;
+    struct cogmaster__counters counters = m->counters;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->ticks, ticks);
+    CHECK_EQ_U64(m->bus.at, at);
+    CHECK_EQ_U64(m->bus.line, line);
+    CHECK_EQ_U64(m->bus.t, t);
+    CHECK(memcmp(&m->counters, &counters, sizeof counters) == 0);
+    CHECK_EQ_U64(m->fault_present, 0u);
+
+    /* A host poke between frames is overwritten by the next frame's write. */
+    ram[0x0100] = 0x77u;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* Clear stops the writes immediately: a byte poked afterwards survives. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 0u);
+    ram[0x0100] = 0x77u;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x77);
+    cogmaster_destroy(m);
+
+    /* The write runs at the frame origin, before the frame's CPU: the guest
+       stores $01 to the same work-RAM byte later in the frame, so its store
+       wins and the byte is $01 at the frame boundary. A write moved after the
+       CPU would leave the code's $42. */
+    static const uint8_t prog[] = {0x3Eu, 0x01u, 0x32u, 0x00u, 0xC1u, 0x76u};
+    memset(image_sg, 0, sizeof image_sg);
+    memcpy(image_sg, prog, sizeof prog);
+    cogmaster *guest = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cheat_add_kind(guest, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(guest, NULL), COGMASTER_STATUS_OK);
+    uint8_t *guest_ram = NULL;
+    size_t guest_ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(guest, &guest_ram, &guest_ram_length),
+                 COGMASTER_STATUS_OK);
+    CHECK(guest_ram != NULL);
+    CHECK(guest_ram_length >= 0x0101u);
+    CHECK_EQ_HEX(guest_ram[0x0100], 0x01);
+    cogmaster_destroy(guest);
+}
+
+/* The write's selection rules: $3E bit 4 leaves work RAM deselected and the
+   write lands nowhere; a window that does not cover the address does not block
+   work RAM; and a window that does cover it holds the byte in the window's own
+   buffer, visible through peek rather than shadowed. The last case injects the
+   table entry directly, the injected-test state the window-aware seam exists
+   for: a public Pro Action Replay add on an SG-1000 profile is refused. */
+static void test_cheat_write_select(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    /* $3E bit 4 set: the RAM chip is deselected and the byte stays put. */
+    cogmaster *m = load_rom_only();
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0x3Eu, 0x10u);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0x10);
+    ram[0x0100] = 0x11u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x11);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    cogmaster_destroy(m);
+
+    /* A Castle window covers $8000-$9FFF only, so $C000 is still work RAM. */
+    memset(image_64k, 0, sizeof image_64k);
+    image_64k[0] = 0x76u; /* HALT */
+    m = load_image(image_64k, sizeof image_64k, COGMASTER_MACHINE_SMS2);
+    m->cart.sg_window = COGMASTER__SG_WINDOW_CASTLE;
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x5Au, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    ram = NULL;
+    ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0], 0x5A);
+    cogmaster_destroy(m);
+
+    /* Dahjee B's window covers $C000-$FFFF, so the byte lands in the board's
+       own buffer, which is what the exported RAM returns on that profile. */
+    m = load_fixture_machine("sg_board_dahjee_b.sg", COGMASTER_MACHINE_SG1000);
+    if (m == NULL) {
+        return;
+    }
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_DAHJEE_B);
+    CHECK(m->cart.ram != NULL);
+    m->cheats.code[0].address = 0xC000u;
+    m->cheats.code[0].data = 0x99u;
+    m->cheats.code[0].compare = 0u;
+    m->cheats.code[0].has_compare = 0u;
+    m->cheats.code[0].kind = COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY;
+    m->cheats.count = 1u;
+    m->cheats.par_count = 1u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x99);
+    ram = NULL;
+    ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK_EQ_HEX(ram[0], 0x99);
+    cogmaster_destroy(m);
+}
+
+/* Slot order and the kind filter: two entries at one address leave the later
+   slot's byte, an adjacent address keeps its own, a Game Genie entry writes no
+   RAM, the bus last-data byte and the counters do not move, the read tie-break
+   is unchanged, and a cleared table writes nothing. */
+static void test_cheat_write_order(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x11u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x22u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC101u, 0x33u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 4u);
+    CHECK_EQ_U64(m->cheats.par_count, 3u);
+
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    m->bus.data = 0x5Au;
+    uint32_t count = m->cheats.count;
+    uint32_t par_count = m->cheats.par_count;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x22);
+    CHECK_EQ_HEX(ram[0x0101], 0x33);
+    CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    CHECK_EQ_U64(m->cheats.count, count);
+    CHECK_EQ_U64(m->cheats.par_count, par_count);
+
+    /* The read path's first-match tie-break did not move with the write. */
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+
+    /* A cleared table writes nothing: a poked byte survives. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    ram[0x0100] = 0x77u;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x77);
+    cogmaster_destroy(m);
+}
+
+/* A state load re-applies every active Pro Action Replay entry immediately
+   after the restored $3E is decoded: the patch is present with no frame
+   between the load and the read, a state saved with work RAM deselected
+   restores that selection and writes nothing until work RAM is selected again,
+   a replayed frame leaves the byte unchanged, a second instance never inherits
+   the first instance's codes, and a load with an empty table leaves every
+   restored byte untouched. */
+static void test_cheat_reapply(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length >= 0x0101u);
+    size_t state_size = cogmaster_state_size(m);
+    CHECK(state_size > 0u);
+    CHECK(state_size <= STATE_BUF);
+    uint8_t ctrl0 = m->io.mem_ctrl;
+
+    /* S0: frame 0, every RAM byte zero, no code in the table. */
+    CHECK_EQ_U64(cogmaster_state_save(m, state_s0, STATE_BUF), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x00);
+
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 1u);
+    CHECK_EQ_HEX(ram[0x0100], 0x00);
+
+    /* One frame writes the byte. */
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* The load re-applies after the restored $3E is decoded, so the patch is
+       present with no frame between the load and the read. */
+    ram[0x0100] = 0x11u;
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s0, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->io.mem_ctrl, ctrl0);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* A rewind is the load plus replayed frames: the byte is unchanged. */
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s0, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* With $3E bit 4 set work RAM is deselected and the frame writes nothing. */
+    cogmaster__bus_out(m, 0x3Eu, 0x10u);
+    CHECK_EQ_U64(m->io.mem_ctrl, 0x10u);
+    ram[0x0100] = 0x11u;
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x11);
+
+    /* S1 keeps that deselection. */
+    CHECK_EQ_U64(cogmaster_state_save(m, state_s1, STATE_BUF), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* Loading S1 re-applies against the restored $3E, so the deselected state
+       keeps its byte until work RAM is selected again. */
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s1, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->io.mem_ctrl, 0x10u);
+    CHECK_EQ_HEX(ram[0x0100], 0x11);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* Run-ahead: a second instance owns its own table and never receives the
+       first instance's write. */
+    cogmaster *second = load_rom_only();
+    uint8_t *ram2 = NULL;
+    size_t ram2_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(second, &ram2, &ram2_length), COGMASTER_STATUS_OK);
+    CHECK(ram2 != NULL);
+    CHECK(ram2_length >= 0x0101u);
+    CHECK_EQ_U64(second->cheats.par_count, 0u);
+    CHECK_EQ_U64(cogmaster_run_frame(second, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram2[0x0100], 0x00);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    cogmaster_destroy(second);
+
+    /* A zero-count load leaves the restored bytes alone: S2 holds $55, which
+       the code's own data would overwrite if a stale re-apply ran. */
+    ram[0x0100] = 0x55u;
+    CHECK_EQ_U64(cogmaster_state_save(m, state_s2, STATE_BUF), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 0u);
+    ram[0x0100] = 0x11u;
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s2, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x55);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -820,11 +1146,15 @@ int main(int argc, char **argv)
         {"bank", test_cheat_bank},
         {"fetch", test_cheat_fetch},
         {"sweep", test_cheat_sweep},
+        {"write_frame", test_cheat_write_frame},
+        {"write_select", test_cheat_write_select},
+        {"write_order", test_cheat_write_order},
         {"bounds", test_cheat_bounds},
         {"kind", test_cheat_kind},
         {"tie_break", test_cheat_tie_break},
         {"sg_window_refused", test_cheat_sg_window_refused},
         {"lifecycle", test_cheat_lifecycle},
+        {"reapply", test_cheat_reapply},
     };
     if (argc < 2) {
         fprintf(stderr, "usage: cogmaster-test-cheat <case> [fixtures]\n");

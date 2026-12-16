@@ -57,6 +57,10 @@ cogmaster_status cogmaster_run_frame(cogmaster *m, cogmaster_run_result *out)
     m->input = m->pending_input;
     m->input_read = 0u;
     m->io.glasses_frame = m->io.glasses;
+    /* The frame origin is the frame-interrupt tick this file's bus module defines as
+       BUS_ORIGIN_LINE 192 and BUS_ORIGIN_TICK 607, so a Pro Action Replay write here lands on
+       the tick the console's VBlank would and needs no VDP event. */
+    cogmaster__cheat_write_ram(m);
     if (m->cart.rom != NULL) {
         /* Beam events and stamped writes advance the production renderer. */
         overshoot = cogmaster__bus_run_frame(m);

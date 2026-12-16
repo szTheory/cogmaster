@@ -1065,5 +1065,12 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     state_io(&io, m, (uint32_t)size);
     /* The derived bus flag is not saved: recompute it from the restored port $3E. */
     cogmaster__bus_decode(m);
+    /* The cheat table is host input and is never serialized, but its active Pro
+       Action Replay entries own work-RAM bytes: re-apply them now, after the
+       restored $3E decides whether work RAM is selected, so a load, a rewind or
+       a run-ahead instance shows the patch immediately instead of one frame
+       late. This runs last, after the header check, body CRC, VALIDATE and
+       APPLY, so a refused state returns before any write. */
+    cogmaster__cheat_write_ram(m);
     return COGMASTER_STATUS_OK;
 }

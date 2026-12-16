@@ -5,8 +5,9 @@
    value a cartridge read returns and touches no other state: it writes no
    guest memory, no cartridge RAM and not the ROM image.
    A Pro Action Replay code names a work-RAM address in $C000-$DFFF and the byte
-   to write there. This layer decodes and stores it; the write itself is a later
-   layer, so a stored Pro Action Replay entry is inert here. The trailing kind
+   to write there. The frame path writes the stored byte to work RAM once per
+   frame at the frame origin, and a state load re-applies it immediately, so the
+   patch is present without waiting a frame. The trailing kind
    byte decides which admission rule runs: a Game Genie entry is bounded to the
    cartridge read the substitution hooks, a Pro Action Replay entry to work RAM.
    The 64-entry capacity and the first-match-in-slot-order tie-break are model
@@ -22,6 +23,7 @@
 void cogmaster__cheat_reset(cogmaster *m)
 {
     m->cheats.count = 0u;
+    m->cheats.par_count = 0u;
 }
 
 /* Append a code of either kind, or refuse without changing anything: every
@@ -61,20 +63,25 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
                (m->cart.board == COGMASTER__BOARD_ROM_ONLY && c->address >= m->cart.size)) {
         /* A Game Genie add refuses the SG RAM window (its base varies by board:
            $8000-$9FFF on Castle and Othello, $2000-$3FFF on Dahjee A and, on
-           Dahjee B, the whole $C000-$FFFF interval; a window covering $C000-$DFFF
-           would mask a Pro Action Replay write, so phase 34 must confirm the
-           intended behaviour), an address at or above $C000 (work RAM answers
-           before the mapper read) and, on a board that cannot bank, an address
-           past the image size (ROM_ONLY pads above the image with $FF). A
-           windowed image loads only as an SG-1000, which the profile check above
-           already refuses, so this window branch defends the injected-test state
-           rather than distinguishing a public load path. */
+           Dahjee B, the whole $C000-$FFFF interval), an address at or above
+           $C000 (work RAM answers before the mapper read) and, on a board that
+           cannot bank, an address past the image size (ROM_ONLY pads above the
+           image with $FF). A Pro Action Replay add is not refused by a window:
+           the frame write answers the window first, so the byte lands in the
+           window's own buffer rather than being shadowed, while the public load
+           path can produce a window only on an SG-1000 profile, which the
+           profile check above already refuses. This window branch therefore
+           defends the injected-test state rather than distinguishing a public
+           load path. */
         return COGMASTER__CHEAT_ERR_ADDRESS;
     }
     stored = *c;
     stored.kind = (uint8_t)kind;
     m->cheats.code[m->cheats.count] = stored;
     m->cheats.count++;
+    if (kind == COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY) {
+        m->cheats.par_count++;
+    }
     return COGMASTER__CHEAT_OK;
 }
 
@@ -165,4 +172,22 @@ uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v)
         }
     }
     return v;
+}
+
+/* The once-per-frame write: every Pro Action Replay entry writes its byte,
+   in slot order, so two entries naming one address leave the later slot's
+   byte. The cached count makes the common frame one compare; the walk is
+   bounded by the fixed table, allocates nothing and touches no beam, fault
+   or bus last-data byte. */
+void cogmaster__cheat_write_ram(cogmaster *m)
+{
+    if (m->cheats.par_count == 0u) {
+        return;
+    }
+    for (uint32_t i = 0u; i < m->cheats.count; i++) {
+        const struct cogmaster__cheat_code *c = &m->cheats.code[i];
+        if (c->kind == COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY) {
+            cogmaster__bus_poke_ram(m, c->address, c->data);
+        }
+    }
 }
