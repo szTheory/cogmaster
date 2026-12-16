@@ -294,6 +294,9 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     int sg = machine == COGMASTER_MACHINE_SG1000;
     m->ram_mask = sg ? 0x3FFu : COGMASTER__RAM_SIZE - 1u;
     m->ram_length = sg ? 0x400u : COGMASTER__RAM_SIZE;
+    /* Host input is not machine state: a successful load clears the table, while a
+       refused load returns above and preserves it. */
+    cogmaster__cheat_reset(m);
     m->loaded = 1u;
     memset(&m->pending_input, 0, sizeof m->pending_input);
     memset(&m->input, 0, sizeof m->input);

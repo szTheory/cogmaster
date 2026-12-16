@@ -70,7 +70,9 @@ void cogmaster__mapper_reset(cogmaster *m)
     }
 }
 
-uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr)
+/* The cartridge answer before any substitution: the seven returns the boards
+   have always made. Kept static so the compiler inlines it into the wrapper. */
+static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
 {
     const struct cogmaster__mapper *p = &m->mapper;
     uint32_t slot = (uint32_t)addr >> 14;
@@ -95,6 +97,17 @@ uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr)
     default:
         return cogmaster__mapext_read(m, addr);
     }
+}
+
+/* The one funnel every cartridge byte passes. With no code active the branch
+   is not taken and the raw byte is returned unchanged. */
+uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr)
+{
+    uint8_t v = mapper_read_raw(m, addr);
+    if (m->cheats.count != 0u) {
+        v = cogmaster__cheat_apply(m, addr, v);
+    }
+    return v;
 }
 
 void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)

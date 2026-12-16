@@ -10,6 +10,7 @@ abi.api_v13	abi,portable
 abi.api_v14	abi,portable
 abi.api_v15	abi,portable
 abi.api_v16	abi,portable
+abi.api_v17	abi,portable
 abi.api_v2	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
@@ -52,6 +53,16 @@ bios.hostile	bios,portable
 bios.load	bios,portable
 bios.slow_flag	bios,portable
 bios.state	bios,portable
+bus.cheat.bank	bus,portable
+bus.cheat.cart_off	bus,portable
+bus.cheat.cart_ram	bus,portable
+bus.cheat.fetch	bus,portable
+bus.cheat.no_fault	bus,portable
+bus.cheat.no_match	bus,portable
+bus.cheat.peek	bus,portable
+bus.cheat.sg_window_refused	bus,portable
+bus.cheat.substitutes	bus,portable
+bus.cheat.sweep	bus,portable
 bus.frame_origin	bus,portable
 bus.halt_bound.di	bus,portable
 bus.halt_bound.di_pal	bus,portable
@@ -109,6 +120,9 @@ core.api.first_released_sizes	core,portable
 core.api.size_tags	core,portable
 core.api.statuses	core,portable
 core.boot.handoff	core,portable
+core.cheat.bounds	core,portable
+core.cheat.lifecycle	core,portable
+core.cheat.tie_break	core,portable
 core.create.allocator	core,portable
 core.fault.empty_after_create	core,portable
 core.fault.first_wins	core,portable
@@ -125,6 +139,8 @@ core.no_alloc_after_load	perf,portable
 core.peek.args	core,portable
 core.peek.no_side_effects	core,portable
 core.state.battery_flush	core,portable
+core.state.cheat_negative	core,portable
+core.state.cheat_not_saved	core,portable
 core.state.coverage	core,portable
 core.state.fault_table	core,portable
 core.state.fork	core,portable

@@ -4,12 +4,12 @@
    mirror and the mapper registers) as a model choice: the format can encode
    those addresses, but the model treats $DFFF as the top of the valid range.
    $C000-$DFFF is accepted by the decoder and refused only at the apply site.
-   The apply site is stricter still: only an address below $C000 and below the
-   cartridge size, because work RAM and the SG-1000 RAM window are answered
-   before the mapper read the patch would hook, so a code there would be
-   silently inert. The decoder never sees a cogmaster instance and touches no
-   global; it is a pure function of its arguments. The decode rule itself is
-   described in host/genes.h. */
+   The apply site is stricter still: only an address below $C000 and, on a
+   board that cannot bank, below the image size, because work RAM and the
+   SG-1000 RAM window are answered before the mapper read the patch would hook,
+   so a code there would be silently inert. The decoder never sees a cogmaster
+   instance and touches no global; it is a pure function of its arguments. The
+   decode rule itself is described in host/genes.h. */
 #ifndef COGMASTER_SRC_CHEAT_H
 #define COGMASTER_SRC_CHEAT_H
 
@@ -27,8 +27,8 @@
 /* The decoder's address bound, inclusive. */
 #define COGMASTER_CHEAT_ADDR_MAX 0xDFFFu
 
-/* The apply site's exclusive address bound (the add path also checks the
-   cartridge size). */
+/* The apply site's exclusive address bound (the add path also checks the image
+   size on a board that cannot bank). */
 #define COGMASTER_CHEAT_APPLY_MAX 0xC000u
 
 /* The closed reason set. Append-only; 0 is accepted. Only the decode-side
