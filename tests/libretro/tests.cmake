@@ -293,7 +293,8 @@ if(TARGET cogmaster_libretro)
       LABELS libretro portable TIMEOUT 60)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
     # Fault prevented: an adapter that drops a typed code, applies it to the
-    # wrong picture, keeps it after it is disabled, or does not accept both the
+    # wrong picture, keeps it after it is disabled, accepts a decodable code the
+    # core cannot patch instead of dropping it, or does not accept both the
     # nine- and six-digit forms, so retro_cheat_set is a published entry point
     # that changes nothing.
     # Timeout: 60 s floor; provisional until measured.

@@ -771,6 +771,8 @@ static int content_test(const char *path, const char *digest)
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
+/* Decodes to $9000 on this 32 KiB ROM_ONLY image: the core refuses it. */
+#define CHEAT_RANGE "000-006-000"
 
 /* Reloads the same image; a failed load counts as a failure. */
 static void cheat_reload(const struct retro_game_info *game)
@@ -884,6 +886,22 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
     }
     cheat_boot_hash(hex);
     check_string("cheat index bound digest", hex, baseline);
+
+    /* A decodable code the core refuses on this image is dropped with one fixed
+       word, the picture stays at the baseline, and the walk continues: a later
+       code at a higher index still applies. */
+    cheat_reload(&game);
+    {
+        unsigned before = log_lines;
+        p_cheat_set(0u, true, CHEAT_RANGE);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat range") != NULL);
+    }
+    cheat_boot_hash(hex);
+    check_string("cheat refused range digest", hex, baseline);
+    p_cheat_set(1u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat refused range continues digest", hex, alt);
 
     /* Malformed and hostile input: a closed token in the log, the input never
        echoed, and the picture unchanged. The over-long value has no terminator
