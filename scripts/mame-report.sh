@@ -135,6 +135,12 @@ run_one() {
     name=${file%.*}
     device=cart
     [ "$kind" = board ] && device="slot-$slot"
+    # A missing fixture is a report line, not an abort under set -e, so the rows
+    # after it still appear and the report never ends mid-lane.
+    if [ ! -f "$FIXTURES/$file" ]; then
+        emit "fixture=$name device=$device frame=60 result=soft reason=no-fixture"
+        return 0
+    fi
     if [ ! -x "$MAME" ]; then
         emit "fixture=$name device=$device frame=60 result=soft reason=no-mame"
         return 0
@@ -367,7 +373,16 @@ self_test() {
     tie_case 77 "result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
     tie_case 0 "result=loaded reason=tie-accepted"
     tie_case 5 "result=soft reason=runner-error"
-    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear palette wiring and tie exits pass"
+    # A missing fixture is a soft line, not an abort under set -e, so the lane
+    # keeps writing the rows after it.
+    rm -f "$FIXTURES/boot_to_play.gg"
+    : >"$REPORT/report.txt"
+    run_one boot_to_play.gg gg - gg
+    grep -q 'fixture=boot_to_play device=cart frame=60 result=soft reason=no-fixture' "$REPORT/report.txt" || {
+        echo "mame-report self-test: a missing Game Gear fixture did not become a soft line" >&2
+        return 1
+    }
+    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear palette wiring, tie exits and a missing fixture pass"
     return 0
 }
 
