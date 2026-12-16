@@ -52,8 +52,9 @@ A host that persists the battery writes through the same sequence the runner use
 creates a unique temporary beside the target, checks the complete write, flush, native synchronization
 where supported and close, then replaces the target with POSIX `rename` or Windows `MoveFileExW`. It
 acknowledges the generation only on success and cleans only its own failed temporary. The previous
-target is never predeleted or truncated. SIGINT and SIGTERM finish the bounded frame, then flush in
-ordinary control flow; a failed flush exits 1. Native POSIX and WASI create the temporary exclusively
+target is never predeleted or truncated. The runner finishes the bounded frame on SIGINT or SIGTERM,
+then flushes in ordinary control flow; a failed flush exits 1. A host applies its own signal and exit
+policy. Native POSIX and WASI create the temporary exclusively
 with `open` and replace within the same directory; WASI filesystem rights and durable storage remain
 properties of the host's preopened directory. Windows uses wide Unicode paths; POSIX keeps path bytes
 unchanged.
