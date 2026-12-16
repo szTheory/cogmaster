@@ -83,8 +83,8 @@ refuses RAM addresses at the apply bound rather than guessing how the device ans
 ## The Game Gear device
 
 The Game Genie was a **Game Gear** product. The Master System had no official Game Genie; SMS use was a community
-practice through a **Master Gear** adapter, and users report it is fiddly. The decode is bus-level, so the same
-codes apply on both machine profiles, but nothing here claims an official Master System device.
+practice through a **Master Gear** adapter. The decode is bus-level, so the same codes apply on both the Master
+System and Game Gear profiles, but nothing here claims an official Master System device.
 
 ## What this does not do
 
