@@ -76,9 +76,10 @@ before the mapper. An address outside it is refused at decode, and an SG-1000 pr
 
 A Pro Action Replay data byte is written **once per frame at the frame-interrupt tick**. That tick is the model of
 when the console's VBlank lands; it is not a timer and not a fixed interval, so the write falls at the same point
-in every frame whatever the host's speed. Because it is a model of an interrupt, a game that masks that interrupt,
-as some do, sees no write for as long as it stays masked, so a published code is often invalid on an accurate
-emulator even though it worked on the original device.
+in every frame whatever the host's speed. The write is **not gated by the guest's interrupt state**: the device
+drives the byte onto the bus, so a game that masks the frame interrupt with `DI`, or leaves the VDP's interrupt
+output disabled, still receives it. The fixed tick means a code is applied at one modelled instant per frame
+rather than with the device's own bus timing.
 
 A **state load re-applies** every active Pro Action Replay code immediately after the restored memory is in place,
 so the patch is back before the next frame even if the frame write has not yet run. A game that **sets** `$3E` bit
