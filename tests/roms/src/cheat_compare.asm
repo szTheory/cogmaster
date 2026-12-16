@@ -45,8 +45,8 @@ main:
     ; marked done, so a run cut after a whole frame still sees the status.
     call wait_frame
 
-    ; The read, as data only. BC keeps the original byte for the record; the
-    ; scaled value becomes the colour.
+    ; The read, as data only. BC keeps the byte the guest read for the record;
+    ; the scaled value becomes the colour.
     ld a,(COMPARE_BYTE)
     ld c,a
     add a,a
