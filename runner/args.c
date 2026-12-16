@@ -40,7 +40,8 @@ static const char synopsis[] =
     "  --diagnose           run 1800 frames and print one line of boot facts\n"
     "  --eyes               after the last frame, print how often each 3-D glasses eye showed\n"
     "  --mailbox            stop when the RAM mailbox reports done; print its records\n"
-    "  --cheat CODE         a Game Gear Game Genie or Pro Action Replay code applied after load; not with --expect,\n"
+    "  --cheat CODE         a Game Gear Game Genie or Pro Action Replay code applied after load; "
+    "not with --expect,\n"
     "                       --probe or --diagnose\n"
     "  --probe              print the file's header fields and digests; run nothing\n"
     "  --help               print this text and the exit statuses\n"
@@ -390,7 +391,8 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             if (value == NULL || *value == '\0' || o->cheat_given)
                 return usage("--cheat needs one code");
             if (cogmaster__cheat_decode(value, &decoded) != COGMASTER__CHEAT_OK)
-                return usage("--cheat is not a Game Gear Game Genie code or a Pro Action Replay code");
+                return usage(
+                    "--cheat is not a Game Gear Game Genie code or a Pro Action Replay code");
             o->cheat_address = decoded.address;
             o->cheat_data = decoded.data;
             o->cheat_compare = decoded.compare;
