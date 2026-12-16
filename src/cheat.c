@@ -6,7 +6,9 @@
    guest memory, no cartridge RAM and not the ROM image.
    A Pro Action Replay code names a work-RAM address in $C000-$DFFF and the byte
    to write there. This layer decodes and stores it; the write itself is a later
-   layer, so a stored Pro Action Replay entry is inert here.
+   layer, so a stored Pro Action Replay entry is inert here. The trailing kind
+   byte decides which admission rule runs: a Game Genie entry is bounded to the
+   cartridge read the substitution hooks, a Pro Action Replay entry to work RAM.
    The 64-entry capacity and the first-match-in-slot-order tie-break are model
    choices pinned by tests, not facts about the device, whose own list is
    undocumented. There is no file-scope state: the table lives in the instance
@@ -142,7 +144,10 @@ cogmaster_status cogmaster_cheat_clear(cogmaster *m)
 }
 
 /* The byte a read at addr returns: the first entry in slot order whose
-   address matches and whose compare byte is absent or equal, else v. */
+   address matches and whose compare byte is absent or equal, else v. A Pro
+   Action Replay entry cannot reach this funnel: the bus answers $C000 and up
+   as work RAM before the mapper read this substitution hooks, so its address
+   never arrives here. That is why the loop carries no kind filter. */
 uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v)
 {
     for (uint32_t i = 0u; i < m->cheats.count; i++) {
