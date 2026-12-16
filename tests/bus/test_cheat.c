@@ -805,6 +805,64 @@ static void test_cheat_kind(void)
     cogmaster_destroy(m);
 }
 
+/* One stored Pro Action Replay entry writes its byte to work RAM on the next
+   frame, at the frame origin, and nothing before it: absent before the first
+   run, visible afterwards through peek and the exported RAM, restored after a
+   host poke, and absent again after clear. The write records no fault, moves
+   no beam and leaves the bus last-data byte as the last CPU cycle set it. */
+static void test_cheat_write_frame(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length >= 0x0101u);
+
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 1u);
+    CHECK_EQ_HEX(ram[0x0100], 0x00);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+
+    cogmaster_run_result result;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x42);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    CHECK_EQ_HEX(m->ram[0x0100u & m->ram_mask], 0x42);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    CHECK_EQ_U64(m->frame, 1u);
+
+    /* The write neither records a fault nor touches the bus last-data byte. */
+    m->bus.data = 0x5Au;
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->fault_present, 0u);
+
+    /* A host poke between frames is overwritten by the next frame's write. */
+    ram[0x0100] = 0x77u;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+
+    /* Clear stops the writes immediately: a byte poked afterwards survives. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.par_count, 0u);
+    ram[0x0100] = 0x77u;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x77);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -820,6 +878,7 @@ int main(int argc, char **argv)
         {"bank", test_cheat_bank},
         {"fetch", test_cheat_fetch},
         {"sweep", test_cheat_sweep},
+        {"write_frame", test_cheat_write_frame},
         {"bounds", test_cheat_bounds},
         {"kind", test_cheat_kind},
         {"tie_break", test_cheat_tie_break},

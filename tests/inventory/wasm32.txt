@@ -64,6 +64,7 @@ bus.cheat.peek	bus,portable
 bus.cheat.sg_window_refused	bus,portable
 bus.cheat.substitutes	bus,portable
 bus.cheat.sweep	bus,portable
+bus.cheat.write_frame	bus,portable
 bus.frame_origin	bus,portable
 bus.halt_bound.di	bus,portable
 bus.halt_bound.di_pal	bus,portable

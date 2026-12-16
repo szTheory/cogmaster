@@ -150,6 +150,23 @@ static int sg_window_at(const cogmaster *m, uint16_t addr, uint32_t *offset)
     return 1;
 }
 
+/* A device write to work RAM that is not a CPU cycle, so the beam does not move, no fault is
+   recorded and the bus last-data byte keeps the value the last CPU cycle left. The decode is the
+   one a CPU write answers: an SG RAM window first, then work RAM when $3E bit 4 leaves it
+   selected, and nothing when it is deselected (SMS-SYSTEM sections 3 and 4). $3E is read
+   directly, never the derived flag. */
+void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v)
+{
+    uint32_t off;
+    if (sg_window_at(m, addr, &off)) {
+        m->cart.ram[off] = v;
+        return;
+    }
+    if (addr >= 0xC000u && (m->io.mem_ctrl & BUS_RAM_OFF) == 0u) {
+        m->ram[addr & m->ram_mask] = v;
+    }
+}
+
 /* Cartridge slots at $0000-$BFFF through the board's mapper, 8 KiB of work
    RAM at $C000 mirrored up to $FFFF (SMS-SYSTEM section 3). Changes
    nothing, so peek shares it. */
