@@ -949,9 +949,10 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
 
     /* Malformed and hostile input: a closed token in the log, the input never
        echoed, and the picture unchanged. The over-long value has no terminator
-       inside the decoder's bound. The two eight-digit forms are named by the
-       decoder itself, a non-zero prefix as bad_prefix and an address outside
-       work RAM as address, so the refusal vocabulary did not grow for a host. */
+       inside the decoder's bound. The three eight-digit forms are named by the
+       decoder itself: an illegal hex digit as bad_digit, a non-zero prefix as
+       bad_prefix and an address outside work RAM as address, so the refusal
+       vocabulary did not grow for a host. */
     {
         char overlong[101];
         memset(overlong, 'A', sizeof overlong - 1u);
