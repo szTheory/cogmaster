@@ -17,6 +17,8 @@ A refused value produces a stable token and the token is never an echo of the ty
 - a wrong length: anything other than six, eight or nine digits after the hyphens and spaces are stripped;
 - a non-hex character, including the `?` a printed code may use as a placeholder;
 - a cloak nibble other than `0` or `8` on a nine-digit code;
+- an eight-digit code whose first two digits are not `00`;
+- an eight-digit address outside the work-RAM range `$C000-$DFFF`;
 - an address above `$DFFF`;
 - a malformed or over-long string.
 
