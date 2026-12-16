@@ -141,7 +141,7 @@ Memory descriptors are rejected for four reasons:
 - a writable ROM descriptor would widen the frontend's write surface and break the read-only mapping the core
   publishes.
 
-This supersedes the recommendation in `HOSTS-AND-INTEGRATION.md` §7.
+The `HOSTS-AND-INTEGRATION.md` §7 Cheats row states the same route and the table's two apply points.
 
 Two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a model bound: the
 format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an SG-1000 profile and an
