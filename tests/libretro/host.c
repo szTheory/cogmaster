@@ -959,12 +959,13 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
         const char *const bad_values[] = {
             "008-A6E-E6Z", /* an illegal hex digit */
             "008 A6E E6@", /* an illegal character among cosmetic spaces */
+            "00C20X2A",    /* an illegal hex digit in an eight-digit PAR form */
             overlong,      /* 100 characters, all hex, no terminator in 16 */
             "01C82606",    /* a malformed PAR shape: prefix 01, not 00 */
             "008-1DC-91",  /* a malformed PAR shape: address $81DC outside work RAM */
         };
-        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length", "bad_prefix",
-                                          "address"};
+        const char *const bad_tokens[] = {"bad_digit",  "bad_digit",  "bad_digit",
+                                          "bad_length", "bad_prefix", "address"};
         for (size_t b = 0u; b < sizeof bad_values / sizeof bad_values[0]; b++) {
             unsigned before;
             cheat_reload(&game);
@@ -1422,9 +1423,8 @@ int main(int argc, char **argv)
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL
-                     ? 1
-                     : cheat_test(argv[3], argv[4], argv[5], argv[6], argv[7], argv[8]);
+        int rc =
+            missing != NULL ? 1 : cheat_test(argv[3], argv[4], argv[5], argv[6], argv[7], argv[8]);
         module_close();
         return rc;
     }
