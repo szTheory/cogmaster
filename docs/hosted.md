@@ -151,3 +151,5 @@ and a code there would be silently inert. The two published Marble Madness codes
 
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the
 original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.
+
+The [cheats guide](cheats.md) covers the accepted forms, the decode, the cloak caveat and the limits.
