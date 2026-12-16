@@ -55,8 +55,8 @@ the route, the four reasons memory descriptors are rejected, and both bounds in 
 
 The table holds **64 entries**. That number is the host list's bound, not a claim about how many codes the
 original device stored. When more than one code matches a read, **the first match in slot order wins**, where the
-slot order is the order the host set the codes in. Both of these are model choices pinned by tests, not documented
-device behaviour.
+slot order is the host's slot index order, lowest index first. Both of these are model choices pinned by tests, not
+documented device behaviour.
 
 ## State, rewind and run-ahead
 
