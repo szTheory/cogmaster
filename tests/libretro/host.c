@@ -755,16 +755,44 @@ static int content_test(const char *path, const char *digest)
     return check_failures != 0 ? 1 : 0;
 }
 
-/* The adapter's cheat entry points over the owned comparison image: a typed
-   code reaches the instance table and changes the delivered frame, disabling it
-   returns to the pinned picture, and the six-digit form reaches the same
-   address. Loaded exactly as frame_test loads it, at the 256 x 192 crop. */
+/* The adapter's cheat entry points over the owned comparison image: the full
+   lifecycle. A typed code reaches the instance table and changes the delivered
+   frame; disabling it, resetting, or changing content returns to the pinned
+   picture; both accepted lengths decode; the first match in slot order wins;
+   hostile input is refused with a closed token and never echoed; and a state
+   load neither drops nor duplicates the table. The fixture paints its picture
+   once at startup, so a code takes effect on the next boot; both reset kinds
+   preserve the instance table (Phase 29). Loaded exactly as frame_test loads it,
+   at the 256 x 192 crop. */
+#define CHEAT_ON "008-A6E-E6E"
+#define CHEAT_ON_SHORT "008-A6E"
+#define CHEAT_ALT "0E8-A6E-E6E"
+
+/* Reloads the same image; a failed load counts as a failure. */
+static void cheat_reload(const struct retro_game_info *game)
+{
+    CHECK(p_load_game(game));
+}
+
+/* Boots on the currently loaded content, runs FRAMES frames and hashes the
+   delivered crop. A code set since the last load is in force across the boot. */
+static void cheat_boot_hash(char hex[65])
+{
+    p_reset();
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+}
+
 static int cheat_test(const char *path, const char *baseline, const char *on)
 {
     static uint8_t image[32768];
     struct retro_game_info game = {0};
     FILE *f = fopen(path, "rb");
-    char hex[65];
+    char hex[65], alt[65];
+    size_t state_size;
+    unsigned char *state_buf;
     if (f == NULL) {
         return 1;
     }
@@ -778,36 +806,180 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
     p_set_environment(env);
     p_init();
     set_callbacks();
-    CHECK(p_load_game(&game));
+
+    /* Baseline, then the nine- and six-digit forms and the disable. */
+    cheat_reload(&game);
     for (unsigned i = 0; i < FRAMES; i++) {
         (void)run_one();
     }
     hash_frame(hex);
     check_string("cheat baseline digest", hex, baseline);
-    p_cheat_set(0u, true, "008-A6E-E6E");
-    /* The fixture paints its picture once at startup, so the code takes effect
-       on the next boot; a reset preserves the instance table (Phase 29). */
-    p_reset();
-    for (unsigned i = 0; i < FRAMES; i++) {
-        (void)run_one();
-    }
-    hash_frame(hex);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
     check_string("cheat on digest", hex, on);
-    p_cheat_set(0u, false, "008-A6E-E6E");
-    p_reset();
-    for (unsigned i = 0; i < FRAMES; i++) {
-        (void)run_one();
-    }
-    hash_frame(hex);
+    p_cheat_set(0u, false, CHEAT_ON);
+    cheat_boot_hash(hex);
     check_string("cheat disabled digest", hex, baseline);
-    p_cheat_set(0u, true, "008-A6E-E6E");
-    p_cheat_set(0u, true, "008-A6E");
-    p_reset();
-    for (unsigned i = 0; i < FRAMES; i++) {
-        (void)run_one();
-    }
-    hash_frame(hex);
+    p_cheat_set(0u, true, CHEAT_ON);
+    p_cheat_set(0u, true, CHEAT_ON_SHORT);
+    cheat_boot_hash(hex);
     check_string("cheat six-digit digest", hex, on);
+
+    /* X: the fresh-load picture of a distinct code, needed to tell a cleared
+       mirror from a merely cleared instance table below. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ALT);
+    cheat_boot_hash(alt);
+    if (strcmp(alt, baseline) == 0 || strcmp(alt, on) == 0) {
+        fprintf(stderr, "cheat: the second code does not give its own picture\n");
+        check_failures++;
+    }
+
+    /* Set replaces by index: the second code at the same index, not a merge. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    p_cheat_set(0u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat replace digest", hex, alt);
+
+    /* Two matching codes: the lower index wins. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    p_cheat_set(1u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat index order digest", hex, on);
+
+    /* Reset clears: a code in force, then reset, returns to the baseline. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before reset digest", hex, on);
+    p_cheat_reset();
+    cheat_boot_hash(hex);
+    check_string("cheat after reset digest", hex, baseline);
+
+    /* An empty or NULL code is a no-op: the enabled code stays in force. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before empty digest", hex, on);
+    p_cheat_set(0u, true, "");
+    cheat_boot_hash(hex);
+    check_string("cheat empty code digest", hex, on);
+    p_cheat_set(0u, true, NULL);
+    cheat_boot_hash(hex);
+    check_string("cheat null code digest", hex, on);
+
+    /* An index of 64 or more is ignored with a fixed word and no picture change. */
+    cheat_reload(&game);
+    {
+        unsigned before = log_lines;
+        p_cheat_set(64u, true, CHEAT_ALT);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat index") != NULL);
+    }
+    cheat_boot_hash(hex);
+    check_string("cheat index bound digest", hex, baseline);
+
+    /* Malformed and hostile input: a closed token in the log, the input never
+       echoed, and the picture unchanged. The over-long value has no terminator
+       inside the decoder's bound. */
+    {
+        char overlong[101];
+        memset(overlong, 'A', sizeof overlong - 1u);
+        overlong[sizeof overlong - 1u] = '\0';
+        const char *const bad_values[] = {
+            "008-A6E-E6Z", /* an illegal hex digit */
+            "008 A6E E6@", /* an illegal character among cosmetic spaces */
+            overlong,      /* 100 characters, all hex, no terminator in 16 */
+        };
+        const char *const bad_tokens[] = {"bad_digit", "bad_digit", "bad_length"};
+        for (size_t b = 0u; b < sizeof bad_values / sizeof bad_values[0]; b++) {
+            unsigned before;
+            cheat_reload(&game);
+            before = log_lines;
+            p_cheat_set(0u, true, bad_values[b]);
+            CHECK_EQ_U64(log_lines, before + 1u);
+            CHECK(strstr(last_log, bad_tokens[b]) != NULL);
+            CHECK(strstr(last_log, bad_values[b]) == NULL);
+            cheat_boot_hash(hex);
+            check_string("cheat refused digest", hex, baseline);
+        }
+    }
+
+    /* Load clear: with a code in force, reloading starts from the baseline, and
+       a fresh code at a higher index gives X, so a stale lower mirror slot left
+       behind would show the on picture instead. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before load clear digest", hex, on);
+    cheat_reload(&game);
+    cheat_boot_hash(hex);
+    check_string("cheat load clear digest", hex, baseline);
+    p_cheat_set(1u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat load clear mirror digest", hex, alt);
+
+    /* Unload clear: the same, through retro_unload_game. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before unload clear digest", hex, on);
+    p_unload_game();
+    cheat_reload(&game);
+    cheat_boot_hash(hex);
+    check_string("cheat unload clear digest", hex, baseline);
+    p_cheat_set(1u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat unload clear mirror digest", hex, alt);
+
+    /* Deinit clear: the same, through retro_deinit and a fresh initialise. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before deinit clear digest", hex, on);
+    p_deinit();
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    cheat_reload(&game);
+    cheat_boot_hash(hex);
+    check_string("cheat deinit clear digest", hex, baseline);
+    p_cheat_set(1u, true, CHEAT_ALT);
+    cheat_boot_hash(hex);
+    check_string("cheat deinit clear mirror digest", hex, alt);
+
+    /* A state load neither drops nor duplicates the table: the picture stays on,
+       and a reset after the load (which preserves the table) still boots on. */
+    cheat_reload(&game);
+    p_cheat_set(0u, true, CHEAT_ON);
+    cheat_boot_hash(hex);
+    check_string("cheat before state digest", hex, on);
+    state_size = p_serialize_size();
+    CHECK(state_size != 0u);
+    state_buf = (unsigned char *)malloc(state_size);
+    CHECK(state_buf != NULL);
+    if (state_buf != NULL) {
+        CHECK_EQ_U64(p_serialize(state_buf, state_size), 1u);
+        for (unsigned i = 0; i < 30u; i++) {
+            (void)run_one();
+        }
+        CHECK_EQ_U64(p_unserialize(state_buf, state_size), 1u);
+        for (unsigned i = 0; i < FRAMES; i++) {
+            (void)run_one();
+        }
+        hash_frame(hex);
+        check_string("cheat state load digest", hex, on);
+        p_reset();
+        for (unsigned i = 0; i < FRAMES; i++) {
+            (void)run_one();
+        }
+        hash_frame(hex);
+        check_string("cheat state load survives digest", hex, on);
+        free(state_buf);
+    }
+
     CHECK_EQ_U64(video_bad, 0u);
     p_unload_game();
     p_deinit();
