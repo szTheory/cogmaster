@@ -626,6 +626,11 @@ runner.bios.boot	portable,runner
 runner.bios.grammar	portable,runner
 runner.bios.no_path_echo	portable,runner
 runner.bios.refusals	portable,runner
+runner.cheat.changes_frame	portable,runner
+runner.cheat.help	portable,runner
+runner.cheat.hostile	portable,runner
+runner.cheat.isolation	portable,runner
+runner.cheat.mailbox	portable,runner
 runner.cheat.negative	portable,runner
 runner.device.auto	portable,runner
 runner.device.default	portable,runner

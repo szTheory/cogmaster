@@ -1629,6 +1629,86 @@ if(CMAKE_SCRIPT_MODE_FILE)
         OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
       message(FATAL_ERROR "cheat_negative: --mailbox ${IMAGE}: exit ${rc}, no crc=ok or record 01=0001 flags=1\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "cheat_changes_frame")
+    # A typed code reaches the library and changes the delivered frame: the
+    # nine-digit form must print the on pin and differ from the no-code
+    # baseline, and the six-digit form must print the same on pin, proving both
+    # accepted lengths decode to and apply the same address.
+    foreach(form IN ITEMS "008-A6E-E6E" "008-A6E")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --hash --cheat ${form} ${IMAGE}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 60 sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "cheat_changes_frame: --cheat ${form}: exit ${rc}\n${out}${err}")
+      endif()
+      if(NOT CMAKE_MATCH_1 STREQUAL EXPECTED_ON)
+        message(FATAL_ERROR "cheat_changes_frame: --cheat ${form}: expected ${EXPECTED_ON} got ${CMAKE_MATCH_1}\n${out}")
+      endif()
+      if(CMAKE_MATCH_1 STREQUAL EXPECTED_BASE)
+        message(FATAL_ERROR "cheat_changes_frame: --cheat ${form}: the digest still equals the no-code baseline")
+      endif()
+    endforeach()
+  elseif(CASE STREQUAL "cheat_mailbox")
+    # The guest observed the substituted byte: the fixture's record 01 reads
+    # 0000 with the code active, where the no-code control reads 0001.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat 008-A6E-E6E ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0000 flags=1\n")
+      message(FATAL_ERROR "cheat_mailbox: --mailbox: exit ${rc}, no crc=ok or record 01=0000 flags=1\n${out}${err}")
+    endif()
+  elseif(CASE STREQUAL "cheat_hostile")
+    # Each refusal is usage 2, prints no frame line and never echoes the input.
+    function(expect_cheat_refusal code regex)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN} RESULT_VARIABLE rc
+        OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL code OR NOT out MATCHES "${regex}")
+        message(FATAL_ERROR "cogmaster-run ${ARGN}: expected exit ${code} matching\n  ${regex}\ngot ${rc}\n${out}")
+      endif()
+      if(out MATCHES "frame [0-9]+ sha256")
+        message(FATAL_ERROR "cogmaster-run ${ARGN}: a refusal ran a frame\n${out}")
+      endif()
+      set(refusal_out "${out}" PARENT_SCOPE)
+    endfunction()
+    foreach(bad IN ITEMS "008-A6E-E6G" "05F-AF2-888")
+      if(bad STREQUAL "008-A6E-E6G")
+        set(sentence "--cheat is not a Game Gear Game Genie code")
+      else()
+        set(sentence "the --cheat code cannot be applied here")
+      endif()
+      expect_cheat_refusal(2 "${sentence}" --frames 60 --hash --cheat ${bad} ${IMAGE})
+      string(FIND "${refusal_out}" "${bad}" at)
+      if(NOT at EQUAL -1)
+        message(FATAL_ERROR "a --cheat refusal echoed its input\n${refusal_out}")
+      endif()
+    endforeach()
+    expect_cheat_refusal(2 "--cheat needs one code" --frames 60 --hash --cheat)
+    # An empty value must be refused as empty, not read as the next argument; it
+    # is spelled directly here because a function call drops a trailing "".
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --hash --cheat "" ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    if(NOT rc STREQUAL "2" OR NOT out MATCHES "--cheat needs one code"
+        OR out MATCHES "frame [0-9]+ sha256")
+      message(FATAL_ERROR "cogmaster-run --cheat \"\": expected exit 2 and the empty-value sentence, got ${rc}\n${out}")
+    endif()
+    expect_cheat_refusal(2 "--cheat needs one code" --frames 60 --hash
+      --cheat 008-A6E-E6E --cheat 008-A6E-E6E ${IMAGE})
+  elseif(CASE STREQUAL "cheat_help")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --help RESULT_VARIABLE rc
+      OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)  --cheat CODE ")
+      message(FATAL_ERROR "cheat_help: --help does not name --cheat CODE: exit ${rc}\n${out}${err}")
+    endif()
+  elseif(CASE STREQUAL "cheat_isolation")
+    # Cheat evidence is its own path: every ledger-bearing or diagnostic option
+    # is a usage error, so a cheat-assisted ledger run is structurally impossible.
+    foreach(combo IN ITEMS "--frames;60;--expect;${IMAGE}" "--probe" "--diagnose")
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${combo} --cheat 008-A6E-E6E ${IMAGE}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL "2"
+          OR NOT out MATCHES "--cheat does not take --expect, --probe or --diagnose")
+        message(FATAL_ERROR "cheat_isolation: ${combo}: expected exit 2 and the combination sentence, got ${rc}\n${out}")
+      endif()
+    endforeach()
   elseif(CASE STREQUAL "version")
     expect_exit(0 "^cogmaster-run [0-9]+\\.[0-9]+\\.[0-9]+\n$" --version)
   else()
@@ -1705,6 +1785,60 @@ if(COGMASTER_FIXTURES)
       -DEXPECTED=${COGMASTER_CHEAT_BASELINE_SHA256}
       -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a typed code that never reaches the library, a six-digit
+  # form that decodes differently from the nine-digit one, or a code-on digest
+  # that merely moved with the fixture instead of differing from the pinned
+  # no-code baseline.
+  # Timeout: 30 s floor; four short runs of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.changes_frame
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_changes_frame
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+      -DEXPECTED_ON=${COGMASTER_CHEAT_ON_SHA256}
+      -DEXPECTED_BASE=${COGMASTER_CHEAT_BASELINE_SHA256}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a code that changes the picture without the guest reading
+  # the substituted byte, so the evidence would be a frame that moved for some
+  # other reason.
+  # Timeout: 30 s floor; one short run of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.mailbox
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_mailbox
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a malformed or unappliable --cheat that crashes, runs a
+  # frame, exits with an added status, or echoes its hostile input.
+  # Timeout: 30 s floor; seven short invocations that run nothing.
+  cogmaster_add_test(NAME runner.cheat.hostile
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_hostile
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: --help losing the --cheat row, so the flag is undocumented
+  # where hosts look for it.
+  # Timeout: 10 s floor; one short run.
+  cogmaster_add_test(NAME runner.cheat.help
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_help
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
+
+  # Fault prevented: a cheat-assisted ledger, probe or diagnose run, which would
+  # let a substituted picture become a compatibility verdict.
+  # Timeout: 10 s floor; three refusals that run nothing.
+  cogmaster_add_test(NAME runner.cheat.isolation
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_isolation
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
 endif()
 
 # Fault prevented: a lane whose hashes are never compared with the others.
