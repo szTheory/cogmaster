@@ -476,7 +476,7 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `rom_size_code`, `machine_guess`, `region_guess`, `board`, `identified`, `public_identity`, `persistence`,
 `persistent_size`, `persistence_geometry`, `video_mode`, `sha1`, `title`, `board_source`, `board_candidate`, `scan_sega`,
 `scan_candidate`, `scan_runner_up`, `unsupported_id`, `unsupported_reason`) and `cogmaster_cheat`
-(`size`, `address`, `compare`, `data`); the functions `cogmaster_get_versions`,
+(`size`, `address`, `compare`, `data`, `kind`); the functions `cogmaster_get_versions`,
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
 `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
 `cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
@@ -486,7 +486,7 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
 `COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT`, `COGMASTER_GLASSES_LEFT`, `COGMASTER_DEVICE_LIGHT_PHASER`,
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
-`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
+`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, `COGMASTER_CHEAT_KIND_GAME_GENIE`, `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
 above, the fifteen `COGMASTER_STATUS_*` values above and the
 version macros above.
 

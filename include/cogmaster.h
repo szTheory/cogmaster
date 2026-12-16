@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 17
+#define COGMASTER_API_VERSION 18
 #define COGMASTER_ABI_VERSION 1
 #define COGMASTER_BEHAVIOUR_REVISION 22
 #define COGMASTER_STATE_FORMAT_VERSION 19
@@ -268,15 +268,19 @@ typedef struct cogmaster_cart_info {
     uint32_t default_port1, default_port2; /* COGMASTER_DEVICE_*, 0 is a pad */
 } cogmaster_cart_info;
 
-/* A read-substitution code: the cartridge address to match, the byte to
-   substitute, and an optional compare byte the substitution is gated on.
-   COGMASTER_CHEAT_ANY means no compare byte. */
+/* A cheat: a Game Genie read substitution gated on an optional compare byte, or
+   a Pro Action Replay work-RAM write. COGMASTER_CHEAT_ANY means no compare
+   byte. A struct below 16 bytes decodes as a Game Genie code, because kind is
+   read as zero. */
 #define COGMASTER_CHEAT_ANY 0x100u
+#define COGMASTER_CHEAT_KIND_GAME_GENIE 0u
+#define COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY 1u
 typedef struct cogmaster_cheat {
     uint32_t size;
     uint16_t address;
     uint16_t compare; /* COGMASTER_CHEAT_ANY means no compare byte */
     uint8_t data;
+    uint32_t kind; /* COGMASTER_CHEAT_KIND_* */
 } cogmaster_cheat;
 
 cogmaster_status cogmaster_get_versions(cogmaster_versions *out);

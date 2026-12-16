@@ -40,35 +40,35 @@ cogmaster_add_test(NAME host.aim
   COMMAND cogmaster-test-aim aim
   LABELS host portable TIMEOUT 10)
 
-# The Game Genie decoder: the closed reason vocabulary, the decode rule and the
-# two address bounds.
-add_executable(cogmaster-test-genes ${CMAKE_CURRENT_LIST_DIR}/test_genes.c)
-target_link_libraries(cogmaster-test-genes PRIVATE cogmaster-host)
-set_target_properties(cogmaster-test-genes PROPERTIES
+# The cheat decoder: the closed reason vocabulary, the Game Genie and Pro Action
+# Replay decode rules and the address bounds.
+add_executable(cogmaster-test-decode ${CMAKE_CURRENT_LIST_DIR}/test_decode.c)
+target_link_libraries(cogmaster-test-decode PRIVATE cogmaster-host)
+set_target_properties(cogmaster-test-decode PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
-cogmaster_warnings(cogmaster-test-genes)
+cogmaster_warnings(cogmaster-test-decode)
 
 # Fault prevented: a decode that returns the wrong address, data or compare for
 # a worked code, so a typed code patches the wrong byte.
 # Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
-cogmaster_add_test(NAME host.genes.vectors
-  COMMAND cogmaster-test-genes vectors
+cogmaster_add_test(NAME host.decode.vectors
+  COMMAND cogmaster-test-decode vectors
   LABELS host portable TIMEOUT 10)
 
 # Fault prevented: a refusal that names the wrong reason, writes the caller's
 # out struct on failure, reads past the sixteen-character bound, or spells a
 # vocabulary token wrongly, so a host cannot match the token it logs.
 # Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
-cogmaster_add_test(NAME host.genes.refusals
-  COMMAND cogmaster-test-genes refusals
+cogmaster_add_test(NAME host.decode.refusals
+  COMMAND cogmaster-test-decode refusals
   LABELS host portable TIMEOUT 10)
 
 # Fault prevented: a decode that accepts one address past 0xDFFF or refuses the
 # bound itself, so a malformed code reaches the apply path or a valid one is
 # dropped.
 # Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
-cogmaster_add_test(NAME host.genes.bounds
-  COMMAND cogmaster-test-genes bounds
+cogmaster_add_test(NAME host.decode.bounds
+  COMMAND cogmaster-test-decode bounds
   LABELS host portable TIMEOUT 10)
 
 # The BIOS helper: table lookup, identification by digest and the bounded read.

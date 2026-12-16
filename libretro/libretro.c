@@ -18,7 +18,7 @@
 #include "bios.h"
 #include "cogmaster.h"
 #include "eyes.h"
-#include "genes.h"
+#include "decode.h"
 #include "libretro.h"
 #include "palette.h"
 
@@ -829,9 +829,9 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
     if (code == NULL || code[0] == '\0') {
         return;
     }
-    reason = cogmaster__genes_decode(code, &decoded);
+    reason = cogmaster__cheat_decode(code, &decoded);
     if (reason != COGMASTER__CHEAT_OK) {
-        lr_log(cogmaster__genes_token(reason));
+        lr_log(cogmaster__cheat_token(reason));
         return;
     }
     lr_cheat[index].address = decoded.address;

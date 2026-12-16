@@ -160,7 +160,7 @@ static void test_cheat_substitutes(void)
 
     cogmaster *m = load_rom_only();
 
-    struct cogmaster__cheat_code a = {0x0100u, 0xAAu, 0x01u, 1u};
+    struct cogmaster__cheat_code a = {0x0100u, 0xAAu, 0x01u, 1u, 0u};
     CHECK_EQ_U64(cogmaster__cheat_add(m, &a), COGMASTER__CHEAT_OK);
     CHECK_EQ_U64(m->cheats.count, 1u);
 
@@ -169,7 +169,7 @@ static void test_cheat_substitutes(void)
     /* A neighbouring address that no code names still reads its image byte. */
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0101u), 0x00);
 
-    struct cogmaster__cheat_code b = {0x0102u, 0x55u, 0u, 0u};
+    struct cogmaster__cheat_code b = {0x0102u, 0x55u, 0u, 0u, 0u};
     CHECK_EQ_U64(cogmaster__cheat_add(m, &b), COGMASTER__CHEAT_OK);
     CHECK_EQ_U64(m->cheats.count, 2u);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0102u), 0x55);

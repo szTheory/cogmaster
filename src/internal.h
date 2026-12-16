@@ -727,11 +727,22 @@ _Static_assert(COGMASTER__FIRST_SIZE_CART_INFO == offsetof(cogmaster_cart_info, 
 _Static_assert(COGMASTER__FIRST_SIZE_AUDIO == sizeof(cogmaster_audio), "audio first size");
 _Static_assert(COGMASTER__FIRST_SIZE_AUDIO_TRACE == sizeof(cogmaster_audio_trace),
                "audio_trace first size");
-/* cogmaster_cheat: size, address, compare, data and three tail pad bytes. */
+/* cogmaster_cheat: size, address, compare, data, three tail pad bytes, then
+   the four-byte kind at 12. FIRST_SIZE_CHEAT is the legacy caller's 12 bytes,
+   which is exactly where kind begins; a caller that declares only 12 bytes
+   reads kind as zero, a Game Genie code. */
 _Static_assert(offsetof(cogmaster_cheat, address) == 4, "cheat.address");
 _Static_assert(offsetof(cogmaster_cheat, compare) == 6, "cheat.compare");
 _Static_assert(offsetof(cogmaster_cheat, data) == 8, "cheat.data");
-_Static_assert(sizeof(cogmaster_cheat) == COGMASTER__FIRST_SIZE_CHEAT, "cheat size");
+_Static_assert(COGMASTER__FIRST_SIZE_CHEAT == offsetof(cogmaster_cheat, kind),
+               "cheat first size is where kind begins");
+_Static_assert(offsetof(cogmaster_cheat, kind) == 12, "cheat.kind");
+_Static_assert(sizeof(cogmaster_cheat) == 16u, "cheat size");
+_Static_assert(COGMASTER__CHEAT_KIND_GAME_GENIE == COGMASTER_CHEAT_KIND_GAME_GENIE,
+               "internal Game Genie kind matches the public value");
+_Static_assert(COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY ==
+                   COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY,
+               "internal Pro Action Replay kind matches the public value");
 
 /* Input structs: OK when the size tag at s is at least first and at most
    4096, and every byte past ours is zero; ERR_STRUCT_SIZE otherwise. */
@@ -872,11 +883,14 @@ uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr);
 void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v);
 void cogmaster__mapper_reset(cogmaster *m);
 
-/* The read-substitution table. add appends a decoded code or returns a
-   COGMASTER__CHEAT_* reason, changing nothing on a refusal; apply returns the
-   substituted byte for a matching read; reset clears the table (a successful
-   load does, a SOFT or POWER reset does not). */
+/* The cheat table. add appends a Game Genie code or returns a COGMASTER__CHEAT_*
+   reason, changing nothing on a refusal; add_kind admits either kind and takes
+   the kind separately so the public wrapper can read it through a size guard;
+   apply returns the substituted byte for a matching read; reset clears the table
+   (a successful load does, a SOFT or POWER reset does not). */
 uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *c);
+uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_code *c,
+                                   uint32_t kind);
 uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v);
 void cogmaster__cheat_reset(cogmaster *m);
 /* The boards outside the mapper's three switch arms: same contract, same

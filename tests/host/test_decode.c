@@ -1,11 +1,11 @@
-/* The Game Genie decoder. Each case is named on the command line. The oracle
-   is five worked codes and one six-digit code, every refusal vector with its
-   own reason, and the two address bounds. */
+/* The cheat decoder. Each case is named on the command line. The oracle is five
+   worked Game Genie codes and one six-digit code, one worked Pro Action Replay
+   code, every refusal vector with its own reason, and the two address bounds. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "genes.h"
+#include "decode.h"
 #include "../check.h"
 
 #define SENTINEL 0xAAu
@@ -38,11 +38,33 @@ static void check_vector(const char *text, uint16_t address, uint8_t data, uint8
     expected.data = data;
     expected.compare = compare;
     expected.has_compare = has_compare;
-    CHECK_EQ_U64(cogmaster__genes_decode(text, &code), COGMASTER__CHEAT_OK);
+    CHECK_EQ_U64(cogmaster__cheat_decode(text, &code), COGMASTER__CHEAT_OK);
     CHECK_EQ_HEX(code.address, address);
     CHECK_EQ_HEX(code.data, data);
     CHECK_EQ_HEX(code.compare, compare);
     CHECK_EQ_U64(code.has_compare, has_compare);
+    CHECK_EQ_U64(code.kind, COGMASTER__CHEAT_KIND_GAME_GENIE);
+    CHECK(memcmp(&code, &expected, sizeof code) == 0);
+}
+
+/* One successful Pro Action Replay decode: reason 0, the exact address and data,
+   no compare, kind 1, and the whole struct byte-identical to a zero-padded
+   expected value. */
+static void check_par_vector(const char *text, uint16_t address, uint8_t data)
+{
+    struct cogmaster__cheat_code code;
+    struct cogmaster__cheat_code expected;
+    fill_sentinel(&code);
+    memset(&expected, 0, sizeof expected);
+    expected.address = address;
+    expected.data = data;
+    expected.kind = COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY;
+    CHECK_EQ_U64(cogmaster__cheat_decode(text, &code), COGMASTER__CHEAT_OK);
+    CHECK_EQ_HEX(code.address, address);
+    CHECK_EQ_HEX(code.data, data);
+    CHECK_EQ_HEX(code.compare, 0u);
+    CHECK_EQ_U64(code.has_compare, 0u);
+    CHECK_EQ_U64(code.kind, COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY);
     CHECK(memcmp(&code, &expected, sizeof code) == 0);
 }
 
@@ -52,7 +74,7 @@ static void check_refusal(const char *text, uint32_t reason)
 {
     struct cogmaster__cheat_code code;
     fill_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode(text, &code), reason);
+    CHECK_EQ_U64(cogmaster__cheat_decode(text, &code), reason);
     check_sentinel(&code);
 }
 
@@ -70,6 +92,10 @@ static void vectors(void)
     check_vector("00D-FBF-C42", 0x0DFBu, 0x00u, 0x0Au, 1u);
     check_vector("008-A6E", 0x18A6u, 0x00u, 0x00u, 0u);
     check_vector("008   A6E   E6E", 0x18A6u, 0x00u, 0x01u, 1u);
+
+    /* An eight-digit Pro Action Replay code decodes to kind 1: here $C826 with
+       data $06, inside work RAM. */
+    check_par_vector("00C82606", 0xC826u, 0x06u);
 }
 
 /* Every refusal vector with its own reason, then the closed token table. Two
@@ -84,12 +110,16 @@ static void refusals(void)
     struct cogmaster__cheat_code code;
     static const char *const tokens[] = {"ok",         "bad_length",      "bad_digit",
                                          "bad_cloak",  "address",         "pro_action_replay",
-                                         "table_full", "profile_refused", "no_content"};
+                                         "table_full", "profile_refused", "no_content",
+                                         "bad_prefix"};
     uint32_t i;
     uint32_t j;
 
-    check_refusal("00C82606", COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY);
-    check_refusal("008-1DC-91", COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY);
+    /* A $81DC address is outside work RAM, so an eight-digit Pro Action Replay
+       code there is refused with the address reason, not the format tag. */
+    check_refusal("008-1DC-91", COGMASTER__CHEAT_ERR_ADDRESS);
+    /* Eight digits whose leading two are not zero carry neither format. */
+    check_refusal("018-1DC-91", COGMASTER__CHEAT_ERR_BAD_PREFIX);
 
     check_refusal("008-A6E-E6G", COGMASTER__CHEAT_ERR_BAD_DIGIT);
     /* Eight digits also carries the PAR shape, but the digit gate runs first. */
@@ -119,23 +149,23 @@ static void refusals(void)
     check_refusal(unterminated, COGMASTER__CHEAT_ERR_BAD_LENGTH);
 
     fill_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode(NULL, &code), COGMASTER__CHEAT_ERR_NO_CONTENT);
+    CHECK_EQ_U64(cogmaster__cheat_decode(NULL, &code), COGMASTER__CHEAT_ERR_NO_CONTENT);
     check_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode("008-A6E-E6E", NULL), COGMASTER__CHEAT_ERR_NO_CONTENT);
+    CHECK_EQ_U64(cogmaster__cheat_decode("008-A6E-E6E", NULL), COGMASTER__CHEAT_ERR_NO_CONTENT);
 
-    /* The nine tokens are non-NULL, distinct and spelled as promised; a value
+    /* The ten tokens are non-NULL, distinct and spelled as promised; a value
        outside the closed set names nothing. */
-    for (i = 0; i < 9u; i++) {
-        const char *token = cogmaster__genes_token(i);
+    for (i = 0; i < 10u; i++) {
+        const char *token = cogmaster__cheat_token(i);
         CHECK(token != NULL);
         CHECK(token != NULL && strcmp(token, tokens[i]) == 0);
         for (j = 0; j < i; j++) {
-            const char *other = cogmaster__genes_token(j);
+            const char *other = cogmaster__cheat_token(j);
             CHECK(token != NULL && other != NULL && strcmp(token, other) != 0);
         }
     }
-    CHECK(cogmaster__genes_token(9u) == NULL);
-    CHECK(cogmaster__genes_token(UINT32_MAX) == NULL);
+    CHECK(cogmaster__cheat_token(10u) == NULL);
+    CHECK(cogmaster__cheat_token(UINT32_MAX) == NULL);
 }
 
 /* The decoder bound is inclusive at 0xDFFF and one past it is refused. Two
@@ -146,18 +176,18 @@ static void bounds(void)
     struct cogmaster__cheat_code code;
 
     fill_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode("00F-FF2-888", &code), COGMASTER__CHEAT_OK);
+    CHECK_EQ_U64(cogmaster__cheat_decode("00F-FF2-888", &code), COGMASTER__CHEAT_OK);
     CHECK_EQ_HEX(code.address, COGMASTER_CHEAT_ADDR_MAX);
 
     check_refusal("000-001-888", COGMASTER__CHEAT_ERR_ADDRESS);
 
     fill_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode("05F-AF2-888", &code), COGMASTER__CHEAT_OK);
+    CHECK_EQ_U64(cogmaster__cheat_decode("05F-AF2-888", &code), COGMASTER__CHEAT_OK);
     CHECK_EQ_HEX(code.address, 0xDFAFu);
     CHECK(code.address >= COGMASTER_CHEAT_APPLY_MAX);
 
     fill_sentinel(&code);
-    CHECK_EQ_U64(cogmaster__genes_decode("00E-EA2-888", &code), COGMASTER__CHEAT_OK);
+    CHECK_EQ_U64(cogmaster__cheat_decode("00E-EA2-888", &code), COGMASTER__CHEAT_OK);
     CHECK_EQ_HEX(code.address, 0xDEEAu);
     CHECK(code.address >= COGMASTER_CHEAT_APPLY_MAX);
 }
@@ -165,7 +195,7 @@ static void bounds(void)
 int main(int argc, char **argv)
 {
     if (argc != 2) {
-        fprintf(stderr, "usage: cogmaster-test-genes <vectors|refusals|bounds>\n");
+        fprintf(stderr, "usage: cogmaster-test-decode <vectors|refusals|bounds>\n");
         return 2;
     }
     if (strcmp(argv[1], "vectors") == 0) {
@@ -175,7 +205,7 @@ int main(int argc, char **argv)
     } else if (strcmp(argv[1], "bounds") == 0) {
         bounds();
     } else {
-        fprintf(stderr, "usage: cogmaster-test-genes <vectors|refusals|bounds>\n");
+        fprintf(stderr, "usage: cogmaster-test-decode <vectors|refusals|bounds>\n");
         return 2;
     }
     CHECK_DONE();

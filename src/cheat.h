@@ -9,7 +9,7 @@
    SG-1000 RAM window are answered before the mapper read the patch would hook,
    so a code there would be silently inert. The decoder never sees a cogmaster
    instance and touches no global; it is a pure function of its arguments. The
-   decode rule itself is described in host/genes.h. */
+   decode rule itself is described in host/decode.h. */
 #ifndef COGMASTER_SRC_CHEAT_H
 #define COGMASTER_SRC_CHEAT_H
 
@@ -28,12 +28,13 @@
 #define COGMASTER_CHEAT_ADDR_MAX 0xDFFFu
 
 /* The apply site's exclusive address bound (the add path also checks the image
-   size on a board that cannot bank). */
+   size on a board that cannot bank). Work RAM also starts here, so
+   cogmaster__cheat_decode uses it as the Pro Action Replay lower bound. */
 #define COGMASTER_CHEAT_APPLY_MAX 0xC000u
 
-/* The closed reason set. Append-only; 0 is accepted. Only the decode-side
-   members are produced by cogmaster__genes_decode today; the rest belong to
-   the add path and are fixed here so the vocabulary never migrates. */
+/* The closed reason set. Append-only; 0 is accepted. The decode-side members
+   are produced by cogmaster__cheat_decode today; the rest belong to the add
+   path and are fixed here so the vocabulary never migrates. */
 enum {
     COGMASTER__CHEAT_OK = 0,
     COGMASTER__CHEAT_ERR_BAD_LENGTH,
@@ -43,14 +44,25 @@ enum {
     COGMASTER__CHEAT_ERR_PRO_ACTION_REPLAY,
     COGMASTER__CHEAT_ERR_TABLE_FULL,
     COGMASTER__CHEAT_ERR_PROFILE_REFUSED,
-    COGMASTER__CHEAT_ERR_NO_CONTENT
+    COGMASTER__CHEAT_ERR_NO_CONTENT,
+    COGMASTER__CHEAT_ERR_BAD_PREFIX
 };
 
-/* A decoded code: the address to match, the byte to substitute, and the
-   optional compare byte the circuit gates the substitution on. */
+/* The kind of a stored code. Game Genie is a read substitution and is zero, the
+   default of every input field. Pro Action Replay is a work-RAM write. The
+   values match the public COGMASTER_CHEAT_KIND_* constants. */
+enum {
+    COGMASTER__CHEAT_KIND_GAME_GENIE = 0,
+    COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY = 1
+};
+
+/* A decoded code: the address to match or write, the byte to substitute or
+   write, the optional compare byte a Game Genie substitution is gated on, and
+   the kind. The trailing kind lives in the struct's existing tail padding, so
+   the size stays six bytes and every positional initialiser keeps its meaning. */
 struct cogmaster__cheat_code {
     uint16_t address;
-    uint8_t data, compare, has_compare;
+    uint8_t data, compare, has_compare, kind;
 };
 
 #endif /* COGMASTER_SRC_CHEAT_H */
