@@ -2,8 +2,9 @@
    16-byte layout, both kind constants and the version, then proves the size tag
    is the only encoding contract: the same 16-byte object adds as a Pro Action
    Replay code at $C000 with size 16 and is refused as a Game Genie range error
-   with size 12, because kind then reads as its zero default. Every name the
-   version adds is used here. */
+   with size 12, because kind then reads as its zero default. It also pins the
+   admission order: kind validation runs after capacity and the profile refusal.
+   Every name the version adds is used here. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -90,7 +91,80 @@ int main(void)
     par.address = 0x0100u;
     CHECK_EQ_U64(cogmaster_cheat_add(m, &par), COGMASTER_STATUS_OK);
 
+    /* Kind validation runs after capacity and the profile refusal, so a
+       malformed kind does not pre-empt the shipped status order. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+
+    /* 63 entries leave one slot. An unknown kind at a legal address is an
+       argument refusal and consumes no slot, so the next add still fits and the
+       one after that is full. An unknown kind on the full table then reports
+       capacity first. */
+    for (uint32_t i = 0u; i < 63u; i++) {
+        cogmaster_cheat fill;
+        memset(&fill, 0, sizeof fill);
+        fill.size = (uint32_t)sizeof fill;
+        fill.address = (uint16_t)(0x1000u + i * 2u);
+        fill.compare = COGMASTER_CHEAT_ANY;
+        fill.data = (uint8_t)(i + 1u);
+        CHECK_EQ_U64(cogmaster_cheat_add(m, &fill), COGMASTER_STATUS_OK);
+    }
+    cogmaster_cheat unknown;
+    memset(&unknown, 0, sizeof unknown);
+    unknown.size = (uint32_t)sizeof unknown;
+    unknown.address = 0x0100u;
+    unknown.compare = COGMASTER_CHEAT_ANY;
+    unknown.data = 0x90u;
+    unknown.kind = 2u;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &unknown), COGMASTER_STATUS_ERR_ARGUMENT);
+
+    cogmaster_cheat last;
+    memset(&last, 0, sizeof last);
+    last.size = (uint32_t)sizeof last;
+    last.address = 0x1080u;
+    last.compare = COGMASTER_CHEAT_ANY;
+    last.data = 0xEEu;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &last), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &last), COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &unknown), COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x1000u), 0x01u);
+
+    /* A Pro Action Replay struct carrying a compare is an argument refusal, and
+       a valid add still fits afterwards. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    cogmaster_cheat par_compare;
+    memset(&par_compare, 0, sizeof par_compare);
+    par_compare.size = (uint32_t)sizeof par_compare;
+    par_compare.address = 0xC100u;
+    par_compare.compare = 0x01u;
+    par_compare.data = 0x55u;
+    par_compare.kind = COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &par_compare), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &par), COGMASTER_STATUS_OK);
+
     cogmaster_destroy(m);
+
+    /* On an SG-1000 the shared profile refusal precedes kind validation, so an
+       unknown kind reports a range refusal rather than an argument refusal. The
+       profile refuses every kind, so nothing can have been added. */
+    static uint8_t sg[1024];
+    sg[0] = 0x76u;
+
+    cogmaster *sgm = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &sgm), COGMASTER_STATUS_OK);
+    if (sgm == NULL) {
+        return 1;
+    }
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.machine = COGMASTER_MACHINE_SG1000;
+    media.image = sg;
+    media.image_size = sizeof sg;
+    CHECK_EQ_U64(cogmaster_load(sgm, &media), COGMASTER_STATUS_OK);
+
+    unknown.address = 0xC000u;
+    CHECK_EQ_U64(cogmaster_cheat_add(sgm, &unknown), COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(cogmaster_cheat_add(sgm, &par_compare), COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    cogmaster_destroy(sgm);
 
     CHECK_DONE();
 }

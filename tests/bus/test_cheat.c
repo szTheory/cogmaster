@@ -144,6 +144,20 @@ static cogmaster_status cheat_add(cogmaster *m, uint16_t address, uint8_t data, 
     return cogmaster_cheat_add(m, &c);
 }
 
+/* One public add of the given kind through the size-tagged struct. */
+static cogmaster_status cheat_add_kind(cogmaster *m, uint16_t address, uint8_t data,
+                                       uint16_t compare, uint32_t kind)
+{
+    cogmaster_cheat c;
+    memset(&c, 0, sizeof c);
+    c.size = (uint32_t)sizeof c;
+    c.address = address;
+    c.data = data;
+    c.compare = compare;
+    c.kind = kind;
+    return cogmaster_cheat_add(m, &c);
+}
+
 /* One registered code changes the byte a CPU cartridge read and a peek return;
    a compare that matches substitutes, an absent compare substitutes, an
    unmatched address still reads the image. The same substitution holds on
@@ -618,6 +632,180 @@ static void test_cheat_lifecycle(void)
     cogmaster_destroy(m);
 }
 
+/* The one table holds both kinds under one capacity with kind-aware bounds.
+   A Pro Action Replay add is accepted only inside work RAM; a Game Genie add
+   keeps its shipped bounds and the SG RAM-window refusal, while the SG-1000
+   profile refusal stays shared. A 12-byte legacy caller is a Game Genie add.
+   A stored Pro Action Replay entry is inert on the read path, and clear empties
+   a table holding both kinds. */
+static void test_cheat_kind(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x01u;
+
+    /* The work-RAM interval on a 16 KiB ROM-only image: $C000 and $DFFF are
+       inside it, $BFFF and $E000 outside. The image is smaller than $C000, so
+       the accepted adds also prove the image-size rule is Game Genie only. */
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xDFFFu, 0x43u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 2u);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xBFFFu, 0x44u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xE000u, 0x45u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.count, 2u);
+
+    /* A Game Genie add at $C000 is still refused, and the ROM_ONLY image-size
+       rule still refuses $8000 on this 16 KiB image, while a Pro Action Replay
+       add at $C000 is accepted on the same instance. */
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC000u, 0x46u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x8000u, 0x47u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x48u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 3u);
+    cogmaster_destroy(m);
+
+    /* On a 64 KiB image with an SG RAM window injected, a Game Genie add at
+       $8000 is refused by the window while a Pro Action Replay add at $C000 is
+       accepted: the window refusal is Game Genie only. */
+    memset(image_64k, 0, sizeof image_64k);
+    image_64k[0] = 0x76u; /* HALT */
+    m = load_image(image_64k, sizeof image_64k, COGMASTER_MACHINE_SMS2);
+    m->cart.sg_window = COGMASTER__SG_WINDOW_CASTLE;
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x55u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x8000u, 0x56u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    cogmaster_destroy(m);
+
+    /* The SG-1000 profile refusal stays shared: a Pro Action Replay add is
+       refused exactly as a Game Genie add is. */
+    memset(image_sg, 0, sizeof image_sg);
+    image_sg[0] = 0x76u; /* HALT */
+    m = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SG1000);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x57u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    cogmaster_destroy(m);
+
+    /* A 12-byte legacy caller with kind 1 is a Game Genie add: it is accepted at
+       $0100 and substitutes on the bus read, and refused at $C000 because the
+       untagged kind reads as its zero default. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    image[0x0100] = 0x01u;
+    m = load_rom_only();
+    cogmaster_cheat legacy;
+    memset(&legacy, 0, sizeof legacy);
+    legacy.size = 12u;
+    legacy.address = 0x0100u;
+    legacy.data = 0xAAu;
+    legacy.compare = COGMASTER_CHEAT_ANY;
+    legacy.kind = COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &legacy), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    legacy.size = (uint32_t)sizeof legacy;
+    legacy.address = 0xC000u;
+    legacy.size = 12u;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &legacy), COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    cogmaster_destroy(m);
+
+    /* An unknown kind and a Pro Action Replay compare are both arguments, and
+       neither adds. */
+    m = load_rom_only();
+    CHECK_EQ_U64(cheat_add_kind(m, 0x0100u, 0x60u, COGMASTER_CHEAT_ANY, 2u),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x61u, 0x01u, COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+
+    /* One capacity for both kinds: 63 Game Genie entries and one Pro Action
+       Replay entry fill the table, and the 65th entry of either kind is refused
+       transactionally, leaving the first code's effect in place. */
+    for (uint32_t i = 0u; i < COGMASTER_CHEAT_MAX - 1u; i++) {
+        CHECK_EQ_U64(cheat_add_kind(m, (uint16_t)(0x1000u + i * 2u), (uint8_t)(i + 1u),
+                                    COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+                     COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x62u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x2000u, 0x70u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x71u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x1000u), 0x01);
+
+    /* A stored Pro Action Replay entry is inert: a cartridge read at its
+       work-RAM address answers RAM, not the stored data, and a Game Genie
+       substitution is unchanged with the Pro Action Replay entry before or
+       after it in slot order. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x55u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    CHECK(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u) != 0x55);
+    cogmaster_destroy(m);
+
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x55u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    CHECK(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u) != 0x55);
+
+    /* Clear accepts a table holding both kinds: it returns OK, empties it, and
+       a fresh Pro Action Replay add still succeeds. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x56u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 2u);
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC000u, 0x57u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -634,6 +822,7 @@ int main(int argc, char **argv)
         {"fetch", test_cheat_fetch},
         {"sweep", test_cheat_sweep},
         {"bounds", test_cheat_bounds},
+        {"kind", test_cheat_kind},
         {"tie_break", test_cheat_tie_break},
         {"sg_window_refused", test_cheat_sg_window_refused},
         {"lifecycle", test_cheat_lifecycle},

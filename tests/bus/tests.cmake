@@ -96,6 +96,17 @@ cogmaster_add_test(NAME core.cheat.bounds
   COMMAND cogmaster-test-cheat bounds ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 10)
 
+# Fault prevented: a Pro Action Replay add accepted outside work RAM or a Game
+# Genie add refusing a shipped-legal address, the ROM_ONLY image-size or SG
+# RAM-window rule applied to the wrong kind, the SG-1000 profile refusal made
+# kind-dependent, a 12-byte legacy caller misread, a Pro Action Replay entry
+# disturbing a Game Genie substitution, or a 65th mixed code stored past the
+# one capacity instead of refused.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.kind
+  COMMAND cogmaster-test-cheat kind ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
 # Fault prevented: a later code shadowing an earlier match at the same address,
 # or a failed compare byte treated as a match, so the wrong byte is substituted.
 # Timeout: 10 s floor, provisional: no measured run yet.
