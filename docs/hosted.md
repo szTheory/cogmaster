@@ -154,11 +154,11 @@ to `$DFAF` and `$DEEA` are therefore decoder tests; an add refuses them.
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the
 original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.
 
-An add the core refuses logs one warning and never the typed string, and every refusal the adapter can reach today
-logs the fixed word `cheat range`, because the library collapses a profile refusal and an out-of-range address into
-one status; the adapter maps `table_full` and `no_content` for the two statuses that can be told apart, but neither
-is reachable through the rebuild, so those two tokens are future-proofing and do not appear in a log. A load the core
-refuses runs the unload path first, so any active codes are dropped, and the adapter logs the fixed word `cheat clear`
-when a code was present; a later successful load starts with no codes.
+An add the core refuses logs one warning and never the typed string, and every such refusal logs the fixed word
+`cheat range`, because the library collapses a profile refusal and an out-of-range address into one status; the
+adapter maps `table_full` and `no_content` for the two statuses that can be told apart, but neither is reachable
+through the rebuild, so those two tokens are future-proofing and do not appear in a log. A load the core refuses
+runs the unload path first, so any active codes are dropped, and the adapter logs the fixed word `cheat clear`
+only then, when a code was present; a later successful load starts with no codes.
 
 The [cheats guide](cheats.md) covers the accepted forms, the decode, the cloak caveat and the limits.
