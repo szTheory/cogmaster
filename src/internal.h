@@ -788,9 +788,9 @@ uint32_t cogmaster__frame_lines(const cogmaster *m);
 void cogmaster__bus_sync(cogmaster *m);
 void cogmaster__bus_decode(cogmaster *m);
 
-/* A device write to work RAM that is not a CPU cycle: answers the SG RAM window first, then work RAM
-   when $3E bit 4 leaves it selected, and writes nothing otherwise. No beam sync, no fault record and
-   no bus last-data update. */
+/* A device write to work RAM that is not a CPU cycle: answers the SG RAM window first, then work
+   RAM when $3E bit 4 leaves it selected, and writes nothing otherwise. No beam sync, no fault
+   record and no bus last-data update. */
 void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v);
 
 /* Runs the Z80 until the frame deadline and returns the overshoot in ticks;
