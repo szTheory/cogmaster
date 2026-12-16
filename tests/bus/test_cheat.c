@@ -852,15 +852,21 @@ static void test_cheat_write_frame(void)
     CHECK_EQ_U64(m->fault_present, 0u);
     CHECK_EQ_U64(m->frame, 1u);
 
-    /* The write neither records a fault, moves the beam, changes a counter nor
-       touches the bus last-data byte. */
+    /* The write neither records a fault, moves the beam, advances time, changes
+       a counter nor touches the bus last-data byte. Leave the bus one access
+       behind m->ticks, as it stands between Z80 accesses: a stray bus_sync
+       inside the write would consume that delta and move the beam, and a write
+       that advances no time leaves m->ticks itself unchanged. */
     m->bus.data = 0x5Au;
+    m->ticks += 4u;
+    uint64_t ticks = m->ticks;
     uint64_t at = m->bus.at;
     uint32_t line = m->bus.line;
     uint32_t t = m->bus.t;
     struct cogmaster__counters counters = m->counters;
     cogmaster__cheat_write_ram(m);
     CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->ticks, ticks);
     CHECK_EQ_U64(m->bus.at, at);
     CHECK_EQ_U64(m->bus.line, line);
     CHECK_EQ_U64(m->bus.t, t);
