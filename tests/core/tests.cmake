@@ -147,8 +147,8 @@ cogmaster_add_test(NAME core.state.fork
   COMMAND cogmaster-test-state-proof fork ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 300)
 
-# Fault prevented: a save/load/re-save that changes the blob, or an APPLY
-# visit an omission control would miss.
+# Fault prevented: a save/load/re-save with no Pro Action Replay code active
+# that changes the blob, or an APPLY visit an omission control would miss.
 # Timeout: 60 s floor; 2 x 0.87 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.resave_equal
   COMMAND cogmaster-test-state-proof resave_equal ${PROJECT_BINARY_DIR}/fixtures

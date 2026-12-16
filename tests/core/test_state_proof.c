@@ -1615,6 +1615,37 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_HEX(ram[0x0100], par.data);
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
+
+    /* The re-apply is the load's one mutation of the restored state: a save
+       taken straight after the load differs from A at the patched work-RAM
+       byte and in the body CRC that covers it, and nowhere else. A host that
+       verifies a load by comparing a re-save therefore sees this known
+       difference, which is why the resave_equal gate runs with no code. */
+    size_t recn = cogmaster__state_record(m, recs, MAX_RECS);
+    const struct cogmaster__state_field *ram_field = NULL;
+    if (recn != 0u && recn < MAX_RECS) {
+        recs[recn].name = NULL;
+        ram_field = find_field("ram");
+    }
+    CHECK(ram_field != NULL);
+    if (ram_field != NULL) {
+        size_t patched = (size_t)ram_field->offset + 0x0100u;
+        CHECK(patched < size);
+        CHECK_EQ_U64(state_buf[patched], ram_before);
+        CHECK_EQ_U64(control_buf[patched], par.data);
+        size_t extra = 0u;
+        for (size_t i = 0u; i < size; i++) {
+            if (state_buf[i] == control_buf[i] || i == patched) {
+                continue;
+            }
+            /* Header bytes 32-35 are the body CRC-32 the patch reseals. */
+            if (i >= 32u && i < 36u) {
+                continue;
+            }
+            extra++;
+        }
+        CHECK_EQ_U64(extra, 0u);
+    }
     cogmaster_destroy(m);
 
     /* A second code-free instance over the same image, run the same 60 frames,
