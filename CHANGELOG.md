@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/szTheory/cogmaster/compare/v0.24.0...v0.25.0) (2026-12-16)
+
+
+### Features
+
+* **cheat:** reach the library from the adapter and the runner ([#89](https://github.com/szTheory/cogmaster/issues/89)) ([79b5df1](https://github.com/szTheory/cogmaster/commit/79b5df1ede4a810fd665503411fdedda0fa70adc))
+
 ## [0.24.0](https://github.com/szTheory/cogmaster/compare/v0.23.0...v0.24.0) (2026-12-16)
 
 
