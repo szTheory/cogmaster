@@ -255,8 +255,9 @@ static void lr_cheat_rebuild(void)
     }
 }
 
-/* Whether any mirror slot holds a code: a refused load runs lr_unload first, so
-   the drop is named only when the player had a code to lose. */
+/* Whether any mirror slot holds a code. retro_load_game reads this before its
+   leading lr_unload clears the mirror, so a refused load names the drop only
+   when the player had a code to lose. */
 static int lr_cheat_any(void)
 {
     unsigned i;
@@ -268,10 +269,14 @@ static int lr_cheat_any(void)
     return 0;
 }
 
-/* Frees the frame buffers and forgets the loaded game. */
+/* Frees the frame buffers and forgets the loaded game. A code from the previous
+   content must never reach the next one, so the cheat mirror is cleared here:
+   load, unload and deinit all pass through. The drop is not named here, because
+   this also runs at the head of every load and on a plain unload or deinit; only
+   a refused load, which costs the player a code, logs `cheat clear`, from
+   retro_load_game's failure returns. */
 static void lr_unload(void)
 {
-    int had;
     free(native);
     native = NULL;
     free(pixels);
@@ -280,15 +285,7 @@ static void lr_unload(void)
     eye_mem = eye_mix = eye_pic[0] = eye_pic[1] = NULL;
     stereo = last_eye = 0u;
     lr_cursors();
-    /* A code from the previous content must never reach the next one; load,
-       unload and deinit all clear through here. The word names a dropped code
-       and is logged once: the second lr_unload inside retro_load_game's failure
-       branch finds the mirror already empty. */
-    had = lr_cheat_any();
     lr_cheat_clear();
-    if (had) {
-        lr_log("cheat clear");
-    }
     memset(&aim_rect, 0, sizeof aim_rect);
     port_device[0] = port_device[1] = COGMASTER_DEVICE_PAD;
     status_logged = 0;
@@ -893,9 +890,20 @@ bool retro_load_game(const struct retro_game_info *game)
     enum retro_pixel_format format = LR_PIXEL_FORMAT;
     cogmaster_media media;
     size_t dots;
+    int had;
 
+    /* The leading unload cleans the previous game and clears the cheat mirror,
+       so record here whether a code is about to be dropped. The word is logged
+       only on a failure return: a refused load costs the player a code, while a
+       successful load replaces it silently like any other per-game state. The
+       guard reads this captured flag, never the mirror, because the leading
+       unload has already emptied it. */
+    had = lr_cheat_any();
     lr_unload();
     if (inst == NULL || (game != NULL && (game->data == NULL || game->size == 0u))) {
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     memset(&media, 0, sizeof media);
@@ -905,6 +913,9 @@ bool retro_load_game(const struct retro_game_info *game)
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
         if (cogmaster_probe(game->data, game->size, &cart) != COGMASTER_STATUS_OK) {
+            if (had) {
+                lr_log("cheat clear");
+            }
             return false;
         }
         media.machine = cart.machine_guess;
@@ -955,6 +966,9 @@ bool retro_load_game(const struct retro_game_info *game)
     if (cogmaster_load(inst, &media) != COGMASTER_STATUS_OK ||
         cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK || info.fps_num == 0u) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     /* The frontend calls retro_serialize_size once and allocates once, so the
@@ -963,10 +977,16 @@ bool retro_load_game(const struct retro_game_info *game)
     serialize_size = cogmaster_state_size(inst);
     if (serialize_size == 0u) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     if (env_cb == NULL || !env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     (void)env_cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, lr_ports);
@@ -977,6 +997,9 @@ bool retro_load_game(const struct retro_game_info *game)
     pixels = (lr_pixel *)malloc(dots * sizeof *pixels);
     if (native == NULL || pixels == NULL) {
         lr_unload();
+        if (had) {
+            lr_log("cheat clear");
+        }
         return false;
     }
     /* A failed allocation costs the 3-D views only: every frame then goes out as it is. */
