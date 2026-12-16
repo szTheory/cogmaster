@@ -47,8 +47,9 @@ compare value), and compare `$01`; its cloak, `E` XOR `6`, is `8`, so the compar
 
 For a Pro Action Replay code, the first two digits are the **prefix** and must be `00`. The next four digits are
 the **work-RAM address**; the last two are the **data byte**. The worked vector `00C82606` decodes to address
-`$C826`, data `$06`, and `00D24009` decodes to address `$D240`, data `$09`. There is no compare and no cloak: a
-Pro Action Replay write always happens.
+`$C826`, data `$06`, and `00D24009` decodes to address `$D240`, data `$09`. There is no compare and no cloak:
+nothing in the decoded code itself gates the write. Only a guest that deselects work RAM through `$3E` bit 4
+suppresses it.
 
 The decode is a model derived from published arithmetic, not a hardware measurement.
 
