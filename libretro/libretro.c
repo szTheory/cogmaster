@@ -221,8 +221,7 @@ static void lr_cheat_rebuild(void)
         c.size = (uint32_t)sizeof c;
         c.address = lr_cheat[i].address;
         c.data = lr_cheat[i].data;
-        c.compare =
-            lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
+        c.compare = lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
         if (cogmaster_cheat_add(inst, &c) != COGMASTER_STATUS_OK) {
             lr_log("cheat range");
             lr_cheat[i].present = 0u;
