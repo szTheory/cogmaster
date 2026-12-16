@@ -360,6 +360,8 @@ fuzz.regress.state	fuzz,portable
 host.aim	host,portable
 host.bios	host,portable
 host.decode.bounds	host,portable
+host.decode.par_refusals	host,portable
+host.decode.par_vectors	host,portable
 host.decode.refusals	host,portable
 host.decode.vectors	host,portable
 host.eyes	host,portable

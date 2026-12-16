@@ -71,6 +71,23 @@ cogmaster_add_test(NAME host.decode.bounds
   COMMAND cogmaster-test-decode bounds
   LABELS host portable TIMEOUT 10)
 
+# Fault prevented: an eight-digit code whose printed grouping, spaced form or
+# lowercase is refused, one whose work-RAM edge address or data byte is read
+# wrong, or a Pro Action Replay vector accepted with the wrong kind, so a typed
+# code patches the wrong byte or the shipped Game Genie meaning drifts.
+# Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
+cogmaster_add_test(NAME host.decode.par_vectors
+  COMMAND cogmaster-test-decode par_vectors
+  LABELS host portable TIMEOUT 10)
+
+# Fault prevented: a malformed eight-digit shape that names the wrong refusal,
+# slips past a loosened gate into acceptance, or is refused one token early, so
+# a host logs a reason that does not match what the player typed.
+# Timeout: 10 s floor; a closed-form decode over a few dozen strings, no I/O.
+cogmaster_add_test(NAME host.decode.par_refusals
+  COMMAND cogmaster-test-decode par_refusals
+  LABELS host portable TIMEOUT 10)
+
 # The BIOS helper: table lookup, identification by digest and the bounded read.
 # Two owned 8,192-byte files are written at configure time with
 # file(CONFIGURE) (byte-exact on every host; it ends each file in one LF, so

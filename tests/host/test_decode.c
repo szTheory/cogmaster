@@ -1,6 +1,7 @@
-/* The cheat decoder. Each case is named on the command line. The oracle is five
-   worked Game Genie codes and one six-digit code, one worked Pro Action Replay
-   code, every refusal vector with its own reason, and the two address bounds. */
+/* The cheat decoder. Each case is named on the command line. The oracle is the
+   worked Game Genie codes, the Pro Action Replay accept and refuse matrix
+   (including the printed grouping, the spaced form and lowercase), every refusal
+   vector with its own reason, and the two address bounds. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -96,6 +97,64 @@ static void vectors(void)
     /* An eight-digit Pro Action Replay code decodes to kind 1: here $C826 with
        data $06, inside work RAM. */
     check_par_vector("00C82606", 0xC826u, 0x06u);
+}
+
+/* The Pro Action Replay accept matrix: the two worked codes, the inclusive
+   work-RAM edges, and the printed, spaced and lowercase spellings of one code
+   so the scan's hyphen strip, space skip and case fold are pinned by accepting
+   vectors. The Game Genie vectors are asserted here too, so a decoder that let
+   an eight-digit shape leak into the shipped rule fails on kind. */
+static void par_vectors(void)
+{
+    check_par_vector("00C82606", 0xC826u, 0x06u);
+    check_par_vector("00D24009", 0xD240u, 0x09u);
+
+    /* The inclusive work-RAM edges: the lowest and highest addresses the format
+       can name inside $C000-$DFFF. */
+    check_par_vector("00C00000", 0xC000u, 0x00u);
+    check_par_vector("00DFFFFF", 0xDFFFu, 0xFFu);
+
+    /* The printed grouping, the spaced form and lowercase all scan to the same
+       eight digits. */
+    check_par_vector("00C8-2606", 0xC826u, 0x06u);
+    check_par_vector("00C8 2606", 0xC826u, 0x06u);
+    check_par_vector("00c8-2606", 0xC826u, 0x06u);
+
+    /* The six- and nine-digit forms keep kind 0 and their shipped fields. */
+    check_vector("008-A6E-E6E", 0x18A6u, 0x00u, 0x01u, 1u);
+    check_vector("00E-EA2-888", 0xDEEAu, 0x00u, 0x00u, 0u);
+}
+
+/* The Pro Action Replay refuse matrix: each malformed eight-digit shape returns
+   its own token in gate order. A leading digit that is not zero is a prefix
+   refusal; a short or long count is a length refusal; a non-hex character is a
+   digit refusal; an address outside $C000-$DFFF, including the two addresses
+   exactly touching the interval, is an address refusal. */
+static void par_refusals(void)
+{
+    /* The first two digits are a format tag and must be zero. */
+    check_refusal("01C82606", COGMASTER__CHEAT_ERR_BAD_PREFIX);
+    check_refusal("FFC82606", COGMASTER__CHEAT_ERR_BAD_PREFIX);
+
+    /* Seven and ten digits are neither a Pro Action Replay nor a Game Genie
+       count. */
+    check_refusal("00C8260", COGMASTER__CHEAT_ERR_BAD_LENGTH);
+    check_refusal("00C8260606", COGMASTER__CHEAT_ERR_BAD_LENGTH);
+
+    /* A non-hex character outranks the length gate. */
+    check_refusal("00C8260G", COGMASTER__CHEAT_ERR_BAD_DIGIT);
+
+    /* An address outside $C000-$DFFF: zero, the two addresses exactly touching
+       work RAM, and $E000. */
+    check_refusal("00000000", COGMASTER__CHEAT_ERR_ADDRESS);
+    check_refusal("00BFFF00", COGMASTER__CHEAT_ERR_ADDRESS);
+    check_refusal("00E00000", COGMASTER__CHEAT_ERR_ADDRESS);
+
+    /* The printed spelling of a code outside work RAM is still an address
+       refusal, not a format refusal. */
+    check_refusal("008-1DC-91", COGMASTER__CHEAT_ERR_ADDRESS);
+
+    check_refusal("", COGMASTER__CHEAT_ERR_BAD_LENGTH);
 }
 
 /* Every refusal vector with its own reason, then the closed token table. Two
@@ -194,7 +253,9 @@ static void bounds(void)
 int main(int argc, char **argv)
 {
     if (argc != 2) {
-        fprintf(stderr, "usage: cogmaster-test-decode <vectors|refusals|bounds>\n");
+        fprintf(
+            stderr,
+            "usage: cogmaster-test-decode <vectors|refusals|bounds|par_vectors|par_refusals>\n");
         return 2;
     }
     if (strcmp(argv[1], "vectors") == 0) {
@@ -203,8 +264,14 @@ int main(int argc, char **argv)
         refusals();
     } else if (strcmp(argv[1], "bounds") == 0) {
         bounds();
+    } else if (strcmp(argv[1], "par_vectors") == 0) {
+        par_vectors();
+    } else if (strcmp(argv[1], "par_refusals") == 0) {
+        par_refusals();
     } else {
-        fprintf(stderr, "usage: cogmaster-test-decode <vectors|refusals|bounds>\n");
+        fprintf(
+            stderr,
+            "usage: cogmaster-test-decode <vectors|refusals|bounds|par_vectors|par_refusals>\n");
         return 2;
     }
     CHECK_DONE();
