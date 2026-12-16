@@ -292,6 +292,16 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
+    # Fault prevented: an adapter that drops a typed code, applies it to the
+    # wrong picture, keeps it after it is disabled, or does not accept both the
+    # nine- and six-digit forms, so retro_cheat_set is a published entry point
+    # that changes nothing.
+    # Timeout: 60 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.cheat.set
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat
+        ${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
+        ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
+      LABELS libretro portable TIMEOUT 60)
     # Fault prevented: a frontend user locked out by a BIOS that is merely present (a header-failing game
     # would lock up), a failed load where a warning and a working fast boot would do, a path or a file name
     # read from anywhere but the one system folder, a Game Gear cartridge sent to a BIOS, and a region that

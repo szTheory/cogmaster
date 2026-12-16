@@ -755,6 +755,65 @@ static int content_test(const char *path, const char *digest)
     return check_failures != 0 ? 1 : 0;
 }
 
+/* The adapter's cheat entry points over the owned comparison image: a typed
+   code reaches the instance table and changes the delivered frame, disabling it
+   returns to the pinned picture, and the six-digit form reaches the same
+   address. Loaded exactly as frame_test loads it, at the 256 x 192 crop. */
+static int cheat_test(const char *path, const char *baseline, const char *on)
+{
+    static uint8_t image[32768];
+    struct retro_game_info game = {0};
+    FILE *f = fopen(path, "rb");
+    char hex[65];
+    if (f == NULL) {
+        return 1;
+    }
+    size_t n = fread(image, 1u, sizeof image, f);
+    CHECK_EQ_U64(n, sizeof image);
+    CHECK_EQ_U64(fclose(f), 0u);
+    game.data = image;
+    game.size = n;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    CHECK(p_load_game(&game));
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+    check_string("cheat baseline digest", hex, baseline);
+    p_cheat_set(0u, true, "008-A6E-E6E");
+    /* The fixture paints its picture once at startup, so the code takes effect
+       on the next boot; a reset preserves the instance table (Phase 29). */
+    p_reset();
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+    check_string("cheat on digest", hex, on);
+    p_cheat_set(0u, false, "008-A6E-E6E");
+    p_reset();
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+    check_string("cheat disabled digest", hex, baseline);
+    p_cheat_set(0u, true, "008-A6E-E6E");
+    p_cheat_set(0u, true, "008-A6E");
+    p_reset();
+    for (unsigned i = 0; i < FRAMES; i++) {
+        (void)run_one();
+    }
+    hash_frame(hex);
+    check_string("cheat six-digit digest", hex, on);
+    CHECK_EQ_U64(video_bad, 0u);
+    p_unload_game();
+    p_deinit();
+    return check_failures != 0 ? 1 : 0;
+}
+
 /* The core with no option set plays the image: the frame after the given
    number of runs hashes to digest, the runner's digest of the same run. */
 static int frame_test(const char *path, const char *frames, const char *digest)
@@ -1016,6 +1075,15 @@ int main(int argc, char **argv)
         return rc;
     }
 
+    if (argc == 6 && strcmp(argv[2], "cheat") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : cheat_test(argv[3], argv[4], argv[5]);
+        module_close();
+        return rc;
+    }
     if (argc == 6 && strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
