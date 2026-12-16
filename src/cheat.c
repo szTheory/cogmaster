@@ -44,10 +44,10 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
         return COGMASTER__CHEAT_ERR_TABLE_FULL;
     }
     if (kind > COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+        return COGMASTER__CHEAT_ERR_ARGUMENT;
     }
     if (kind == COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY && c->has_compare != 0u) {
-        return COGMASTER_STATUS_ERR_ARGUMENT;
+        return COGMASTER__CHEAT_ERR_ARGUMENT;
     }
     if (kind == COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY) {
         /* Pro Action Replay writes work RAM only: the closed $C000-$DFFF
@@ -81,8 +81,8 @@ uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *
 }
 
 /* The internal reason as the public status: an address or profile refusal is a
-   range refusal, a full table its own status, and any reason the public path
-   never produces is a malformed argument. */
+   range refusal, a full table its own status, an argument refusal its own, and
+   any reason the public path never produces is a malformed argument. */
 static cogmaster_status cheat_status(uint32_t reason)
 {
     switch (reason) {
@@ -95,6 +95,8 @@ static cogmaster_status cheat_status(uint32_t reason)
     case COGMASTER__CHEAT_ERR_ADDRESS:
     case COGMASTER__CHEAT_ERR_PROFILE_REFUSED:
         return COGMASTER_STATUS_ERR_CHEAT_RANGE;
+    case COGMASTER__CHEAT_ERR_ARGUMENT:
+        return COGMASTER_STATUS_ERR_ARGUMENT;
     default:
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }

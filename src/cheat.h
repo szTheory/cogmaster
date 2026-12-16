@@ -45,7 +45,10 @@ enum {
     COGMASTER__CHEAT_ERR_TABLE_FULL,
     COGMASTER__CHEAT_ERR_PROFILE_REFUSED,
     COGMASTER__CHEAT_ERR_NO_CONTENT,
-    COGMASTER__CHEAT_ERR_BAD_PREFIX
+    COGMASTER__CHEAT_ERR_BAD_PREFIX,
+    /* A public-path argument refusal (an unknown kind, or a Pro Action Replay
+       compare) with no decoder producer, so it has no token in the table. */
+    COGMASTER__CHEAT_ERR_ARGUMENT
 };
 
 /* The kind of a stored code. Game Genie is a read substitution and is zero, the
