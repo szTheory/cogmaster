@@ -50,25 +50,51 @@ four reasons for these bounds in full.
 
 ## Capacity and matching
 
-The table holds 64 entries and the first code in slot order that matches wins.
+The table holds **64 entries**. That number is the host list's bound, not a claim about how many codes the
+original device stored. When more than one code matches a read, **the first match in slot order wins**, where the
+slot order is the order the host set the codes in. Both of these are model choices pinned by tests, not documented
+device behaviour.
 
 ## State, rewind and run-ahead
 
-A code is host configuration, not machine state, and it is not serialized.
+A code is host configuration: it is not machine state and it is not guest input, and it is **not serialized** with
+a saved state. The consequences:
+
+- a state load **neither clears nor doubles** the set, because the table lives outside the state and a load leaves
+  it exactly as the host set it;
+- a soft or power **reset preserves** the set, because the device stays in the cartridge slot;
+- a successful new content load clears it, so a new game never inherits the previous one's codes;
+- **rewind** replays with the current set, not the set as it was at the saved frame, so a rewind across a code
+  toggle can diverge;
+- **run-ahead**'s second instance must be given the same set; if the host sends codes only to the first instance,
+  the second runs unpatched and its picture differs;
+- with no code active, a run is byte-identical to an unmodified run.
 
 ## Formats not supported
 
-Pro Action Replay and X-Terminator are deferred.
+**Pro Action Replay** writes RAM rather than substituting a read: its code is eight hex digits (`00AAAADD`), an
+address in `$C000-$DFFF` and a value written once per frame at VBlank. It is deferred, together with
+**X-Terminator**, the 8 KiB Game Gear cheat-device image. This version models one read-substitution format: it
+refuses RAM addresses at the apply bound rather than guessing how the device answers a RAM read.
 
 ## The Game Gear device
 
-The Game Genie was a Game Gear product; the Master System had no official one.
+The Game Genie was a **Game Gear** product. The Master System had no official Game Genie; SMS use was a community
+practice through a **Master Gear** adapter, and users report it is fiddly. The decode is bus-level, so the same
+codes apply on both machine profiles, but nothing here claims an official Master System device.
 
 ## What this does not do
 
-There is no bundled database and no compatibility claim.
+- There is no bundled cheat **database** and no **per-title** code table; the host supplies the codes.
+- There is no cheat search or editor UI; that is frontend work.
+- There is no Genesis or NES Game Genie decode, no **converter** between formats, and no second format. An
+  eight-digit code is refused rather than translated.
+- A cheat is not a **compatibility** proof: reaching a scene proves nothing about the scene, so no code produces a
+  plays-correctly or compatibility verdict.
 
 ## Honest limits
 
-In RetroArch 1.22.2 a `cheats = "false"` line did not stop a per-game cheat file being applied, so the flag is
-not a kill switch.
+The flag that says a core implements the cheat calls is a capability declaration, not a kill switch. In RetroArch
+1.22.2 a per-game cheat file was applied even with `cheats = "false"` in the `.info`, so the declaration did not
+suppress the code. That is the recorded result of the hosted session, stated here rather than hidden.
+
