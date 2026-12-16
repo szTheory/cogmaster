@@ -1,8 +1,10 @@
 #!/bin/sh
-# The report-only MAME sg1000 lane: run the released MAME binary over every
-# owned SG-1000 fixture, run the same fixture through cogmaster-run, map both
-# pictures to the TMS9918A palette and compare every dot. It writes one line per
-# fixture to REPORT_DIR/report.txt and always exits 0.
+# The report-only MAME comparison lane: run the released MAME binary over every
+# owned SG-1000 fixture and the owned Game Gear fixture, run the same image
+# through cogmaster-run, map both pictures to the TMS9918A palette and compare
+# every dot. The Game Gear row uses MAME's gamegear driver at 160x144 and gives
+# the comparator that width. It writes one line per fixture to
+# REPORT_DIR/report.txt and always exits 0.
 #
 #   scripts/mame-report.sh MAME FIXTURES RUNNER REPORT_DIR
 #   scripts/mame-report.sh --self-test
@@ -107,10 +109,29 @@ write_softlist() {
 # frame is the frame the runner's --png 60 writes.
 mame_detail() { tr -d '\r' | grep -viE 'ALSA lib|winediag|err:module' | clean; }
 
-# Compare one fixture. KIND is plain (raw -cart path) or board (a slot device
-# named by SLOT).
+# The compared fixtures: filename, kind, slot device and machine. The tie image
+# is not here: the core refuses it, so there is no core frame to compare.
+fixture_list() {
+    cat <<'FIXTURES'
+sg_modes_g1.sg plain - sg1000
+sg_modes_g2.sg plain - sg1000
+sg_modes_text.sg plain - sg1000
+sg_modes_multi.sg plain - sg1000
+sg_board_castle.sg board castle sg1000
+sg_board_othello.sg board othello sg1000
+sg_board_dahjee_a.sg board dahjee_typea sg1000
+sg_board_dahjee_b.sg board dahjee_typeb sg1000
+sg_board_scan.sg board castle sg1000
+boot_to_play.gg gg - gg
+FIXTURES
+}
+
+# Compare one fixture. FILE is the fixture filename, KIND is plain (raw -cart
+# path), board (a slot device named by SLOT) or gg (the Game Gear cart), and
+# MACHINE is sg1000 or gg.
 run_one() {
-    name=$1 kind=$2 slot=$3
+    file=$1 kind=$2 slot=$3 machine=$4
+    name=${file%.*}
     device=cart
     [ "$kind" = board ] && device="slot-$slot"
     if [ ! -x "$MAME" ]; then
@@ -124,9 +145,9 @@ run_one() {
     snapname=snap-$name
     snap=$SCRATCH/$snapname
     mkdir -p "$snap"
-    cp "$FIXTURES/$name.sg" "$SCRATCH/$name.sg"
+    cp "$FIXTURES/$file" "$SCRATCH/$file"
     # A raw cartridge is loaded under the extension MAME's slot accepts.
-    cp "$FIXTURES/$name.sg" "$SCRATCH/$name.bin"
+    cp "$FIXTURES/$file" "$SCRATCH/$name.bin"
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
     if have timeout; then
@@ -135,7 +156,15 @@ run_one() {
     # The released binary is a Windows program: a Unix absolute path reaches it
     # as a drive-relative one, so run from the scratch directory and name every
     # output relatively.
-    if [ "$kind" = board ]; then
+    if [ "$machine" = gg ]; then
+        # shellcheck disable=SC2086 # fixed option words
+        (cd "$SCRATCH" && $TO "$MAME" gamegear -cart "$name.bin" -video none -sound none \
+            -seconds_to_run 1 -snapsize 160x144 -snapshot_directory "$snapname") \
+            >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
+            return 0
+        }
+    elif [ "$kind" = board ]; then
         # shellcheck disable=SC2086 # fixed option words
         (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath hash \
             -rompath roms -video none -sound none -seconds_to_run 1 \
@@ -164,7 +193,13 @@ run_one() {
         return 0
     fi
     core_png=$SCRATCH/core-$name.png
-    if ! "$RUNNER" "$FIXTURES/$name.sg" --machine sg1000 --region ntsc-u --video-mode sms \
+    if [ "$machine" = gg ]; then
+        if ! "$RUNNER" "$FIXTURES/$file" --machine gg --region ntsc-u --video-mode gg \
+            --frames 60 --png "60:$core_png" >/dev/null 2>"$SCRATCH/core.err"; then
+            emit "fixture=$name device=$device frame=60 result=soft reason=core-refused detail=$(clean <"$SCRATCH/core.err")"
+            return 0
+        fi
+    elif ! "$RUNNER" "$FIXTURES/$file" --machine sg1000 --region ntsc-u --video-mode sms \
         --frames 60 --png "60:$core_png" >/dev/null 2>"$SCRATCH/core.err"; then
         emit "fixture=$name device=$device frame=60 result=soft reason=core-refused detail=$(clean <"$SCRATCH/core.err")"
         return 0
@@ -174,7 +209,10 @@ run_one() {
         emit "fixture=$name device=$device frame=60 result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
         return 0
     fi
-    out=$("$MAME_COMPARE" "$SCRATCH/mame-$name.rgb" "$SCRATCH/core-$name.rgb" 2>&1) && {
+    width_arg=
+    [ "$machine" = gg ] && width_arg="--width 160"
+    # shellcheck disable=SC2086 # a fixed option pair, or nothing
+    out=$("$MAME_COMPARE" $width_arg "$SCRATCH/mame-$name.rgb" "$SCRATCH/core-$name.rgb" 2>&1) && {
         emit "fixture=$name device=$device frame=60 result=match"
         return 0
     }
@@ -216,28 +254,20 @@ run_lane() {
     : >"$REPORT/report.txt"
     if ! write_softlist; then
         # The softlist needs the CRC and SHA-1 tools; without them the board
-        # fixtures are soft lines and the plain fixtures can still compare.
+        # fixtures are soft lines and the plain and Game Gear fixtures can
+        # still compare.
         softlist=no
     else
         softlist=yes
     fi
-    while read -r name kind slot; do
+    fixture_list >"$SCRATCH/fixtures.txt" || return 1
+    while read -r file kind slot machine; do
         if [ "$kind" = board ] && [ "$softlist" != yes ]; then
-            emit "fixture=$name device=slot-$slot frame=60 result=soft reason=no-softlist"
+            emit "fixture=${file%.*} device=slot-$slot frame=60 result=soft reason=no-softlist"
         else
-            run_one "$name" "$kind" "$slot"
+            run_one "$file" "$kind" "$slot" "$machine"
         fi
-    done <<'FIXTURES'
-sg_modes_g1 plain -
-sg_modes_g2 plain -
-sg_modes_text plain -
-sg_modes_multi plain -
-sg_board_castle board castle
-sg_board_othello board othello
-sg_board_dahjee_a board dahjee_typea
-sg_board_dahjee_b board dahjee_typeb
-sg_board_scan board castle
-FIXTURES
+    done <"$SCRATCH/fixtures.txt"
     run_tie
     cat "$REPORT/report.txt"
 }
@@ -252,6 +282,7 @@ self_test() {
         sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b sg_board_scan; do
         dd if=/dev/zero of="$FIXTURES/$name.sg" bs=32768 count=1 2>/dev/null || return 1
     done
+    dd if=/dev/zero of="$FIXTURES/boot_to_play.gg" bs=32768 count=1 2>/dev/null || return 1
     if ! write_softlist; then
         echo "mame-report self-test: the generated softlist failed" >&2
         return 1
@@ -265,11 +296,24 @@ self_test() {
         echo "mame-report self-test: the softlist has the wrong slot or digest lines" >&2
         return 1
     fi
+    # The lane must attempt the owned Game Gear image, not only the SG-1000 rows.
+    if ! fixture_list | grep -q '^boot_to_play\.gg gg - gg$'; then
+        echo "mame-report self-test: the fixture list does not name the Game Gear image" >&2
+        return 1
+    fi
     : >"$REPORT/report.txt"
     MAME=/nonexistent/mame
-    run_one sg_modes_g1 plain -
+    run_one sg_modes_g1.sg plain - sg1000
     grep -q 'result=soft reason=no-mame' "$REPORT/report.txt" || {
         echo "mame-report self-test: no soft line for a missing MAME executable" >&2
+        return 1
+    }
+    # The Game Gear row takes the same soft path when MAME is missing, and its
+    # report id is the image's stem.
+    : >"$REPORT/report.txt"
+    run_one boot_to_play.gg gg - gg
+    grep -q 'fixture=boot_to_play device=cart frame=60 result=soft reason=no-mame' "$REPORT/report.txt" || {
+        echo "mame-report self-test: no soft line for the Game Gear row without MAME" >&2
         return 1
     }
     stub=$SCRATCH/mame-stub
@@ -278,7 +322,7 @@ self_test() {
     MAME=$stub
     CONVERT=/nonexistent/convert
     : >"$REPORT/report.txt"
-    run_one sg_modes_g1 plain -
+    run_one sg_modes_g1.sg plain - sg1000
     grep -q 'result=soft reason=no-convert' "$REPORT/report.txt" || {
         echo "mame-report self-test: no soft line for a missing converter" >&2
         return 1
@@ -300,7 +344,7 @@ self_test() {
     tie_case 77 "result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
     tie_case 0 "result=loaded reason=tie-accepted"
     tie_case 5 "result=soft reason=runner-error"
-    echo "mame-report self-test: softlist slots, missing MAME, missing converter and tie exits pass"
+    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear row and tie exits pass"
     return 0
 }
 
