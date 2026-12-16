@@ -11,16 +11,16 @@ A code is **six or nine hexadecimal digits**. The printed grouping `XXX-XXX` or 
 spaces: hyphens and spaces are stripped and letters are case-insensitive. An **eight-digit string is the Pro
 Action Replay shape** (`00AAAADD`), not a Game Gear Game Genie code, so it is refused rather than guessed.
 
-A refused value produces a stable token and the token is never an echo of the typed string. The parser refuses:
+A refused value produces a stable token and the token is never an echo of the typed string. The decoder refuses:
 
 - a wrong length: anything other than six or nine digits after the hyphens and spaces are stripped, including the
   eight-digit Pro Action Replay shape;
 - a non-hex character, including the `?` a printed code may use as a placeholder;
 - a cloak nibble other than `0` or `8` on a nine-digit code;
 - an address above `$DFFF`;
-- a full table;
-- an SG-1000 profile or an SG RAM-window image, at every address;
 - a malformed or over-long string.
+
+An add refuses a full table, and it refuses an SG-1000 profile or an SG RAM-window image outright, at every address.
 
 ## The decode
 
