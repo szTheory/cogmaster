@@ -95,6 +95,8 @@ cogmaster-run --help | --version
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
 
+The accepted forms, the decode and the limits are in [the cheats guide](cheats.md).
+
 ## Refusals
 
 The runner exits 77 and runs nothing when it cannot run what was asked:

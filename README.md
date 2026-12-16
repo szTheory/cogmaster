@@ -87,6 +87,7 @@ bin/cogmaster-run --frames 60 --hash
 - [docs/runner.md](docs/runner.md): `cogmaster-run` options, output, exit statuses and the test card.
 - [docs/bios.md](docs/bios.md): starting through a BIOS dump of your own, in the runner and in RetroArch.
 - [docs/controllers.md](docs/controllers.md): Sports Pad, Paddle, Light Phaser and 3-D glasses titles, and the controller options.
+- [docs/cheats.md](docs/cheats.md): Game Gear Game Genie codes, the accepted forms and the limits.
 - [docs/embedding.md](docs/embedding.md): using the C library from CMake, pkg-config or `add_subdirectory`.
 
 ## Legal

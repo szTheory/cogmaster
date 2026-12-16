@@ -62,6 +62,9 @@ renderer rewrites it:
 The cartridge image itself is media, not state; its CRC-32 in the header ties a state to the image that
 made it. Padding, pointers, the allocator and the host's trace log and undrained PCM are never copied.
 
+Cheat codes are host configuration and are not stored in the state; [the cheats guide](cheats.md#state-rewind-and-run-ahead)
+states the load, reset, rewind and run-ahead contract.
+
 ## In RetroArch
 
 The adapter caches `cogmaster_state_size` after a successful load and returns it from `retro_serialize_size`,
