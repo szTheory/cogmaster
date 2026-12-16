@@ -1656,6 +1656,53 @@ if(CMAKE_SCRIPT_MODE_FILE)
         OR NOT out MATCHES "(^|\n)01=0000 flags=1\n")
       message(FATAL_ERROR "cheat_mailbox: --mailbox: exit ${rc}, no crc=ok or record 01=0000 flags=1\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "cheat_ram_negative")
+    # The no-code control for the owned work-RAM fixture: its frame 60 digest is
+    # the pinned baseline and its mailbox shows the guest read the $01 it wrote
+    # itself (record 01 = 0001), so a code-on change can be told from a moved
+    # fixture. The pin is a literal in testcard_pins.cmake, never a cheat run.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --hash ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 60 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "cheat_ram_negative: --hash ${RAM_IMAGE}: exit ${rc}\n${out}${err}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL EXPECTED_RAM_BASE)
+      message(FATAL_ERROR "cheat_ram_negative: hash mismatch: expected ${EXPECTED_RAM_BASE} got ${CMAKE_MATCH_1}\n${out}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
+      message(FATAL_ERROR "cheat_ram_negative: --mailbox ${RAM_IMAGE}: exit ${rc}, no magic=ok, crc=ok or record 01=0001 flags=1\n${out}${err}")
+    endif()
+  elseif(CASE STREQUAL "cheat_ram_frame")
+    # A typed eight-digit Pro Action Replay code reaches the library and changes
+    # the delivered frame: the code-on digest must be the pinned literal and must
+    # differ from the no-code baseline, so a fixture that merely moved cannot
+    # pass and a code that was accepted but never applied cannot pass.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --hash --cheat 00C2002A ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 60 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "cheat_ram_frame: --cheat 00C2002A: exit ${rc}\n${out}${err}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL EXPECTED_RAM_ON)
+      message(FATAL_ERROR "cheat_ram_frame: expected ${EXPECTED_RAM_ON} got ${CMAKE_MATCH_1}\n${out}")
+    endif()
+    if(CMAKE_MATCH_1 STREQUAL EXPECTED_RAM_BASE)
+      message(FATAL_ERROR "cheat_ram_frame: the digest still equals the no-code baseline")
+    endif()
+  elseif(CASE STREQUAL "cheat_ram_mailbox")
+    # The guest observed the byte the code wrote to work RAM: the fixture's
+    # record 01 reads 002A with the code active, where the no-code control reads
+    # 0001, and the mailbox magic and CRC stay intact over $C200.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat 00C2002A ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=002A flags=1\n")
+      message(FATAL_ERROR "cheat_ram_mailbox: --mailbox --cheat 00C2002A: exit ${rc}, no magic=ok, crc=ok or record 01=002A flags=1\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "cheat_hostile")
     # Each refusal is usage 2, prints no frame line and never echoes the input.
     function(expect_cheat_refusal code regex)
@@ -1790,6 +1837,43 @@ if(COGMASTER_FIXTURES)
       "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
       -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_compare.sms
       -DEXPECTED=${COGMASTER_CHEAT_BASELINE_SHA256}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: the work-RAM fixture's no-code picture or its unpatched
+  # read drifts, so every code-on proof over it has no independent anchor. The
+  # digest is the literal baseline pin and the same run's mailbox shows the
+  # guest read the $01 it wrote itself.
+  # Timeout: 30 s floor; two short runs of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.ram_negative
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_negative
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DRAM_IMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
+      -DEXPECTED_RAM_BASE=${COGMASTER_CHEAT_RAM_BASELINE_SHA256}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a typed eight-digit code that never reaches the library, or
+  # a code-on digest that merely moved with the fixture instead of differing
+  # from the pinned no-code baseline.
+  # Timeout: 30 s floor; one short run of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.ram_frame
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_frame
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DRAM_IMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
+      -DEXPECTED_RAM_ON=${COGMASTER_CHEAT_RAM_ON_SHA256}
+      -DEXPECTED_RAM_BASE=${COGMASTER_CHEAT_RAM_BASELINE_SHA256}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a code that changes the picture without the guest reading
+  # the byte written to work RAM, so the frame evidence would have moved for
+  # some other reason.
+  # Timeout: 30 s floor; one short run of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.ram_mailbox
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_mailbox
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DRAM_IMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
       -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 30)
 

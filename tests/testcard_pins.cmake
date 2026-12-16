@@ -28,3 +28,14 @@ set(COGMASTER_CHEAT_BASELINE_SHA256 65e086a8214d3b048990ae7549f270cb0629fbafcc7c
 # oracle: the proof of the substitution is this digest differing from
 # COGMASTER_CHEAT_BASELINE_SHA256, not this literal alone.
 set(COGMASTER_CHEAT_ON_SHA256 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f330cc100a7e70ece2e6e4)
+# SHA-256 of the cheat_ram fixture at frame 60 with no code active, the same
+# crop hash the runner prints for --frames 60 --hash. A runner-output regression
+# lock like the SG-1000 board pin, not an independent oracle: it is the anchor
+# the code-on frame is judged against, and it is never derived from a cheat run.
+set(COGMASTER_CHEAT_RAM_BASELINE_SHA256 e250ecbbbec223ddaa0711a82ada6f466233af73cb2f5f348eb9ede588f13db1)
+# SHA-256 of the cheat_ram fixture at frame 60 with 00C2002A active, the same
+# crop hash the runner prints for --frames 60 --hash --cheat 00C2002A. A
+# runner-output regression lock like the baseline pin, not an independent
+# oracle: the proof of the work-RAM write is this digest differing from
+# COGMASTER_CHEAT_RAM_BASELINE_SHA256, not this literal alone.
+set(COGMASTER_CHEAT_RAM_ON_SHA256 82aa756c6fde0f0874a49a0ca814f603b128b4a1cb70026bd9d7448f5bb8cd7c)

@@ -39,6 +39,7 @@ typedef struct cogmaster__run_options {
     uint16_t cheat_address; /* --cheat CODE decoded at parse time */
     uint8_t cheat_data;
     uint16_t cheat_compare;
+    uint32_t cheat_kind;          /* the decoder's COGMASTER_CHEAT_KIND_* for the code */
     int cheat_has_compare;        /* the decoded code gates its substitution on a compare byte */
     int cheat_given;              /* --cheat was spelled */
     cogmaster__png_request *pngs; /* room for one per argument */
