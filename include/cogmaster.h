@@ -271,9 +271,9 @@ typedef struct cogmaster_cart_info {
 /* A cheat: a Game Genie read substitution gated on an optional compare byte, or
    a Pro Action Replay work-RAM write. COGMASTER_CHEAT_ANY means no compare
    byte. The smallest accepted struct is 12 bytes (size, address, compare,
-   data); kind is read only when the declared size reaches its field, so a
-   12-byte caller decodes as a Game Genie code and a 16-byte caller carries
-   kind. */
+   data); kind is read only when the declared size reaches its field, so any
+   tag below 16 decodes as a Game Genie code and a 16-byte or larger tag
+   carries kind. */
 #define COGMASTER_CHEAT_ANY 0x100u
 #define COGMASTER_CHEAT_KIND_GAME_GENIE 0u
 #define COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY 1u
