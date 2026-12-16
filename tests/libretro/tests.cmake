@@ -296,7 +296,9 @@ if(TARGET cogmaster_libretro)
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, or does not accept both the
     # nine- and six-digit forms, so retro_cheat_set is a published entry point
-    # that changes nothing.
+    # that changes nothing. An add the core refuses names the reason instead of
+    # one generic word, and an SG-profile instance's refusal is asserted through
+    # the exported work-RAM size so the adapter and the library cannot drift.
     # Timeout: 60 s floor; provisional until measured.
     cogmaster_add_test(NAME libretro.cheat.set
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat

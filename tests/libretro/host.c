@@ -983,6 +983,25 @@ static int cheat_test(const char *path, const char *baseline, const char *on)
         free(state_buf);
     }
 
+    /* The SG-1000 profile's add refusal: the 1 KiB 0x76 HALT image with a .sg
+       name selects the profile, its exported work-RAM size proves it, and an
+       add is refused with the fixed word, never the typed code. */
+    {
+        static uint8_t sg_halt[1024];
+        unsigned before;
+        memset(sg_halt, 0x76, sizeof sg_halt);
+        game.path = "game.sg";
+        game.data = sg_halt;
+        game.size = sizeof sg_halt;
+        CHECK(p_load_game(&game));
+        CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 1024u);
+        before = log_lines;
+        p_cheat_set(0u, true, CHEAT_ON);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat range") != NULL);
+        CHECK(strstr(last_log, CHEAT_ON) == NULL);
+    }
+
     CHECK_EQ_U64(video_bad, 0u);
     p_unload_game();
     p_deinit();

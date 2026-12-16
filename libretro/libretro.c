@@ -201,6 +201,27 @@ static void lr_cheat_clear(void)
     }
 }
 
+/* The word a refused add logs, from the closed vocabulary: the public status,
+   or NULL when nothing is logged. ERR_CHEAT_FULL and ERR_NO_CONTENT are mapped
+   for the two statuses the public surface can tell apart, but neither is
+   reachable from lr_cheat_rebuild, which clears the table first, bounds the
+   walk by COGMASTER_CHEAT_MAX and returns early when nothing is loaded, so the
+   two tokens are future-proofing only. ERR_ARGUMENT and ERR_STRUCT_SIZE are
+   impossible from cogmaster_cheat_add through this call site and log nothing. */
+static const char *lr_cheat_refusal(cogmaster_status status)
+{
+    switch (status) {
+    case COGMASTER_STATUS_ERR_CHEAT_FULL:
+        return "table_full";
+    case COGMASTER_STATUS_ERR_NO_CONTENT:
+        return "no_content";
+    case COGMASTER_STATUS_ERR_CHEAT_RANGE:
+        return "cheat range";
+    default:
+        return NULL;
+    }
+}
+
 /* Rebuilds the instance table from the mirror in index order, so the lowest
    enabled match wins exactly as the core documents. A slot the core refuses
    cannot be patched on this content: it is dropped with a fixed word, never the
@@ -214,6 +235,7 @@ static void lr_cheat_rebuild(void)
     (void)cogmaster_cheat_clear(inst);
     for (i = 0u; i < COGMASTER_CHEAT_MAX; i++) {
         cogmaster_cheat c;
+        cogmaster_status status;
         if (!lr_cheat[i].present || !lr_cheat[i].enabled) {
             continue;
         }
@@ -222,8 +244,12 @@ static void lr_cheat_rebuild(void)
         c.address = lr_cheat[i].address;
         c.data = lr_cheat[i].data;
         c.compare = lr_cheat[i].has_compare ? lr_cheat[i].compare : (uint16_t)COGMASTER_CHEAT_ANY;
-        if (cogmaster_cheat_add(inst, &c) != COGMASTER_STATUS_OK) {
-            lr_log("cheat range");
+        status = cogmaster_cheat_add(inst, &c);
+        if (status != COGMASTER_STATUS_OK) {
+            const char *word = lr_cheat_refusal(status);
+            if (word != NULL) {
+                lr_log(word);
+            }
             lr_cheat[i].present = 0u;
         }
     }
