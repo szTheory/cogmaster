@@ -323,11 +323,6 @@ started, as under `nohup`, stays ignored.
 
 ## Battery files
 
-Native POSIX and WASI create temporary files exclusively with `open`, then replace
-within the same directory with `rename`; native POSIX also synchronizes the file and the directory.
-Windows uses wide paths and `MoveFileExW`. WASI filesystem rights and durable
-storage remain properties of the host's preopened directory.
-
 `--save-dir DIR` reads `<ROM stem>.srm` before emulation and saves changed battery data on exit.
 Only the last extension is removed: `round.trip.sms` uses `round.trip.srm`. Missing files start fresh
 with FF bytes; for a battery save, empty and short files pad with FF. An EEPROM save must be 0 or 128
@@ -337,32 +332,11 @@ messages and exit 77 before running. Classified nonbattery cartridges need no fi
 the runner does no battery file I/O.
 
 Only a changed generation writes a file. The runner exclusively creates a unique temporary beside the
-target, checks the complete write, flush, native synchronization where supported and close, then replaces
-the target with POSIX rename or Windows MoveFileExW. It acknowledges the generation only on success and
-cleans only its own failed temporary. The previous target is never predeleted or truncated. SIGINT and
-SIGTERM finish the bounded frame, then flush in ordinary control flow; a failed flush exits 1.
-
-Replacement provides old-or-complete-new visibility on native local filesystems with atomic rename;
-it is not a universal power-loss guarantee. On POSIX other than WASI the runner then opens the directory,
-calls `fsync` and closes it, so the new name is durable; a filesystem that answers EINVAL or ENOTSUP for a
-directory is accepted, as is a directory that refuses to open for reading (EACCES or EPERM) while still
-taking the rename; any other error fails the flush and the generation stays unacknowledged. macOS
-`fsync` does not flush the drive cache and `F_FULLFSYNC` is not used. Windows has no directory-sync
-analogue; `MoveFileExW` writes through. Filesystem, device and network behavior can still limit crash
-durability. Temporaries are named `<target>.tmp-<i>` for i from 0 to 1023 on every platform. At load the
-runner deletes exactly those 1024 names of its own target, listing no directory, so a killed run leaves
-nothing the next run trips on; another save's temporaries and any other file stay. A temporary created
-after the load is never overwritten: a flush takes the next free index. Simultaneous writers to one target
-are unsupported. Same-stem ROMs share a save name: use separate directories to avoid collisions. Raw files
-have no game identity check, so exact-size wrong-game data cannot be detected. Windows uses Unicode paths;
-POSIX keeps path bytes unchanged.
-
-Recurring save tests force create, short-write, flush, sync, close, replacement and directory-sync failures for both
-first creation and overwrite. They check the old bytes, dirty retry, exclusive same-directory temporary
-cleanup and preservation of unrelated temporaries. Signal and abrupt-interruption runners are test-only
-builds; the installed runner has no fault injection. One such build is stopped at its first flush with the
-temporary complete and the target not yet replaced: the previous save stays byte for byte and the next run
-goes on from it.
+target, named `<target>.tmp-<i>` for i from 0 to 1023, and a flush takes the next free index. At load it
+deletes exactly those 1024 names of its own target, listing no directory, so a killed run leaves nothing
+the next run trips on; another save's temporaries and any other file stay. Same-stem ROMs share a save
+name: use separate directories to avoid collisions. The write sequence, its durability and the host's
+share of the contract are in [saves.md](saves.md).
 
 `--save-interval N` runs the same flush after the outputs of every frame whose number is a multiple of N,
 so a killed run loses at most N frames of progress. It counts frames, never time, and `--frames` runs get

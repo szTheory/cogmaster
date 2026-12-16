@@ -46,6 +46,27 @@ file reads to expected length plus one and keep save namespaces separate. For a 
 file, leave the fresh FF bytes or import NULL with length zero. Neither operation marks
 the cartridge dirty.
 
+### File persistence
+
+A host that persists the battery writes through the same sequence the runner uses. It exclusively
+creates a unique temporary beside the target, checks the complete write, flush, native synchronization
+where supported and close, then replaces the target with POSIX `rename` or Windows `MoveFileExW`. It
+acknowledges the generation only on success and cleans only its own failed temporary. The previous
+target is never predeleted or truncated. SIGINT and SIGTERM finish the bounded frame, then flush in
+ordinary control flow; a failed flush exits 1. Native POSIX and WASI create the temporary exclusively
+with `open` and replace within the same directory; WASI filesystem rights and durable storage remain
+properties of the host's preopened directory. Windows uses wide Unicode paths; POSIX keeps path bytes
+unchanged.
+
+Replacement provides old-or-complete-new visibility on native local filesystems with atomic rename;
+it is not a universal power-loss guarantee. On POSIX other than WASI the writer then opens the directory,
+calls `fsync` and closes it, so the new name is durable; a filesystem that answers EINVAL or ENOTSUP for a
+directory is accepted, as is a directory that refuses to open for reading (EACCES or EPERM) while still
+taking the rename; any other error fails the flush and the generation stays unacknowledged. macOS
+`fsync` does not flush the drive cache and `F_FULLFSYNC` is not used. Windows has no directory-sync
+analogue; `MoveFileExW` writes through. Filesystem, device and network behavior can still limit crash
+durability. Simultaneous writers to one target are unsupported.
+
 The libretro adapter exposes this same writable pointer and exact length through
 `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` and `retro_get_memory_size` immediately
 after content load, before guest RAM enable. The frontend restores raw bytes through
@@ -119,3 +140,10 @@ for layouts that cogmaster wrote or that were measured once with released binari
 the little-endian word order cogmaster uses. Released Genesis Plus GX wrote the owned
 battery fixture's save as a 3-byte file `a5 5a 01`, the first bytes cogmaster holds, not
 the 32768-byte span; what it leaves beyond them is not measured. Nothing else is claimed.
+
+Recurring save tests force create, short-write, flush, sync, close, replacement and directory-sync failures
+for both first creation and overwrite. They check the old bytes, dirty retry, exclusive same-directory
+temporary cleanup and preservation of unrelated temporaries. Signal and abrupt-interruption runners are
+test-only builds; the installed runner has no fault injection. One such build is stopped at its first flush
+with the temporary complete and the target not yet replaced: the previous save stays byte for byte and the
+next run goes on from it.
