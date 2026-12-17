@@ -1336,9 +1336,10 @@ static void test_cheat_reapply(void)
     cogmaster_destroy(m);
 }
 
-/* The interrupt-apply gate: the $0038 write runs only at an accepted maskable
-   interrupt (IFF1 set and the VDP frame-interrupt enable set) and never at an
-   IM 2 vector; the shared work-RAM seam honours the $3E bit-4 deselection and
+/* The interrupt-apply gate: the $0038 write runs only when the CPU accepts the
+   $0038 vector with IFF1 set and /INT asserted, from either enabled source (the
+   frame interrupt at R1 bit 5, or the line interrupt at R0 bit 4), and never at
+   an IM 2 vector; the shared work-RAM seam honours the $3E bit-4 deselection and
    moves no tick, beam, counter, fault or bus last-data byte. The shared seam's
    Pro Action Replay window branch is covered by bus.cheat.write_select; no
    X-Terminator window entry is reachable through the public add path because
@@ -1405,6 +1406,38 @@ static void test_cheat_xt_gates(void)
         CHECK_EQ_U64(m->z80.int_line, 0u);
     }
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x00);
+    cogmaster_destroy(m);
+
+    /* IE0 clear, IE1 set: the program enables only the line interrupt (R0 bit 4)
+       and sets R10 to line 16. The frame flag still rises with R1 bit 5 clear,
+       so the frame source never asserts /INT; the line source does, and the
+       accepted $0038 vector writes the code byte all the same. */
+    static const uint8_t line_prog[] = {
+        0xF3u, 0xEDu, 0x56u,             /* di; im 1 */
+        0x3Eu, 0x10u, 0xD3u, 0xBFu,      /* ld a,$10; out ($BF),a */
+        0x3Eu, 0x80u, 0xD3u, 0xBFu,      /* ld a,$80; out ($BF),a: R0 = $10 (IE1) */
+        0x3Eu, 0x10u, 0xD3u, 0xBFu,      /* ld a,$10; out ($BF),a */
+        0x3Eu, 0x8Au, 0xD3u, 0xBFu,      /* ld a,$8A; out ($BF),a: R10 = $10 (line 16) */
+        0xFBu, 0x76u, 0x18u, 0xFCu};     /* ei; halt; jr $ */
+    static const uint8_t line_handler[] = {
+        0xDBu, 0xBFu,                    /* in a,($BF): read status, clear pending */
+        0x21u, 0x00u, 0xC1u,             /* ld hl,$C100 */
+        0x34u,                           /* inc (hl) */
+        0xFBu, 0xEDu, 0x4Du};            /* ei; reti */
+    memset(image, 0, sizeof image);
+    memcpy(image, line_prog, sizeof line_prog);
+    memcpy(image + 0x38u, line_handler, sizeof line_handler);
+    m = load_image(image, sizeof image, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC200u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    for (uint32_t i = 0; i < 3u; i++) {
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_U64(m->vdp.reg[1] & 0x20u, 0u);
+    CHECK_EQ_U64(m->vdp.reg[0] & 0x10u, 0x10u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x42);
+    CHECK(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u) > 0u);
     cogmaster_destroy(m);
 
     /* IM 2 reads its own vector table and never runs the $0038 handler, so the
