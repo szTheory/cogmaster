@@ -81,6 +81,17 @@ check() {
 check alone
 check beside
 check empty
+# Fault prevented: the holder rule pinned to one year, so a correct LICENSE fails when the
+# copyright year rolls over. Any four-digit year must pass.
+printf 'Copyright (c) 2027 cogmaster contributors\n' > "$dir/LICENSE"
+rc=0
+out=$(cd "$dir" && sh scripts/hygiene.sh --tree 2>&1) || rc=$?
+if [ "$rc" -ne 0 ]
+then
+  echo "hygiene.licence_holder.self_test: year-2027 exited $rc, wanted 0: $out"
+  exit 1
+fi
+n=$((n + 1))
 echo "hygiene.licence_holder.self_test: $n licence faults named"
 ]=])
 cogmaster_add_test(NAME hygiene.licence_holder.self_test

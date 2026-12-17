@@ -17,7 +17,10 @@ EMAIL_OK='@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.co
 ROM_NAME='\.(sms|gg|sg|sc|mv|bin|rom|sav|srm|state|eeprom)$'
 GPL_TEXT='GNU (Lesser |Library )?General Public License|SPDX-License-Identifier:[[:space:]]*L?GPL'
 CODE_PATH='^(src|include|runner|libretro|host|tests|tools|cmake)/|CMakeLists\.txt$'
-LICENSE_HOLDER='Copyright (c) 2026 cogmaster contributors'
+# Fault prevented: the holder rule going stale when the copyright year rolls over, which
+# would fail every commit on a tree whose LICENSE is otherwise correct. Any four-digit year
+# is accepted; the holder and the wording are what the rule pins.
+LICENSE_HOLDER='^Copyright \(c\) [0-9]{4} cogmaster contributors$'
 SCAFFOLD_HOLDER='muhtari contributors'
 export HOME_PATH HOME_OK EMAIL EMAIL_OK GPL_TEXT CODE_PATH
 in_manifest() { [ -f "$MANIFEST" ] && awk -v p="$1" '$1==p {f=1} END {exit !f}' "$MANIFEST"; }
@@ -42,7 +45,7 @@ check_file() {
   if ! $2 "$1" > "$tmp" 2>/dev/null; then found 'cannot read file' "$1"; return 0; fi
   # Fault prevented: a scaffold copyright holder shipping in every release archive.
   if [ "$1" = LICENSE ]; then
-    grep -Fq "$LICENSE_HOLDER" "$tmp" || found 'licence holder is not cogmaster contributors' "$1"
+    grep -Eq "$LICENSE_HOLDER" "$tmp" || found 'licence holder is not cogmaster contributors' "$1"
     if grep -Fq "$SCAFFOLD_HOLDER" "$tmp"; then found 'scaffold licence holder present' "$1"; fi
   fi
   if printf '%s\n' "$1" | grep -qiE "$ROM_NAME" && ! in_manifest "$1"; then found 'game or BIOS image by name' "$1"; fi
