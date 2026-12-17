@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/szTheory/cogmaster/compare/v0.28.0...v0.28.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tune-up:** accept any copyright year in the licence holder rule ([#103](https://github.com/szTheory/cogmaster/issues/103)) ([55b2449](https://github.com/szTheory/cogmaster/commit/55b2449738f821d97935f4b6a86865b5fd3bd47d))
+
 ## [0.28.0](https://github.com/szTheory/cogmaster/compare/v0.27.0...v0.28.0) (2026-12-16)
 
 
