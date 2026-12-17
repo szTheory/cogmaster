@@ -114,7 +114,7 @@ int main(void)
     unknown.address = 0x0100u;
     unknown.compare = COGMASTER_CHEAT_ANY;
     unknown.data = 0x90u;
-    unknown.kind = 2u;
+    unknown.kind = 3u;
     CHECK_EQ_U64(cogmaster_cheat_add(m, &unknown), COGMASTER_STATUS_ERR_ARGUMENT);
 
     cogmaster_cheat last;

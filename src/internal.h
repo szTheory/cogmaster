@@ -392,14 +392,17 @@ struct cogmaster__gun_stats {
     uint32_t samples, syncs, edges;
 };
 
-/* The instance's cheat table: Game Genie read substitutions and Pro Action
-   Replay work-RAM writes; host input, never machine state and never saved.
-   count code lines precede the fixed array so the table is one interval for
-   the state coverage proof; par_count caches how many of those lines are Pro
-   Action Replay entries, so a frame with none returns at one compare. */
+/* The instance's cheat table: Game Genie read substitutions and the two
+   work-RAM writes, Pro Action Replay and X-Terminator; host input, never
+   machine state and never saved. count code lines precede the fixed array so
+   the table is one interval for the state coverage proof; par_count caches how
+   many of those lines are Pro Action Replay entries, so a frame with none
+   returns at one compare, and xt_count caches the X-Terminator entries, so an
+   accepted interrupt with none returns at one compare. */
 struct cogmaster__cheats {
     uint32_t count;
     uint32_t par_count;
+    uint32_t xt_count;
     struct cogmaster__cheat_code code[COGMASTER_CHEAT_MAX];
 };
 
@@ -891,10 +894,10 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v);
 void cogmaster__mapper_reset(cogmaster *m);
 
 /* The cheat table. add appends a Game Genie code or returns a COGMASTER__CHEAT_*
-   reason, changing nothing on a refusal; add_kind admits either kind and takes
-   the kind separately so the public wrapper can read it through a size guard;
-   apply returns the substituted byte for a matching read; reset clears the table
-   (a successful load does, a SOFT or POWER reset does not). */
+   reason, changing nothing on a refusal; add_kind admits any of the three kinds
+   and takes the kind separately so the public wrapper can read it through a size
+   guard; apply returns the substituted byte for a matching read; reset clears
+   the table (a successful load does, a SOFT or POWER reset does not). */
 uint32_t cogmaster__cheat_add(cogmaster *m, const struct cogmaster__cheat_code *c);
 uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_code *c,
                                    uint32_t kind);
@@ -904,6 +907,11 @@ uint8_t cogmaster__cheat_apply(const cogmaster *m, uint16_t addr, uint8_t v);
    work RAM in slot order. Allocates nothing, records no fault and leaves the
    bus's last-data byte alone. */
 void cogmaster__cheat_write_ram(cogmaster *m);
+/* The interrupt-apply X-Terminator write: returns at the cached count when no
+   X-Terminator entry is stored, otherwise writes every one of them to work RAM
+   in slot order. Same contract as the frame write: allocates nothing, records
+   no fault and leaves the bus's last-data byte alone. */
+void cogmaster__cheat_write_ram_interrupt(cogmaster *m);
 void cogmaster__cheat_reset(cogmaster *m);
 /* The boards outside the mapper's three switch arms: same contract, same
    address range. reset runs after the registers are cleared. */
