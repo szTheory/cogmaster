@@ -318,9 +318,9 @@ if(COGMASTER_FIXTURES)
   # Timeout: 289 s; 2 x 144.43 s (macos-x64), slowest of 24 runs, run 43460663238.
   cogmaster_add_test(NAME library.diagnose COMMAND ${CMAKE_COMMAND} -DCASE=main
     -DOUT=${PROJECT_BINARY_DIR}/tests/library-diagnose/main ${diag_args} LABELS library TIMEOUT 289)
-  # Timeout: 35 s; 2 x 17.5 s (windows-arm64), slowest of 1 run, run 43334476928.
+  # Timeout: 70 s; 2 x 35.05 s (windows-arm64), slowest of 1 run, run 49729617689.
   cogmaster_add_test(NAME library.diagnose.taxonomy COMMAND ${CMAKE_COMMAND} -DCASE=taxonomy
-    -DOUT=${PROJECT_BINARY_DIR}/tests/library-diagnose/taxonomy ${diag_args} LABELS library TIMEOUT 35)
+    -DOUT=${PROJECT_BINARY_DIR}/tests/library-diagnose/taxonomy ${diag_args} LABELS library TIMEOUT 70)
   # Timeout: 34 s; 2 x 16.82 s (macos-x64), slowest of 1 run, run 43334476928.
   cogmaster_add_test(NAME library.diagnose.hostile COMMAND ${CMAKE_COMMAND} -DCASE=hostile
     -DOUT=${PROJECT_BINARY_DIR}/tests/library-diagnose/hostile ${diag_args} LABELS library TIMEOUT 34)

@@ -163,12 +163,12 @@ jobs:
       - name: Every test ran
         run: cmake -DJUNIT=build/vectors-full/junit.xml -DINVENTORY=tests/inventory/vectors-full.txt -DCHECK=check_junit -P tests/cmake/repository.cmake
 
-  # An outside emulator's SG-1000 picture, compared report-only with the core's.
-  # The pinned released Windows MAME runs under Wine because the release ships
-  # no Linux executable. A comparison difference, a missing binary, a Wine or
-  # MAME command-line change is a report line, never a failed job; the report
-  # is an artifact and this job is not a required check.
-  mame-sg1000:
+  # An outside emulator's SG-1000 and Game Gear pictures, compared report-only
+  # with the core's. The pinned released Windows MAME runs under Wine because
+  # the release ships no Linux executable. A comparison difference, a missing
+  # binary, a Wine or MAME command-line change is a report line, never a failed
+  # job; the report is an artifact and this job is not a required check.
+  mame-compare:
     runs-on: ubuntu-26.04
     timeout-minutes: 15  # 2 x 110 s, slowest of 1 run, run 48844523738
     steps:
@@ -200,7 +200,7 @@ jobs:
           if ! WINEDEBUG=-all timeout -k 5 60 xvfb-run -a wine "$PWD/mame.exe" -version > note.out 2> note.err; then
             { echo "MAME under Wine did not start:"; cat note.err; } > wine-note.txt
           fi
-      - name: Compare every owned SG-1000 fixture
+      - name: Compare every owned SG-1000 and Game Gear fixture
         if: always()
         run: |
           mkdir -p report
@@ -215,17 +215,17 @@ jobs:
           fi
           [ -s report/report.txt ] || echo "fixture=all device=none frame=60 result=soft reason=no-report" > report/report.txt
           cat report/report.txt
-          { echo "### MAME sg1000 report"; echo '```'; cat report/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### MAME comparison report"; echo '```'; cat report/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mame-sg1000-report
+          name: mame-compare-report
           path: report/report.txt
           if-no-files-found: error
 
   # Decides from the jobs' results (needs.*.result), not from a command's
   # exit status.
   report:
-    needs: [bench, bench-wasm32, fuzz, vectors, mame-sg1000]
+    needs: [bench, bench-wasm32, fuzz, vectors, mame-compare]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor (API); 2 x 7 s, slowest of 28 runs, run 47035723094

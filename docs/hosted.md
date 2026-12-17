@@ -79,10 +79,10 @@ On every path the log held `cogmaster: unserialize len=293510 size=293510`, the 
 cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-19
 size is 293,576 bytes.
 
-## The MAME sg1000 comparison lane
+## The MAME comparison lane
 
-The nightly workflow's `mame-sg1000` job is a report-only cross-check of the SG-1000 picture. It is not a
-required check and never gates a release. It downloads the released MAME 0.289 Windows executable
+The nightly workflow's `mame-compare` job is a report-only cross-check of the SG-1000 and Game Gear pictures. It
+is not a required check and never gates a release. It downloads the released MAME 0.289 Windows executable
 `mame0289b_x64.exe` with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
 `a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d`, extracts the 64-bit `mame.exe` from the
 self-extracting archive with `bsdtar`, and runs it under Wine on the Linux runner. MAME ships no Linux
@@ -93,15 +93,21 @@ through the raw `-cart` path, and the board images through the board slot device
 names for them (`castle` for The Castle and the scan-only image, then `othello`, `dahjee_typea` and
 `dahjee_typeb`). The slot devices are mounted through a local software list generated in the report directory
 from the owned images, whose `sg1000_cart` interface, 32 KiB ROM dataarea and board RAM size mirror the pinned
-list. The tie control is not run: the core refuses it by design
+list. It also runs `mame gamegear` on the owned `boot_to_play.gg` through the raw `-cart` path, snapping the
+Game Gear's native 160x144 LCD after the same one-second run and writing the runner's frame-60 picture with
+`--machine gg --video-mode gg`. The Game Gear crop is 160x144, so the comparator is given `--width 160`
+explicitly rather than inferring a row width, and it is given `--palette rgb444` because the Game Gear's own
+palette is not the TMS9918A's. The tie control is not run: the core refuses it by design
 (`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`), and the report records that refusal with the command and its exit
 status instead of a comparison.
 
-Both pictures are converted to raw RGB with ImageMagick, every dot is mapped to one of the sixteen TMS9918A
-palette entries, and the comparison requires every dot equal, naming the first differing dot on a mismatch. A
-missing binary or converter, a MAME command-line change and a comparator read error each become a report line
-and never a red queue: the job uploads the report as the `mame-sg1000-report` artifact and a comparison result
-never changes its exit status.
+The SG-1000 pictures are converted to raw RGB with ImageMagick and every dot is mapped to one of the sixteen
+TMS9918A palette entries. The Game Gear picture is compared as a 12-bit RGB444 value per dot instead: both
+writers expand each four-bit channel by `0x11`, so a direct comparison is exact, and the Game Gear palette is
+not the TMS9918A's sixteen. Each comparison requires every dot equal, naming the first differing dot on a
+mismatch. A missing binary or converter, a MAME command-line change, a missing fixture and a comparator read,
+width or palette error each become a report line and never a red queue: the job uploads the report as the
+`mame-compare-report` artifact and a comparison result never changes its exit status.
 
 ## Content rendering and input
 
