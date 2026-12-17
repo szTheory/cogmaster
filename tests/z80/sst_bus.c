@@ -92,3 +92,11 @@ void cogmaster__bus_ed_undefined(cogmaster *m, uint8_t op)
     (void)op;
     sst_bus.ed_undefined++;
 }
+
+/* The library's cheat table is not linked here; this no-op satisfies the call
+   src/z80.c makes when the CPU accepts the $0038 vector. The harness never
+   stores an X-Terminator code, so it is never reached behaviourally. */
+void cogmaster__cheat_write_ram_interrupt(cogmaster *m)
+{
+    (void)m;
+}
