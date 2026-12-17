@@ -72,18 +72,20 @@ if(CMAKE_SCRIPT_MODE_FILE)
   diag("${SEEDS}/static-display.sms" "verdict600=fail" "first_nonblank=none" "distinct600=1"
     "ram=still" "${none}")
   # DI; LD A,$50; OUT ($BF),A; LD A,$81; OUT ($BF),A; HALT: register 1 = $50, the display on with
-  # the text bit, so the mode select nibble is 1.
+  # the text bit, so the mode select nibble is 1. The .gg extension selects the native Game Gear,
+  # which is the profile that still has no text renderer.
   string(ASCII 243 62 80 211 191 62 129 211 191 118 mode0_code)
   string(REPEAT "v" 1014 mode0_pad)
-  file(WRITE "${OUT}/mode0.sms" "${mode0_code}${mode0_pad}")
-  diag("${OUT}/mode0.sms" "fault=unsupported_video_mode dev=vdp" "vdpmode=text")
+  file(WRITE "${OUT}/mode0.gg" "${mode0_code}${mode0_pad}")
+  diag("${OUT}/mode0.gg" "fault=unsupported_video_mode dev=vdp" "vdpmode=text")
   # The same with register 0 = 0 first (DI; XOR A, which string(ASCII) cannot spell as a zero
   # operand; OUT ($BF),A; LD A,$80; OUT ($BF),A; then register 1 = $48 and HALT): the display on
-  # with the multicolour bit, so the mode select nibble is 4, which the fault record names.
+  # with the multicolour bit, so the mode select nibble is 4, which the fault record names. Again
+  # the native Game Gear, the one profile with no multicolour renderer.
   string(ASCII 243 175 211 191 62 128 211 191 62 72 211 191 62 129 211 191 118 mode2_code)
   string(REPEAT "v" 1007 mode2_pad)
-  file(WRITE "${OUT}/mode2.sms" "${mode2_code}${mode2_pad}")
-  diag("${OUT}/mode2.sms" "fault=unsupported_video_mode dev=vdp" "vdpmode=multicolor")
+  file(WRITE "${OUT}/mode2.gg" "${mode2_code}${mode2_pad}")
+  diag("${OUT}/mode2.gg" "fault=unsupported_video_mode dev=vdp" "vdpmode=multicolor")
   # DI; IN A,($01) (undriven on export SMS2); OUT ($C0),A (no device decodes it); LD A,$04 ... OUT
   # ($BF),A writes register 0 = $04 (M4) and LD A,$C0 ... writes register 1 = $C0 (display on, mode
   # 0), so the live nibble is 8; HALT. One undriven read, one undecoded write, display on.
