@@ -1509,8 +1509,9 @@ static int add_xt_code(cogmaster *m)
 
 /* The owned fixture's replay arm: a straight run and a replay over the same
    image with the same constant X-Terminator set. Every load re-applies the
-   code byte before the replayed frame, and the replayed picture and PCM equal
-   the straight run. */
+   code byte before the replayed frame, and the replayed picture equals the
+   straight run. The fixture is silent, so the PCM drain is empty on both sides
+   and the picture carries the replay proof. */
 static void rewind_xt(const char *dir)
 {
     size_t n = 0u;
@@ -1555,6 +1556,19 @@ static void rewind_xt(const char *dir)
 
     run_some(straight, 16u);
 
+    /* Every ring state is saved after the fixture's first interrupt has already
+       written $42 to the code address, so loading a slot cannot show the
+       re-apply on its own. The scratch state below clears the restored byte
+       before the load, so only the load's re-apply can put the code byte back. */
+    uint8_t *scratch = proof_alloc(NULL, size);
+    if (scratch == NULL) {
+        require(0, &cheat_xt_scenario, 0u, "the scratch state could not be allocated");
+        proof_free(NULL, ring, (size_t)XT_REWIND_SLOTS * size);
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+
     uint64_t alloc_loop_start = alloc_count;
     for (uint32_t f = 16u; f < 16u + XT_REWIND_WARM; f++) {
         uint8_t *slot = ring + (size_t)(f % XT_REWIND_SLOTS) * size;
@@ -1562,6 +1576,18 @@ static void rewind_xt(const char *dir)
         uint32_t written = 0u, channels = 0u;
         run_frame_drained(straight, pcm_a, &written, &channels);
     }
+
+    /* xt-rewind-reapply: load the newest saved slot, clear the restored code
+       byte in the instance, save that state and load it back. The saved slot
+       already holds $42, so only this sentinel state can show the re-apply. */
+    const uint8_t *newest =
+        ring + (size_t)((16u + XT_REWIND_WARM - 1u) % XT_REWIND_SLOTS) * size;
+    CHECK_EQ_U64(cogmaster_state_load(replay, newest, size), COGMASTER_STATUS_OK);
+    replay_ram[XT_CODE_OFFSET] = 0x00u;
+    CHECK_EQ_U64(cogmaster_state_save(replay, scratch, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_load(replay, scratch, size), COGMASTER_STATUS_OK);
+    require(replay_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, 0u,
+            "the load did not re-apply the code byte to a state that held a sentinel");
 
     for (uint32_t f = 16u + XT_REWIND_WARM; f < 16u + XT_REWIND_WARM + XT_REWIND_CHECK; f++) {
         uint8_t *slot = ring + (size_t)(f % XT_REWIND_SLOTS) * size;
@@ -1575,9 +1601,6 @@ static void rewind_xt(const char *dir)
         for (uint32_t back = 1u; back <= XT_REWIND_SLOTS; back++) {
             const uint8_t *from = ring + (size_t)((f + 1u - back) % XT_REWIND_SLOTS) * size;
             CHECK_EQ_U64(cogmaster_state_load(replay, from, size), COGMASTER_STATUS_OK);
-            /* xt-rewind */
-            require(replay_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, f,
-                    "the load did not re-apply the code byte before the replayed frame");
             uint32_t written_b = 0u, channels_b = 0u;
             for (uint32_t step = 0u; step < back; step++) {
                 run_frame_drained(replay, pcm_b, &written_b, &channels_b);
@@ -1598,6 +1621,7 @@ static void rewind_xt(const char *dir)
     }
     require(straight_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, 0u,
             "the straight run's byte is not the code's data");
+    proof_free(NULL, scratch, size);
     proof_free(NULL, ring, (size_t)XT_REWIND_SLOTS * size);
     cogmaster_destroy(straight);
     cogmaster_destroy(replay);
@@ -1605,7 +1629,9 @@ static void rewind_xt(const char *dir)
 
 /* The owned fixture's run-ahead arm: every instance receives the same constant
    X-Terminator set, each rollback and second-instance load re-applies the code
-   byte before the real frame, and both host modes equal the straight run. */
+   byte before the real frame, and both host modes equal the straight run. The
+   fixture is silent, so the PCM drain is empty on both sides and the picture
+   carries the replay proof. */
 static void runahead_xt(const char *dir)
 {
     size_t n = 0u;
