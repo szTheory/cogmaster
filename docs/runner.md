@@ -393,7 +393,7 @@ numbers and the fault pc; the fault's own frame is bucketed. Frames are run call
 when its event never happened.
 
 ```text
-diagnose 2 verdict600=pass first_display=2 first_nonblank=2 first_change=2 distinct600=3 distinct1800=3 ram=still fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=header vdpmode=none faddr=none pow2=y size=le32k header=valid
+diagnose 3 verdict600=pass first_display=2 first_nonblank=2 first_change=2 distinct600=3 distinct1800=3 ram=still fault=none dev=none pc=none pcslot=none where=none fault_frame=none order=none mapper=none source=header vdpmode=none faddr=none pow2=y size=le32k header=valid open_bus=0 unmapped=0 vdpnib=8 display=on
 ```
 
 | Field | Value |
@@ -414,6 +414,14 @@ diagnose 2 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `faddr` | for a `mapper_range` fault, the class of the mapper address: `fffc`, `fffd-f` or `other`; else `none` |
 | `pow2` | `y` when the image body is a power-of-two count of 16 KiB pages, else `n` |
 | `size`, `header` | the body size class, `le16k` up to `le512k` or `gt512k`, never a byte count; and `none`, `valid` or `bad` for a header the probe found |
+| `open_bus` | the count of undriven reads the core saw; decimal, clamped at 9,999,999 |
+| `unmapped` | the count of writes no device decoded and no documented rule owns; decimal, clamped at 9,999,999 |
+| `vdpnib` | the raw mode select nibble `0` to `15`: the low nibble of the address a video-mode fault recorded when that fault fired, else the live selection at the final frame. It is never a word, so `3`, `5`, `6` and `7` stay distinct even though `vdpmode` folds them into `mixed` |
+| `display` | `on` or `off`: bit 6 of register 1 as the register holds it when the line prints |
+
+A count is printed as one to seven digits and clamps at 9,999,999, so it can never read as an eight-character digest and a heavily polling title still prints one value instead of being counted malformed.
+
+`display` reads the live register bit when the line prints, while `first_display` is historical: the first run call whose tick-600 latch was on. A row whose display was turned off again later therefore has a numeric `first_display` with `display=off`. A row that first turns the display on in the final 84 ticks of the last call prints `display=on` with `first_display=none`, because no tick-600 latch saw it. `display=on` with no picture is a different shape from a display that never came on.
 
 The 1800 frames always run: a signal before the last one exits 1 with one line on standard error and prints no
 fact. A usage error, exit 2, is any run option beyond the ones named above or a missing file; a cartridge the

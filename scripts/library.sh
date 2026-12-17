@@ -87,6 +87,9 @@ if [ "$1" = diagnose ]; then
 function ok(s, list) { return index(" " list " ", " " s " ") > 0 }
 function kv(tok, key) { return index(tok, key "=") == 1 ? substr(tok, length(key) + 2) : "?" }
 function isnum(s) { return s ~ /^[0-9][0-9]?[0-9]?[0-9]?$/ }
+# The cumulative counters need one wide digit per step: a heavily polling title passes 9,999
+# reads, and the runner clamps at 9,999,999 so no printed count can look like an eight-hex digest.
+function isnum7(s) { return s ~ /^[0-9][0-9]?[0-9]?[0-9]?[0-9]?[0-9]?[0-9]?$/ }
 function isnn(s) { return s == "none" || isnum(s) }
 function idx(s, list,   n, a, i) { n = split(list, a, " "); for (i = 1; i <= n; i++) if (a[i] == s) return i - 1; return 0 }
 function hex40(s) { return length(s) == 40 && s ~ /^[0-9a-f]*$/ }
@@ -134,13 +137,15 @@ $1 == "rec" {
   pc = kv($19, "pc"); ps = kv($20, "pcslot"); wh = kv($21, "where"); ff = kv($22, "fault_frame"); ord = kv($23, "order")
   mp = kv($24, "mapper"); src = kv($25, "source"); vm = kv($26, "vdpmode")
   fa = kv($27, "faddr"); p2 = kv($28, "pow2"); sz = kv($29, "size"); hd = kv($30, "header")
-  if (NF != 30 || !hex40($2) || !ok($3, "sms sms1 gg") || !ok($4, "export japan") || $5 != "ntsc" || !ok($6, "on off") || !ok($7, boards) ||
-      $8 != "diagnose" || $9 != "2" || !ok(v, "pass fail") || !isnn(fd) || !isnn(fnb) || !isnn(fc) || d6 !~ /^[1-8]$/ || d18 !~ /^[1-8]$/ ||
+  ob = kv($31, "open_bus"); uw = kv($32, "unmapped"); vn = kv($33, "vdpnib"); disp = kv($34, "display")
+  if (NF != 34 || !hex40($2) || !ok($3, "sms sms1 gg") || !ok($4, "export japan") || $5 != "ntsc" || !ok($6, "on off") || !ok($7, boards) ||
+      $8 != "diagnose" || $9 != "3" || !ok(v, "pass fail") || !isnn(fd) || !isnn(fnb) || !isnn(fc) || d6 !~ /^[1-8]$/ || d18 !~ /^[1-8]$/ ||
       !ok(ram, "live still") || !ok(fk, kinds) || !ok(dev, devs) || !(pc == "none" || pc ~ /^[0-9A-F][0-9A-F][0-9A-F][0-9A-F]$/) ||
       !(ps == "none" || ps ~ /^[0-4]$/) || !ok(wh, wheres) || !ok(ff, "0 1-9 10-99 100-599 600+ none") ||
       !ok(ord, "before after nopicture none") || !ok(mp, boards) || !ok(src, "none db header heuristic default") ||
       !ok(vm, "none graphics1 text graphics2 mixed multicolor mode4 invalid sms2only") || !ok(fa, "fffc fffd-f other none") || !ok(p2, "y n") ||
-      !ok(sz, "le16k le32k le48k le64k le128k le256k le512k gt512k") || !ok(hd, "none valid bad")) { bad++; next }
+      !ok(sz, "le16k le32k le48k le64k le128k le256k le512k gt512k") || !ok(hd, "none valid bad") ||
+      !isnum7(ob) || !isnum7(uw) || vn !~ /^([0-9]|1[0-5])$/ || !ok(disp, "on off")) { bad++; next }
   evaluated++
   key = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5 SUBSEP $6
   if (v == "pass") {
@@ -158,8 +163,12 @@ $1 == "rec" {
   else if (hasf && !hasp) { g = "fault_static." fk "." dev; cls = 3 }
   else if (hasf) { g = "fault_alive." fk "." dev; cls = 4 }
   else if (!hasd) {
-    cls = 5; sp = (fnb == "none") ? 3 : ((fnb + 0 <= 600) ? 1 : 2)
-    g = "dark_no_fault." (sp == 3 ? "never_draws" : (sp == 1 ? "latch_miss" : "late"))
+    # The leaf separates the two opposite dark shapes: the display was on at the final frame
+    # (a picture never showed) or it was off. The split lives in sp, so the leaf key stays four
+    # numbers and the shell sort and cut are unchanged.
+    cls = 5; base = (fnb == "none") ? 3 : ((fnb + 0 <= 600) ? 1 : 2)
+    sp = (disp == "on") ? base : base + 3
+    g = "dark_no_fault." (disp == "on" ? "display_on." : "display_off.") (base == 3 ? "never_draws" : (base == 1 ? "latch_miss" : "late"))
   } else if (!hasp) {
     cls = 6; sp = (d18 + 0 >= 2) ? 1 : ((ram == "still") ? 2 : 3)
     g = "static_no_fault." (sp == 1 ? "animates_late" : (sp == 2 ? "frozen" : "alive_still"))
@@ -177,7 +186,7 @@ $1 == "rec" {
   mc[mp SUBSEP cls]++; sl[src SUBSEP g]++
   t = title[$2]
   if (length(t) > 80 || t !~ tre) { t = "-"; withheld++ }
-  printf "D diag: title=%s group=%s first_display=%s first_nonblank=%s distinct600=%s distinct1800=%s fault=%s dev=%s pc=%s mapper=%s first_change=%s fault_frame=%s order=%s where=%s ram=%s source=%s\n", t, g, fd, fnb, d6, d18, fk, dev, pc, mp, fc, ff, ord, wh, ram, src
+  printf "D diag: title=%s group=%s first_display=%s first_nonblank=%s distinct600=%s distinct1800=%s fault=%s dev=%s pc=%s mapper=%s first_change=%s fault_frame=%s order=%s where=%s ram=%s source=%s open_bus=%s unmapped=%s vdpnib=%s display=%s\n", t, g, fd, fnb, d6, d18, fk, dev, pc, mp, fc, ff, ord, wh, ram, src, ob, uw, vn, disp
   next
 }
 { bad++ }
