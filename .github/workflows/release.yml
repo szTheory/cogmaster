@@ -144,6 +144,15 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: sh scripts/publish.sh attested dist
+      # Fault prevented: publishing a release whose core does not load or whose
+      # self-description disagrees with the info inside its own zip. Runs on the
+      # assembled dist zip before "Publish as latest", so a bad core stops the
+      # release instead of reaching users and being reported afterwards.
+      - name: The assembled core loads against its info
+        run: >-
+          cmake -DZIP="dist/cogmaster-libretro-linux-x64.zip"
+          -DHEADER=libretro/libretro.h -DWORK="$RUNNER_TEMP/installed-load"
+          -P tests/cmake/installed_load.cmake
       # By ID, as gh release edit --draft=false --latest would.
       - name: Publish as latest
         if: steps.state.outputs.draft == 'true'
@@ -153,14 +162,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: sh scripts/publish.sh verify "$TAG" dist
-      # Fault prevented: a published core that does not load or disagrees with
-      # its own info file. It loads the download verify already held to
-      # SHA256SUMS and the attestation.
-      - name: Load the published core against its info
-        run: >-
-          cmake -DZIP="$RUNNER_TEMP/publish-verify/download/cogmaster-libretro-linux-x64.zip"
-          -DHEADER=libretro/libretro.h -DWORK="$RUNNER_TEMP/installed-load"
-          -P tests/cmake/installed_load.cmake
 
   # The README's install line, verbatim, against the latest release.
   install-line-latest:
