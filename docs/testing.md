@@ -380,6 +380,10 @@ refuse a copy with one byte changed:
 cmake -DREADME=README.md -DBASE_URL=file://$PWD/build/ci/ -P tests/cmake/install_line.cmake
 ```
 
+On Linux x64 the build leg and, after publishing, the release job extract the libretro zip, load the shipped core
+with `tests/cmake/installed_load.cmake`, compare its name, version and API version with the zip's own `.info` and
+the vendored header, and refuse a core whose first byte was flipped or an `.info` whose `corename` was changed.
+
 `docs.readme_play` runs the README's first runner command against the built `boot_to_play.sms` and compares the
 printed line with the README's text block. It also requires every ROM extension the README names to be in the
 core's `supported_extensions` and the no-BIOS sentence to appear once; its `.self_test` names a refused `.sg`.

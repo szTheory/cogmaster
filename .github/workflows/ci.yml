@@ -194,6 +194,15 @@ jobs:
             -DCODE=1 -DREGEX=size.zip.library -P tests/cmake/expect_fail.cmake
           cmake "-DCMD=cmake;-DQUALITY=quality.json;-DMEASURED=size.cartdb=999999;-P;tests/cmake/quality.cmake" \
             -DCODE=1 -DREGEX=size.cartdb -P tests/cmake/expect_fail.cmake
+      # Fault prevented: a packaged core that does not load, or whose
+      # self-description disagrees with the info in its own zip, reaching a
+      # release. Rehearsed on the Linux x64 leg, whose core is a .so.
+      - name: Load the packaged core against its info
+        if: matrix.os == 'linux' && matrix.arch == 'x64'
+        run: >-
+          cmake -DZIP=build/${{ matrix.preset }}/cogmaster-libretro-${{ matrix.os }}-${{ matrix.arch }}.zip
+          -DHEADER=libretro/libretro.h -DWORK="$RUNNER_TEMP/installed-load"
+          -P tests/cmake/installed_load.cmake
       - name: Protected compatibility comparison
         if: matrix.os == 'linux' && matrix.arch == 'x64'
         run: |
