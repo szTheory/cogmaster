@@ -1303,6 +1303,36 @@ static void test_cheat_reapply(void)
     ram[0x0100] = 0x11u;
     CHECK_EQ_U64(cogmaster_state_load(m, state_s2, state_size), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(ram[0x0100], 0x55);
+
+    /* An X-Terminator entry re-applies at load too, but as a host-load write,
+       not the device's interrupt. S0 restores every RAM byte zero and $3E
+       zero, so a load with the entry active lands the byte with no frame. */
+    /* xt-reapply-3e */
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
+                                COGMASTER_CHEAT_KIND_X_TERMINATOR),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    ram[0x0100] = 0x11u;
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s0, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+
+    /* The load honours the restored $3E: with bit 4 set the load restores the
+       deselected byte untouched. Setting $3E before the load would be
+       overwritten by the restored value, so save the deselected state first. */
+    cogmaster__bus_out(m, 0x3Eu, 0x10u);
+    ram[0x0100] = 0x33u;
+    CHECK_EQ_U64(cogmaster_state_save(m, state_s1, STATE_BUF), COGMASTER_STATUS_OK);
+    ram[0x0100] = 0x11u;
+    CHECK_EQ_U64(cogmaster_state_load(m, state_s1, state_size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->io.mem_ctrl, 0x10u);
+    CHECK_EQ_HEX(ram[0x0100], 0x33);
+
+    /* The interrupt writer is a different event: once work RAM is selected it
+       lands the byte directly. */
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    cogmaster__cheat_write_ram_interrupt(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
     cogmaster_destroy(m);
 }
 

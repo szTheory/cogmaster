@@ -1579,15 +1579,25 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, file_bytes, size) == 0);
 
+    /* The writable RAM the CPU reads is the accessor's pointer. The XT code
+       names $C300 and the PAR code below names $C100, so offset $0300 and
+       offset $0100 are the bytes each code owns. */
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length > 0x0300u);
+    uint8_t xt_before = ram[0x0300];
+
     /* An X-Terminator entry is host input too. Its entry and xt_count never
        enter the blob: a save without a frame equals A, and a load leaves the
-       entry in force. The post-load write is phase 38, so only the counter is
-       asserted here. */
+       entry in force. A load also re-applies its byte immediately, with no
+       frame in between, subject to the restored $3E. */
     CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
     cogmaster_cheat xt;
     memset(&xt, 0, sizeof xt);
     xt.size = (uint32_t)sizeof xt;
-    xt.address = 0xC100u;
+    xt.address = 0xC300u;
     xt.compare = COGMASTER_CHEAT_ANY;
     xt.data = 0x42u;
     xt.kind = COGMASTER_CHEAT_KIND_X_TERMINATOR;
@@ -1600,15 +1610,24 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.xt_count, 1u);
 
+    /* The load re-applies the entry's byte with no frame between the load and
+       the read, even though the entry itself never entered the blob. */
+    ram[0x0300] = (uint8_t)(xt.data ^ 0x5Au);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0300], xt.data); /* xt-load-no-frame */
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+
+    /* Clear the table and reload A so the PAR comparisons below start from
+       the unpatched state A: the XT re-apply now changes the restored byte,
+       so the earlier reload left it patched. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(ram[0x0300], xt_before);
+
     /* A Pro Action Replay entry is host input too. Its entry and the cached
        count never enter the blob, and a load re-applies it at once, honoring
-       the restored $3E. The writable RAM the CPU reads is the accessor's
-       pointer, so offset $0100 is the byte the code names at $C100. */
-    uint8_t *ram = NULL;
-    size_t ram_length = 0u;
-    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
-    CHECK(ram != NULL);
-    CHECK(ram_length > 0x0100u);
+       the restored $3E. */
     uint8_t ram_before = ram[0x0100];
     CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
     cogmaster_cheat par;
