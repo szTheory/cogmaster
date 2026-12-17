@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/szTheory/cogmaster/compare/v0.28.1...v0.29.0) (2026-12-17)
+
+
+### Features
+
+* **cheat:** accept X-Terminator codes as the third cheat kind ([#105](https://github.com/szTheory/cogmaster/issues/105)) ([012352a](https://github.com/szTheory/cogmaster/commit/012352a9374aa78d95e843589d18bd45b9a558a7))
+
 ## [0.28.1](https://github.com/szTheory/cogmaster/compare/v0.28.0...v0.28.1) (2026-12-17)
 
 
