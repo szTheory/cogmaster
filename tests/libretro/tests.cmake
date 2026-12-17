@@ -306,8 +306,10 @@ if(TARGET cogmaster_libretro)
     # or a state load loses the patch. The X-Terminator sub-case fails when a
     # prefixed code never reaches the table, a kind is flattened to Pro Action
     # Replay (the di fixture would then write where the prefixed form must write
-    # nothing), a picture that should change does not, a disable does not return
-    # the sentinel, or a state load loses the patch. The third fixture is the
+    # nothing), a disable does not return the sentinel, or the exported byte at
+    # the code address is not the code's data. The picture and state-load proofs
+    # for this kind live in the core tests; this host case proves the delivery.
+    # The third fixture is the
     # interrupt-write image whose handler reads the code address at $0038.
     # Timeout: 60 s floor; provisional until measured.
     cogmaster_add_test(NAME libretro.cheat.set

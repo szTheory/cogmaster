@@ -165,7 +165,8 @@ real cartridge byte to substitute. A Pro Action Replay add has one bound: the ad
 `$C000-$DFFF`, the work RAM answered before the mapper, and an address outside it is refused at decode. An
 X-Terminator add shares that bound: the address must lie inside `$C000-$DFFF`, and an address outside it is
 refused at decode. The two published Marble Madness codes that decode to `$DFAF` and `$DEEA` are therefore
-decoder tests; an add refuses them.
+decoder tests for the Game Genie rule: a Game Genie add refuses them because a Game Genie code must address the
+cartridge, while an X-Terminator add accepts them because both lie inside the work-RAM window.
 
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the
 original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.

@@ -212,11 +212,11 @@ static void lr_cheat_clear(void)
    two tokens are future-proofing only. ERR_ARGUMENT and ERR_STRUCT_SIZE are
    impossible from cogmaster_cheat_add through this call site and log nothing.
    The one refusal reachable for a well-formed X-Terminator code is the
-   X-Terminator kind's own address rule: on the SG-1000 profile the add is
-   refused and CHEAT_RANGE maps to the fixed word `cheat range`, exactly as a
-   refused Pro Action Replay add is. A prefixed address outside $C000-$DFFF is
-   refused by the decoder's `address` token before the mirror is reached, so the
-   add never sees it and no new word is added for the third kind. */
+   profile rule: on the SG-1000 profile the add is refused and CHEAT_RANGE maps
+   to the fixed word `cheat range`, exactly as a refused Pro Action Replay add
+   is. A prefixed address outside $C000-$DFFF is refused by the decoder's
+   `address` token before the mirror is reached, so the add never sees it and no
+   new word is added for the third kind. */
 static const char *lr_cheat_refusal(cogmaster_status status)
 {
     switch (status) {
