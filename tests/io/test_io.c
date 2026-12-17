@@ -400,6 +400,18 @@ static void test_diagnose_counters(void)
     CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
     CHECK_EQ_U64(m->counters.open_bus_reads, reads);
     check_accessors(m);
+    /* A memory write no board maps is the fault's job, not this counter's: with $3E bit 4
+       deasserting work RAM, a write at $C000 reaches nothing, records unmapped_write against
+       RAM and leaves the I/O-port count where it was. */
+    cogmaster__bus_out(m, 0x003Eu, 0x10u);
+    cogmaster__bus_write(m, 0xC000u, 0x11u);
+    cogmaster_fault f = fault_of(m);
+    CHECK_EQ_U64(f.present, 1u);
+    CHECK_EQ_U64(f.kind, COGMASTER_FAULT_KIND_UNMAPPED_WRITE);
+    CHECK_EQ_U64(f.device, COGMASTER_FAULT_DEVICE_RAM);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    check_accessors(m);
+    cogmaster__bus_out(m, 0x003Eu, 0x00u);
     /* An undriven read counts an open-bus read and no write. */
     cogmaster__bus_in(m, 0x0000u);
     CHECK_EQ_U64(m->counters.open_bus_reads, reads + 1u);

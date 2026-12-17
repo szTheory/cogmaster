@@ -392,8 +392,10 @@ struct cogmaster__gun_stats {
     uint32_t samples, syncs, edges;
 };
 
-/* The diagnostic write counter; never saved and never read by behaviour. It counts a write no
-   device or rule decoded, at the two arms of cogmaster__io_out that mean exactly that. */
+/* The diagnostic write counter; never saved and never read by behaviour. It counts a write to an
+   I/O port no device decoded, at the two arms of cogmaster__io_out that mean exactly that. A
+   memory write no board maps is reported instead by fault=unmapped_write with the fault's own
+   device and address, so this counter does not move for it. */
 struct cogmaster__diag_stats {
     uint32_t unmapped_writes;
 };

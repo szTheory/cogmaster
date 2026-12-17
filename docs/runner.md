@@ -415,7 +415,7 @@ diagnose 3 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `pow2` | `y` when the image body is a power-of-two count of 16 KiB pages, else `n` |
 | `size`, `header` | the body size class, `le16k` up to `le512k` or `gt512k`, never a byte count; and `none`, `valid` or `bad` for a header the probe found |
 | `open_bus` | the count of undriven reads the core saw; decimal, clamped at 9,999,999 |
-| `unmapped` | the count of writes no device decoded and no documented rule owns; decimal, clamped at 9,999,999 |
+| `unmapped` | the count of writes to I/O ports no device decoded; decimal, clamped at 9,999,999. A memory write no board maps is not counted here: it is reported by `fault=unmapped_write` with the fault's own device and address, so `unmapped=0` beside `fault=unmapped_write dev=ram` is the expected shape, not a contradiction |
 | `vdpnib` | the raw mode select nibble `0` to `15`: the low nibble of the address a video-mode fault recorded when that fault fired, else the live selection at the final frame. It is never a word, so `3`, `5`, `6` and `7` stay distinct even though `vdpmode` folds them into `mixed` |
 | `display` | `on` or `off`: bit 6 of register 1 as the register holds it when the line prints |
 
