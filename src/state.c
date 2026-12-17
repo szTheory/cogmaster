@@ -1065,12 +1065,17 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     state_io(&io, m, (uint32_t)size);
     /* The derived bus flag is not saved: recompute it from the restored port $3E. */
     cogmaster__bus_decode(m);
-    /* The cheat table is host input and is never serialized, but its active Pro
-       Action Replay entries own work-RAM bytes: re-apply them now, after the
+    /* The cheat table is host input and is never serialized, but both write
+       kinds own work-RAM bytes: re-apply every active entry now, after the
        restored $3E decides whether work RAM is selected, so a load, a rewind or
        a run-ahead instance shows the patch immediately instead of one frame
-       late. This runs last, after the header check, body CRC, VALIDATE and
-       APPLY, so a refused state returns before any write. */
+       late. The X-Terminator re-apply is unconditional — not gated by IFF1,
+       the VDP frame-interrupt enable or the interrupt mode — because it is a
+       host load, not the device's interrupt; the shared seam still answers
+       $3E bit 4 and the SG window. This runs last, after the header check,
+       body CRC, VALIDATE and APPLY, so a refused state returns before any
+       write. */
     cogmaster__cheat_write_ram(m);
+    cogmaster__cheat_write_ram_interrupt(m);
     return COGMASTER_STATUS_OK;
 }

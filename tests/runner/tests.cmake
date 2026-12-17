@@ -1703,6 +1703,40 @@ if(CMAKE_SCRIPT_MODE_FILE)
         OR NOT out MATCHES "(^|\n)01=002A flags=1\n")
       message(FATAL_ERROR "cheat_ram_mailbox: --mailbox --cheat 00C2002A: exit ${rc}, no magic=ok, crc=ok or record 01=002A flags=1\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "cheat_xt_interrupt")
+    # The owned interrupt-write fixture: with no code its handler reads the
+    # sentinel $01 at the code address, and with an X-Terminator code naming
+    # that address the core writes $42 at the accepted $0038 interrupt, before
+    # the handler's first instruction, so the record changes from 0001 to 0042.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
+      message(FATAL_ERROR "cheat_xt_interrupt: --mailbox ${IMAGE}: exit ${rc}, no magic=ok, crc=ok or record 01=0001 flags=1\n${out}${err}")
+    endif()
+    string(REGEX MATCH "(^|\n)01=[0-9A-F]+ flags=[0-9A-F]+" baseline_record "${out}")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat xt:004200C3 ${IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0042 flags=1\n")
+      message(FATAL_ERROR "cheat_xt_interrupt: --mailbox --cheat xt:004200C3: exit ${rc}, no magic=ok, crc=ok or record 01=0042 flags=1\n${out}${err}")
+    endif()
+    string(REGEX MATCH "(^|\n)01=[0-9A-F]+ flags=[0-9A-F]+" code_record "${out}")
+    if(code_record STREQUAL baseline_record)
+      message(FATAL_ERROR "cheat_xt_interrupt: the code-on record equals the no-code record")
+    endif()
+  elseif(CASE STREQUAL "cheat_ram_xt_negative")
+    # The shipped work-RAM fixture runs DI, so it never accepts an interrupt:
+    # the same X-Terminator form writes nothing and its record stays 0001.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat xt:002A00C2 ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
+      message(FATAL_ERROR "cheat_ram_xt_negative: --mailbox --cheat xt:002A00C2: exit ${rc}, no magic=ok, crc=ok or record 01=0001 flags=1\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "cheat_hostile")
     # Each refusal is usage 2, prints no frame line and never echoes the input.
     function(expect_cheat_refusal code regex)
@@ -1720,7 +1754,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # character, an eight-digit code whose first two digits are not zero and an
     # eight-digit code whose address is outside work RAM. Each is the fixed
     # decode sentence, and none echoes the typed value.
-    set(decode_sentence "--cheat is not a Game Gear Game Genie code or a Pro Action Replay code")
+    set(decode_sentence "--cheat is not a Game Genie, Pro Action Replay or X-Terminator code")
     foreach(bad IN ITEMS "008-A6E-E6G" "008-A6E-E6X" "01C2002A" "0080002A")
       expect_cheat_refusal(2 "${decode_sentence}" --frames 60 --hash --cheat ${bad} ${IMAGE})
       string(FIND "${refusal_out}" "${bad}" at)
@@ -1761,7 +1795,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)  --cheat CODE ")
       message(FATAL_ERROR "cheat_help: --help does not name --cheat CODE: exit ${rc}\n${out}${err}")
     endif()
-    foreach(word IN ITEMS "Game Genie" "Pro Action Replay" "not with --expect" "--probe or --diagnose")
+    foreach(word IN ITEMS "Game Genie" "Pro Action Replay" "X-Terminator" "xt:"
+        "not with --expect" "--probe or --diagnose")
       if(NOT out MATCHES "${word}")
         message(FATAL_ERROR "cheat_help: --help does not name '${word}': exit ${rc}\n${out}${err}")
       endif()
@@ -1886,6 +1921,29 @@ if(COGMASTER_FIXTURES)
   # Timeout: 30 s floor; one short run of a 32 KiB image.
   cogmaster_add_test(NAME runner.cheat.ram_mailbox
     COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_mailbox
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DRAM_IMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: an X-Terminator code that writes on the frame path instead
+  # of at accepted $0038 acceptance, so a fixture whose handler reads the code
+  # address at the first interrupt never sees the byte, or a fixture that reads
+  # a value it did not observe at an interrupt.
+  # Timeout: 30 s floor; four short runs of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.xt_interrupt
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_xt_interrupt
+      "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
+      -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_xt.sms
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 30)
+
+  # Fault prevented: a work-RAM write that ignores the guest's interrupt mask,
+  # so the DI fixture with an X-Terminator code would record a byte it never
+  # accepted an interrupt to receive.
+  # Timeout: 30 s floor; one short run of a 32 KiB image.
+  cogmaster_add_test(NAME runner.cheat.ram_xt_negative
+    COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_xt_negative
       "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
       -DRAM_IMAGE=${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
       -P ${CMAKE_CURRENT_LIST_FILE}

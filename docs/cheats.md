@@ -1,11 +1,13 @@
-# Game Genie and Pro Action Replay codes
+# Game Genie, Pro Action Replay and X-Terminator codes
 
 A Game Gear Game Genie code replaces a byte the cartridge answers to the CPU. A Pro Action Replay code writes a
-byte to work RAM. You type the code; the core decodes it. Both are typed host input, both are decoded by the core,
-and both live in the one 64-entry table. A Game Genie substitution does not write the loaded image and follows
-whatever bank the mapper is answering at the moment of the read; a Pro Action Replay write lands in work RAM once
-per frame. This guide gives the accepted forms and refusals, the decode, the address bounds, when each kind
-applies, the model choices behind the table and the honest limits.
+byte to work RAM once per frame. An X-Terminator code writes a byte to work RAM when the CPU accepts the `$0038`
+interrupt vector (IM 0 or IM 1). You type the code; the core decodes it. All three are typed host input, all
+three are decoded by the core, and all three live in the one 64-entry table. A Game Genie substitution does not
+write the loaded image and follows whatever bank the mapper is answering at the moment of the read; the two
+work-RAM kinds write only at their own moments, described below. This guide gives the accepted forms and
+refusals, the decode, the address bounds, when each kind applies, the model choices behind the table and the
+honest limits.
 
 ## Accepted codes and refusals
 
@@ -14,23 +16,29 @@ as are spaces: hyphens and spaces are stripped and letters are case-insensitive.
 
 - **Six or nine digits** are a Game Gear **Game Genie** code. Six digits name a data byte and an address; nine add
   a compare byte and a cloak.
-- **Eight digits** are the **Pro Action Replay** shape `00AAAADD`: a leading `00` prefix, a work-RAM address
-  (`AAAA`) and a data byte (`DD`). The prefix is part of the format, not a value a code can change.
+- A **bare eight-digit** code is the **Pro Action Replay** shape `00AAAADD`: a leading `00` prefix, a work-RAM
+  address (`AAAA`) and a data byte (`DD`). The prefix is part of the format, not a value a code can change.
+- **Eight digits after an `xt:` prefix** (case-insensitive) are an **X-Terminator** code `PP DD LL HH`: the first
+  pair is ignored, the next pair is the data byte, and the last two pairs are the work-RAM address stored
+  little-endian, low byte first. A bare eight-digit string stays Pro Action Replay, so the kind is never inferred
+  from the digits.
 
-Both shipped hosts accept both kinds: the runner's `--cheat` and RetroArch's cheat entry decode either form and
-store it in the same table.
+The core decodes all three forms into the same table, and the runner's `--cheat` accepts them. RetroArch's cheat
+entry decodes the Game Genie and Pro Action Replay forms today; the prefixed `xt:` form is not claimed for
+RetroArch until the recorded host session proves it.
 
 A refused value produces a stable token and the token is never an echo of the typed string. The decoder refuses:
 
-- a wrong length: anything other than six, eight or nine digits after the hyphens and spaces are stripped;
+- a wrong length: anything other than six, eight or nine digits after the hyphens and spaces are stripped, or
+  anything other than eight digits after an `xt:` prefix;
 - a non-hex character, including the `?` a printed code may use as a placeholder;
 - a cloak nibble other than `0` or `8` on a nine-digit code;
-- an eight-digit code whose first two digits are not `00`;
-- an eight-digit address outside the work-RAM range `$C000-$DFFF`;
+- a bare eight-digit code whose first two digits are not `00`;
+- a work-RAM address outside the range `$C000-$DFFF`;
 - an address above `$DFFF`;
 - a malformed or over-long string.
 
-An add refuses a full table. An SG-1000 profile is refused at every address for both kinds; a Game Genie add also
+An add refuses a full table. An SG-1000 profile is refused at every address for every kind; a Game Genie add also
 refuses an SG RAM-window image outright at every address.
 
 ## The decode
@@ -51,6 +59,10 @@ the **work-RAM address**; the last two are the **data byte**. The worked vector 
 nothing in the decoded code itself gates the write. Only a guest that deselects work RAM through `$3E` bit 4
 suppresses it.
 
+For an X-Terminator code, the `xt:` prefix selects the rule and is not a value. The first pair is ignored, the
+second pair is the **data byte**, and the last two pairs are the **work-RAM address** with the low byte first. The
+worked vector `xt:004200C3` decodes to address `$C300`, data `$42`. There is no compare and no cloak.
+
 The decode is a model derived from published arithmetic, not a hardware measurement.
 
 ## The cloak nibble
@@ -63,7 +75,7 @@ rule as a model that reproduces every published example rather than as a stateme
 
 For a Game Genie code, two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as
 a model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
-SG-1000 profile at every address for both kinds; a Game Genie add also refuses an SG RAM-window image outright, at
+SG-1000 profile at every address for every kind; a Game Genie add also refuses an SG RAM-window image outright, at
 every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
@@ -72,6 +84,9 @@ memory descriptors are rejected, and both bounds in full.
 
 A Pro Action Replay add has one bound: the address must lie inside `$C000-$DFFF`, the work RAM the console answers
 before the mapper. An address outside it is refused at decode, and an SG-1000 profile is refused at every address.
+
+An X-Terminator add shares that bound: the address must lie inside `$C000-$DFFF`, and an SG-1000 profile is
+refused at every address.
 
 ## When a Pro Action Replay byte is written
 
@@ -87,13 +102,33 @@ so the patch is back before the next frame even if the frame write has not yet r
 4 deselects work RAM; while that bit is set it sees neither the frame write nor the load re-apply, until it clears
 the bit and reselects work RAM.
 
+## When an X-Terminator byte is written
+
+An X-Terminator data byte is written when the CPU **accepts the `$0038` interrupt vector**, which IM 0 and IM 1
+both take. Acceptance requires **IFF1 set** and **/INT asserted**: the frame interrupt asserts it when R1 bit 5
+(IE0) is set, and the line interrupt asserts it when R0 bit 4 (IE1) is set. A guest that runs `di` receives
+nothing, and an IM 2 guest reads its own table and receives nothing. A guest that enables only the line interrupt
+still receives the write. The write lands after the interrupt push and **before the guest handler's first
+instruction**, so the handler reads the code's byte.
+
+The write uses the same work-RAM seam as the Pro Action Replay write: a guest that sets `$3E` bit 4 deselects work
+RAM and sees no write until it clears the bit. The write records no fault and moves no beam.
+
+The moment is a **sourced model** of the device's documented handler, not a measurement.
+
+A **state load re-applies every active X-Terminator entry** immediately after the restored memory is in place and
+before any frame, subject to the restored `$3E` bit 4; this host-load write is not evidence of the interrupt model
+above. Rewind and run-ahead replay with the current set, so a code toggled mid-run can diverge exactly as the state
+paragraph below says.
+
 ## Capacity and matching
 
 The table holds **64 entries**. That number is the host list's bound, not a claim about how many codes the
-original device stored. A Pro Action Replay entry is a write, so every active entry writes in slot order and two
-codes at one address leave the later slot's byte. The Game Genie read path keeps its own tie-break: when more than
-one code matches a read, **the first match in slot order wins**, where the slot order is the host's slot index
-order, lowest index first. These are model choices pinned by tests, not documented device behaviour.
+original device stored. A Pro Action Replay or X-Terminator entry is a write, so every active entry of either kind
+writes in slot order and two codes at one address leave the later slot's byte. The Game Genie read path keeps its
+own tie-break: when more than one code matches a read, **the first match in slot order wins**, where the slot order
+is the host's slot index order, lowest index first. These are model choices pinned by tests, not documented device
+behaviour.
 
 ## State, rewind and run-ahead
 
@@ -101,8 +136,8 @@ A code is host configuration: it is not machine state and it is not guest input,
 a saved state. The consequences:
 
 - a state load **neither clears nor doubles** the set, because the table lives outside the state and a load leaves
-  it exactly as the host set it, and it **re-applies every active Pro Action Replay code** immediately after the
-  restored memory is in place, so the patch is back before the next frame;
+  it exactly as the host set it, and it **re-applies every active work-RAM code** (Pro Action Replay and
+  X-Terminator) immediately after the restored memory is in place, so the patch is back before the next frame;
 - a soft or power **reset preserves** the set, because the device stays in the cartridge slot;
 - a successful new content load clears it, so a new game never inherits the previous one's codes;
 - **rewind** replays with the current set, not the set as it was at the saved frame, so a rewind across a code
@@ -111,18 +146,20 @@ a saved state. The consequences:
   the second runs unpatched and its picture differs;
 - with no code active, a run is byte-identical to an unmodified run.
 
-Both are model writes to the console's work RAM, so a game that deselects work RAM through `$3E` bit 4 sees neither
-the per-frame write nor the load re-apply until it reselects it.
+These are model writes to the console's work RAM, so a game that deselects work RAM through `$3E` bit 4 sees
+neither the per-frame write nor the load re-apply until it reselects it.
 
 ## Formats not supported
 
-Three formats stay deferred, each with its reason:
+Two formats stay deferred, each with its reason:
 
-- **X-Terminator**, the 8 KiB Game Gear cheat-device image, because its encoding is documented by a single source
-  and no second source confirms it;
 - **RAM-read substitution**, a code that answers a work-RAM read with a substitute byte, because no capture confirms
   the device answers a read this way;
 - a bundled **code database**, because the host supplies the codes; the core carries none.
+
+Beside them, one device is not modelled: the **X-Terminator device image** itself, an 8 KiB search-and-list
+program with a six-location handler. The code format is accepted and its write is modelled; the device's own menu,
+search and list behaviour is not.
 
 ## The Game Gear device
 
@@ -139,6 +176,8 @@ System and Game Gear profiles, but nothing here claims an official Master System
   Game Genie code.
 - There is no Pro Action Replay **device model**: no bus timing, no bank of stored codes and no trainer menu. The
   release models the write and nothing else.
+- There is no X-Terminator **device model**: no 8 KiB search-and-list image and no six-location handler. The code
+  format is accepted and its write is modelled; the device's own menu and search behaviour is not.
 - A cheat is not a **compatibility** proof: reaching a scene proves nothing about the scene, so no code produces a
   plays-correctly or compatibility verdict.
 
