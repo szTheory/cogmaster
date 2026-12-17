@@ -391,15 +391,15 @@ static void sms1_state(void)
 }
 /* What the renderer does with each mode select nibble on each video profile, as literals and never
    computed by the classifier it checks. Columns: Master System 1, Master System 2, Game Gear in
-   Master System video mode, native Game Gear. '4' draws mode 4, 'L' draws Graphics I or II and
-   records nothing, 'F' records the unsupported-video-mode fault. The nibble is M4 M3 M2 M1: R0
-   bit 2, R1 bit 3, R0 bit 1, R1 bit 4. */
+   Master System video mode, native Game Gear. '4' draws mode 4, 'L' draws a legacy mode (Graphics
+   I or II, text or multicolour) and records nothing, 'F' records the unsupported-video-mode fault.
+   The nibble is M4 M3 M2 M1: R0 bit 2, R1 bit 3, R0 bit 1, R1 bit 4. */
 static const char mode_table[16][5] = {
     "LLLF", /* 0 Graphics I */
-    "FFFF", /* 1 text */
+    "LLLF", /* 1 text */
     "LLLF", /* 2 Graphics II */
     "FFFF", /* 3 text with Graphics II */
-    "FFFF", /* 4 multicolour */
+    "LLLF", /* 4 multicolour */
     "FFFF", /* 5 */
     "FFFF", /* 6 */
     "FFFF", /* 7 */
@@ -432,7 +432,11 @@ static void unsupported(void)
                 m->vdp.cram[38] = 0xABu;
                 m->vdp.cram[39] = 0x05u;
                 /* The Light Phaser's check agrees with the renderer before anything is rendered. */
-                CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), display != 0u && want == 'F');
+                int blocked = cogmaster__vdp_render_blocked(m);
+                if (blocked != (int)(display != 0u && want == 'F'))
+                    fprintf(stderr, "profile %u mode %u display %u wants '%c', render_blocked %d\n",
+                            profile, mode, display, want, blocked);
+                CHECK_EQ_U64(blocked, display != 0u && want == 'F');
                 cogmaster_run_result r = {0};
                 r.size = sizeof r;
                 CHECK_EQ_U64(cogmaster_run_frame(m, &r), COGMASTER_STATUS_OK);

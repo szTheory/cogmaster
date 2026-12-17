@@ -861,6 +861,11 @@ static void write_reg(cogmaster *m, uint32_t line, uint32_t dot, uint32_t r, uin
 }
 static const size_t picture_bytes = (size_t)FIELD_H * FIELD_W * sizeof(uint16_t);
 
+/* The legacy-span register differential (defined with the sprite helpers below, which it uses).
+   It runs for each Master System profile and pins the register bits the span ignores versus the
+   mode-4 address helpers' masks. */
+static void legacy_masks_differential(enum profile p);
+
 /* The eleven pairs of the Graphics II masks, a frame each on each profile: every dot equals the
    oracle and the hand-computed literals (g2_frame), the Master System 1 picture differs from the
    Master System 2 one for exactly the pairs that bite, and the Master System 2 and the Game Gear in
@@ -886,6 +891,14 @@ static void masks(void)
     }
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
         cogmaster_destroy(reference[p]);
+
+    /* The mask control: the legacy span ignores the mode-4 address-mask bits. On every Master
+       System profile, in a text and a multicolour frame, the R3/R4 pairs are byte-identical while
+       the R2, R5 and R6 pairs are positive differentials. The Graphics II lanes above prove that
+       the same register bits bite when a span does read them (R3 and R4 change the Master System 1
+       picture there), so the inert R3/R4 pairs here are not vacuous. */
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
+        legacy_masks_differential(p);
 }
 
 /* Rows, scroll and locks. A picture that latched 224 lines before the game selected Graphics II
@@ -1286,6 +1299,153 @@ static void dot_is(const cogmaster *m, enum profile p, uint32_t x, uint32_t y, u
 /* Colour 5 of the scenes: fixed entry 5 is F00; colour RAM entry 21 is (13 * 21 + 5) & 63 = 22 =
    010110, blue 1, green 1, red 2: 55A; the SG-1000's TMS entry 5 is F77. */
 static const uint16_t colour5[PROFILE_COUNT] = {0xF00, 0xF00, 0x55A, 0xF77};
+
+/* A text or multicolour frame whose scene is loaded at scene_base (an R2 value) while the registers
+   select r2, so the R2 bit-0 gate is observable: the span reads whichever name table the raw
+   (R2 & 15) << 10 address picks. */
+static cogmaster *text_at(enum profile p, uint32_t scene_base, uint32_t r2, uint32_t r3,
+                          uint32_t r4)
+{
+    cogmaster *m = make(p);
+    scene_text(m, scene_base, r4);
+    regs(m, 0x00u, 0x50u, r2, r3, r4);
+    m->vdp.reg[7] = 0x4Bu;
+    return m;
+}
+static cogmaster *multi_at(enum profile p, uint32_t scene_base, uint32_t r2, uint32_t r3,
+                           uint32_t r4)
+{
+    cogmaster *m = make(p);
+    scene_multi(m, scene_base, r4);
+    regs(m, 0x00u, 0x48u, r2, r3, r4);
+    m->vdp.reg[7] = 0x0Bu;
+    return m;
+}
+
+/* One solid sprite (name 1, colour 5) at Y 39, X 100 in the legacy attribute table at base. */
+static void sat_one(cogmaster *m, uint32_t base)
+{
+    put(m, base, 39u);
+    put(m, base + 1u, 100u);
+    put(m, base + 2u, 1u);
+    put(m, base + 3u, 5u);
+    put(m, base + 4u, 0xD0u);
+}
+
+/* The multicolour picture with that sprite overlay: the sprite's colour inside its 8 by 8 box, the
+   block oracle elsewhere. */
+static uint16_t multi_sprite_expect(enum profile p, uint32_t x, uint32_t y)
+{
+    if (y >= 40u && y < 48u && x >= 100u && x < 108u)
+        return colour5[p];
+    return oracle_multi(p, 0x0Bu, x, y);
+}
+
+/* The dots of a multicolour sprite frame that differ from multi_sprite_expect; the first is
+   printed. */
+static uint32_t multi_sprite_mismatches(const cogmaster *m, enum profile p)
+{
+    uint32_t bad = 0u;
+    for (uint32_t y = 0u; y < FIELD_H; y++) {
+        for (uint32_t x = 0u; x < FIELD_W; x++) {
+            uint16_t want = multi_sprite_expect(p, x, y);
+            if (m->field[y][x] != want && bad++ == 0u)
+                fprintf(stderr, "profile %d multicolour sprite (%u,%u) is %03x, expected %03x\n",
+                        (int)p, x, y, m->field[y][x], want);
+        }
+    }
+    return bad;
+}
+
+/* The legacy-span register differential on one Master System profile. First each baseline frame is
+   shown non-vacuous (every dot equals the oracle, no fault): at HEAD the SMS class is blocked, so
+   every dot is the backdrop and a pairwise compare would otherwise pass on a uniform field. Then
+   (a) R3 $00 versus $FF and (b) R4 $00 versus $F8 leave the whole field byte-identical; (c) R2 bit
+   0, (d) R5 bit 0 and (e) R6's generator base are positive differentials, each registered on a
+   frame the oracle agrees with. Every pair is compared over the whole 256 by 192 field. */
+static void legacy_masks_differential(enum profile p)
+{
+    cogmaster *text = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    run(text);
+    CHECK_EQ_U64(mismatches_text(text, p, 0x4Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(text->fault_present, 0u);
+    cogmaster *multi = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    run(multi);
+    CHECK_EQ_U64(mismatches_multi(multi, p, 0x0Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(multi->fault_present, 0u);
+
+    /* (a) R3 is the mode-4 plane mask and the Graphics I/II colour base; text and multicolour do
+       not read it, so $00 and $FF leave the field byte-identical. */
+    cogmaster *t3 = text_at(p, 0x0Eu, 0x0Eu, 0xFFu, 0x00u);
+    run(t3);
+    CHECK(memcmp(t3->field, text->field, picture_bytes) == 0);
+    cogmaster *m3 = multi_at(p, 0x0Eu, 0x0Eu, 0xFFu, 0x00u);
+    run(m3);
+    CHECK(memcmp(m3->field, multi->field, picture_bytes) == 0);
+
+    /* (b) R4's low three bits select the legacy pattern base ((R4 & 7) << 11); $F8 clears them, so
+       the field is byte-identical. A mode-4 helper reading R4 as a plane base would not be. */
+    cogmaster *t4 = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
+    run(t4);
+    CHECK(memcmp(t4->field, text->field, picture_bytes) == 0);
+    cogmaster *m4 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
+    run(m4);
+    CHECK(memcmp(m4->field, multi->field, picture_bytes) == 0);
+
+    /* (c) R2 bit 0 is a positive differential: (R2 & 15) << 10 is the raw legacy name-table base,
+       while vdp_tile's A10 gate ignores bit 0. The scene sits at $0E's base only, so $0E matches
+       the oracle and $0F reads the other, zeroed base and differs. */
+    cogmaster *t2 = text_at(p, 0x0Eu, 0x0Fu, 0x00u, 0x00u);
+    run(t2);
+    CHECK(memcmp(t2->field, text->field, picture_bytes) != 0);
+
+    /* (d) R5 bit 0: the legacy scan reads (R5 & 0x7F) << 7, so an attribute table at $3F00 with
+       R5 $7E draws and one at $3F80 with R5 $7F does not, while sat_address ignores bit 0 (its
+       base is (R5 & 0x7E) << 7). */
+    cogmaster *sat_clear = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(sat_clear, GENERATOR_R6);
+    sat_clear->vdp.reg[6] = GENERATOR_R6;
+    sat_clear->vdp.reg[5] = 0x7Eu;
+    sat_one(sat_clear, 0x3F00u);
+    run(sat_clear);
+    CHECK_EQ_U64(multi_sprite_mismatches(sat_clear, p), 0u);
+    cogmaster *sat_set = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(sat_set, GENERATOR_R6);
+    sat_set->vdp.reg[6] = GENERATOR_R6;
+    sat_set->vdp.reg[5] = 0x7Fu;
+    sat_one(sat_set, 0x3F00u);
+    run(sat_set);
+    CHECK(memcmp(sat_set->field, sat_clear->field, picture_bytes) != 0);
+    CHECK_EQ_HEX(sat_set->field[40][100], oracle_multi(p, 0x0Bu, 100u, 40u));
+
+    /* (e) R6's generator base: the span reads (R6 & 7) << 11 raw, while sprite_address uses
+       (R6 & 4) << 11, so R6 = 3 ($1800) draws and R6 = 1 ($0800, zeroed) does not, though a
+       sprite_address leak would read both as base 0 and draw nothing in either. */
+    cogmaster *gen3 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(gen3, GENERATOR_R6);
+    gen3->vdp.reg[6] = GENERATOR_R6;
+    sat_one(gen3, SAT_BASE);
+    run(gen3);
+    CHECK_EQ_U64(multi_sprite_mismatches(gen3, p), 0u);
+    cogmaster *gen1 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    gen1->vdp.reg[6] = 1u;
+    sat_one(gen1, SAT_BASE);
+    run(gen1);
+    CHECK(memcmp(gen1->field, gen3->field, picture_bytes) != 0);
+    CHECK_EQ_HEX(gen1->field[40][100], oracle_multi(p, 0x0Bu, 100u, 40u));
+
+    cogmaster_destroy(text);
+    cogmaster_destroy(multi);
+    cogmaster_destroy(t3);
+    cogmaster_destroy(m3);
+    cogmaster_destroy(t4);
+    cogmaster_destroy(m4);
+    cogmaster_destroy(t2);
+    cogmaster_destroy(sat_clear);
+    cogmaster_destroy(sat_set);
+    cogmaster_destroy(gen3);
+    cogmaster_destroy(gen1);
+}
 
 /* One 8 by 8 sprite over Graphics I, on three profiles, as a solid sprite and as a patterned one
    (name 12, colour 13: its rows differ and its colour has bit 3 set): every dot of every line
