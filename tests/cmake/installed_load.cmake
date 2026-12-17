@@ -9,10 +9,10 @@
 # The zip is untrusted input. Only its cores/cogmaster_libretro.* and
 # info/cogmaster_libretro.info members are read, the info is parsed as one
 # quoted key per line, and no value reaches a shell. The loader source below is
-# written into WORK and compiled with the preset's compiler. Two controls must
-# be refused: a copy of the core with its first byte flipped, and a copy of the
-# info whose corename names something else. The script exits 0 only after both
-# refusals, so the load is an assertion that can fail.
+# written into WORK and compiled with the preset's compiler. Four controls must
+# be refused: a copy of the core with its first byte flipped, a changed corename,
+# a changed version, and a changed API version. The script exits 0 only after
+# all four refusals, so each comparison is an assertion that can fail.
 foreach(var ZIP HEADER WORK)
   if("${${var}}" STREQUAL "")
     message(FATAL_ERROR "installed_load: -D${var}=... is required")
@@ -226,5 +226,35 @@ if(NOT rc EQUAL 3 OR NOT out MATCHES "installed_load: library_name")
   message(FATAL_ERROR "installed_load: the changed corename exited ${rc} without the library_name diagnostic:\n${out}")
 endif()
 message(STATUS "installed_load: a changed corename is refused by the name comparison (exit ${rc})")
+
+# Control 3: a different version string passed to the loader, so the shipped
+# core must fail the library_version comparison. The value differs from the
+# real one by construction, so this control cannot silently become a no-op.
+set(wrong_version "${display_version}-other")
+execute_process(COMMAND "${WORK}/installed-load" "${extract}/${cores}" "${corename}"
+    "${wrong_version}" "${api_version}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+if(rc EQUAL 0)
+  message(FATAL_ERROR "installed_load: a changed version was accepted")
+endif()
+if(NOT rc EQUAL 4 OR NOT out MATCHES "installed_load: library_version")
+  message(FATAL_ERROR "installed_load: the changed version exited ${rc} without the library_version diagnostic:\n${out}")
+endif()
+message(STATUS "installed_load: a changed version is refused by the version comparison (exit ${rc})")
+
+# Control 4: a different API version passed to the loader, so the shipped core
+# must fail the api_version comparison. One above the real value can never
+# match, so this control cannot silently become a no-op either.
+math(EXPR wrong_api "${api_version} + 1")
+execute_process(COMMAND "${WORK}/installed-load" "${extract}/${cores}" "${corename}"
+    "${display_version}" "${wrong_api}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+if(rc EQUAL 0)
+  message(FATAL_ERROR "installed_load: a changed API version was accepted")
+endif()
+if(NOT rc EQUAL 5 OR NOT out MATCHES "installed_load: api_version")
+  message(FATAL_ERROR "installed_load: the changed API version exited ${rc} without the api_version diagnostic:\n${out}")
+endif()
+message(STATUS "installed_load: a changed API version is refused by the API comparison (exit ${rc})")
 
 file(REMOVE_RECURSE "${WORK}")
