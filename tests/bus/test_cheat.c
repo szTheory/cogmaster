@@ -901,6 +901,10 @@ static void test_cheat_kind(void)
         COGMASTER_STATUS_ERR_CHEAT_RANGE);
     CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x46u, 0x01u, COGMASTER__CHEAT_KIND_X_TERMINATOR),
                  COGMASTER_STATUS_ERR_ARGUMENT);
+    /* The compare refusal precedes the address bound: an out-of-range address
+       with a compare is still an argument refusal, not a range refusal. */
+    CHECK_EQ_U64(cheat_add_kind(m, 0xBFFFu, 0x47u, 0x01u, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(m->cheats.count, 2u);
     CHECK_EQ_U64(m->cheats.xt_count, 2u);
 
@@ -938,6 +942,50 @@ static void test_cheat_kind(void)
         COGMASTER_STATUS_ERR_CHEAT_RANGE);
     CHECK_EQ_U64(m->cheats.xt_count, 0u);
     CHECK_EQ_U64(m->cheats.count, 0u);
+    cogmaster_destroy(m);
+
+    /* One capacity holds all three kinds: 63 Game Genie entries plus one
+       X-Terminator entry fill the table, and the 65th of either kind is a
+       capacity refusal that bumps no counter. */
+    m = load_rom_only();
+    for (uint32_t i = 0u; i < COGMASTER_CHEAT_MAX - 1u; i++) {
+        CHECK_EQ_U64(cheat_add_kind(m, (uint16_t)(0x1000u + i * 2u), (uint8_t)(i + 1u),
+                                    COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+                     COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC000u, 0x63u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x2000u, 0x72u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x73u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x1000u), 0x01);
+    cogmaster_destroy(m);
+
+    /* Both reset kinds preserve the table and its counter; a successful load
+       clears them. */
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x64u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    cogmaster_media reload = media_for(image, sizeof image, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_load(m, &reload), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
     cogmaster_destroy(m);
 
     cheat_kind_interrupt();
