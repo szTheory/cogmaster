@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/szTheory/cogmaster/compare/v0.30.0...v0.31.0) (2026-12-17)
+
+
+### Features
+
+* **cheat:** ship X-Terminator through both hosts with the guide and scope audit ([#109](https://github.com/szTheory/cogmaster/issues/109)) ([45efdf3](https://github.com/szTheory/cogmaster/commit/45efdf3b85279381125e27b9a45726e92144de8d))
+
 ## [0.30.0](https://github.com/szTheory/cogmaster/compare/v0.29.0...v0.30.0) (2026-12-17)
 
 
