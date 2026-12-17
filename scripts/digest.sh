@@ -39,6 +39,11 @@ sh "$here/ci-durations.sh" summarise < "$work/jobs.json" > "$work/slowest.tsv"
 
 jq -r --rawfile slowest "$work/slowest.tsv" '
   def tenth: . * 10 | round | . / 10;
+  # The median of a numeric list: 0 for none, the middle element, or the mean of the two middle ones.
+  def median: sort | length as $n
+    | if $n == 0 then 0
+      elif ($n % 2) == 1 then .[($n / 2) | floor]
+      else ((.[$n / 2 - 1] + .[$n / 2]) / 2) end;
   def secs: (.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601);
   # A pull request title is untrusted text: inside a code span, with "@" and backticks removed,
   # it can neither mention a user nor render as a link.
@@ -60,6 +65,10 @@ jq -r --rawfile slowest "$work/slowest.tsv" '
       | "- \(.[0].workflow): \(length) run\(if length == 1 then "" else "s" end), \([$jobs[] | select(.started_at != null and .completed_at != null and (.run_id | IN($ids[]))) | secs] | add // 0 | . / 60 | tenth) job minutes"),
     "",
     (if ($rows | length) > 0 then "Slowest job: \($rows[0][0]), \($rows[0][2]) s, run \($rows[0][3])" else "Slowest job: none" end),
+    ([ $rows[][2] | tonumber ] as $secs
+      | ([$secs[] | select(. >= 120)] | sort) as $heavy
+      | ([$secs[] | select(. < 120)] | sort) as $light
+      | "Jobs by class: \($heavy | length) heavy (median \($heavy | median) s), \($light | length) light (median \($light | median) s)"),
     (if ($flaky | length) > 0 then $flaky[] else "Flaky: none" end),
     "",
     "### Open nightly issues",
