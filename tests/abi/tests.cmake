@@ -244,3 +244,12 @@ target_link_libraries(cogmaster-test-api-v18 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v18)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v18 COMMAND cogmaster-test-api-v18 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: API 19's third cheat kind going unpinned, so a 16-byte
+# caller cannot tell an X-Terminator add from a Pro Action Replay one and a
+# 12-byte legacy caller loses its Game Genie meaning.
+add_executable(cogmaster-test-api-v19 ${PROJECT_SOURCE_DIR}/tests/api/v19.c)
+target_link_libraries(cogmaster-test-api-v19 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v19)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v19 COMMAND cogmaster-test-api-v19 LABELS abi portable TIMEOUT 10)

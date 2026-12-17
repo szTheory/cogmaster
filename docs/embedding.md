@@ -43,6 +43,7 @@ The current versions are the ones in the header. API 15 appends the saved-state 
 API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_cheat_add` and
 `cogmaster_cheat_clear`. API 18 grows `cogmaster_cheat` to 16 bytes with a `kind` field and appends
 `COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
+API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
@@ -135,11 +136,11 @@ The `cogmaster_cheat` contract:
 |---|---|
 | `size` | 16 now, 12 first released |
 | `address` | the address to match or write |
-| `compare` | the Game Genie gate byte or `COGMASTER_CHEAT_ANY`; a Pro Action Replay code requires `COGMASTER_CHEAT_ANY` |
+| `compare` | the Game Genie gate byte or `COGMASTER_CHEAT_ANY`; a work-RAM code requires `COGMASTER_CHEAT_ANY` |
 | `data` | the byte to substitute or write |
-| `kind` | `COGMASTER_CHEAT_KIND_GAME_GENIE` (0, the default and what a 12-byte caller reads) or `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY` (1) |
+| `kind` | `COGMASTER_CHEAT_KIND_GAME_GENIE` (0, the default and what a 12-byte caller reads), `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY` (1) or `COGMASTER_CHEAT_KIND_X_TERMINATOR` (2) |
 
-A Pro Action Replay code is a work-RAM write. A caller passing the first released 12 bytes is accepted and
+A Pro Action Replay or X-Terminator code is a work-RAM write. A caller passing the first released 12 bytes is accepted and
 behaves as a Game Genie add, because a `kind` outside the declared size reads as zero. Capacity and the
 first-match tie-break are in [cheats.md](cheats.md).
 
@@ -426,7 +427,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 | `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
-| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 profile is refused for both kinds; a Pro Action Replay add is admitted inside `$C000`-`$DFFF` work RAM |
+| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 profile is refused for every kind; a Pro Action Replay or X-Terminator add is admitted inside `$C000`-`$DFFF` work RAM |
 
 | Function | Can return |
 |---|---|
@@ -487,7 +488,7 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
 `COGMASTER_GLASSES_NONE`, `COGMASTER_GLASSES_RIGHT`, `COGMASTER_GLASSES_LEFT`, `COGMASTER_DEVICE_LIGHT_PHASER`,
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
-`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, `COGMASTER_CHEAT_KIND_GAME_GENIE`, `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
+`COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, `COGMASTER_CHEAT_KIND_GAME_GENIE`, `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`, `COGMASTER_CHEAT_KIND_X_TERMINATOR`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
 above, the fifteen `COGMASTER_STATUS_*` values above and the
 version macros above.
 

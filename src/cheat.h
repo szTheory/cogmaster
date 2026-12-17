@@ -5,7 +5,9 @@
    those addresses, but the model treats $DFFF as the top of the valid range.
    A Game Genie add refuses $C000-$DFFF at the apply site; a Pro Action
    Replay add is admitted only inside it and written to work RAM once per
-   frame. The apply site for a Game Genie code is stricter still: only an
+   frame, and an X-Terminator add shares that interval and is written when the
+   CPU accepts the $0038 interrupt vector. The apply site for a Game Genie code
+   is stricter still: only an
    address below $C000 and, on a board that cannot bank, below the image size,
    because work RAM and the SG-1000 RAM window are answered before the mapper
    read the patch would hook, so a code there would be silently inert. The
@@ -31,7 +33,7 @@
 
 /* The apply site's exclusive address bound (the add path also checks the image
    size on a board that cannot bank). Work RAM also starts here, so
-   cogmaster__cheat_decode uses it as the Pro Action Replay lower bound. */
+   cogmaster__cheat_decode uses it as the work-RAM kinds' lower bound. */
 #define COGMASTER_CHEAT_APPLY_MAX 0xC000u
 
 /* The closed reason set. Append-only; 0 is accepted. The decode-side members
@@ -54,9 +56,16 @@ enum {
 };
 
 /* The kind of a stored code. Game Genie is a read substitution and is zero, the
-   default of every input field. Pro Action Replay is a work-RAM write. The
-   values match the public COGMASTER_CHEAT_KIND_* constants. */
-enum { COGMASTER__CHEAT_KIND_GAME_GENIE = 0, COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY = 1 };
+   default of every input field. Pro Action Replay and X-Terminator are both
+   work-RAM writes and differ only in the moment the write runs: once per frame,
+   or when the CPU accepts the $0038 interrupt vector. The first two values
+   match the public COGMASTER_CHEAT_KIND_* constants; the third stays internal
+   until its public constant is published. */
+enum {
+    COGMASTER__CHEAT_KIND_GAME_GENIE = 0,
+    COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY = 1,
+    COGMASTER__CHEAT_KIND_X_TERMINATOR = 2
+};
 
 /* A decoded code: the address to match or write, the byte to substitute or
    write, the optional compare byte a Game Genie substitution is gated on, and

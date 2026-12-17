@@ -1579,6 +1579,27 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, file_bytes, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, file_bytes, size) == 0);
 
+    /* An X-Terminator entry is host input too. Its entry and xt_count never
+       enter the blob: a save without a frame equals A, and a load leaves the
+       entry in force. The post-load write is phase 38, so only the counter is
+       asserted here. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    cogmaster_cheat xt;
+    memset(&xt, 0, sizeof xt);
+    xt.size = (uint32_t)sizeof xt;
+    xt.address = 0xC100u;
+    xt.compare = COGMASTER_CHEAT_ANY;
+    xt.data = 0x42u;
+    xt.kind = COGMASTER_CHEAT_KIND_X_TERMINATOR;
+    CHECK_EQ_U64(cogmaster_cheat_add(m, &xt), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+    CHECK(memcmp(state_buf, control_buf, size) == 0);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+
     /* A Pro Action Replay entry is host input too. Its entry and the cached
        count never enter the blob, and a load re-applies it at once, honoring
        the restored $3E. The writable RAM the CPU reads is the accessor's

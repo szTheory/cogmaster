@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 18
+#define COGMASTER_API_VERSION 19
 #define COGMASTER_ABI_VERSION 1
 #define COGMASTER_BEHAVIOUR_REVISION 22
 #define COGMASTER_STATE_FORMAT_VERSION 19
@@ -269,14 +269,15 @@ typedef struct cogmaster_cart_info {
 } cogmaster_cart_info;
 
 /* A cheat: a Game Genie read substitution gated on an optional compare byte, or
-   a Pro Action Replay work-RAM write. COGMASTER_CHEAT_ANY means no compare
-   byte. The smallest accepted struct is 12 bytes (size, address, compare,
-   data); kind is read only when the declared size reaches its field, so any
-   tag below 16 decodes as a Game Genie code and a 16-byte or larger tag
+   a Pro Action Replay or X-Terminator work-RAM write. COGMASTER_CHEAT_ANY means
+   no compare byte. The smallest accepted struct is 12 bytes (size, address,
+   compare, data); kind is read only when the declared size reaches its field,
+   so any tag below 16 decodes as a Game Genie code and a 16-byte or larger tag
    carries kind. */
 #define COGMASTER_CHEAT_ANY 0x100u
 #define COGMASTER_CHEAT_KIND_GAME_GENIE 0u
 #define COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY 1u
+#define COGMASTER_CHEAT_KIND_X_TERMINATOR 2u
 typedef struct cogmaster_cheat {
     uint32_t size;
     uint16_t address;
@@ -319,10 +320,11 @@ uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* a
    ERR_CHEAT_FULL when the table is full, and with ERR_CHEAT_RANGE when the
    address can never be patched: for a Game Genie code, at or above $C000, at
    or above the image size on a board that cannot bank, or an SG RAM-window
-   image; a Pro Action Replay code is admitted only inside $C000-$DFFF; an
-   SG-1000 profile is refused for both kinds. A refused add changes nothing. A
-   successful cogmaster_load clears the table; a refused load and both reset
-   kinds preserve it. */
+   image; a Pro Action Replay or X-Terminator code is admitted only inside
+   $C000-$DFFF; an SG-1000 profile is refused for every kind. A work-RAM kind
+   refuses a compare. A refused add changes nothing. A successful
+   cogmaster_load clears the table; a refused load and both reset kinds
+   preserve it. */
 cogmaster_status cogmaster_cheat_add(cogmaster *m, const cogmaster_cheat *c);
 /* Empties the table; NULL is ERR_ARGUMENT and an empty table is OK. */
 cogmaster_status cogmaster_cheat_clear(cogmaster *m);

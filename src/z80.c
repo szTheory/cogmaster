@@ -549,7 +549,16 @@ void cogmaster__z80_step(cogmaster *m)
             return;
         }
         if (z->int_line && z->iff1 && !ei_prev) {
+            /* The X-Terminator hooks the $0038 vector, which IM 0 and IM 1 both
+               take; an IM 2 guest reads its own table and never runs that
+               handler, so the write is gated on the vector rather than on
+               acceptance alone. The write runs after the push and before the
+               handler's first instruction. */
+            uint8_t vector38 = (uint8_t)(z->im == 0u || z->im == 1u);
             irq(m, p_prev);
+            if (vector38 != 0u) {
+                cogmaster__cheat_write_ram_interrupt(m);
+            }
             return;
         }
     }

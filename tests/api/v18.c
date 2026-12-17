@@ -1,5 +1,6 @@
 /* API v18: the size-tagged cheat struct grows a kind field. This pins the
-   16-byte layout, both kind constants and the version, then proves the size tag
+   16-byte layout, both kind constants and the version as a lower bound, then
+   proves the size tag
    is the only encoding contract: the same 16-byte object adds as a Pro Action
    Replay code at $C000 with size 16 and is refused as a Game Genie range error
    with size 12, because kind then reads as its zero default. It also pins the
@@ -27,7 +28,7 @@ static void test_free(void *user, void *ptr, size_t size)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 18u);
+    CHECK(COGMASTER_API_VERSION >= 18u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
     CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 22u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
@@ -45,7 +46,7 @@ int main(void)
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 18u);
+    CHECK(v.api >= 18u);
     CHECK_EQ_U64(v.behaviour, 22u);
     CHECK_EQ_U64(v.state, 19u);
 
@@ -114,7 +115,7 @@ int main(void)
     unknown.address = 0x0100u;
     unknown.compare = COGMASTER_CHEAT_ANY;
     unknown.data = 0x90u;
-    unknown.kind = 2u;
+    unknown.kind = 3u;
     CHECK_EQ_U64(cogmaster_cheat_add(m, &unknown), COGMASTER_STATUS_ERR_ARGUMENT);
 
     cogmaster_cheat last;

@@ -643,12 +643,77 @@ static void test_cheat_lifecycle(void)
     cogmaster_destroy(m);
 }
 
-/* The one table holds both kinds under one capacity with kind-aware bounds.
-   A Pro Action Replay add is accepted only inside work RAM; a Game Genie add
+/* The interrupt apply point: an accepted $0038 vector (IM 0 or IM 1) writes
+   every X-Terminator byte through the work-RAM seam before the guest handler's
+   first instruction; an accepted IM 2 vector reads its own table and writes
+   nothing. The handler copies the byte at $C100 to $C200 and halts, so the
+   write order is visible: the byte is patched before the copy reads it. */
+static void cheat_kind_interrupt(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;      /* HALT */
+    image[0x0038] = 0x3Au; /* LD A,($C100) */
+    image[0x0039] = 0x00u;
+    image[0x003A] = 0xC1u;
+    image[0x003B] = 0x32u; /* LD ($C200),A */
+    image[0x003C] = 0x00u;
+    image[0x003D] = 0xC2u;
+    image[0x003E] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.iff1 = 1u;
+    m->z80.iff2 = 1u;
+    m->z80.im = 1u;
+    m->z80.int_line = 1u;
+
+    /* Acceptance takes the $0038 vector and writes the byte before the
+       handler's first instruction reads it. */
+    cogmaster__z80_step(m);
+    CHECK_EQ_HEX(m->z80.pc, 0x0038u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x42);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x00);
+    cogmaster__z80_step(m); /* LD A,($C100) */
+    cogmaster__z80_step(m); /* LD ($C200),A */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x42);
+    cogmaster_destroy(m);
+
+    /* IM 2 reads the vector at I<<8 | $FF and never runs the $0038 handler,
+       so the same code writes nothing. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;      /* HALT */
+    image[0x20FF] = 0x00u; /* the vector at I<<8 | $FF points to $0300 */
+    image[0x2100] = 0x03u;
+
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.i = 0x20u;
+    m->z80.iff1 = 1u;
+    m->z80.iff2 = 1u;
+    m->z80.im = 2u;
+    m->z80.int_line = 1u;
+
+    cogmaster__z80_step(m);
+    CHECK_EQ_HEX(m->z80.pc, 0x0300u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+    cogmaster_destroy(m);
+}
+
+/* The one table holds all three kinds under one capacity with kind-aware
+   bounds. A Pro Action Replay add is accepted only inside work RAM; an
+   X-Terminator add shares that interval and its own counter; a Game Genie add
    keeps its shipped bounds and the SG RAM-window refusal, while the SG-1000
    profile refusal stays shared. A 12-byte legacy caller is a Game Genie add.
-   A stored Pro Action Replay entry is inert on the read path, and clear empties
-   a table holding both kinds. */
+   A stored work-RAM entry is inert on the read path, and clear empties a table
+   holding every kind. */
 static void test_cheat_kind(void)
 {
     memset(image, 0, sizeof image);
@@ -740,10 +805,10 @@ static void test_cheat_kind(void)
     CHECK_EQ_U64(m->cheats.count, 1u);
     cogmaster_destroy(m);
 
-    /* An unknown kind and a Pro Action Replay compare are both arguments, and
-       neither adds. */
+    /* An unknown kind and a work-RAM compare are both arguments, and neither
+       adds. */
     m = load_rom_only();
-    CHECK_EQ_U64(cheat_add_kind(m, 0x0100u, 0x60u, COGMASTER_CHEAT_ANY, 2u),
+    CHECK_EQ_U64(cheat_add_kind(m, 0x0100u, 0x60u, COGMASTER_CHEAT_ANY, 3u),
                  COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(m->cheats.count, 0u);
     CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x61u, 0x01u, COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
@@ -813,7 +878,117 @@ static void test_cheat_kind(void)
                                 COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY),
                  COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.count, 1u);
+
+    /* The X-Terminator is the third kind: a work-RAM write admitted only inside
+       $C000-$DFFF, refusing a compare, with its own counter. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC000u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(m->cheats.par_count, 0u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xDFFFu, 0x43u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 2u);
+    CHECK_EQ_U64(m->cheats.xt_count, 2u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xBFFFu, 0x44u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xE000u, 0x45u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x46u, 0x01u, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    /* The compare refusal precedes the address bound: an out-of-range address
+       with a compare is still an argument refusal, not a range refusal. */
+    CHECK_EQ_U64(cheat_add_kind(m, 0xBFFFu, 0x47u, 0x01u, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(m->cheats.count, 2u);
+    CHECK_EQ_U64(m->cheats.xt_count, 2u);
+
+    /* An X-Terminator entry is inert on the read funnel: work RAM holds the
+       boot signature $AB at $C000, not the stored byte, and a Game Genie
+       substitution beside it still runs. */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0xAB);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x0100u, 0xAAu, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x0100u), 0xAA);
+    CHECK_EQ_U64(m->cheats.count, 3u);
+
+    /* The Pro Action Replay frame writer leaves the X-Terminator bytes alone;
+       the interrupt helper writes them. */
+    cogmaster__cheat_write_ram(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0xAB);
+    cogmaster__cheat_write_ram_interrupt(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x42);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xDFFFu), 0x43);
+
+    /* Clear zeroes the third kind's counter too. */
+    CHECK_EQ_U64(cogmaster_cheat_clear(m), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
+    CHECK_EQ_U64(m->cheats.par_count, 0u);
+    CHECK_EQ_U64(m->cheats.count, 0u);
     cogmaster_destroy(m);
+
+    /* The SG-1000 profile refusal is shared with the third kind. */
+    memset(image_sg, 0, sizeof image_sg);
+    image_sg[0] = 0x76u; /* HALT */
+    m = load_image(image_sg, sizeof image_sg, COGMASTER_MACHINE_SG1000);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC000u, 0x58u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_ERR_CHEAT_RANGE);
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    cogmaster_destroy(m);
+
+    /* One capacity holds all three kinds: 63 Game Genie entries plus one
+       X-Terminator entry fill the table, and the 65th of either kind is a
+       capacity refusal that bumps no counter. */
+    m = load_rom_only();
+    for (uint32_t i = 0u; i < COGMASTER_CHEAT_MAX - 1u; i++) {
+        CHECK_EQ_U64(cheat_add_kind(m, (uint16_t)(0x1000u + i * 2u), (uint8_t)(i + 1u),
+                                    COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+                     COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC000u, 0x63u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0x2000u, 0x72u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_GAME_GENIE),
+        COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x73u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_ERR_CHEAT_FULL);
+    CHECK_EQ_U64(m->cheats.count, COGMASTER_CHEAT_MAX);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x1000u), 0x01);
+    cogmaster_destroy(m);
+
+    /* Both reset kinds preserve the table and its counter; a successful load
+       clears them. */
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x64u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 1u);
+    CHECK_EQ_U64(m->cheats.xt_count, 1u);
+    cogmaster_media reload = media_for(image, sizeof image, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_load(m, &reload), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cheats.count, 0u);
+    CHECK_EQ_U64(m->cheats.xt_count, 0u);
+    cogmaster_destroy(m);
+
+    cheat_kind_interrupt();
 }
 
 /* One stored Pro Action Replay entry writes its byte to work RAM on the next
