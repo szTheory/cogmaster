@@ -252,6 +252,12 @@ fixtures.legacy_modes.g2_masked.sms2	fixtures,portable
 fixtures.legacy_modes.g2_switch.gg_sms	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms1	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms2	fixtures,portable
+fixtures.legacy_modes.multi.gg_sms	fixtures,portable
+fixtures.legacy_modes.multi.sms1	fixtures,portable
+fixtures.legacy_modes.multi.sms2	fixtures,portable
+fixtures.legacy_modes.text.gg_sms	fixtures,portable
+fixtures.legacy_modes.text.sms1	fixtures,portable
+fixtures.legacy_modes.text.sms2	fixtures,portable
 fixtures.legacy_modes.wrong_hash	fixtures,portable
 fixtures.legacy_sprites.gg_sms	fixtures,portable
 fixtures.legacy_sprites.mailbox.gg_sms	fixtures,portable
@@ -732,6 +738,7 @@ vdp.legacy.g2	portable,vdp
 vdp.legacy.hostile	portable,vdp
 vdp.legacy.intervals	portable,vdp
 vdp.legacy.masks	portable,vdp
+vdp.legacy.multicolour_profiles	portable,vdp
 vdp.legacy.multicolour_sg	portable,vdp
 vdp.legacy.oracle	portable,vdp
 vdp.legacy.palette	portable,vdp
@@ -748,6 +755,7 @@ vdp.legacy.sprites.terminator	portable,vdp
 vdp.legacy.sprites.y_wrap	portable,vdp
 vdp.legacy.sprites.zoom	portable,vdp
 vdp.legacy.switch	portable,vdp
+vdp.legacy.text_profiles	portable,vdp
 vdp.legacy.text_sg	portable,vdp
 vdp.pause_nmi	portable,vdp
 vdp.port_decode	portable,vdp

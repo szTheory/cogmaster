@@ -585,20 +585,37 @@ static uint32_t mismatches(const cogmaster *m, enum profile p, int g2, uint32_t 
     return bad;
 }
 
-/* Bare hand literals for the text picture: the SG-1000's TMS palette entries for R7 $4B are
-   foreground 4 -> $E55 and background/border 11 -> $8CE (oracle_palette, PROFILE_SG). */
+/* Bare hand literals for the text picture. R7 $4B is foreground entry 4 and background/border
+   entry 11. On the SG-1000's TMS palette that is $E55 and $8CE; on the Master System fixed table
+   entry 4 is $500 and entry 11 is $0FF; the Game Gear in Master System video mode reads colour RAM
+   16 + n, so entry 20 is (13 * 20 + 5) & 63 = 9 -> $0A5 and entry 27 is 356 & 63 = 36 -> $A50. */
 struct text_case {
-    uint32_t x, y;
+    enum profile profile;
+    uint32_t r7, x, y;
     uint16_t want;
 };
 static const struct text_case text_cases[] = {
-    {5u, 0u, 0x8CE},   /* left border: R7's low nibble, 11 */
-    {6u, 0u, 0x8CE},   /* cell 0, pattern 00, glyph bit 7 clear */
-    {17u, 0u, 0xE55},  /* cell 1, pattern 07, glyph bit 2 set: R7's high nibble, 4 */
-    {243u, 0u, 0xE55}, /* cell 39, pattern 0x11, glyph bit 4 set */
-    {245u, 0u, 0x8CE}, /* cell 39, pattern 0x11, glyph bit 2 clear */
-    {246u, 0u, 0x8CE}, /* right border: R7's low nibble */
-    {6u, 191u, 0xE55}, /* row 23, name 152, pattern 0xF3, glyph bit 7 set */
+    /* SG-1000's TMS palette. */
+    {PROFILE_SG, 0x4Bu, 5u, 0u, 0x8CE}, /* left border: R7's low nibble, 11 */
+    {PROFILE_SG, 0x4Bu, 6u, 0u, 0x8CE}, /* cell 0, pattern 00, glyph bit 7 clear */
+    {PROFILE_SG, 0x4Bu, 17u, 0u,
+     0xE55}, /* cell 1, pattern 07, glyph bit 2 set: R7's high nibble, 4 */
+    {PROFILE_SG, 0x4Bu, 243u, 0u, 0xE55}, /* cell 39, pattern 0x11, glyph bit 4 set */
+    {PROFILE_SG, 0x4Bu, 245u, 0u, 0x8CE}, /* cell 39, pattern 0x11, glyph bit 2 clear */
+    {PROFILE_SG, 0x4Bu, 246u, 0u, 0x8CE}, /* right border: R7's low nibble */
+    {PROFILE_SG, 0x4Bu, 6u, 191u, 0xE55}, /* row 23, name 152, pattern 0xF3, glyph bit 7 set */
+    /* Master System 1 fixed table: entry 4 is $500, entry 11 is $0FF. */
+    {PROFILE_SMS1, 0x4Bu, 5u, 0u, 0x0FF},
+    {PROFILE_SMS1, 0x4Bu, 17u, 0u, 0x500},
+    {PROFILE_SMS1, 0x4Bu, 246u, 0u, 0x0FF},
+    /* Master System 2 fixed table. */
+    {PROFILE_SMS2, 0x4Bu, 6u, 0u, 0x0FF},
+    {PROFILE_SMS2, 0x4Bu, 243u, 0u, 0x500},
+    {PROFILE_SMS2, 0x4Bu, 6u, 191u, 0x500},
+    /* Game Gear in Master System video mode: colour RAM 16 + n. */
+    {PROFILE_GG, 0x4Bu, 5u, 0u, 0xA50},
+    {PROFILE_GG, 0x4Bu, 17u, 0u, 0x0A5},
+    {PROFILE_GG, 0x4Bu, 246u, 0u, 0xA50},
 };
 
 /* The dots of lines y0 to y1 - 1 that differ from the text oracle; the first is printed. */
@@ -610,30 +627,49 @@ static uint32_t mismatches_text(const cogmaster *m, enum profile p, uint32_t r7,
         for (uint32_t x = 0u; x < FIELD_W; x++) {
             uint16_t want = oracle_text(p, r7, x, y);
             if (m->field[y][x] != want && bad++ == 0u)
-                fprintf(stderr, "text R7 %02x (%u,%u) is %03x, expected %03x\n", r7, x, y,
-                        m->field[y][x], want);
+                fprintf(stderr, "profile %d text R7 %02x (%u,%u) is %03x, expected %03x\n", (int)p,
+                        r7, x, y, m->field[y][x], want);
         }
     }
     return bad;
 }
 
-/* Bare hand literals for the multicolour picture with R7 $0B: the SG-1000's TMS palette entries,
-   so the backdrop is entry 11 -> $8CE. The block corners and the line-191/192 edge sit beside the
-   block-row change at line 4 (byte(0,1) = $12) and the last name's byte(31,0) = $FF. */
+/* Bare hand literals for the multicolour picture with R7 $0B. The SG-1000's TMS palette entries;
+   the Master System fixed table; the Game Gear in Master System video mode's colour RAM 16 + n. */
 struct multi_case {
-    uint32_t x, y;
+    enum profile profile;
+    uint32_t r7, x, y;
     uint16_t want;
 };
 static const struct multi_case multi_cases[] = {
-    {0u, 0u, 0x8CE},   /* name 0, byte 0: nibble 0, the backdrop */
-    {16u, 0u, 0x4C2},  /* name 2, byte 2 (high 2), left block */
-    {20u, 0u, 0x4C2},  /* name 2, byte 2 (low 2), right block */
-    {252u, 0u, 0xFFF}, /* name 31, byte $FF (low 15), the last pair */
-    {0u, 3u, 0x8CE},   /* block row 0, line 3: byte(0,0) = 0, the backdrop */
-    {0u, 4u, 0x000},   /* block row 1, line 4: byte(0,1) = $12, high nibble 1 */
-    {4u, 4u, 0x4C2},   /* byte(0,1) = $12, low nibble 2 */
-    {0u, 191u, 0xFE4}, /* line 191: name 224, byte(224,7) = $7E, high nibble 7 */
-    {4u, 191u, 0xCCC}, /* byte(224,7) = $7E, low nibble 14 */
+    /* SG-1000: backdrop entry 11 -> $8CE, entry 2 -> $4C2, entry 15 -> $FFF, entry 1 -> $000,
+       entry 7 -> $FE4, entry 14 -> $CCC. The block corners and the line-191/192 edge sit beside the
+       block-row change at line 4 (byte(0,1) = $12) and the last name's byte(31,0) = $FF. */
+    {PROFILE_SG, 0x0Bu, 0u, 0u, 0x8CE},   /* name 0, byte 0: nibble 0, the backdrop */
+    {PROFILE_SG, 0x0Bu, 16u, 0u, 0x4C2},  /* name 2, byte 2 (high 2), left block */
+    {PROFILE_SG, 0x0Bu, 20u, 0u, 0x4C2},  /* name 2, byte 2 (low 2), right block */
+    {PROFILE_SG, 0x0Bu, 252u, 0u, 0xFFF}, /* name 31, byte $FF (low 15), the last pair */
+    {PROFILE_SG, 0x0Bu, 0u, 3u, 0x8CE},   /* block row 0, line 3: byte(0,0) = 0, the backdrop */
+    {PROFILE_SG, 0x0Bu, 0u, 4u, 0x000},   /* block row 1, line 4: byte(0,1) = $12, high nibble 1 */
+    {PROFILE_SG, 0x0Bu, 4u, 4u, 0x4C2},   /* byte(0,1) = $12, low nibble 2 */
+    {PROFILE_SG, 0x0Bu, 0u, 191u, 0xFE4}, /* line 191: name 224, byte(224,7) = $7E, high nibble 7 */
+    {PROFILE_SG, 0x0Bu, 4u, 191u, 0xCCC}, /* byte(224,7) = $7E, low nibble 14 */
+    /* Master System fixed table: entry 11 -> $0FF, entry 2 -> $0A0, entry 15 -> $FFF,
+       entry 1 -> $000, entry 7 -> $FF0, entry 14 -> $555. */
+    {PROFILE_SMS1, 0x0Bu, 0u, 0u, 0x0FF},
+    {PROFILE_SMS1, 0x0Bu, 16u, 0u, 0x0A0},
+    {PROFILE_SMS1, 0x0Bu, 252u, 0u, 0xFFF},
+    {PROFILE_SMS2, 0x0Bu, 0u, 0u, 0x0FF},
+    {PROFILE_SMS2, 0x0Bu, 20u, 0u, 0x0A0},
+    {PROFILE_SMS2, 0x0Bu, 4u, 4u, 0x0A0},
+    /* Game Gear in Master System video mode: colour RAM 16 + n. Entry 11 -> $A50, 2 -> $AFF,
+       15 -> $5A0, 1 -> $A0A, 7 -> $F00, 14 -> $0AF. */
+    {PROFILE_GG, 0x0Bu, 0u, 0u, 0xA50},
+    {PROFILE_GG, 0x0Bu, 16u, 0u, 0xAFF},
+    {PROFILE_GG, 0x0Bu, 0u, 4u, 0xA0A},
+    {PROFILE_GG, 0x0Bu, 252u, 0u, 0x5A0},
+    {PROFILE_GG, 0x0Bu, 0u, 191u, 0xF00},
+    {PROFILE_GG, 0x0Bu, 4u, 191u, 0x0AF},
 };
 
 /* The dots of lines y0 to y1 - 1 that differ from the multicolour oracle; the first is printed. */
@@ -645,8 +681,8 @@ static uint32_t mismatches_multi(const cogmaster *m, enum profile p, uint32_t r7
         for (uint32_t x = 0u; x < FIELD_W; x++) {
             uint16_t want = oracle_multi(p, r7, x, y);
             if (m->field[y][x] != want && bad++ == 0u)
-                fprintf(stderr, "multicolour R7 %02x (%u,%u) is %03x, expected %03x\n", r7, x, y,
-                        m->field[y][x], want);
+                fprintf(stderr, "profile %d multicolour R7 %02x (%u,%u) is %03x, expected %03x\n",
+                        (int)p, r7, x, y, m->field[y][x], want);
         }
     }
     return bad;
@@ -770,10 +806,10 @@ static void palette(void)
     }
 }
 
-/* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in Graphics I
-   or II, the colour RAM entry 16 + (R7 & 15) with the display off, in mode 4 and in a mode that
-   faults. The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the
-   function and the frame descriptor value take the same colour. */
+/* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in any of
+   the four legacy modes, the colour RAM entry 16 + (R7 & 15) with the display off and in mode 4.
+   The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the function and
+   the frame descriptor value take the same colour. */
 static void backdrop(void)
 {
     struct config {
@@ -783,7 +819,7 @@ static void backdrop(void)
                                             {0x02u, 0x40u, 1u},
                                             {0x00u, 0x00u, 0u},
                                             {0x04u, 0x40u, 0u},
-                                            {0x00u, 0x50u, 0u}};
+                                            {0x00u, 0x50u, 1u}};
     static const uint32_t r7s[] = {BACKDROP_NIBBLE, 0xA3u, 0x00u};
     for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         for (size_t k = 0u; k < sizeof configs / sizeof configs[0]; k++) {
@@ -825,6 +861,11 @@ static void write_reg(cogmaster *m, uint32_t line, uint32_t dot, uint32_t r, uin
 }
 static const size_t picture_bytes = (size_t)FIELD_H * FIELD_W * sizeof(uint16_t);
 
+/* The legacy-span register differential (defined with the sprite helpers below, which it uses).
+   It runs for each Master System profile and pins the register bits the span ignores versus the
+   mode-4 address helpers' masks. */
+static void legacy_masks_differential(enum profile p);
+
 /* The eleven pairs of the Graphics II masks, a frame each on each profile: every dot equals the
    oracle and the hand-computed literals (g2_frame), the Master System 1 picture differs from the
    Master System 2 one for exactly the pairs that bite, and the Master System 2 and the Game Gear in
@@ -850,6 +891,14 @@ static void masks(void)
     }
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
         cogmaster_destroy(reference[p]);
+
+    /* The mask control: the legacy span ignores the mode-4 address-mask bits. On every Master
+       System profile, in a text and a multicolour frame, the R3/R4 pairs are byte-identical while
+       the R2, R5 and R6 pairs are positive differentials. The Graphics II lanes above prove that
+       the same register bits bite when a span does read them (R3 and R4 change the Master System 1
+       picture there), so the inert R3/R4 pairs here are not vacuous. */
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++)
+        legacy_masks_differential(p);
 }
 
 /* Rows, scroll and locks. A picture that latched 224 lines before the game selected Graphics II
@@ -1046,17 +1095,24 @@ static void sprite_bounds(const cogmaster *m, uint32_t *full, uint32_t *fifth)
     *fifth += m->vdp.fifth_index != 31u;
 }
 
-/* A hostile program: every frame writes registers that select Graphics I or II (or, one frame in
-   seven, text) with video memory full of garbage, the attribute table and the sprite patterns
-   included, and the sprite size and magnification bits vary. Each frame ends within the 69-tick
-   overshoot, and within a frame the cursor moves forward to exactly the dot asked for and never
-   back. After every legacy frame, and at every step inside it, the sprite state stays inside the
-   bounds the saved record is loaded with. */
+/* A hostile program: every frame writes garbage registers (the mode select bits forced to a
+   deterministic legacy nibble) with video memory full of garbage, the attribute table and the
+   sprite patterns included, and the sprite size and magnification bits vary. The nibble cycles
+   through multicolour (M3 set, M2 and M1 clear), text (M1 set, M2 and M3 clear) and Graphics I or
+   II (M2 alternating, both text bits clear), so every profile, the SG-1000 included, reaches a
+   text frame and a multicolour frame. After the register writes the legacy predicate is taken from
+   the class, not from the frame index, and each profile's text and multicolour frame counts must be
+   non-zero: every profile must reach a text frame and a multicolour frame, or the loop is not
+   exercising the widened class.
+   Each frame ends within the 69-tick overshoot, and within a frame the cursor moves forward to
+   exactly the dot asked for and never back. After every legacy frame, and at every step inside it,
+   the sprite state stays inside the bounds the saved record is loaded with. */
 static void hostile(void)
 {
     uint32_t seed = 0x2545F491u;
     uint32_t full = 0u, fifth = 0u;
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    uint32_t text_frames[PROFILE_COUNT] = {0u}, multi_frames[PROFILE_COUNT] = {0u};
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         cogmaster *m = make(p);
         for (uint32_t i = 0u; i < 60u; i++) {
             for (uint32_t j = 0u; j < sizeof m->vdp.vram; j++) {
@@ -1068,17 +1124,30 @@ static void hostile(void)
                 seed = seed * 1664525u + 1013904223u;
                 value[r] = seed >> 24;
             }
-            value[0] &= 0xFBu;
-            value[1] = 0xC0u | (value[1] & 3u) | ((i % 7u) == 6u ? 0x10u : 0u);
+            value[0] &= 0xFBu;                  /* M4 clear: never mode 4 */
+            value[1] = 0xC0u | (value[1] & 3u); /* display on; zoom and size garbage */
+            if (i % 3u == 0u) {
+                value[0] &= 0xFDu; /* M2 clear */
+                value[1] |= 0x08u; /* M3 set, M1 clear: multicolour */
+            } else if (i % 3u == 1u) {
+                value[0] &= 0xFDu; /* M2 clear */
+                value[1] |= 0x10u; /* M1 set, M3 clear: text */
+            } else {
+                value[0] = (value[0] & 0xFDu) | ((i & 1u) << 1); /* M2 alternates */
+            }
             for (uint32_t r = 0u; r < 8u; r++) {
                 cogmaster__bus_out(m, 0xBFu, (uint8_t)value[r]);
                 cogmaster__bus_out(m, 0xBFu, (uint8_t)(0x80u | r));
             }
+            int legacy = cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY;
+            if (legacy && (m->vdp.reg[1] & 0x10u) != 0u)
+                text_frames[p]++;
+            if (legacy && (m->vdp.reg[1] & 0x08u) != 0u)
+                multi_frames[p]++;
             cogmaster_run_result res = {0};
             res.size = sizeof res;
             CHECK_EQ_U64(cogmaster_run_frame(m, &res), COGMASTER_STATUS_OK);
             CHECK(res.overshoot_ticks <= 69u);
-            int legacy = (i % 7u) != 6u;
             if (legacy)
                 sprite_bounds(m, &full, &fifth);
             uint32_t cursor = m->render_line * FIELD_W + m->render_x;
@@ -1097,6 +1166,14 @@ static void hostile(void)
             m->render_x = 0u;
         }
         cogmaster_destroy(m);
+    }
+    /* Every profile, the SG-1000 included, reaches both newly enabled modes. */
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+        if (text_frames[p] == 0u || multi_frames[p] == 0u)
+            fprintf(stderr, "profile %d reached text %u multicolour %u legacy frames\n", (int)p,
+                    text_frames[p], multi_frames[p]);
+        CHECK(text_frames[p] != 0u);
+        CHECK(multi_frames[p] != 0u);
     }
     /* Not vacuous: the garbage fills all four slots and latches a fifth sprite on some lines. */
     CHECK(full != 0u);
@@ -1248,8 +1325,166 @@ static void dot_is(const cogmaster *m, enum profile p, uint32_t x, uint32_t y, u
 }
 
 /* Colour 5 of the scenes: fixed entry 5 is F00; colour RAM entry 21 is (13 * 21 + 5) & 63 = 22 =
-   010110, blue 1, green 1, red 2: 55A. */
-static const uint16_t colour5[PROFILE_SMS_COUNT] = {0xF00, 0xF00, 0x55A};
+   010110, blue 1, green 1, red 2: 55A; the SG-1000's TMS entry 5 is F77. */
+static const uint16_t colour5[PROFILE_COUNT] = {0xF00, 0xF00, 0x55A, 0xF77};
+
+/* A text or multicolour frame whose scene is loaded at scene_base (an R2 value) while the registers
+   select r2, so the R2 bit-0 gate is observable: the span reads whichever name table the raw
+   (R2 & 15) << 10 address picks. */
+static cogmaster *text_at(enum profile p, uint32_t scene_base, uint32_t r2, uint32_t r3,
+                          uint32_t r4)
+{
+    cogmaster *m = make(p);
+    scene_text(m, scene_base, r4);
+    regs(m, 0x00u, 0x50u, r2, r3, r4);
+    m->vdp.reg[7] = 0x4Bu;
+    return m;
+}
+static cogmaster *multi_at(enum profile p, uint32_t scene_base, uint32_t r2, uint32_t r3,
+                           uint32_t r4)
+{
+    cogmaster *m = make(p);
+    scene_multi(m, scene_base, r4);
+    regs(m, 0x00u, 0x48u, r2, r3, r4);
+    m->vdp.reg[7] = 0x0Bu;
+    return m;
+}
+
+/* One solid sprite (name 1, colour 5) at Y 39, X 100 in the legacy attribute table at base. */
+static void sat_one(cogmaster *m, uint32_t base)
+{
+    put(m, base, 39u);
+    put(m, base + 1u, 100u);
+    put(m, base + 2u, 1u);
+    put(m, base + 3u, 5u);
+    put(m, base + 4u, 0xD0u);
+}
+
+/* The multicolour picture with that sprite overlay: the sprite's colour inside its 8 by 8 box, the
+   block oracle elsewhere. */
+static uint16_t multi_sprite_expect(enum profile p, uint32_t x, uint32_t y)
+{
+    if (y >= 40u && y < 48u && x >= 100u && x < 108u)
+        return colour5[p];
+    return oracle_multi(p, 0x0Bu, x, y);
+}
+
+/* The dots of a multicolour sprite frame that differ from multi_sprite_expect; the first is
+   printed. */
+static uint32_t multi_sprite_mismatches(const cogmaster *m, enum profile p)
+{
+    uint32_t bad = 0u;
+    for (uint32_t y = 0u; y < FIELD_H; y++) {
+        for (uint32_t x = 0u; x < FIELD_W; x++) {
+            uint16_t want = multi_sprite_expect(p, x, y);
+            if (m->field[y][x] != want && bad++ == 0u)
+                fprintf(stderr, "profile %d multicolour sprite (%u,%u) is %03x, expected %03x\n",
+                        (int)p, x, y, m->field[y][x], want);
+        }
+    }
+    return bad;
+}
+
+/* The legacy-span register differential on one Master System profile. First each baseline frame is
+   shown non-vacuous (every dot equals the oracle, no fault): the field carries the oracle's
+   patterns and colours, so a pairwise compare cannot pass on a uniform field. Then
+   (a) R3 $00 versus $FF and (b) R4 $00 versus $F8 leave the whole field byte-identical; (c) R2 bit
+   0, (d) R5 bit 0 and (e) R6's generator base are positive differentials, each registered on a
+   frame the oracle agrees with. Every pair is compared over the whole 256 by 192 field. */
+static void legacy_masks_differential(enum profile p)
+{
+    cogmaster *text = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    run(text);
+    CHECK_EQ_U64(mismatches_text(text, p, 0x4Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(text->fault_present, 0u);
+    cogmaster *multi = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    run(multi);
+    CHECK_EQ_U64(mismatches_multi(multi, p, 0x0Bu, 0u, FIELD_H), 0u);
+    CHECK_EQ_U64(multi->fault_present, 0u);
+
+    /* (a) R3 is the mode-4 plane mask and the Graphics I/II colour base; text and multicolour do
+       not read it, so $00 and $FF leave the field byte-identical. */
+    cogmaster *t3 = text_at(p, 0x0Eu, 0x0Eu, 0xFFu, 0x00u);
+    run(t3);
+    CHECK(memcmp(t3->field, text->field, picture_bytes) == 0);
+    cogmaster *m3 = multi_at(p, 0x0Eu, 0x0Eu, 0xFFu, 0x00u);
+    run(m3);
+    CHECK(memcmp(m3->field, multi->field, picture_bytes) == 0);
+
+    /* (b) R4's low three bits select the legacy pattern base ((R4 & 7) << 11); $F8 clears them, so
+       the field is byte-identical. A mode-4 helper reading R4 as a plane base would not be: R4 = 1
+       with the scene at $0800 is the positive differential. The correct base draws the oracle's
+       dots, while a mode-4 base ((R4 & 4) << 11) would read the zeroed VRAM at $0000 and draw the
+       background alone, so this check can fail for that leak. */
+    cogmaster *t4 = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
+    run(t4);
+    CHECK(memcmp(t4->field, text->field, picture_bytes) == 0);
+    cogmaster *m4 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
+    run(m4);
+    CHECK(memcmp(m4->field, multi->field, picture_bytes) == 0);
+    cogmaster *t4lo = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x01u);
+    run(t4lo);
+    CHECK_EQ_U64(mismatches_text(t4lo, p, 0x4Bu, 0u, FIELD_H), 0u);
+    cogmaster *m4lo = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x01u);
+    run(m4lo);
+    CHECK_EQ_U64(mismatches_multi(m4lo, p, 0x0Bu, 0u, FIELD_H), 0u);
+
+    /* (c) R2 bit 0 is a positive differential: (R2 & 15) << 10 is the raw legacy name-table base,
+       while vdp_tile's A10 gate ignores bit 0. The scene sits at $0E's base only, so $0E matches
+       the oracle and $0F reads the other, zeroed base and differs. */
+    cogmaster *t2 = text_at(p, 0x0Eu, 0x0Fu, 0x00u, 0x00u);
+    run(t2);
+    CHECK(memcmp(t2->field, text->field, picture_bytes) != 0);
+
+    /* (d) R5 bit 0: the legacy scan reads (R5 & 0x7F) << 7, so an attribute table at $3F00 with
+       R5 $7E draws and one at $3F80 with R5 $7F does not, while sat_address ignores bit 0 (its
+       base is (R5 & 0x7E) << 7). */
+    cogmaster *sat_clear = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(sat_clear, GENERATOR_R6);
+    sat_clear->vdp.reg[6] = GENERATOR_R6;
+    sat_clear->vdp.reg[5] = 0x7Eu;
+    sat_one(sat_clear, 0x3F00u);
+    run(sat_clear);
+    CHECK_EQ_U64(multi_sprite_mismatches(sat_clear, p), 0u);
+    cogmaster *sat_set = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(sat_set, GENERATOR_R6);
+    sat_set->vdp.reg[6] = GENERATOR_R6;
+    sat_set->vdp.reg[5] = 0x7Fu;
+    sat_one(sat_set, 0x3F00u);
+    run(sat_set);
+    CHECK(memcmp(sat_set->field, sat_clear->field, picture_bytes) != 0);
+    CHECK_EQ_HEX(sat_set->field[40][100], oracle_multi(p, 0x0Bu, 100u, 40u));
+
+    /* (e) R6's generator base: the span reads (R6 & 7) << 11 raw, while sprite_address uses
+       (R6 & 4) << 11, so R6 = 3 ($1800) draws and R6 = 1 ($0800, zeroed) does not, though a
+       sprite_address leak would read both as base 0 and draw nothing in either. */
+    cogmaster *gen3 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    sprite_patterns(gen3, GENERATOR_R6);
+    gen3->vdp.reg[6] = GENERATOR_R6;
+    sat_one(gen3, SAT_BASE);
+    run(gen3);
+    CHECK_EQ_U64(multi_sprite_mismatches(gen3, p), 0u);
+    cogmaster *gen1 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x00u);
+    gen1->vdp.reg[6] = 1u;
+    sat_one(gen1, SAT_BASE);
+    run(gen1);
+    CHECK(memcmp(gen1->field, gen3->field, picture_bytes) != 0);
+    CHECK_EQ_HEX(gen1->field[40][100], oracle_multi(p, 0x0Bu, 100u, 40u));
+
+    cogmaster_destroy(text);
+    cogmaster_destroy(multi);
+    cogmaster_destroy(t3);
+    cogmaster_destroy(m3);
+    cogmaster_destroy(t4);
+    cogmaster_destroy(m4);
+    cogmaster_destroy(t4lo);
+    cogmaster_destroy(m4lo);
+    cogmaster_destroy(t2);
+    cogmaster_destroy(sat_clear);
+    cogmaster_destroy(sat_set);
+    cogmaster_destroy(gen3);
+    cogmaster_destroy(gen1);
+}
 
 /* One 8 by 8 sprite over Graphics I, on three profiles, as a solid sprite and as a patterned one
    (name 12, colour 13: its rows differ and its colour has bit 3 set): every dot of every line
@@ -1668,13 +1903,13 @@ static void sprites_status_low(void)
     }
 }
 
-/* ---- text, the SG-1000's third legacy mode ---- */
+/* ---- text, the TMS9918A's third legacy mode ---- */
 
-/* An SG instance in text: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $50 (display on and
-   M1), R7 $4B (foreground 4, background/border 11). */
-static cogmaster *text_frame(void)
+/* An instance in text: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $50 (display on and
+   M1), R7 $4B (foreground 4, background/border 11). The profile picks the palette. */
+static cogmaster *text_frame(enum profile p)
 {
-    cogmaster *m = make(PROFILE_SG);
+    cogmaster *m = make(p);
     scene_text(m, 0x0Eu, 0x00u);
     regs(m, 0x00u, 0x50u, 0x0Eu, 0x00u, 0x00u);
     m->vdp.reg[7] = 0x4Bu;
@@ -1687,12 +1922,13 @@ static cogmaster *text_frame(void)
  */
 static void text_sg(void)
 {
-    cogmaster *m = text_frame();
+    cogmaster *m = text_frame(PROFILE_SG);
     run(m);
     CHECK_EQ_U64(mismatches_text(m, PROFILE_SG, 0x4Bu, 0u, FIELD_H), 0u);
     CHECK_EQ_U64(m->fault_present, 0u);
     for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
-        CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
+        if (text_cases[i].profile == PROFILE_SG)
+            CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
     /* Dots 0 to 5 and 246 to 255 are the background on every line. */
     for (uint32_t y = 0u; y < FIELD_H; y++) {
         for (uint32_t x = 0u; x < 6u; x++)
@@ -1704,7 +1940,7 @@ static void text_sg(void)
 
     /* A picture that latched 224 lines draws text on lines 0 to 191 and the backdrop from 192. The
        rows past 191 hold a marker that only the renderer can replace. */
-    m = text_frame();
+    m = text_frame(PROFILE_SG);
     run(m);
     m->vdp.height = 224u;
     for (uint32_t y = FIELD_H; y < 224u; y++)
@@ -1721,7 +1957,7 @@ static void text_sg(void)
 
     /* A zero high nibble falls back to the backdrop: name 0 row 0 has bit 7 set, and R7 $0B makes
        the foreground entry 0 fall through to R7's low nibble, 11, not the palette entry 0. */
-    m = text_frame();
+    m = text_frame(PROFILE_SG);
     m->vdp.reg[7] = 0x0Bu;
     put(m, 0x0000u, 0x80u);
     run(m);
@@ -1733,7 +1969,7 @@ static void text_sg(void)
        sprites sharing dots 104 to 107 leave the picture and the status untouched. */
     static const struct scene text_sprites = {
         0u, 5u, {{39, 100, 1, 5}, {39, 104, 1, 6}, {39, 60, 1, 2}, {39, 40, 1, 3}, {39, 20, 1, 4}}};
-    m = text_frame();
+    m = text_frame(PROFILE_SG);
     sprite_patterns(m, GENERATOR_R6);
     sprite_table(m, &text_sprites, 0);
     m->vdp.reg[6] = GENERATOR_R6;
@@ -1744,7 +1980,8 @@ static void text_sg(void)
 
     /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical.
      */
-    cogmaster *whole = text_frame(), *lines = text_frame(), *split = text_frame();
+    cogmaster *whole = text_frame(PROFILE_SG), *lines = text_frame(PROFILE_SG);
+    cogmaster *split = text_frame(PROFILE_SG);
     cogmaster__vdp_render_to(whole, FIELD_H);
     for (uint32_t y = 0u; y < FIELD_H; y++)
         cogmaster__vdp_render_until(lines, y, FIELD_W);
@@ -1758,13 +1995,37 @@ static void text_sg(void)
     cogmaster_destroy(split);
 }
 
-/* ---- multicolour, the SG-1000's fourth legacy mode ---- */
-
-/* An SG instance in multicolour: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $48 (display
-   on and M3), R7 $0B (backdrop 11). */
-static cogmaster *multi_frame(void)
+/* Text on every profile, one frame each: every dot of lines 0 to 191 equals the closed-form oracle,
+   nothing is a fault, the hand-computed literals for that profile's palette hold, and five Y
+   matches plus two overlapping sprites leave the status clear, because text draws no sprite and
+   sets neither the fifth-sprite nor the coincidence flag. */
+static void text_profiles(void)
 {
-    cogmaster *m = make(PROFILE_SG);
+    static const struct scene text_sprites = {
+        0u, 5u, {{39, 100, 1, 5}, {39, 104, 1, 6}, {39, 60, 1, 2}, {39, 40, 1, 3}, {39, 20, 1, 4}}};
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+        cogmaster *m = text_frame(p);
+        sprite_patterns(m, GENERATOR_R6);
+        sprite_table(m, &text_sprites, 0);
+        m->vdp.reg[6] = GENERATOR_R6;
+        run(m);
+        CHECK_EQ_U64(mismatches_text(m, p, 0x4Bu, 0u, FIELD_H), 0u);
+        CHECK_EQ_U64(m->fault_present, 0u);
+        for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
+            if (text_cases[i].profile == p)
+                CHECK_EQ_HEX(m->field[text_cases[i].y][text_cases[i].x], text_cases[i].want);
+        CHECK_EQ_U64(m->vdp.status & (STATUS_FIFTH | STATUS_COINCIDENCE), 0u);
+        cogmaster_destroy(m);
+    }
+}
+
+/* ---- multicolour, the TMS9918A's fourth legacy mode ---- */
+
+/* An instance in multicolour: the scene at (R2 & 15) << 10 and (R4 & 7) << 11, R1 $48 (display
+   on and M3), R7 $0B (backdrop 11). The profile picks the palette. */
+static cogmaster *multi_frame(enum profile p)
+{
+    cogmaster *m = make(p);
     scene_multi(m, 0x0Eu, 0x00u);
     regs(m, 0x00u, 0x48u, 0x0Eu, 0x00u, 0x00u);
     m->vdp.reg[7] = 0x0Bu;
@@ -1777,19 +2038,20 @@ static cogmaster *multi_frame(void)
    calls in any pieces agreeing. */
 static void multicolour_sg(void)
 {
-    cogmaster *m = multi_frame();
+    cogmaster *m = multi_frame(PROFILE_SG);
     run(m);
     CHECK_EQ_U64(mismatches_multi(m, PROFILE_SG, 0x0Bu, 0u, FIELD_H), 0u);
     CHECK_EQ_U64(m->fault_present, 0u);
     for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++)
-        CHECK_EQ_HEX(m->field[multi_cases[i].y][multi_cases[i].x], multi_cases[i].want);
+        if (multi_cases[i].profile == PROFILE_SG)
+            CHECK_EQ_HEX(m->field[multi_cases[i].y][multi_cases[i].x], multi_cases[i].want);
     cogmaster_destroy(m);
 
     /* Block corners with forced colour bytes: the byte at name 0 holds the high nibble on dots 0 to
        3 (the left block) and the low nibble on dots 4 to 7 (the right), and name 31's byte the last
        pair. Byte $5A shows palette entry 5 on dots 0 to 3 and entry 10 on 4 to 7; byte $3C entry 3
        on dots 248 to 251 and entry 12 on 252 to 255. */
-    m = multi_frame();
+    m = multi_frame(PROFILE_SG);
     put(m, 0x0000u, 0x5Au); /* name 0, block row 0 */
     put(m, 0x00F8u, 0x3Cu); /* name 31, block row 0 */
     run(m);
@@ -1812,7 +2074,7 @@ static void multicolour_sg(void)
 
     /* A picture that latched 224 lines draws multicolour on lines 0 to 191 and the backdrop from
        192. The rows past 191 hold a marker that only the renderer can replace. */
-    m = multi_frame();
+    m = multi_frame(PROFILE_SG);
     run(m);
     m->vdp.height = 224u;
     for (uint32_t y = FIELD_H; y < 224u; y++)
@@ -1833,7 +2095,7 @@ static void multicolour_sg(void)
     static const struct scene one = {0u, 1u, {{39, 100, 1, 5}}};
     static const struct scene two = {0u, 2u, {{39, 100, 1, 5}, {39, 104, 1, 6}}};
     for (uint32_t k = 0u; k < 2u; k++) {
-        m = multi_frame();
+        m = multi_frame(PROFILE_SG);
         sprite_patterns(m, GENERATOR_R6);
         sprite_table(m, k == 0u ? &one : &two, 0);
         m->vdp.reg[6] = GENERATOR_R6;
@@ -1865,7 +2127,8 @@ static void multicolour_sg(void)
 
     /* Calls in any pieces give one picture: whole, per line and every 37 dots are byte-identical.
      */
-    cogmaster *whole = multi_frame(), *lines = multi_frame(), *split = multi_frame();
+    cogmaster *whole = multi_frame(PROFILE_SG), *lines = multi_frame(PROFILE_SG);
+    cogmaster *split = multi_frame(PROFILE_SG);
     cogmaster__vdp_render_to(whole, FIELD_H);
     for (uint32_t y = 0u; y < FIELD_H; y++)
         cogmaster__vdp_render_until(lines, y, FIELD_W);
@@ -1877,6 +2140,41 @@ static void multicolour_sg(void)
     cogmaster_destroy(whole);
     cogmaster_destroy(lines);
     cogmaster_destroy(split);
+}
+
+/* Multicolour on every profile, one frame each: every dot of lines 0 to 191 equals the block
+   oracle, nothing is a fault, and the hand-computed literals for that profile's palette hold. Then
+   a solid sprite overlay, through the legacy attribute table, replaces the block colour on its 8 by
+   8 dots (so multicolour keeps the sprite engine and the flags) without setting coincidence for one
+   sprite. */
+static void multicolour_profiles(void)
+{
+    static const struct scene one = {0u, 1u, {{39, 100, 1, 5}}};
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+        cogmaster *m = multi_frame(p);
+        run(m);
+        CHECK_EQ_U64(mismatches_multi(m, p, 0x0Bu, 0u, FIELD_H), 0u);
+        CHECK_EQ_U64(m->fault_present, 0u);
+        for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++)
+            if (multi_cases[i].profile == p)
+                CHECK_EQ_HEX(m->field[multi_cases[i].y][multi_cases[i].x], multi_cases[i].want);
+        cogmaster_destroy(m);
+
+        m = multi_frame(p);
+        sprite_patterns(m, GENERATOR_R6);
+        sprite_table(m, &one, 0);
+        m->vdp.reg[6] = GENERATOR_R6;
+        run(m);
+        uint32_t differ = 0u;
+        for (uint32_t y = 40u; y < 48u; y++)
+            for (uint32_t x = 100u; x < 108u; x++) {
+                CHECK_EQ_HEX(m->field[y][x], colour5[p]);
+                differ += m->field[y][x] != oracle_multi(p, 0x0Bu, x, y);
+            }
+        CHECK(differ >= 32u);
+        CHECK_EQ_U64(status_at(m, 192u, 608u) & STATUS_COINCIDENCE, 0u);
+        cogmaster_destroy(m);
+    }
 }
 
 /* ---- the modes that still record the unsupported-video-mode fault ---- */
@@ -1932,16 +2230,17 @@ static void faults(uint32_t profile, uint32_t mode, uint32_t want)
 
 static void unsupported_text(void)
 {
-    /* The SG-1000 renders text; the first four profiles still record the fault. */
-    for (uint32_t profile = 0u; profile < 4u; profile++)
-        faults(profile, 1u, 1u);
+    /* Text draws on every profile except the native Game Gear, which still records the fault. */
+    for (uint32_t profile = 0u; profile < 5u; profile++)
+        faults(profile, 1u, profile == 3u);
 }
 
 static void unsupported_multicolour(void)
 {
-    /* The SG-1000 renders multicolour; the first four profiles still record the fault. */
-    for (uint32_t profile = 0u; profile < 4u; profile++)
-        faults(profile, 4u, 1u);
+    /* Multicolour draws on every profile except the native Game Gear, which still records the
+       fault. */
+    for (uint32_t profile = 0u; profile < 5u; profile++)
+        faults(profile, 4u, profile == 3u);
 }
 
 /* Text with Graphics II (3) and the three mixes of multicolour with other bits (5, 6, 7). When a
@@ -1961,7 +2260,7 @@ static void unsupported_mixed(void)
         cogmaster__bus_out(m, 0xBFu, 0x00u);
         cogmaster__bus_out(m, 0xBFu, 0x80u);
         CHECK_EQ_U64(cogmaster__vdp_mode(m), 1u);
-        CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), 1u);
+        CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), profile == 3u);
         CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
         CHECK_EQ_U64(m->fault_present, 1u);
         CHECK(memcmp(&m->fault, &first, sizeof first) == 0);
@@ -2042,19 +2341,32 @@ static void oracle(void)
     }
     for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++) {
         const struct text_case *c = &text_cases[i];
-        uint16_t got = oracle_text(PROFILE_SG, 0x4Bu, c->x, c->y);
+        uint16_t got = oracle_text(c->profile, c->r7, c->x, c->y);
         if (got != c->want)
-            fprintf(stderr, "text %zu: SG (%u,%u) is %03x, expected %03x\n", i, c->x, c->y, got,
-                    c->want);
+            fprintf(stderr, "text %zu: profile %d R7 %02x (%u,%u) is %03x, expected %03x\n", i,
+                    (int)c->profile, c->r7, c->x, c->y, got, c->want);
         CHECK_EQ_HEX(got, c->want);
     }
     for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++) {
         const struct multi_case *c = &multi_cases[i];
-        uint16_t got = oracle_multi(PROFILE_SG, 0x0Bu, c->x, c->y);
+        uint16_t got = oracle_multi(c->profile, c->r7, c->x, c->y);
         if (got != c->want)
-            fprintf(stderr, "multicolour %zu: SG (%u,%u) is %03x, expected %03x\n", i, c->x, c->y,
-                    got, c->want);
+            fprintf(stderr, "multicolour %zu: profile %d R7 %02x (%u,%u) is %03x, expected %03x\n",
+                    i, (int)c->profile, c->r7, c->x, c->y, got, c->want);
         CHECK_EQ_HEX(got, c->want);
+    }
+    /* The literal tables stay wider than one profile: at least two dots on each Sega profile for
+       text and for multicolour, so a table that lost a lane is red here and not silently small. */
+    {
+        uint32_t text_seen[PROFILE_COUNT] = {0u}, multi_seen[PROFILE_COUNT] = {0u};
+        for (size_t i = 0u; i < sizeof text_cases / sizeof text_cases[0]; i++)
+            text_seen[text_cases[i].profile]++;
+        for (size_t i = 0u; i < sizeof multi_cases / sizeof multi_cases[0]; i++)
+            multi_seen[multi_cases[i].profile]++;
+        for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+            CHECK(text_seen[p] >= 2u);
+            CHECK(multi_seen[p] >= 2u);
+        }
     }
     for (size_t i = 0u; i < sizeof sprite_cases / sizeof sprite_cases[0]; i++) {
         const struct sprite_case *c = &sprite_cases[i];
@@ -2180,8 +2492,12 @@ int main(int argc, char **argv)
         intervals();
     else if (strcmp(argv[1], "text_sg") == 0)
         text_sg();
+    else if (strcmp(argv[1], "text_profiles") == 0)
+        text_profiles();
     else if (strcmp(argv[1], "multicolour_sg") == 0)
         multicolour_sg();
+    else if (strcmp(argv[1], "multicolour_profiles") == 0)
+        multicolour_profiles();
     else if (strcmp(argv[1], "switch") == 0)
         sw();
     else if (strcmp(argv[1], "bringup") == 0)

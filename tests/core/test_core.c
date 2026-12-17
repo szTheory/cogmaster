@@ -432,9 +432,11 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 22 adds the SG-1000 RAM-window boards; the api v16 case keeps its at-least-20
-       floor because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 22u);
+    /* Revision 23 draws TMS9918 text and multicolour on the Master System 1, the
+       Master System 2 and the Game Gear in Master System video mode; the api v16
+       case keeps its at-least-20 floor because API 16 first appeared at revision 20,
+       so a revert fails here. */
+    CHECK_EQ_U64(v.behaviour, 23u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 

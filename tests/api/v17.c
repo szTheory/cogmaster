@@ -59,7 +59,7 @@ int main(void)
 {
     CHECK(COGMASTER_API_VERSION >= 17u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 22u);
+    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 23u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_CHEAT_FULL, 13u);
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_CHEAT_RANGE, 14u);
@@ -71,7 +71,7 @@ int main(void)
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
     CHECK(v.api >= 17u);
-    CHECK_EQ_U64(v.behaviour, 22u);
+    CHECK_EQ_U64(v.behaviour, 23u);
     CHECK_EQ_U64(v.state, 19u);
 
     CHECK_EQ_U64(offsetof(cogmaster_cheat, size), 0u);

@@ -1,10 +1,12 @@
 /* Graphics I, text, Graphics II and multicolour: the mode select nibbles 0000, 0001, 0010 and 0100
    (SMS-VDP section 7, docs/hardware/video.md), their backgrounds and their sprites. The table
    addresses are those of the TI TMS9918A data manual, section 2.4.1, section 2.4.2, section 2.4.3
-   and table 3-2, which the Master System video chips keep. The four modes are 192 lines with no
-   scroll and no left-column mask, so R0 bits 5 to 7, R8 and R9 change nothing. Every address is a
-   32-bit value masked to 14 bits here; the mode 4 address helpers are never used, because their
-   315-5124 masks apply register bits that mean something else in these modes. */
+   and table 3-2, which the Master System video chips keep. One span serves every profile that
+   reaches it: the SG-1000, the Master System 1 and 2, and the Game Gear in Master System video
+   mode. The four modes are 192 lines with no scroll and no left-column mask, so R0 bits 5 to 7, R8
+   and R9 change nothing. Every address is a 32-bit value masked to 14 bits here; the mode 4 address
+   helpers are never used, because their 315-5124 masks apply register bits that mean something else
+   in these modes. */
 #include "internal.h"
 
 #define LEGACY_LINES 192u
@@ -202,12 +204,13 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
     }
     /* Text, mode select nibble 0001 (TI TMS9918A data manual section 2.4.2 and table 3-2; SMS-VDP
        section 7): 24 rows of 40 six-dot cells between six dots of left border and ten of right, so
-       6 + 240 + 10 = 256 dots. The name table is at (R2 & 15) << 10 with a 40-byte row stride and
-       the pattern generator at (R4 & 7) << 11. A set glyph bit, at 7 minus the dot's position in
-       its cell, shows R7's high nibble and a clear one R7's low nibble (a zero high nibble falls
-       back to the backdrop, the low nibble). R3 is unused. Text draws no sprite and sets neither
-       sprite flag: the line's SAT scan may still run, but its result is unobservable here. */
-    if (cogmaster__tms(m) && (v->reg[1] & 0x10u) != 0u) {
+       6 + 240 + 10 = 256 dots. R1 bit 4 selects it on every profile that reaches this span. The
+       name table is at (R2 & 15) << 10 with a 40-byte row stride and the pattern generator at
+       (R4 & 7) << 11. A set glyph bit, at 7 minus the dot's position in its cell, shows R7's high
+       nibble and a clear one R7's low nibble (a zero high nibble falls back to the backdrop, the
+       low nibble). R3 is unused. Text draws no sprite and sets neither sprite flag: the line's SAT
+       scan may still run, but its result is unobservable here. */
+    if ((v->reg[1] & 0x10u) != 0u) {
         uint32_t name_row = (((uint32_t)v->reg[2] & 15u) << 10) + (line >> 3) * 40u;
         uint32_t pattern_base = ((uint32_t)v->reg[4] & 7u) << 11;
         uint32_t pattern_row = line & 7u;
@@ -246,13 +249,14 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
     }
     /* Multicolour, mode select nibble 0100 (TI TMS9918A data manual section 2.4.3 and table 3-2;
        preparation SMS-VDP section 7): 64 block columns by 48 block rows of 4 by 4 dots across the
-       whole 256-dot, 192-line field, so there is no border. The name table is as Graphics I,
+       whole 256-dot, 192-line field, so there is no border. R1 bit 3 selects it on every profile
+       that reaches this span. The name table is as Graphics I,
        (R2 & 15) << 10 with a 32-byte row stride, but the colour byte lives at the pattern base
        (R4 & 7) << 11, at name * 8 plus the block row (line >> 2) & 7, not in a colour table. The
        byte holds one nibble per 4-dot block, the high nibble the left block and the low nibble the
        right, and nibble 0 shows the backdrop. A sprite dot replaces the block colour exactly as in
        Graphics I and II, so the fifth-sprite flag and coincidence still work here. */
-    int multicolour = cogmaster__tms(m) && (v->reg[1] & 0x08u) != 0u;
+    int multicolour = (v->reg[1] & 0x08u) != 0u;
     int graphics2 = (v->reg[0] & 2u) != 0u;
     uint32_t pattern = 0u, colour = 0u;
     uint16_t set = 0u, clear = 0u;

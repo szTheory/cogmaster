@@ -1259,9 +1259,10 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
     return check_failures != 0 ? 1 : 0;
 }
 
-/* The core with no option set plays the image: the frame after the given
-   number of runs hashes to digest, the runner's digest of the same run. */
-static int frame_test(const char *path, const char *frames, const char *digest)
+/* The core plays the image with MACHINE set when one is given (sms1, sms2 or gg, the Game Gear
+   in Master System video mode) and with no option set otherwise: the frame after the given number
+   of runs hashes to digest, the runner's digest of the same run. */
+static int frame_test(const char *path, const char *frames, const char *digest, const char *machine)
 {
     static uint8_t image[262144];
     FILE *f = fopen(path, "rb");
@@ -1271,6 +1272,10 @@ static int frame_test(const char *path, const char *frames, const char *digest)
     size_t n = fread(image, 1u, sizeof image, f);
     CHECK(n != 0u && feof(f));
     CHECK_EQ_U64(fclose(f), 0u);
+    option_machine = machine;
+    /* Text and multicolour draw only in Master System video mode, so the Game Gear profile asks
+       for sms rather than its native screen. */
+    option_mode = machine != NULL ? "sms" : NULL;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -1292,6 +1297,8 @@ static int frame_test(const char *path, const char *frames, const char *digest)
         p_unload_game();
     }
     p_deinit();
+    option_machine = NULL;
+    option_mode = NULL;
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
@@ -1551,12 +1558,13 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if (argc == 6 && strcmp(argv[2], "frame") == 0) {
+    if ((argc == 6 || argc == 7) && strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL ? 1 : frame_test(argv[3], argv[4], argv[5]);
+        int rc =
+            missing != NULL ? 1 : frame_test(argv[3], argv[4], argv[5], argc == 7 ? argv[6] : NULL);
         module_close();
         return rc;
     }

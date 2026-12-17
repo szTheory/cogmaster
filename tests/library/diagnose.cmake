@@ -103,21 +103,21 @@ if(CASE STREQUAL main)
   file(WRITE "${OUT}/halt.sms" "${halt}${bytes_canary}")  # a short tail past a power of two is not a copier-header size
   string(ASCII 243 62 80 211 191 62 129 211 191 118 mode0_code)  # DI; LD A,$50; OUT ($BF),A; LD A,$81; OUT ($BF),A; HALT
   string(REPEAT "v" 1014 mode0_pad)
-  file(WRITE "${OUT}/mode0.sms" "${mode0_code}${mode0_pad}")  # the display on with mode select 1 (text): an unsupported video mode fault
-  set(images "never.sms|${OUT}/halt.sms|unknown|-|Synthetic never draws" "pass.sms|${FIXTURES}/boot_to_play.sms|unknown|-|Synthetic pass"
-    "port.sms|${SEEDS}/ed-00.sms|unknown|-|Synthetic port fault" "static.sms|${SEEDS}/static-display.sms|unknown|-|Synthetic static"
-    "mode0.sms|${OUT}/mode0.sms|unknown|-|Synthetic mode zero"
-    "skipped.sms|${SEEDS}/jr-self.sms|skipped|mame_no|Synthetic skipped")  # name|source|catalog status|reason|title
+  file(WRITE "${OUT}/mode0.gg" "${mode0_code}${mode0_pad}")  # the display on with mode select 1 (text) on the native Game Gear: an unsupported video mode fault
+  set(images "never.sms|${OUT}/halt.sms|unknown|-|Synthetic never draws|sms" "pass.sms|${FIXTURES}/boot_to_play.sms|unknown|-|Synthetic pass|sms"
+    "port.sms|${SEEDS}/ed-00.sms|unknown|-|Synthetic port fault|sms" "static.sms|${SEEDS}/static-display.sms|unknown|-|Synthetic static|sms"
+    "mode0.gg|${OUT}/mode0.gg|unknown|-|Synthetic mode zero|gg"
+    "skipped.sms|${SEEDS}/jr-self.sms|skipped|mame_no|Synthetic skipped|sms")  # name|source|catalog status|reason|title|machine
   foreach(row IN LISTS images)
     string(REPLACE "|" ";" row "${row}")
-    list(POP_FRONT row name source status reason title)
+    list(POP_FRONT row name source status reason title machine)
     file(COPY_FILE "${source}" "${imgdir}/${name}")
     execute_process(COMMAND ${EMULATOR} "${RUN}" --probe "${imgdir}/${name}" OUTPUT_VARIABLE probe ERROR_QUIET)
     if(NOT probe MATCHES "mapper_guess=none")  # a probe change fails by name here, not as a board mismatch in the output
       message(FATAL_ERROR "diagnose fixture board: ${name}")
     endif()
     file(SHA1 "${imgdir}/${name}" sha)
-    file(APPEND "${OUT}/catalog.tsv" "${sha}\tsms\tnone\t-\t${title}\t${status}\t${reason}\texport\tpad\tpad\n")
+    file(APPEND "${OUT}/catalog.tsv" "${sha}\t${machine}\tnone\t-\t${title}\t${status}\t${reason}\texport\tpad\tpad\n")
   endforeach()
   file(COPY_FILE "${SEEDS}/in-a-00.sms" "${imgdir}/${name_canary} ${home_path}.sms")  # not in the catalog, so never run
   file(WRITE "${OUT}/header.csv" "id,title,machine,region,tv,mapper,predicate,status,evidence,date\n")
@@ -158,7 +158,7 @@ if(CASE STREQUAL main)
     "diag-group: leaf=dark_no_fault.display_off.never_draws rows=1" "diag-group: leaf=fault_no_display.ed_undefined.cpu rows=1"
     "diag-group: leaf=static_no_fault.frozen rows=1" "diag-group: leaf=input_mismatch rows=0"
     "leaf=fault_no_display.ed_undefined.cpu pcslot=0 rows=1" "leaf=fault_no_display.ed_undefined.cpu where=cpu rows=1"
-    "vdpmode=text:sms:none rows=1"
+    "vdpmode=text:gg:none rows=1"
     "candidates=7 attempted=5 evaluated=5 malformed=0 malformed_io=0 uncatalogued=1 skipped_excluded=1 noprofile=0 unsupported=0 infrastructure_error=0 title_withheld=0"
     "judged=5 run_fail=4 " "groups_total=4 fail_total=4" "diag-other: pass mapper=none first_change=")
   if(diag_out MATCHES "Synthetic (pass|skipped)")

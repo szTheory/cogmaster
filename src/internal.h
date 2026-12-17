@@ -103,24 +103,24 @@ struct cogmaster__vdp {
     uint8_t hcounter, hheld;            /* captured TH count; live until first capture */
     uint8_t hscroll, vscroll, display;  /* line / frame / line latches, docs/hardware/video.md */
     /* Selected line slots; pattern bytes remain live until each dot emits. attr is the SAT colour
-       byte of a Graphics I or II sprite (bit 7 the early clock, bits 3-0 the colour) and 0 in
+       byte of a legacy-mode sprite (bit 7 the early clock, bits 3-0 the colour) and 0 in
        mode 4. */
     struct {
         uint8_t x, tile, row, attr;
     } sprite[8];
     uint8_t sprite_line, sprite_count, sprite_scanned;
-    /* sprite_overflow is a 0 or 1 flag in mode 4 (an overflow is pending for the line). In Graphics
-       I and II it is 0 when the line has no fifth match and otherwise the SAT index of the fifth
+    /* sprite_overflow is a 0 or 1 flag in mode 4 (an overflow is pending for the line). In a legacy
+       mode it is 0 when the line has no fifth match and otherwise the SAT index of the fifth
        match plus 1 (1 to 32), which the line's first dot copies into fifth_index. */
     uint8_t sprite_zoom, sprite_shift, sprite_overflow;
     uint8_t cram[COGMASTER__CRAM_SIZE];
     uint8_t cram_latch;
     uint8_t vram[COGMASTER__VRAM_SIZE];
-    /* Each selected sprite slot carries attr before cram: the colour byte of a Graphics I or II
+    /* Each selected sprite slot carries attr before cram: the colour byte of a legacy-mode
        sprite. When state format 17 added it, attr moved cram, vram and every later saved field, so
        the fields after vram are the appended tail rather than the only additions. sprite_legacy
-       is the mode class at scan time (1 for Graphics I and II) and sprite_size the Graphics I and
-       II sprite size then (0 for 8x8, 1 for 16x16), so a save after a mid-line switch still
+       is the mode class at scan time (1 for any legacy mode) and sprite_size the legacy sprite
+       size then (0 for 8x8, 1 for 16x16), so a save after a mid-line switch still
        loads. fifth_index is the SAT index of the first fifth sprite latched since the last status
        read, 31 when nothing is latched. */
     uint8_t sprite_legacy, sprite_size, fifth_index;
@@ -530,11 +530,10 @@ static inline uint32_t cogmaster__vdp_mode(const cogmaster *m)
 
 /* What the renderer does with the mode select nibble. Mode 4 is the nibble with M4 set; the
    315-5124 also treats the extended heights as invalid text, so only 8, 10 and 12 draw there
-   (SMS-VDP section 2.5). The Graphics I and II nibbles, 0 and 2, are LEGACY everywhere except the
-   native Game Gear LCD, which has no such modes. Every other nibble is BLOCKED. The TMS9918A
-   renders Graphics I, text, Graphics II and multicolour, nibbles 0, 1, 2 and 4, on the SG-1000
-   profile. It faults on every other nibble, including 3, 5, 6, 7 and any forced nibble from 8 to
-   15 (SMS-VDP section 7).
+   (SMS-VDP section 2.5). The Graphics I, text, Graphics II and multicolour nibbles, 0, 1, 2 and
+   4, are LEGACY on every profile except the native Game Gear LCD, which has no such modes. Every
+   other nibble is BLOCKED. The TMS9918A renders the same four modes on the SG-1000 and faults on
+   every other nibble, including 3, 5, 6, 7 and any forced nibble from 8 to 15 (SMS-VDP section 7).
  */
 enum { COGMASTER__VDP_MODE4, COGMASTER__VDP_LEGACY, COGMASTER__VDP_BLOCKED };
 static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
@@ -549,8 +548,9 @@ static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
     if (mode4) {
         return COGMASTER__VDP_MODE4;
     }
-    return (mode == 0u || mode == 2u) && !cogmaster__native_gg(m) ? COGMASTER__VDP_LEGACY
-                                                                  : COGMASTER__VDP_BLOCKED;
+    return (mode == 0u || mode == 1u || mode == 2u || mode == 4u) && !cogmaster__native_gg(m)
+               ? COGMASTER__VDP_LEGACY
+               : COGMASTER__VDP_BLOCKED;
 }
 
 /* The six-bit CRAM colour as RGB444: each two-bit channel c becomes 5c (0, 5, 10, 15). */
@@ -836,8 +836,9 @@ void cogmaster__vdp_render_until(cogmaster *m, uint32_t line, uint32_t x);
 /* Whether a render now would record an unsupported-mode fault: the display is on and the mode has
    no renderer. The sensor leaves the renderer to its own schedule then. */
 int cogmaster__vdp_render_blocked(const cogmaster *m);
-/* Graphics I and II: the dots [x0, x1) of one line (background and sprites), the sprite scan of a
-   line, and palette entry n of those modes (src/vdp_legacy.c). */
+/* Any legacy mode (Graphics I and II, text, multicolour): the dots [x0, x1) of one line
+   (background and sprites; text draws no sprite), the sprite scan of a line, and palette entry n
+   of those modes (src/vdp_legacy.c). */
 void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x1);
 void cogmaster__legacy_sprite_scan(cogmaster *m, uint32_t line);
 uint16_t cogmaster__legacy_colour(const cogmaster *m, uint32_t nibble);

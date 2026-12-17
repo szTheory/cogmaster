@@ -11,12 +11,12 @@ static uint16_t vdp_colour(const cogmaster *m, uint32_t index)
     return cogmaster__vdp_rgb444(m->vdp.cram[index]);
 }
 
-/* The backdrop is the legacy palette entry R7 & 15 only while the display is on in Graphics I or
-   II; everywhere else, and with the display off, it is the colour RAM entry 16 + (R7 & 15), so a
-   game that boots with the power-on registers (Graphics I, display off) shows what it always
-   showed. The SG-1000's TMS9918A has no colour RAM: its backdrop is the TMS palette entry R7 & 15
-   whether the display is on or off (MAME tms9928a.cpp, the BackColour pen). Model:
-   docs/hardware/video.md. */
+/* The backdrop is the legacy palette entry R7 & 15 only while the display is on in a legacy mode
+   (Graphics I or II, text or multicolour); everywhere else, and with the display off, it is the
+   colour RAM entry 16 + (R7 & 15), so a game that boots with the power-on registers (Graphics I,
+   display off) shows what it always showed. The SG-1000's TMS9918A has no colour RAM: its backdrop
+   is the TMS palette entry R7 & 15 whether the display is on or off (MAME tms9928a.cpp, the
+   BackColour pen). Model: docs/hardware/video.md. */
 uint16_t cogmaster__vdp_backdrop(const cogmaster *m)
 {
     if (cogmaster__tms(m)) {
@@ -105,8 +105,8 @@ static uint32_t vdp_tile(const cogmaster *m, uint32_t x, uint32_t y)
            ((attr & 0x1000u) != 0u && index != 0u ? COGMASTER__VDP_PRIORITY : 0u);
 }
 
-/* The background dot of mode 4 as a palette index; the other modes have no tiles here (Graphics I
-   and II draw whole spans in vdp_legacy.c) and give the colour RAM backdrop entry. */
+/* The background dot of mode 4 as a palette index; the other classes have no tiles here (the
+   legacy modes draw whole spans in vdp_legacy.c) and give the colour RAM backdrop entry. */
 uint32_t cogmaster__vdp_background(const cogmaster *m, uint32_t x, uint32_t y)
 {
     if (cogmaster__vdp_class(m) != COGMASTER__VDP_MODE4) {
@@ -115,8 +115,9 @@ uint32_t cogmaster__vdp_background(const cogmaster *m, uint32_t x, uint32_t y)
     return vdp_tile(m, x, y);
 }
 
-/* The sprites of one line under the class of the registers now: Graphics I and II scan their own
-   table (vdp_legacy.c), every other class the mode 4 one. sprite_legacy records which, so that a
+/* The sprites of one line under the class of the registers now: every legacy mode (Graphics I and
+   II, text and multicolour) scans the legacy table (vdp_legacy.c), every other class the mode 4
+   one; text runs the scan but draws no sprite. sprite_legacy records which, so that a
    class change after the scan is noticed (render_until) and a saved state names its slots' class.
    Mode 4: Y+1, negative F0..FF, D0 termination, eight retained slots and the ninth Y match:
    SMS-VDP section 3, docs/hardware/video.md. */

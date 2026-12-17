@@ -229,6 +229,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # (sms1, sms2 or gg_sms, the Game Gear in Master System video mode) after FRAMES frames. The oracle
     # compares every dot through the public API; with RUNNER the runner's --hash must also contain the
     # oracle's digest, so a renderer and the digest it prints are judged by one independent answer.
+    # With HOST and MODULE the in-process libretro host plays the same image and hashes its own
+    # full field against that digest; host_machine names the profile's machine option.
     # WRONG swaps in a digest that cannot match, so the comparison must refuse it. For the sprite image
     # COMPARE is all (every scenario, on both frames it is on screen, in one run) and SCENARIO names the
     # scenario whose picture the runner hash at FRAMES must equal; the other images leave both unset.
@@ -238,15 +240,19 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(PROFILE STREQUAL "sms1")
       set(oracle_profile sms1)
       set(machine sms1)
+      set(host_machine sms1)
     elseif(PROFILE STREQUAL "sms2")
       set(oracle_profile sms2)
       set(machine sms)
+      set(host_machine sms2)
     elseif(PROFILE STREQUAL "gg_sms")
       set(oracle_profile gg)
       set(machine gg)
+      set(host_machine gg)
     elseif(PROFILE STREQUAL "sg")
       set(oracle_profile sg)
       set(machine sg1000)
+      set(host_machine sg1000)
     else()
       message(FATAL_ERROR "legacy: unknown PROFILE '${PROFILE}'")
     endif()
@@ -270,6 +276,23 @@ if(CMAKE_SCRIPT_MODE_FILE)
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
       if(NOT rc STREQUAL "0" OR NOT out MATCHES "${want}")
         message(FATAL_ERROR "legacy runner hash mismatch: ${VARIANT} on ${PROFILE}, exit ${rc}, ${out} ${err}")
+      endif()
+    endif()
+    if(HOST)
+      # The in-process libretro host plays the same image on the same profile and computes its own
+      # full-field SHA-256, which must equal the oracle's digest: one independent answer judges the
+      # renderer and the digest both hosts print. The expectation comes out of the oracle here, so
+      # no digest is passed in from the registration.
+      execute_process(COMMAND ${EMULATOR} ${ORACLE} ${IMAGE} ${VARIANT} ${oracle_profile} digest ${SCENARIO}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE want ERROR_VARIABLE err)
+      string(STRIP "${want}" want)
+      if(NOT rc STREQUAL "0" OR NOT want MATCHES "^[0-9a-f]+$")
+        message(FATAL_ERROR "legacy oracle digest: exit ${rc}: ${want}${err}")
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${want} ${host_machine}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "legacy host frame mismatch: ${VARIANT} on ${PROFILE}, exit ${rc}, ${out} ${err}")
       endif()
     endif()
   elseif(CASE STREQUAL "audio")
@@ -757,6 +780,11 @@ fixtures_legacy_image(legacy_modes_g2_masked legacy_modes V_G2_MASKED=1)
 fixtures_legacy_image(legacy_modes_g2_late legacy_modes V_G2_LATE=1)
 fixtures_legacy_image(legacy_modes_g2_switch legacy_modes V_G2_SWITCH=1)
 fixtures_legacy_image(legacy_sprites legacy_sprites V_SPRITES=1)
+# The text and multicolour scenes built as Master System images (not headerless): the same
+# legacy_modes source with the V_SG_TEXT and V_SG_MULTI scenes, which also run the colour-RAM
+# loop, so the Game Gear in Master System video mode reads its own palette entries.
+fixtures_legacy_image(legacy_modes_text legacy_modes V_SG_TEXT=1)
+fixtures_legacy_image(legacy_modes_multi legacy_modes V_SG_MULTI=1)
 # The headerless SG-1000 images build from sg_modes.asm, which defines HEADERLESS, its own bank map
 # and one of V_SG_G1 or V_SG_G2, and includes legacy_modes.asm. The .sg extension is what tells the
 # runner and the library the machine, so no TMR SEGA header is written.
@@ -964,9 +992,12 @@ cogmaster_add_test(NAME fixtures.boot_to_play.wrong_hash
 # row is <variant>:<frames>:<profiles that also compare the runner hash>; the static images are complete
 # from frame 17 (Graphics I from frame 3), the late image from frame 616 (16 load frames and 600 counted
 # ones), and the switch image is judged at the frame its switch line is pinned for, by dot, not by hash.
+# Text and multicolour are the Master System capability: their images are complete from frame 17 and
+# every profile compares the runner hash.
 # Timeout: 10 s floor for the static and switch images, 2 x 0.51 s; 29 s for the late image, 2 x 14.02 s
 # (g2_late.sms2 on be32), slowest of 1 run (9 lanes), run 43562888383.
-foreach(spec IN ITEMS g1:20:all g2:20:all g2_masked:20:all g2_late:620:sms2 g2_switch:30:none)
+foreach(spec IN ITEMS g1:20:all g2:20:all g2_masked:20:all g2_late:620:sms2 g2_switch:30:none
+    text:20:all multi:20:all)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 legacy_variant)
   list(GET spec 1 legacy_frames)

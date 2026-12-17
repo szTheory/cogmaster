@@ -302,6 +302,25 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
+    # Fault prevented: a text or multicolour field the in-process host delivers differently from the
+    # runner and the closed-form oracle. Each profile plays the built image with the machine option
+    # (Game Gear in Master System video mode) and hashes its own full field; the CASE reads the
+    # expected digest from the oracle's output, so no digest is passed in from here.
+    # Timeout: 10 s floor; the image is static from frame 17, provisional twice a measured run.
+    foreach(legacy_variant IN ITEMS text multi)
+      foreach(legacy_profile IN ITEMS sms1 sms2 gg_sms)
+        cogmaster_add_test(NAME libretro.host.legacy_modes.${legacy_variant}.${legacy_profile}
+          COMMAND ${CMAKE_COMMAND} -DCASE=legacy -DNAME=legacy_modes_${legacy_variant}
+            -DVARIANT=${legacy_variant} -DPROFILE=${legacy_profile} -DFRAMES=20 -DRUNNER=1
+            -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/legacy_modes_${legacy_variant}.sms
+            -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+            -DORACLE=$<TARGET_FILE:cogmaster-test-legacy-fixture> -DRUN=$<TARGET_FILE:cogmaster-run>
+            -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host> -DMODULE=$<TARGET_FILE:cogmaster_libretro>
+            "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+            -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+          LABELS libretro portable TIMEOUT 10)
+      endforeach()
+    endforeach()
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, does not accept both the nine-
