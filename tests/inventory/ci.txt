@@ -250,6 +250,12 @@ fixtures.legacy_modes.g2_masked.sms2	fixtures,portable
 fixtures.legacy_modes.g2_switch.gg_sms	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms1	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms2	fixtures,portable
+fixtures.legacy_modes.multi.gg_sms	fixtures,portable
+fixtures.legacy_modes.multi.sms1	fixtures,portable
+fixtures.legacy_modes.multi.sms2	fixtures,portable
+fixtures.legacy_modes.text.gg_sms	fixtures,portable
+fixtures.legacy_modes.text.sms1	fixtures,portable
+fixtures.legacy_modes.text.sms2	fixtures,portable
 fixtures.legacy_modes.wrong_hash	fixtures,portable
 fixtures.legacy_sprites.gg_sms	fixtures,portable
 fixtures.legacy_sprites.mailbox.gg_sms	fixtures,portable
@@ -422,6 +428,12 @@ libretro.host.gun.crosshair	libretro,portable
 libretro.host.gun.cursor	libretro,portable
 libretro.host.korean	libretro,portable
 libretro.host.korean_control	libretro,portable
+libretro.host.legacy_modes.multi.gg_sms	libretro,portable
+libretro.host.legacy_modes.multi.sms1	libretro,portable
+libretro.host.legacy_modes.multi.sms2	libretro,portable
+libretro.host.legacy_modes.text.gg_sms	libretro,portable
+libretro.host.legacy_modes.text.sms1	libretro,portable
+libretro.host.legacy_modes.text.sms2	libretro,portable
 libretro.host.rgb565	libretro,portable
 libretro.host.sgboard	libretro,portable
 libretro.host.sgboard.self_test	libretro,portable

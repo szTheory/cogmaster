@@ -252,6 +252,12 @@ fixtures.legacy_modes.g2_masked.sms2	fixtures,portable
 fixtures.legacy_modes.g2_switch.gg_sms	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms1	fixtures,portable
 fixtures.legacy_modes.g2_switch.sms2	fixtures,portable
+fixtures.legacy_modes.multi.gg_sms	fixtures,portable
+fixtures.legacy_modes.multi.sms1	fixtures,portable
+fixtures.legacy_modes.multi.sms2	fixtures,portable
+fixtures.legacy_modes.text.gg_sms	fixtures,portable
+fixtures.legacy_modes.text.sms1	fixtures,portable
+fixtures.legacy_modes.text.sms2	fixtures,portable
 fixtures.legacy_modes.wrong_hash	fixtures,portable
 fixtures.legacy_sprites.gg_sms	fixtures,portable
 fixtures.legacy_sprites.mailbox.gg_sms	fixtures,portable

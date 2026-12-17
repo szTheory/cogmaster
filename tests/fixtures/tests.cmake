@@ -992,9 +992,12 @@ cogmaster_add_test(NAME fixtures.boot_to_play.wrong_hash
 # row is <variant>:<frames>:<profiles that also compare the runner hash>; the static images are complete
 # from frame 17 (Graphics I from frame 3), the late image from frame 616 (16 load frames and 600 counted
 # ones), and the switch image is judged at the frame its switch line is pinned for, by dot, not by hash.
+# Text and multicolour are the Master System capability: their images are complete from frame 17 and
+# every profile compares the runner hash.
 # Timeout: 10 s floor for the static and switch images, 2 x 0.51 s; 29 s for the late image, 2 x 14.02 s
 # (g2_late.sms2 on be32), slowest of 1 run (9 lanes), run 43562888383.
-foreach(spec IN ITEMS g1:20:all g2:20:all g2_masked:20:all g2_late:620:sms2 g2_switch:30:none)
+foreach(spec IN ITEMS g1:20:all g2:20:all g2_masked:20:all g2_late:620:sms2 g2_switch:30:none
+    text:20:all multi:20:all)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 legacy_variant)
   list(GET spec 1 legacy_frames)
