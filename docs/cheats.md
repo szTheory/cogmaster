@@ -23,9 +23,16 @@ as are spaces: hyphens and spaces are stripped and letters are case-insensitive.
   little-endian, low byte first. A bare eight-digit string stays Pro Action Replay, so the kind is never inferred
   from the digits.
 
-The core decodes all three forms into the same table, and the runner's `--cheat` accepts them. RetroArch's cheat
-entry decodes the Game Genie and Pro Action Replay forms today; the prefixed `xt:` form is not claimed for
-RetroArch until the recorded host session proves it.
+The eight-digit shape is ambiguous. `00C123C4` is valid in both formats and names two different patches: as Pro
+Action Replay it is address `$C123`, data `$C4`; as X-Terminator the first pair is ignored, so it is address
+`$C423`, data `$C1`. Only the explicit `xt:` prefix selects the X-Terminator rule, a bare eight-digit string stays
+Pro Action Replay, and the kind is never inferred from the digits. A prefixed code whose reversed address falls
+outside `$C000-$DFFF` is refused, never retried as Pro Action Replay.
+
+The core decodes all three forms into the same table, and both hosts accept them. The runner's `--cheat` takes a
+Game Genie, Pro Action Replay or `xt:` X-Terminator code. RetroArch's cheat entry decodes all three forms: a
+recorded RetroArch 1.22.2 session applied `xt:004200C3` from a per-game cheat file and its picture matched the
+runner's code-on frame exactly, and disabling that entry returned the plain picture.
 
 A refused value produces a stable token and the token is never an echo of the typed string. The decoder refuses:
 
@@ -64,6 +71,15 @@ second pair is the **data byte**, and the last two pairs are the **work-RAM addr
 worked vector `xt:004200C3` decodes to address `$C300`, data `$42`. There is no compare and no cloak.
 
 The decode is a model derived from published arithmetic, not a hardware measurement.
+
+## How closely it matches the sample
+
+The rule is the source of truth and the worked vectors above record it. The vendor manual's printed sample is a
+measurement, not a specification. Of the 37 codes printed in it, 25 of 37 match a published Pro Action Replay
+list on both address and data, 36 of 37 addresses appear across the two published lists, 4 of 37 print `?` as a
+player-chosen value and are refused as a bad digit, and 1 address is uncorroborated. A code the rule cannot
+decode is refused rather than widened to fit. The counts were re-derived from the rule against those lists, not
+copied from an earlier count.
 
 ## The cloak nibble
 
