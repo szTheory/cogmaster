@@ -72,15 +72,19 @@ fetches and the sprite pipeline. Source: the register diagrams linked above.
 
 Graphics I (mode select nibble 0000) and Graphics II (0010) render on
 `COGMASTER_MACHINE_SMS1`, `COGMASTER_MACHINE_SMS2` and the Game Gear in
-Master System video mode. Text (0001) and multicolour (0100) render on the SG-1000 only. These notes
+Master System video mode. Text (0001) and multicolour (0100) render on every
+profile except native Game Gear: SMS1, SMS2 and the Game Gear in Master System
+video mode draw them, native Game Gear does not, and the SG-1000 draws them
+through its own TMS9918A. Text and multicolour read the raw `(R2 & 15) << 10`
+and `(R4 & 7) << 11` bases and ignore R3, so no 315-5124 mode-4 address mask
+applies. These notes
 name a mode by that nibble, M4 M3 M2 M1 (SMS-VDP section 2.5), or by R0 and R1
 bits, never by TI's M numbers, which number the same bits from the other end
 (TI's M3 is R0 bit 1, SMS Power's M2). With the display enabled, any other mode
 renders deterministic backdrop and records
 `COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE` on the VDP, while the CPU still
-returns at the fixed frame deadline: text and multicolour on the Master System 1,
-the Master System 2, the Game Gear in Master System mode and native Game Gear
-video; the mixed modes (0011, 0101, 0110, 0111) on every machine, the SG-1000
+returns at the fixed frame deadline: the mixed modes (0011, 0101, 0110, 0111)
+on every machine, the SG-1000
 included; the invalid text
 modes (1001 and 1101 everywhere; 1011, 1110 and 1111 on the 315-5124, which
 supports only the Mode 4 combinations 1000, 1010 and 1100); and both legacy

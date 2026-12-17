@@ -300,14 +300,16 @@ The H counter latch and the Pause movies are not in this fixture yet.
 
 ### The legacy video fixtures
 
-`legacy_modes.asm` loads a generated picture and idles; five `-D` switches build `legacy_modes_g1` (Graphics I),
+`legacy_modes.asm` loads a generated picture and idles; seven `-D` switches build `legacy_modes_g1` (Graphics I),
 `legacy_modes_g2` (Graphics II, R3 $FF and R4 $03, so no register bit limits the tables), `legacy_modes_g2_masked`
 (R3 $9F and R4 $00, where a model that masks the table index differs), `legacy_modes_g2_late` (Mode 4 for 600
-frames, then Graphics II) and `legacy_modes_g2_switch` (a line interrupt writes Graphics II in the middle of a
-line, and Mode 4 returns in vertical blank). The oracle, `tests/fixtures/legacy.c`, is a closed form in the
+frames, then Graphics II), `legacy_modes_g2_switch` (a line interrupt writes Graphics II in the middle of a
+line, and Mode 4 returns in vertical blank), `legacy_modes_text` (text) and `legacy_modes_multi` (multicolour).
+The oracle, `tests/fixtures/legacy.c`, is a closed form in the
 tile-index domain and computes no video memory address. `fixtures.legacy_modes.<image>.<profile>` compares every
 dot through the public API on the Master System 1, the Master System 2 and the Game Gear in Master System video
-mode, and the runner's frame hash against the oracle's digest; `fixtures.legacy_modes.wrong_hash` shows the
+mode, and the runner's frame hash against the oracle's digest; the in-process libretro host also compares that
+same oracle digest for `legacy_modes_text` and `legacy_modes_multi` on all three profiles. `fixtures.legacy_modes.wrong_hash` shows the
 comparison fails for a digest no frame has. The static images are judged at frame 20 and the late image at 620.
 The switch image is checked dot by dot against both closed forms, and the line the write lands on is pinned at
 frame 30 by the hash of its 256 dots.
