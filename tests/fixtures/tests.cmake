@@ -757,6 +757,11 @@ fixtures_legacy_image(legacy_modes_g2_masked legacy_modes V_G2_MASKED=1)
 fixtures_legacy_image(legacy_modes_g2_late legacy_modes V_G2_LATE=1)
 fixtures_legacy_image(legacy_modes_g2_switch legacy_modes V_G2_SWITCH=1)
 fixtures_legacy_image(legacy_sprites legacy_sprites V_SPRITES=1)
+# The text and multicolour scenes built as Master System images (not headerless): the same
+# legacy_modes source with the V_SG_TEXT and V_SG_MULTI scenes, which also run the colour-RAM
+# loop, so the Game Gear in Master System video mode reads its own palette entries.
+fixtures_legacy_image(legacy_modes_text legacy_modes V_SG_TEXT=1)
+fixtures_legacy_image(legacy_modes_multi legacy_modes V_SG_MULTI=1)
 # The headerless SG-1000 images build from sg_modes.asm, which defines HEADERLESS, its own bank map
 # and one of V_SG_G1 or V_SG_G2, and includes legacy_modes.asm. The .sg extension is what tells the
 # runner and the library the machine, so no TMR SEGA header is written.
