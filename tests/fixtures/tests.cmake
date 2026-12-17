@@ -229,6 +229,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # (sms1, sms2 or gg_sms, the Game Gear in Master System video mode) after FRAMES frames. The oracle
     # compares every dot through the public API; with RUNNER the runner's --hash must also contain the
     # oracle's digest, so a renderer and the digest it prints are judged by one independent answer.
+    # With HOST and MODULE the in-process libretro host plays the same image and hashes its own
+    # full field against that digest; host_machine names the profile's machine option.
     # WRONG swaps in a digest that cannot match, so the comparison must refuse it. For the sprite image
     # COMPARE is all (every scenario, on both frames it is on screen, in one run) and SCENARIO names the
     # scenario whose picture the runner hash at FRAMES must equal; the other images leave both unset.
@@ -238,15 +240,19 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(PROFILE STREQUAL "sms1")
       set(oracle_profile sms1)
       set(machine sms1)
+      set(host_machine sms1)
     elseif(PROFILE STREQUAL "sms2")
       set(oracle_profile sms2)
       set(machine sms)
+      set(host_machine sms2)
     elseif(PROFILE STREQUAL "gg_sms")
       set(oracle_profile gg)
       set(machine gg)
+      set(host_machine gg)
     elseif(PROFILE STREQUAL "sg")
       set(oracle_profile sg)
       set(machine sg1000)
+      set(host_machine sg1000)
     else()
       message(FATAL_ERROR "legacy: unknown PROFILE '${PROFILE}'")
     endif()
@@ -270,6 +276,23 @@ if(CMAKE_SCRIPT_MODE_FILE)
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
       if(NOT rc STREQUAL "0" OR NOT out MATCHES "${want}")
         message(FATAL_ERROR "legacy runner hash mismatch: ${VARIANT} on ${PROFILE}, exit ${rc}, ${out} ${err}")
+      endif()
+    endif()
+    if(HOST)
+      # The in-process libretro host plays the same image on the same profile and computes its own
+      # full-field SHA-256, which must equal the oracle's digest: one independent answer judges the
+      # renderer and the digest both hosts print. The expectation comes out of the oracle here, so
+      # no digest is passed in from the registration.
+      execute_process(COMMAND ${EMULATOR} ${ORACLE} ${IMAGE} ${VARIANT} ${oracle_profile} digest ${SCENARIO}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE want ERROR_VARIABLE err)
+      string(STRIP "${want}" want)
+      if(NOT rc STREQUAL "0" OR NOT want MATCHES "^[0-9a-f]+$")
+        message(FATAL_ERROR "legacy oracle digest: exit ${rc}: ${want}${err}")
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${want} ${host_machine}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "legacy host frame mismatch: ${VARIANT} on ${PROFILE}, exit ${rc}, ${out} ${err}")
       endif()
     endif()
   elseif(CASE STREQUAL "audio")
