@@ -7,6 +7,7 @@
 
 #include "cogmaster.h"
 #include "internal.h"
+#include "diag_stats.h"
 #include "../check.h"
 
 #define IMAGE_SIZE 1024u
@@ -358,6 +359,89 @@ static void test_decode_mirrors(void)
     }
 }
 
+/* The diagnostic counters: an undecoded write raises unmapped_writes by
+   exactly one on every profile, while a write a rule or device decodes
+   raises nothing. The private accessors agree with the members, and an
+   undriven read raises open_bus_reads alone. */
+static void check_accessors(const cogmaster *m)
+{
+    CHECK_EQ_U64(cogmaster__open_bus_reads(m), m->counters.open_bus_reads);
+    CHECK_EQ_U64(cogmaster__unmapped_writes(m), m->diag_stats.unmapped_writes);
+}
+
+static void test_diagnose_counters(void)
+{
+    /* SG-1000: no write port is decoded, so one write counts. */
+    cogmaster *m = load(COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    uint32_t before = m->diag_stats.unmapped_writes;
+    check_accessors(m);
+    cogmaster__bus_out(m, 0x0001u, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    check_accessors(m);
+    cogmaster_destroy(m);
+
+    /* Export SMS2: $00-$3F decode as $3E/$3F, so an I/O-chip-range write
+       above $3F is the undecoded one; every decoded arm stays put. */
+    m = export_sms();
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0x00C0u, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    check_accessors(m);
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0x003Eu, 0xABu);
+    cogmaster__bus_out(m, 0x003Fu, 0x55u);
+    cogmaster__bus_out(m, 0x0020u, 0xABu); /* the memory-control arm below $3E */
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    check_accessors(m);
+    /* A work-RAM write and a cartridge/mapper write never reach io_out. */
+    uint32_t reads = m->counters.open_bus_reads;
+    cogmaster__bus_write(m, 0xC000u, 0x11u);
+    cogmaster__bus_write(m, 0x0000u, 0x12u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    CHECK_EQ_U64(m->counters.open_bus_reads, reads);
+    check_accessors(m);
+    /* An undriven read counts an open-bus read and no write. */
+    cogmaster__bus_in(m, 0x0000u);
+    CHECK_EQ_U64(m->counters.open_bus_reads, reads + 1u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    check_accessors(m);
+    cogmaster_destroy(m);
+
+    /* Japan SMS2: a port below $3E is undecoded; $3E/$3F decode. */
+    m = japan_sms();
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0x0010u, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    check_accessors(m);
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0x003Eu, 0xABu);
+    cogmaster__bus_out(m, 0x003Fu, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    check_accessors(m);
+    cogmaster_destroy(m);
+
+    /* Game Gear: $07 is undecoded; $01-$06 (the link and stereo registers,
+       $04 included) and $3F decode; $3E does not exist. */
+    m = gg(COGMASTER_REGION_EXPORT);
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0x0007u, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    check_accessors(m);
+    before = m->diag_stats.unmapped_writes;
+    for (uint32_t p = 1u; p <= 6u; p++) {
+        cogmaster__bus_out(m, (uint16_t)p, 0x12u);
+    }
+    cogmaster__bus_out(m, 0x0004u, 0x34u);
+    cogmaster__bus_out(m, 0x0006u, 0x56u);
+    cogmaster__bus_out(m, 0x003Fu, 0x55u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    check_accessors(m);
+    cogmaster__bus_out(m, 0x003Eu, 0xFFu);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    check_accessors(m);
+    cogmaster_destroy(m);
+}
+
 static void test_absolute_input(void)
 {
     cogmaster *m = export_sms();
@@ -393,6 +477,7 @@ static const struct {
     void (*run)(void);
 } cases[] = {
     {"absolute_input", test_absolute_input},
+    {"diagnose_counters", test_diagnose_counters},
     {"pad_pins", test_pad_pins},
     {"pause_history", test_pause_history},
     {"lag_decode", test_lag_decode},

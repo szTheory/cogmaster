@@ -380,6 +380,7 @@ install.consumer.dll_crt	install
 install.stage	install
 io.absolute_input	io,portable
 io.decode_mirrors	io,portable
+io.diagnose_counters	io,portable
 io.gg_ports	io,portable
 io.gg_sms_mode	io,portable
 io.lag_decode	io,portable
