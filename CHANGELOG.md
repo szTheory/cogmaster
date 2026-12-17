@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.2](https://github.com/szTheory/cogmaster/compare/v0.31.1...v0.31.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **diagnosis:** print the counts, nibble and display split, and stop the mode-gap premise ([#116](https://github.com/szTheory/cogmaster/issues/116)) ([01efbff](https://github.com/szTheory/cogmaster/commit/01efbff631e4da631a833155cc91e5f07af9e60a))
+
 ## [0.31.1](https://github.com/szTheory/cogmaster/compare/v0.31.0...v0.31.1) (2026-12-17)
 
 
