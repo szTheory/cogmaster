@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/szTheory/cogmaster/compare/v0.29.0...v0.30.0) (2026-12-17)
+
+
+### Features
+
+* **cheat:** re-apply X-Terminator codes after a state load ([#107](https://github.com/szTheory/cogmaster/issues/107)) ([ac85f42](https://github.com/szTheory/cogmaster/commit/ac85f42ffcbb0f89926adfb3d46d35b9603f07ea))
+
 ## [0.29.0](https://github.com/szTheory/cogmaster/compare/v0.28.1...v0.29.0) (2026-12-17)
 
 
