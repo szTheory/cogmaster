@@ -400,6 +400,7 @@ libretro.battery.gg	libretro,portable
 libretro.battery.sms2	libretro,portable
 libretro.cheat.failed_load	libretro,portable
 libretro.cheat.set	libretro,portable
+libretro.controls.late_control	libretro,portable
 libretro.controls.rgb565	libretro,portable
 libretro.controls.xrgb8888	libretro,portable
 libretro.host.audio.boot_to_play.gg	libretro,portable

@@ -177,6 +177,16 @@ if(TARGET cogmaster_libretro)
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:${module}> presentation ${format}
       LABELS libretro portable TIMEOUT 60)
   endforeach()
+  # Fault prevented: a press-to-frame rule whose assertion cannot fail. The same
+  # controls run with the press one run_one() late must fail its centre-pixel
+  # check; expect_fail goes red if the control silently passes.
+  set(late_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-test-libretro-host>
+    $<TARGET_FILE:cogmaster_libretro> controls_late xrgb8888)
+  string(REPLACE ";" "$<SEMICOLON>" late_cmd "${late_cmd}")
+  cogmaster_add_test(NAME libretro.controls.late_control
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${late_cmd}" -DCODE=1 "-DREGEX=got == colour failed"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS libretro portable TIMEOUT 60)
   if(COGMASTER_FIXTURES)
     foreach(machine sms2 gg)
       # Fault prevented: save memory changes size, disappears on enable or is lost on Restart.

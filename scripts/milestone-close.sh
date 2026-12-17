@@ -7,6 +7,10 @@
 # at the remote head) and unreleased (feat, fix or perf commits since the latest tag). The reasons hold counts
 # and 7-character shas only. Exit status: 0 when every row is ok, 1 when any row is off, 2 when no row is off
 # but one could not be read (a failed gh call, a rate limit, a CI run still in progress).
+# A final report-only share line names added lines by path set over the latest release tag (or BASE): source
+# (src include runner host libretro), verification (tests) and docs (docs, README.md, AGENTS.md, PROVENANCE.md,
+# ASSET_POLICY.md), with verification divided by source. It is excluded from the 0/1/2 contract: an unreadable
+# range prints unknown range and never changes the exit status, with no threshold, quota or ceiling.
 # Fault prevented: a milestone closed while a pull request is open, CI or a release is red or stuck, a
 # releasable commit is unreleased, or the work tree is not a clean copy of main. It only reads: no write
 # request, no retry. Every gh answer is taken as v=$(gh ...) || v=unknown and never goes through a pipe,
@@ -33,6 +37,21 @@ count() {
     '' | *[!0-9]*) row "$1" unknown "not readable" ;;
     *) row "$1" off "$2 $4" ;;
   esac
+}
+# The report-only share line: added lines by path set over the latest release tag
+# (or BASE) to HEAD, with verification divided by source. It prints directly and
+# never calls the status helper, so it cannot change the exit status.
+share() {
+  base=${BASE:-$latest}
+  if [ "$base" = unknown ] || ! git rev-parse --verify -q "$base^{commit}" >/dev/null; then
+    printf '%-11s  %s  %s\n' share report "unknown range $base"
+    return
+  fi
+  src=$(git log --numstat --no-merges --format= "$base..HEAD" -- src include runner host libretro | awk '{ a += $1 } END { print a + 0 }')
+  ver=$(git log --numstat --no-merges --format= "$base..HEAD" -- tests | awk '{ a += $1 } END { print a + 0 }')
+  doc=$(git log --numstat --no-merges --format= "$base..HEAD" -- docs README.md AGENTS.md PROVENANCE.md ASSET_POLICY.md | awk '{ a += $1 } END { print a + 0 }')
+  ratio=$(awk -v v="$ver" -v s="$src" 'BEGIN { if (s > 0) printf "%.2fx", v / s; else print "n/a" }')
+  printf '%-11s  %s  %s\n' share report "source $src, verification $ver, docs $doc, $ratio"
 }
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || repo=unknown
@@ -91,6 +110,8 @@ fi
 u=unknown
 [ "$latest" = unknown ] || u=$(gh api "repos/$repo/compare/$latest...main" --jq '[.commits[].commit.message | split("\n")[0] | select(test("^(feat|fix|perf)[(!:]"))] | length') || u=unknown
 count unreleased "$u" "none since $latest" "releasable commits since $latest"
+
+share
 
 if [ $((n_off + n_unknown)) -eq 0 ]; then
   echo 'close-check: all ok'

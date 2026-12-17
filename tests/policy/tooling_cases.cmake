@@ -186,7 +186,7 @@ case $p in
   repos/o/r/commits/v*) echo success ;;
   repos/o/r/commits/*) case $c in red_ci) echo failure ;; pending) echo in_progress ;; *) echo success ;; esac ;;
   repos/o/r/pulls?*) [ "$c" = open_pr ] && echo 1 || echo 0 ;;
-  repos/o/r/releases/latest) [ "$c" = release_tag ] && echo v0.0.9 || echo v0.1.0 ;;
+  repos/o/r/releases/latest) case $c in release_tag|share_unknown) echo v0.0.9 ;; *) echo v0.1.0 ;; esac ;;
   repos/o/r/releases) [ "$c" != draft ] || echo 123 ;;
   repos/o/r/compare/*) [ "$c" = unreleased ] && echo 2 || echo 0 ;;
   search/issues*) [ "$c" = release_pr ] && echo 1 || echo 0 ;;
@@ -199,26 +199,34 @@ cd "$1" && [ -d .git ] || exit 1
 PATH=$(cd "$2" && pwd):$PATH
 export PATH
 fail=0
-# check <case> <exit status> <row pattern> [second pattern]
+# check <case> <exit status> <pattern>...
 check() {
+  c=$1 want=$2
+  shift 2
   git checkout -q -- .
   rm -f new.txt
-  case $1 in
+  case $c in
     tracked) echo changed >> notes.txt ;;
     untracked) echo new > new.txt ;;
   esac
   rc=0
-  out=$(CLOSE_CASE=$1 sh scripts/milestone-close.sh 2>&1) || rc=$?
-  if [ "$rc" -eq "$2" ] && printf '%s\n' "$out" | grep -Eq "$3" && printf '%s\n' "$out" | grep -Eq "${4:-.}"
+  out=$(CLOSE_CASE=$c sh scripts/milestone-close.sh 2>&1) || rc=$?
+  bad=0
+  [ "$rc" -eq "$want" ] || bad=1
+  for pattern in "$@"
+  do
+    printf '%s\n' "$out" | grep -Eq "$pattern" || bad=1
+  done
+  if [ "$bad" -eq 0 ]
   then
-    echo "case $1 ok"
+    echo "case $c ok"
   else
-    echo "case $1 FAILED $rc"
+    echo "case $c FAILED $rc"
     printf '%s\n' "$out"
     fail=1
   fi
 }
-check baseline 0 '^close-check: all ok$'
+check baseline 0 '^close-check: all ok$' '^share +report +source 1, verification 1, docs 1'
 check tracked 1 '^tree +off'
 check untracked 1 '^tree +off'
 check open_pr 1 '^open-prs +off'
@@ -227,8 +235,20 @@ check release_tag 1 '^release +off'
 check draft 1 '^release +off'
 check release_pr 1 '^release-pr +off'
 check unreleased 1 '^unreleased +off'
+check share_unknown 1 '^release +off' '^share +report +unknown range v0.0.9' 'close-check: 1 off, 0 unknown'
 check pending 2 '^main-ci +unknown' 'close-check: 0 off, 1 unknown'
 check offline 2 '^open-prs +unknown' 'close-check: 0 off,'
+# The readable but empty range: BASE names a tag at HEAD, so every path set reports zero.
+rc=0
+out=$(BASE=v0.2.0 CLOSE_CASE=baseline sh scripts/milestone-close.sh 2>&1) || rc=$?
+if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -Eq '^share +report +source 0, verification 0, docs 0'
+then
+  echo "case base_override ok"
+else
+  echo "case base_override FAILED $rc"
+  printf '%s\n' "$out"
+  fail=1
+fi
 exit "$fail"
 ]=])
 set(tooling_close_repo ${tooling_close}/repo)
@@ -243,7 +263,19 @@ execute_process(COMMAND ${GIT_EXECUTABLE} config core.autocrlf false WORKING_DIR
 execute_process(COMMAND ${GIT_EXECUTABLE} add -A WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${CMAKE_COMMAND} -E env ${tooling_id} ${GIT_EXECUTABLE} -c commit.gpgsign=false commit -qm base
   WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
-# A remote-tracking main at the commit lets git show origin/main:... answer without a remote.
+# A tag at the base commit gives the share line a readable default range; one added line
+# in each path set after it is what the baseline case counts.
+execute_process(COMMAND ${GIT_EXECUTABLE} tag v0.1.0
+  WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
+file(CONFIGURE OUTPUT ${tooling_close_repo}/src/x.c CONTENT "int x;\n" @ONLY NEWLINE_STYLE UNIX)
+file(CONFIGURE OUTPUT ${tooling_close_repo}/tests/x.t CONTENT "test\n" @ONLY NEWLINE_STYLE UNIX)
+file(CONFIGURE OUTPUT ${tooling_close_repo}/docs/x.md CONTENT "doc\n" @ONLY NEWLINE_STYLE UNIX)
+execute_process(COMMAND ${GIT_EXECUTABLE} add -A WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${CMAKE_COMMAND} -E env ${tooling_id} ${GIT_EXECUTABLE} -c commit.gpgsign=false commit -qm post
+  WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${GIT_EXECUTABLE} tag v0.2.0
+  WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
+# A remote-tracking main at the post-tag commit lets git show origin/main:... answer without a remote.
 execute_process(COMMAND ${GIT_EXECUTABLE} update-ref refs/remotes/origin/main HEAD
   WORKING_DIRECTORY ${tooling_close_repo} COMMAND_ERROR_IS_FATAL ANY)
 file(CONFIGURE OUTPUT ${tooling_close}/shim/gh CONTENT "${tooling_close_gh}" @ONLY NEWLINE_STYLE UNIX)

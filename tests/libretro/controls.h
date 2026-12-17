@@ -4,6 +4,10 @@ static uint32_t control_buttons[2];
 static unsigned control_reads[2][16];
 static uint32_t control_profile;
 static unsigned control_rotate;
+/* The deliberately late control: a press installed one run_one() after the frame
+   that should have seen it, so the centre-pixel equality in control_frame fires. */
+static int control_late;
+static uint32_t control_late_press;
 
 static int16_t RETRO_CALLCONV control_input(unsigned port, unsigned device, unsigned index,
                                             unsigned id)
@@ -85,6 +89,12 @@ static void control_frame(uint8_t raw)
     unsigned before = poll_calls;
     (void)run_one();
     CHECK_EQ_U64(poll_calls - before, 1u);
+    if (control_late) {
+        /* The press lands after the frame that should have seen it, so the pixel
+           below still holds the previous port byte while colour expects the new one. */
+        control_buttons[0] = control_late_press;
+        control_late_press = 0u;
+    }
     uint16_t got;
     CHECK(to_rgb444((want_h / 2u) * want_w + want_w / 2u, &got));
     CHECK_EQ_HEX(got, colour);
@@ -95,6 +105,18 @@ static int controls_test(void)
     p_set_environment(env);
     p_init();
     set_callbacks();
+    if (control_late) {
+        /* Only the minimal late sequence: a still frame, then the press armed
+           one call late, so the second frame's equality must fail. */
+        control_late_press = 0u;
+        control_load(0u, 0xDCu, 0u);
+        control_frame(255u);
+        control_late_press = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        control_frame(0xFEu);
+        p_unload_game();
+        p_deinit();
+        return check_failures != 0 ? 1 : 0;
+    }
     const unsigned ids[6] = {RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
                              RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
                              RETRO_DEVICE_ID_JOYPAD_B,    RETRO_DEVICE_ID_JOYPAD_A};

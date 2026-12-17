@@ -9,6 +9,8 @@
     {"run_id": 1, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-02T10:00:00Z", "completed_at": "2026-11-02T10:03:00Z"},
     {"run_id": 1, "name": "CI required", "conclusion": "success", "started_at": "2026-11-02T10:03:00Z", "completed_at": "2026-11-02T10:05:30Z"},
     {"run_id": 2, "name": "build (macos-arm64)", "conclusion": "success", "started_at": "2026-11-03T10:00:00Z", "completed_at": "2026-11-03T10:03:20Z"},
+    {"run_id": 2, "name": "docs (linux-x64)", "conclusion": "success", "started_at": "2026-11-03T10:04:00Z", "completed_at": "2026-11-03T10:06:00Z"},
+    {"run_id": 2, "name": "lint (linux-x64)", "conclusion": "success", "started_at": "2026-11-03T10:06:00Z", "completed_at": "2026-11-03T10:06:30Z"},
     {"run_id": 3, "name": "build (linux-x64)", "conclusion": "success", "started_at": "2026-11-04T10:00:00Z", "completed_at": "2026-11-04T10:02:00Z"},
     {"run_id": 4, "name": "bench (linux-x64)", "conclusion": "failure", "started_at": "2026-11-05T04:17:00Z", "completed_at": "2026-11-05T04:30:00Z"}
   ],

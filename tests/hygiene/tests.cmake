@@ -649,7 +649,7 @@ cogmaster_add_test(NAME digest.timeouts
   LABELS hygiene TIMEOUT 30)
 set(hygiene_digest_format [=[
 sh "$1" < "$2" > "$3" || exit 1
-for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^attention: [1-9]'
+for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 5$'
 do
   grep -Eq "$want" "$3" || { echo "digest.format: no line matching $want"; cat "$3"; exit 1; }
 done

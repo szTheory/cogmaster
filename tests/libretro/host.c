@@ -1500,6 +1500,17 @@ int main(int argc, char **argv)
         return rc;
     }
 
+    if (argc == 4 && strcmp(argv[2], "controls_late") == 0) {
+        rgb565 = strcmp(argv[3], "rgb565") == 0;
+        if (!module_open(argv[1]))
+            return 1;
+        resolve_all();
+        control_late = 1;
+        int rc = missing != NULL ? 1 : controls_test();
+        module_close();
+        return rc;
+    }
+
     if (argc == 5 && strcmp(argv[2], "state") == 0) {
         rgb565 = strcmp(argv[4], "rgb565") == 0;
         if (!module_open(argv[1]))

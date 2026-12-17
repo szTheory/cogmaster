@@ -14,8 +14,8 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 858,
-    "tests.wasm32": 806
+    "tests.ci": 864,
+    "tests.wasm32": 811
   },
   "reasons": [
     {
@@ -61,6 +61,14 @@
     {
       "key": "size.wasm",
       "reason": "Measured from the phase branch dispatch run 42758855565: the wasm32 runner module was 901343 bytes; the ceiling is that plus 15 percent, rounded up to a whole kilobyte."
+    },
+    {
+      "key": "tests.ci",
+      "reason": "Measured 2026-12-17 from the fresh inventory after this phase's own test landed: tests/inventory/ci.txt holds 864 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test."
+    },
+    {
+      "key": "tests.wasm32",
+      "reason": "Measured 2026-12-17 from the fresh inventory after this phase's additions: tests/inventory/wasm32.txt holds 811 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test."
     }
   ]
 }
