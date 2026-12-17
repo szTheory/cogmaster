@@ -25,9 +25,9 @@
    non-zero first pair, 06062ACB -> $CB2A/$06 and 043F60C7 -> $C760/$3F
    (vendor manual p.7); the documented worked set is 06 and 04, so no 05
    vector is invented or required. The vendor manual's 37-code list and its
-   scans are a copyrighted compilation and are not reproduced here, and
-   github.com/maxim-zhao/gg-x-terminator was not opened and none of its text is
-   used. */
+   scans are a copyrighted compilation and are not reproduced here, and a
+   community disassembly of the device's cartridge was not opened and none of
+   its text is used. */
 
 /* Decodes a Game Gear Game Genie or Pro Action Replay code into *out and
    returns COGMASTER__CHEAT_OK, or returns the reason it was refused.
