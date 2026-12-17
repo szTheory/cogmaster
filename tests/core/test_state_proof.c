@@ -864,6 +864,8 @@ static const struct cover_allow cover_allowlist[] = {
      "input_read and the alignment before the cost stats"},
     {offsetof(struct cogmaster, gun_stats), sizeof(struct cogmaster__gun_stats),
      "the sensor cost counters, never saved"},
+    {offsetof(struct cogmaster, diag_stats), sizeof(struct cogmaster__diag_stats),
+     "the diagnostic write counter, never saved"},
     {offsetof(struct cogmaster, table_device),
      offsetof(struct cogmaster, synth) - offsetof(struct cogmaster, table_device),
      "the derived table defaults and their alignment"},

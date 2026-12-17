@@ -2219,6 +2219,7 @@ set(png_failure_sources ${COGMASTER_RUNNER_SOURCES})
 list(REMOVE_ITEM png_failure_sources ${PROJECT_SOURCE_DIR}/runner/main.c)
 add_executable(cogmaster-test-png-close ${CMAKE_CURRENT_LIST_DIR}/png_close_failure.c
   ${png_failure_sources})
+target_include_directories(cogmaster-test-png-close PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(cogmaster-test-png-close PRIVATE cogmaster::cogmaster cogmaster-host)
 target_compile_definitions(cogmaster-test-png-close PRIVATE _POSIX_C_SOURCE=200809L)
 set_target_properties(cogmaster-test-png-close PROPERTIES
@@ -2253,6 +2254,7 @@ set_target_properties(cogmaster-test-bench PROPERTIES
 cogmaster_warnings(cogmaster-test-bench)
 
 add_executable(cogmaster-test-run-stop ${COGMASTER_RUNNER_SOURCES})
+target_include_directories(cogmaster-test-run-stop PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(cogmaster-test-run-stop PRIVATE cogmaster::cogmaster cogmaster-host)
 target_compile_definitions(cogmaster-test-run-stop PRIVATE _POSIX_C_SOURCE=200809L
   COGMASTER_RUN_RAISE_AT=3)
@@ -2262,6 +2264,7 @@ cogmaster_warnings(cogmaster-test-run-stop)
 
 # The same runner offering the core 800 samples a frame, for runner.hash_audio.
 add_executable(cogmaster-test-run-audio-short ${COGMASTER_RUNNER_SOURCES})
+target_include_directories(cogmaster-test-run-audio-short PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(cogmaster-test-run-audio-short PRIVATE cogmaster::cogmaster cogmaster-host)
 target_compile_definitions(cogmaster-test-run-audio-short PRIVATE _POSIX_C_SOURCE=200809L
   COGMASTER_RUN_AUDIO_CAP=800)
@@ -2274,6 +2277,7 @@ if(COGMASTER_FIXTURES)
   set(save_support ${COGMASTER_RUNNER_SOURCES})
   list(REMOVE_ITEM save_support ${PROJECT_SOURCE_DIR}/runner/main.c ${PROJECT_SOURCE_DIR}/runner/save.c)
   add_library(cogmaster-test-save-support OBJECT ${save_support})
+  target_include_directories(cogmaster-test-save-support PRIVATE ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(cogmaster-test-save-support PRIVATE cogmaster::cogmaster cogmaster-host)
   target_compile_definitions(cogmaster-test-save-support PRIVATE _POSIX_C_SOURCE=200809L)
   cogmaster_warnings(cogmaster-test-save-support)

@@ -55,6 +55,7 @@ add_library(cogmaster STATIC
   src/cheat.c
   src/sha1.c
   src/crc32.c
+  src/diag_stats.c
   src/fault.c
   src/instance.c
   src/io.c
@@ -162,6 +163,7 @@ if(COGMASTER_BUILD_RUNNER)
     runner/stop.c)
   list(TRANSFORM COGMASTER_RUNNER_SOURCES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
   add_executable(cogmaster-run ${COGMASTER_RUNNER_SOURCES})
+  target_include_directories(cogmaster-run PRIVATE ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(cogmaster-run PRIVATE cogmaster::cogmaster cogmaster-host)
   target_compile_definitions(cogmaster-run PRIVATE _POSIX_C_SOURCE=200809L)
   cogmaster_warnings(cogmaster-run)
