@@ -1754,7 +1754,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # character, an eight-digit code whose first two digits are not zero and an
     # eight-digit code whose address is outside work RAM. Each is the fixed
     # decode sentence, and none echoes the typed value.
-    set(decode_sentence "--cheat is not a Game Gear Game Genie code or a Pro Action Replay code")
+    set(decode_sentence "--cheat is not a Game Genie, Pro Action Replay or X-Terminator code")
     foreach(bad IN ITEMS "008-A6E-E6G" "008-A6E-E6X" "01C2002A" "0080002A")
       expect_cheat_refusal(2 "${decode_sentence}" --frames 60 --hash --cheat ${bad} ${IMAGE})
       string(FIND "${refusal_out}" "${bad}" at)
@@ -1795,7 +1795,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)  --cheat CODE ")
       message(FATAL_ERROR "cheat_help: --help does not name --cheat CODE: exit ${rc}\n${out}${err}")
     endif()
-    foreach(word IN ITEMS "Game Genie" "Pro Action Replay" "not with --expect" "--probe or --diagnose")
+    foreach(word IN ITEMS "Game Genie" "Pro Action Replay" "X-Terminator" "xt:"
+        "not with --expect" "--probe or --diagnose")
       if(NOT out MATCHES "${word}")
         message(FATAL_ERROR "cheat_help: --help does not name '${word}': exit ${rc}\n${out}${err}")
       endif()
