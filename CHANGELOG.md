@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.1](https://github.com/szTheory/cogmaster/compare/v0.31.0...v0.31.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **tune-up:** make the milestone's evidence gates honest ([#114](https://github.com/szTheory/cogmaster/issues/114)) ([7413d53](https://github.com/szTheory/cogmaster/commit/7413d53440dfe5f1ff95dcf09b97be27e4584e2d))
+
 ## [0.31.0](https://github.com/szTheory/cogmaster/compare/v0.30.0...v0.31.0) (2026-12-17)
 
 
