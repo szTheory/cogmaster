@@ -1095,17 +1095,23 @@ static void sprite_bounds(const cogmaster *m, uint32_t *full, uint32_t *fifth)
     *fifth += m->vdp.fifth_index != 31u;
 }
 
-/* A hostile program: every frame writes registers that select Graphics I or II (or, one frame in
-   seven, text) with video memory full of garbage, the attribute table and the sprite patterns
-   included, and the sprite size and magnification bits vary. Each frame ends within the 69-tick
-   overshoot, and within a frame the cursor moves forward to exactly the dot asked for and never
-   back. After every legacy frame, and at every step inside it, the sprite state stays inside the
-   bounds the saved record is loaded with. */
+/* A hostile program: every frame writes garbage registers (the mode select bits forced to a
+   deterministic legacy nibble) with video memory full of garbage, the attribute table and the
+   sprite patterns included, and the sprite size and magnification bits vary. The nibble cycles
+   through multicolour (M3 set, M2 and M1 clear), text (M1 set, M2 and M3 clear) and Graphics I or
+   II (M2 alternating, both text bits clear), so every profile, the SG-1000 included, reaches a
+   text frame and a multicolour frame. After the register writes the legacy predicate is taken from
+   the class, not from the frame index, and each profile's text and multicolour frame counts must be
+   non-zero: at HEAD the SMS profiles are still blocked in both, so the counts are the red reason.
+   Each frame ends within the 69-tick overshoot, and within a frame the cursor moves forward to
+   exactly the dot asked for and never back. After every legacy frame, and at every step inside it,
+   the sprite state stays inside the bounds the saved record is loaded with. */
 static void hostile(void)
 {
     uint32_t seed = 0x2545F491u;
     uint32_t full = 0u, fifth = 0u;
-    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+    uint32_t text_frames[PROFILE_COUNT] = {0u}, multi_frames[PROFILE_COUNT] = {0u};
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         cogmaster *m = make(p);
         for (uint32_t i = 0u; i < 60u; i++) {
             for (uint32_t j = 0u; j < sizeof m->vdp.vram; j++) {
@@ -1117,17 +1123,30 @@ static void hostile(void)
                 seed = seed * 1664525u + 1013904223u;
                 value[r] = seed >> 24;
             }
-            value[0] &= 0xFBu;
-            value[1] = 0xC0u | (value[1] & 3u) | ((i % 7u) == 6u ? 0x10u : 0u);
+            value[0] &= 0xFBu;                  /* M4 clear: never mode 4 */
+            value[1] = 0xC0u | (value[1] & 3u); /* display on; zoom and size garbage */
+            if (i % 3u == 0u) {
+                value[0] &= 0xFDu; /* M2 clear */
+                value[1] |= 0x08u; /* M3 set, M1 clear: multicolour */
+            } else if (i % 3u == 1u) {
+                value[0] &= 0xFDu; /* M2 clear */
+                value[1] |= 0x10u; /* M1 set, M3 clear: text */
+            } else {
+                value[0] = (value[0] & 0xFDu) | ((i & 1u) << 1); /* M2 alternates */
+            }
             for (uint32_t r = 0u; r < 8u; r++) {
                 cogmaster__bus_out(m, 0xBFu, (uint8_t)value[r]);
                 cogmaster__bus_out(m, 0xBFu, (uint8_t)(0x80u | r));
             }
+            int legacy = cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY;
+            if (legacy && (m->vdp.reg[1] & 0x10u) != 0u)
+                text_frames[p]++;
+            if (legacy && (m->vdp.reg[1] & 0x08u) != 0u)
+                multi_frames[p]++;
             cogmaster_run_result res = {0};
             res.size = sizeof res;
             CHECK_EQ_U64(cogmaster_run_frame(m, &res), COGMASTER_STATUS_OK);
             CHECK(res.overshoot_ticks <= 69u);
-            int legacy = (i % 7u) != 6u;
             if (legacy)
                 sprite_bounds(m, &full, &fifth);
             uint32_t cursor = m->render_line * FIELD_W + m->render_x;
@@ -1146,6 +1165,14 @@ static void hostile(void)
             m->render_x = 0u;
         }
         cogmaster_destroy(m);
+    }
+    /* Every profile, the SG-1000 included, reaches both newly enabled modes. */
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
+        if (text_frames[p] == 0u || multi_frames[p] == 0u)
+            fprintf(stderr, "profile %d reached text %u multicolour %u legacy frames\n", (int)p,
+                    text_frames[p], multi_frames[p]);
+        CHECK(text_frames[p] != 0u);
+        CHECK(multi_frames[p] != 0u);
     }
     /* Not vacuous: the garbage fills all four slots and latches a fifth sprite on some lines. */
     CHECK(full != 0u);
