@@ -446,7 +446,7 @@ struct cogmaster {
     uint32_t render_x; /* next unrendered dot of render_line */
     cogmaster_input pending_input, input;
     uint8_t input_read;
-    struct cogmaster__gun_stats gun_stats; /* counters the cost tests read; never saved */
+    struct cogmaster__gun_stats gun_stats;   /* counters the cost tests read; never saved */
     struct cogmaster__diag_stats diag_stats; /* the diagnostic write counter; never saved */
     /* The controllers the matched table row names, per port, as COGMASTER_DEVICE_* values. They
        are derived at load and are not saved; zero (a pad) when no row matched. */
