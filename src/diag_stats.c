@@ -8,7 +8,7 @@ uint32_t cogmaster__open_bus_reads(const cogmaster *m)
     return m->counters.open_bus_reads;
 }
 
-/* The writes no device or rule decoded; never saved. */
+/* The writes to I/O ports no device decoded; never saved. */
 uint32_t cogmaster__unmapped_writes(const cogmaster *m)
 {
     return m->diag_stats.unmapped_writes;
