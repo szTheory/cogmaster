@@ -748,6 +748,8 @@ _Static_assert(COGMASTER__CHEAT_KIND_GAME_GENIE == COGMASTER_CHEAT_KIND_GAME_GEN
                "internal Game Genie kind matches the public value");
 _Static_assert(COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY == COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY,
                "internal Pro Action Replay kind matches the public value");
+_Static_assert(COGMASTER__CHEAT_KIND_X_TERMINATOR == COGMASTER_CHEAT_KIND_X_TERMINATOR,
+               "internal X-Terminator kind matches the public value");
 
 /* Input structs: OK when the size tag at s is at least first and at most
    4096, and every byte past ours is zero; ERR_STRUCT_SIZE otherwise. */
