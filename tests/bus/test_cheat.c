@@ -1308,9 +1308,9 @@ static void test_cheat_reapply(void)
        not the device's interrupt. S0 restores every RAM byte zero and $3E
        zero, so a load with the entry active lands the byte with no frame. */
     /* xt-reapply-3e */
-    CHECK_EQ_U64(cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY,
-                                COGMASTER_CHEAT_KIND_X_TERMINATOR),
-                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER_CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.xt_count, 1u);
     ram[0x0100] = 0x11u;
     CHECK_EQ_U64(cogmaster_state_load(m, state_s0, state_size), COGMASTER_STATUS_OK);

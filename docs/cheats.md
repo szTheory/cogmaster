@@ -114,6 +114,11 @@ RAM and sees no write until it clears the bit. The write records no fault and mo
 
 The moment is a **sourced model** of the device's documented handler, not a measurement.
 
+A **state load re-applies every active X-Terminator entry** immediately after the restored memory is in place and
+before any frame, subject to the restored `$3E` bit 4; this host-load write is not evidence of the interrupt model
+above. Rewind and run-ahead replay with the current set, so a code toggled mid-run can diverge exactly as the state
+paragraph below says.
+
 ## Capacity and matching
 
 The table holds **64 entries**. That number is the host list's bound, not a claim about how many codes the

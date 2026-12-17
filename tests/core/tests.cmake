@@ -158,7 +158,7 @@ cogmaster_add_test(NAME core.state.resave_equal
 # or a ring that allocates per step instead of once before the loop.
 # Timeout: 60 s floor; 2 x 7.14 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.rewind
-  COMMAND cogmaster-test-state-proof rewind
+  COMMAND cogmaster-test-state-proof rewind ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)
 
 # Fault prevented: a speculative frame whose audio or hidden side effect
@@ -166,5 +166,5 @@ cogmaster_add_test(NAME core.state.rewind
 # one frame.
 # Timeout: 60 s floor; 2 x 0.83 s, slowest of 9 runs, run 48475404538.
 cogmaster_add_test(NAME core.state.runahead
-  COMMAND cogmaster-test-state-proof runahead
+  COMMAND cogmaster-test-state-proof runahead ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 60)

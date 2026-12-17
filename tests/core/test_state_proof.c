@@ -1313,7 +1313,7 @@ static void resave_equal(const char *dir)
    frame boundary, and replays 1 to 16 steps back from each checked frame.
    The replay must land on the same picture and drained PCM as the straight
    run, and the loop must call the allocator zero times. */
-static void rewind_case(void)
+static void rewind_testcard(void)
 {
     const struct scenario *sc = &scenarios[0]; /* sms2-testcard-192 */
     cogmaster *straight = make_instance(sc, NULL, 0u);
@@ -1395,7 +1395,7 @@ static void rewind_case(void)
    loads the saved state into a second instance for the speculative frame. The
    speculative step must stop at exactly one frame, its audio is drained, and
    the real frame must equal the straight run on picture and PCM. */
-static void runahead_case(void)
+static void runahead_testcard(void)
 {
     const struct scenario *sc = &scenarios[0]; /* sms2-testcard-192 */
     cogmaster *straight = make_instance(sc, NULL, 0u);
@@ -1473,6 +1473,253 @@ static void runahead_case(void)
     cogmaster_destroy(single);
     cogmaster_destroy(host);
     cogmaster_destroy(second);
+}
+
+#define XT_CODE_OFFSET 0x0300u
+#define XT_REWIND_SLOTS 4u
+#define XT_REWIND_WARM 4u
+#define XT_REWIND_CHECK 8u
+#define XT_RUNAHEAD_FRAMES 8u
+
+static const struct scenario cheat_xt_scenario = {"cheat-xt-sms2",
+                                                  "cheat_xt.sms",
+                                                  COGMASTER_MACHINE_SMS2,
+                                                  COGMASTER_REGION_AUTO,
+                                                  COGMASTER_TV_AUTO,
+                                                  KIND_PLAIN,
+                                                  0,
+                                                  0,
+                                                  0,
+                                                  0u};
+
+/* Adds the one X-Terminator code the replay arms share: address $C300, data
+   $42, no compare. The fixture's handler reads that byte and paints CRAM from
+   it, so the picture follows the write. */
+static int add_xt_code(cogmaster *m)
+{
+    cogmaster_cheat c;
+    memset(&c, 0, sizeof c);
+    c.size = (uint32_t)sizeof c;
+    c.address = 0xC300u;
+    c.compare = COGMASTER_CHEAT_ANY;
+    c.data = 0x42u;
+    c.kind = COGMASTER_CHEAT_KIND_X_TERMINATOR;
+    return cogmaster_cheat_add(m, &c) == COGMASTER_STATUS_OK;
+}
+
+/* The owned fixture's replay arm: a straight run and a replay over the same
+   image with the same constant X-Terminator set. Every load re-applies the
+   code byte before the replayed frame, and the replayed picture and PCM equal
+   the straight run. */
+static void rewind_xt(const char *dir)
+{
+    size_t n = 0u;
+    if (!read_image(dir, cheat_xt_scenario.fixture, &n)) {
+        return;
+    }
+    cogmaster *straight = make_instance(&cheat_xt_scenario, image_buf, n);
+    cogmaster *replay = make_instance(&cheat_xt_scenario, image_buf, n);
+    if (straight == NULL || replay == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+    if (!add_xt_code(straight) || !add_xt_code(replay)) {
+        require(0, &cheat_xt_scenario, 0u, "the X-Terminator code was refused");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+    uint8_t *straight_ram = NULL;
+    uint8_t *replay_ram = NULL;
+    size_t straight_len = 0u, replay_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(straight, &straight_ram, &straight_len),
+                 COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(replay, &replay_ram, &replay_len), COGMASTER_STATUS_OK);
+    CHECK(straight_ram != NULL && replay_ram != NULL);
+    CHECK(straight_len > XT_CODE_OFFSET && replay_len > XT_CODE_OFFSET);
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF || cogmaster_state_size(replay) != size) {
+        require(0, &cheat_xt_scenario, 0u, "the state size is unusable");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+    uint8_t *ring = proof_alloc(NULL, (size_t)XT_REWIND_SLOTS * size);
+    if (ring == NULL) {
+        require(0, &cheat_xt_scenario, 0u, "the rewind ring could not be allocated");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(replay);
+        return;
+    }
+
+    run_some(straight, 16u);
+
+    uint64_t alloc_loop_start = alloc_count;
+    for (uint32_t f = 16u; f < 16u + XT_REWIND_WARM; f++) {
+        uint8_t *slot = ring + (size_t)(f % XT_REWIND_SLOTS) * size;
+        CHECK_EQ_U64(cogmaster_state_save(straight, slot, size), COGMASTER_STATUS_OK);
+        uint32_t written = 0u, channels = 0u;
+        run_frame_drained(straight, pcm_a, &written, &channels);
+    }
+
+    for (uint32_t f = 16u + XT_REWIND_WARM; f < 16u + XT_REWIND_WARM + XT_REWIND_CHECK; f++) {
+        uint8_t *slot = ring + (size_t)(f % XT_REWIND_SLOTS) * size;
+        CHECK_EQ_U64(cogmaster_state_save(straight, slot, size), COGMASTER_STATUS_OK);
+        uint32_t written_a = 0u, channels_a = 0u;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        cogmaster_frame fa;
+        grab(straight, 0u, &fa, pic_a);
+        uint64_t want_crop = frame_hash(&fa, pic_a);
+        uint64_t want_pcm = pcm_hash(pcm_a, written_a, channels_a);
+        for (uint32_t back = 1u; back <= XT_REWIND_SLOTS; back++) {
+            const uint8_t *from = ring + (size_t)((f + 1u - back) % XT_REWIND_SLOTS) * size;
+            CHECK_EQ_U64(cogmaster_state_load(replay, from, size), COGMASTER_STATUS_OK);
+            /* xt-rewind */
+            require(replay_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, f,
+                    "the load did not re-apply the code byte before the replayed frame");
+            uint32_t written_b = 0u, channels_b = 0u;
+            for (uint32_t step = 0u; step < back; step++) {
+                run_frame_drained(replay, pcm_b, &written_b, &channels_b);
+            }
+            cogmaster_frame fb;
+            grab(replay, 0u, &fb, pic_b);
+            require(frame_hash(&fb, pic_b) == want_crop, &cheat_xt_scenario, f,
+                    "a rewind replay showed a different picture");
+            require(pcm_hash(pcm_b, written_b, channels_b) == want_pcm, &cheat_xt_scenario, f,
+                    "a rewind replay produced different PCM");
+        }
+    }
+
+    if (alloc_count != alloc_loop_start) {
+        fprintf(stderr, "rewind: the loop called the allocator %llu times\n",
+                (unsigned long long)(alloc_count - alloc_loop_start));
+        check_failures++;
+    }
+    require(straight_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, 0u,
+            "the straight run's byte is not the code's data");
+    proof_free(NULL, ring, (size_t)XT_REWIND_SLOTS * size);
+    cogmaster_destroy(straight);
+    cogmaster_destroy(replay);
+}
+
+/* The owned fixture's run-ahead arm: every instance receives the same constant
+   X-Terminator set, each rollback and second-instance load re-applies the code
+   byte before the real frame, and both host modes equal the straight run. */
+static void runahead_xt(const char *dir)
+{
+    size_t n = 0u;
+    if (!read_image(dir, cheat_xt_scenario.fixture, &n)) {
+        return;
+    }
+    cogmaster *straight = make_instance(&cheat_xt_scenario, image_buf, n);
+    cogmaster *single = make_instance(&cheat_xt_scenario, image_buf, n);
+    cogmaster *host = make_instance(&cheat_xt_scenario, image_buf, n);
+    cogmaster *second = make_instance(&cheat_xt_scenario, image_buf, n);
+    if (straight == NULL || single == NULL || host == NULL || second == NULL) {
+        cogmaster_destroy(straight);
+        cogmaster_destroy(single);
+        cogmaster_destroy(host);
+        cogmaster_destroy(second);
+        return;
+    }
+    if (!add_xt_code(straight) || !add_xt_code(single) || !add_xt_code(host) ||
+        !add_xt_code(second)) {
+        require(0, &cheat_xt_scenario, 0u, "the X-Terminator code was refused");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(single);
+        cogmaster_destroy(host);
+        cogmaster_destroy(second);
+        return;
+    }
+    uint8_t *single_ram = NULL;
+    uint8_t *second_ram = NULL;
+    size_t single_len = 0u, second_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(single, &single_ram, &single_len), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(second, &second_ram, &second_len), COGMASTER_STATUS_OK);
+    CHECK(single_ram != NULL && second_ram != NULL);
+    CHECK(single_len > XT_CODE_OFFSET && second_len > XT_CODE_OFFSET);
+    size_t size = cogmaster_state_size(straight);
+    if (size == 0u || size > PROOF_BUF || cogmaster_state_size(single) != size ||
+        cogmaster_state_size(host) != size || cogmaster_state_size(second) != size) {
+        require(0, &cheat_xt_scenario, 0u, "the four instances do not share one state size");
+        cogmaster_destroy(straight);
+        cogmaster_destroy(single);
+        cogmaster_destroy(host);
+        cogmaster_destroy(second);
+        return;
+    }
+
+    uint64_t alloc_loop_start = alloc_count;
+    for (uint32_t f = 0u; f < XT_RUNAHEAD_FRAMES; f++) {
+        uint32_t written_a = 0u, channels_a = 0u;
+        run_frame_drained(straight, pcm_a, &written_a, &channels_a);
+        cogmaster_frame fa;
+        grab(straight, 0u, &fa, pic_a);
+        uint64_t want_crop = frame_hash(&fa, pic_a);
+        uint64_t want_pcm = pcm_hash(pcm_a, written_a, channels_a);
+
+        CHECK_EQ_U64(cogmaster_state_save(single, state_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        uint32_t stop = UINT32_MAX;
+        uint32_t written_s = 0u, channels_s = 0u;
+        run_frame_drained_stop(single, pcm_c, &written_s, &channels_s, &stop);
+        require(stop == COGMASTER_STOP_FRAME, &cheat_xt_scenario, f,
+                "a single-instance speculative step ran past one frame");
+        CHECK_EQ_U64(cogmaster_state_load(single, state_buf, size), COGMASTER_STATUS_OK);
+        /* xt-runahead */
+        require(single_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, f,
+                "the rollback load did not re-apply the code byte");
+        uint32_t written_b = 0u, channels_b = 0u;
+        run_frame_drained(single, pcm_b, &written_b, &channels_b);
+        cogmaster_frame fb;
+        grab(single, 0u, &fb, pic_b);
+        require(frame_hash(&fb, pic_b) == want_crop, &cheat_xt_scenario, f,
+                "the single-instance real frame showed a different picture");
+        require(pcm_hash(pcm_b, written_b, channels_b) == want_pcm, &cheat_xt_scenario, f,
+                "the single-instance real frame produced different PCM");
+
+        CHECK_EQ_U64(cogmaster_state_save(host, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(second, control_buf, size), COGMASTER_STATUS_OK);
+        require(second_ram[XT_CODE_OFFSET] == 0x42u, &cheat_xt_scenario, f,
+                "the second-instance load did not re-apply the code byte");
+        uint32_t stop2 = UINT32_MAX;
+        uint32_t written_s2 = 0u, channels_s2 = 0u;
+        run_frame_drained_stop(second, pcm_c, &written_s2, &channels_s2, &stop2);
+        require(stop2 == COGMASTER_STOP_FRAME, &cheat_xt_scenario, f,
+                "a second-instance speculative step ran past one frame");
+        uint32_t written_h = 0u, channels_h = 0u;
+        run_frame_drained(host, pcm_b, &written_h, &channels_h);
+        cogmaster_frame fh;
+        grab(host, 0u, &fh, pic_b);
+        require(frame_hash(&fh, pic_b) == want_crop, &cheat_xt_scenario, f,
+                "the second-instance real frame showed a different picture");
+        require(pcm_hash(pcm_b, written_h, channels_h) == want_pcm, &cheat_xt_scenario, f,
+                "the second-instance real frame produced different PCM");
+    }
+
+    if (alloc_count != alloc_loop_start) {
+        fprintf(stderr, "runahead: the loop called the allocator %llu times\n",
+                (unsigned long long)(alloc_count - alloc_loop_start));
+        check_failures++;
+    }
+    cogmaster_destroy(straight);
+    cogmaster_destroy(single);
+    cogmaster_destroy(host);
+    cogmaster_destroy(second);
+}
+
+/* The shipped test-card equality first, then the owned fixture's constant-set
+   replay. */
+static void rewind_case(const char *dir)
+{
+    rewind_testcard();
+    rewind_xt(dir);
+}
+
+static void runahead_case(const char *dir)
+{
+    runahead_testcard();
+    runahead_xt(dir);
 }
 
 /* The save and load cost read: an unregistered case the hosted perf job runs
@@ -1847,11 +2094,11 @@ int main(int argc, char **argv)
         CHECK_DONE();
     }
     if (strcmp(argv[1], "rewind") == 0) {
-        rewind_case();
+        rewind_case(fixture_dir);
         CHECK_DONE();
     }
     if (strcmp(argv[1], "runahead") == 0) {
-        runahead_case();
+        runahead_case(fixture_dir);
         CHECK_DONE();
     }
     fprintf(stderr, "cogmaster-test-state-proof: unknown case %s\n", argv[1]);
