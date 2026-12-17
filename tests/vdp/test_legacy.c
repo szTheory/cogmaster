@@ -1102,7 +1102,8 @@ static void sprite_bounds(const cogmaster *m, uint32_t *full, uint32_t *fifth)
    II (M2 alternating, both text bits clear), so every profile, the SG-1000 included, reaches a
    text frame and a multicolour frame. After the register writes the legacy predicate is taken from
    the class, not from the frame index, and each profile's text and multicolour frame counts must be
-   non-zero: at HEAD the SMS profiles are still blocked in both, so the counts are the red reason.
+   non-zero: every profile must reach a text frame and a multicolour frame, or the loop is not
+   exercising the widened class.
    Each frame ends within the 69-tick overshoot, and within a frame the cursor moves forward to
    exactly the dot asked for and never back. After every legacy frame, and at every step inside it,
    the sprite state stays inside the bounds the saved record is loaded with. */
@@ -1385,8 +1386,8 @@ static uint32_t multi_sprite_mismatches(const cogmaster *m, enum profile p)
 }
 
 /* The legacy-span register differential on one Master System profile. First each baseline frame is
-   shown non-vacuous (every dot equals the oracle, no fault): at HEAD the SMS class is blocked, so
-   every dot is the backdrop and a pairwise compare would otherwise pass on a uniform field. Then
+   shown non-vacuous (every dot equals the oracle, no fault): the field carries the oracle's
+   patterns and colours, so a pairwise compare cannot pass on a uniform field. Then
    (a) R3 $00 versus $FF and (b) R4 $00 versus $F8 leave the whole field byte-identical; (c) R2 bit
    0, (d) R5 bit 0 and (e) R6's generator base are positive differentials, each registered on a
    frame the oracle agrees with. Every pair is compared over the whole 256 by 192 field. */
