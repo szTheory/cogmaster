@@ -1297,6 +1297,22 @@ if(CMAKE_SCRIPT_MODE_FILE)
           message(FATAL_ERROR "--hash-audio ${IMAGE}: the ${kind} line is not in ${PINS}/${kind}.txt:\n${run_line}")
         endif()
       endforeach()
+      # Fault prevented: the Pause input muting or otherwise altering the PSG. Pause
+      # raises an NMI; the PSG keeps oscillating at whatever its registers hold until
+      # the program writes silence, so the stream must be byte-identical with and
+      # without it. A game that silences in its NMI is the game's choice, not the core's.
+      file(MAKE_DIRECTORY "${SEEDS}/pause")
+      string(REPEAT "p1=00 p2=00 pause=0 reset=0 start=0\n" 300 held_none)
+      write_bytes("${SEEDS}/pause/none.input" UNIX "${held_none}")
+      string(REPEAT "p1=00 p2=00 pause=0 reset=0 start=0\n" 149 held_pre)
+      string(REPEAT "p1=00 p2=00 pause=1 reset=0 start=0\n" 151 held_post)
+      write_bytes("${SEEDS}/pause/held.input" UNIX "${held_pre}${held_post}")
+      audio_run(300 ${IMAGE} --input "${SEEDS}/pause/none.input")
+      set(pause_none "${sound}")
+      audio_run(300 ${IMAGE} --input "${SEEDS}/pause/held.input")
+      if(NOT sound STREQUAL pause_none)
+        message(FATAL_ERROR "--hash-audio pause: the Pause input changed the stream:\n${pause_none}${sound}")
+      endif()
     endif()
 
     # A runner built to offer the core 800 samples a frame meets a frame of 801
