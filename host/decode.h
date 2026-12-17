@@ -29,7 +29,7 @@
    community disassembly of the device's cartridge was not opened and none of
    its text is used. */
 
-/* Decodes a Game Gear Game Genie or Pro Action Replay code into *out and
+/* Decodes a Game Gear Game Genie, Pro Action Replay or X-Terminator code into *out and
    returns COGMASTER__CHEAT_OK, or returns the reason it was refused.
 
    At most COGMASTER_CHEAT_TEXT_MAX characters are read; '-' and ' ' are the

@@ -185,9 +185,10 @@ static void lr_free(void *user, void *ptr, size_t size)
 /* The frontend's typed codes, one slot per index. This is a bounded mirror used
    only to rebuild the instance table on every set and reset: the instance table
    stays the single source of truth the CPU consults, and nothing here is saved
-   or hashed. `compare` is meaningful only when `has_compare` is set; `kind`
-   records which decode produced the slot, Game Genie or Pro Action Replay, and
-   is host input like the rest, never written to a state or a hash. */
+   or hashed. `compare` is meaningful only when `has_compare` is set; `kind` is
+   the decode's kind for a Game Genie, Pro Action Replay or X-Terminator code,
+   copied from the decoded value and never inferred from the digits, and is host
+   input like the rest, never written to a state or a hash. */
 static struct {
     uint16_t address, compare;
     uint8_t data, has_compare, present, enabled, kind;
@@ -209,7 +210,13 @@ static void lr_cheat_clear(void)
    reachable from lr_cheat_rebuild, which clears the table first, bounds the
    walk by COGMASTER_CHEAT_MAX and returns early when nothing is loaded, so the
    two tokens are future-proofing only. ERR_ARGUMENT and ERR_STRUCT_SIZE are
-   impossible from cogmaster_cheat_add through this call site and log nothing. */
+   impossible from cogmaster_cheat_add through this call site and log nothing.
+   The one refusal reachable for a well-formed X-Terminator code is the
+   profile rule: on the SG-1000 profile the add is refused and CHEAT_RANGE maps
+   to the fixed word `cheat range`, exactly as a refused Pro Action Replay add
+   is. A prefixed address outside $C000-$DFFF is refused by the decoder's
+   `address` token before the mirror is reached, so the add never sees it and no
+   new word is added for the third kind. */
 static const char *lr_cheat_refusal(cogmaster_status status)
 {
     switch (status) {

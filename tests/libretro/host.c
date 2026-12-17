@@ -769,7 +769,12 @@ static int content_test(const char *path, const char *digest)
    would clear anyway. Loaded exactly as frame_test loads it, at the 256 x 192
    crop. The Pro Action Replay sub-case then loads the work-RAM fixture from
    ram_path and proves the eight-digit kind rides the mirror into the instance
-   table, changes the picture, returns on disable and survives a state load. */
+   table, changes the picture, returns on disable and survives a state load.
+   The X-Terminator sub-case then pairs the di and ei fixtures: on the di
+   work-RAM fixture the prefixed form writes nothing while the bare eight-digit
+   spelling writes as Pro Action Replay, and on the interrupt fixture the
+   prefixed form writes at the accepted $0038 interrupt and returns on
+   disable. */
 #define CHEAT_ON "008-A6E-E6E"
 #define CHEAT_ON_SHORT "008-A6E"
 #define CHEAT_ALT "0E8-A6E-E6E"
@@ -780,6 +785,15 @@ static int content_test(const char *path, const char *digest)
 /* An eight-digit Pro Action Replay code for the work-RAM fixture: prefix 00,
    address $C200, data $2A. On the SG-1000 profile the add is refused. */
 #define CHEAT_RAM_ON "00C2002A"
+/* An eight-digit X-Terminator code for the interrupt fixture: prefix 00, data
+   $42, address $C300 stored little-endian, the byte the cheat_xt handler reads.
+   On the di work-RAM fixture the same digits as a bare code are Pro Action
+   Replay; the prefix selects the interrupt-gated kind. */
+#define CHEAT_XT_ON "xt:004200C3"
+/* An eight-digit X-Terminator code for the di work-RAM fixture: prefix 00, data
+   $2A, address $C200. It writes nothing there because the guest runs di; the
+   same digits written bare write $2A as Pro Action Replay. */
+#define CHEAT_XT_RAM "xt:002A00C2"
 
 /* Reloads the same image; a failed load counts as a failure. */
 static void cheat_reload(const struct retro_game_info *game)
@@ -815,14 +829,17 @@ static bool cheat_refuse_load(const struct retro_game_info *game)
 }
 
 static int cheat_test(const char *path, const char *baseline, const char *on, const char *ram_path,
-                      const char *ram_baseline, const char *ram_on)
+                      const char *ram_baseline, const char *ram_on, const char *xt_path)
 {
     static uint8_t image[32768];
     static uint8_t ram_image[32768];
+    static uint8_t xt_image[32768];
     struct retro_game_info game = {0};
     struct retro_game_info ram_game = {0};
+    struct retro_game_info xt_game = {0};
     FILE *f = fopen(path, "rb");
     FILE *rf;
+    FILE *xf;
     char hex[65], alt[65];
     size_t state_size;
     unsigned char *state_buf;
@@ -843,6 +860,15 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
     CHECK_EQ_U64(fclose(rf), 0u);
     ram_game.data = ram_image;
     ram_game.size = ram_n;
+    xf = fopen(xt_path, "rb");
+    if (xf == NULL) {
+        return 1;
+    }
+    size_t xt_n = fread(xt_image, 1u, sizeof xt_image, xf);
+    CHECK_EQ_U64(xt_n, sizeof xt_image);
+    CHECK_EQ_U64(fclose(xf), 0u);
+    xt_game.data = xt_image;
+    xt_game.size = xt_n;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -952,7 +978,9 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
        inside the decoder's bound. The three eight-digit forms are named by the
        decoder itself: an illegal hex digit as bad_digit, a non-zero prefix as
        bad_prefix and an address outside work RAM as address, so the refusal
-       vocabulary did not grow for a host. */
+       vocabulary did not grow for a host. The prefixed forms reuse the same
+       tokens: a short prefixed form is bad_length, an illegal digit bad_digit,
+       and a prefixed address outside work RAM address. */
     {
         char overlong[101];
         memset(overlong, 'A', sizeof overlong - 1u);
@@ -964,9 +992,13 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
             overlong,      /* 100 characters, all hex, no terminator in 16 */
             "01C82606",    /* a malformed PAR shape: prefix 01, not 00 */
             "008-1DC-91",  /* a malformed PAR shape: address $81DC outside work RAM */
+            "xt:004200C",  /* a prefixed form with seven digits, not eight */
+            "xt:004200CZ", /* an illegal hex digit in a prefixed form */
+            "xt:004200A3", /* a prefixed address $A300 outside work RAM */
         };
         const char *const bad_tokens[] = {"bad_digit",  "bad_digit",  "bad_digit",
-                                          "bad_length", "bad_prefix", "address"};
+                                          "bad_length", "bad_prefix", "address",
+                                          "bad_length", "bad_digit",  "address"};
         for (size_t b = 0u; b < sizeof bad_values / sizeof bad_values[0]; b++) {
             unsigned before;
             cheat_reload(&game);
@@ -1074,6 +1106,67 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
         free(state_buf);
     }
 
+    /* The mirror-kind proof and the ambiguity control: two spellings that decode
+       to the same patch by different rules. The di fixture never accepts an
+       interrupt, so the X-Terminator spelling writes nothing and its exported
+       $C200 byte stays the guest's own $01; the bare eight-digit spelling stays
+       Pro Action Replay and writes $2A at the frame origin. Only the kind the
+       decode carried through the mirror can tell the two apart. */
+    cheat_reload(&ram_game);
+    {
+        const uint8_t *ram;
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x200], 0x01u);
+        }
+        p_cheat_set(0u, true, CHEAT_XT_RAM);
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x200], 0x01u);
+        }
+        p_cheat_set(0u, true, CHEAT_RAM_ON);
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x200], 0x2Au);
+        }
+    }
+
+    /* The prefixed form through the adapter on the ei fixture: with no code the
+       handler reads the $01 sentinel, the code's $42 lands before the handler's
+       first instruction at the accepted $0038 interrupt, and disabling it
+       returns the sentinel on the next boot. The exported RAM byte is the
+       proof; the frame is a by-product and is hashed, not pinned. */
+    cheat_reload(&xt_game);
+    {
+        const uint8_t *ram;
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x300], 0x01u);
+        }
+        p_cheat_set(0u, true, CHEAT_XT_ON);
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x300], 0x42u);
+        }
+        p_cheat_set(0u, false, CHEAT_XT_ON);
+        cheat_boot_hash(hex);
+        ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0x300], 0x01u);
+        }
+    }
+
     /* The SG-1000 profile's add refusal: the 1 KiB 0x76 HALT image with a .sg
        name selects the profile, its exported work-RAM size proves it, and an
        add is refused with the fixed word, never the typed code. */
@@ -1098,6 +1191,14 @@ static int cheat_test(const char *path, const char *baseline, const char *on, co
         CHECK_EQ_U64(log_lines, before + 1u);
         CHECK(strstr(last_log, "cheat range") != NULL);
         CHECK(strstr(last_log, CHEAT_RAM_ON) == NULL);
+        /* The third kind reaches the same fixed word: a well-formed X-Terminator
+           add is refused on this profile with `cheat range`, never the typed
+           code, so no new refusal word reaches the player. */
+        before = log_lines;
+        p_cheat_set(0u, true, CHEAT_XT_RAM);
+        CHECK_EQ_U64(log_lines, before + 1u);
+        CHECK(strstr(last_log, "cheat range") != NULL);
+        CHECK(strstr(last_log, CHEAT_XT_RAM) == NULL);
     }
 
     CHECK_EQ_U64(video_bad, 0u);
@@ -1419,13 +1520,14 @@ int main(int argc, char **argv)
         return rc;
     }
 
-    if (argc == 9 && strcmp(argv[2], "cheat") == 0) {
+    if (argc == 10 && strcmp(argv[2], "cheat") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc =
-            missing != NULL ? 1 : cheat_test(argv[3], argv[4], argv[5], argv[6], argv[7], argv[8]);
+        int rc = missing != NULL
+                     ? 1
+                     : cheat_test(argv[3], argv[4], argv[5], argv[6], argv[7], argv[8], argv[9]);
         module_close();
         return rc;
     }

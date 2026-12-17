@@ -1728,14 +1728,30 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "cheat_xt_interrupt: the code-on record equals the no-code record")
     endif()
   elseif(CASE STREQUAL "cheat_ram_xt_negative")
-    # The shipped work-RAM fixture runs DI, so it never accepts an interrupt:
-    # the same X-Terminator form writes nothing and its record stays 0001.
+    # bare-par-control: two spellings that decode to the same patch by different
+    # rules, told apart by the guest's read. The bare eight-digit string is Pro
+    # Action Replay and writes $2A at the frame origin even on the DI fixture;
+    # the prefixed form is X-Terminator, is interrupt-gated, and writes nothing,
+    # so its record stays 0001. The shipped work-RAM fixture runs DI, so it
+    # never accepts an interrupt.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat 00C2002A ${RAM_IMAGE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
+        OR NOT out MATCHES "(^|\n)crc=ok\n"
+        OR NOT out MATCHES "(^|\n)01=002A flags=1\n")
+      message(FATAL_ERROR "cheat_ram_xt_negative: --mailbox --cheat 00C2002A: exit ${rc}, no magic=ok, crc=ok or record 01=002A flags=1\n${out}${err}")
+    endif()
+    string(REGEX MATCH "(^|\n)01=[0-9A-F]+ flags=[0-9A-F]+" par_record "${out}")
     execute_process(COMMAND ${EMULATOR} ${RUN} --frames 60 --mailbox --cheat xt:002A00C2 ${RAM_IMAGE}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)magic=ok\n"
         OR NOT out MATCHES "(^|\n)crc=ok\n"
         OR NOT out MATCHES "(^|\n)01=0001 flags=1\n")
       message(FATAL_ERROR "cheat_ram_xt_negative: --mailbox --cheat xt:002A00C2: exit ${rc}, no magic=ok, crc=ok or record 01=0001 flags=1\n${out}${err}")
+    endif()
+    string(REGEX MATCH "(^|\n)01=[0-9A-F]+ flags=[0-9A-F]+" xt_record "${out}")
+    if(par_record STREQUAL xt_record)
+      message(FATAL_ERROR "cheat_ram_xt_negative: the bare Pro Action Replay and prefixed X-Terminator records are equal")
     endif()
   elseif(CASE STREQUAL "cheat_hostile")
     # Each refusal is usage 2, prints no frame line and never echoes the input.
@@ -1940,8 +1956,10 @@ if(COGMASTER_FIXTURES)
 
   # Fault prevented: a work-RAM write that ignores the guest's interrupt mask,
   # so the DI fixture with an X-Terminator code would record a byte it never
-  # accepted an interrupt to receive.
-  # Timeout: 30 s floor; one short run of a 32 KiB image.
+  # accepted an interrupt to receive; or a bare eight-digit string flattened to
+  # X-Terminator, which would stop writing where the Pro Action Replay control
+  # must write.
+  # Timeout: 30 s floor; two short runs of a 32 KiB image.
   cogmaster_add_test(NAME runner.cheat.ram_xt_negative
     COMMAND ${CMAKE_COMMAND} -DCASE=cheat_ram_xt_negative
       "-DRUN=$<TARGET_FILE:cogmaster-run>" "-DEMULATOR=${cheat_emulator}"
