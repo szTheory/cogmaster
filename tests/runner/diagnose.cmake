@@ -92,9 +92,12 @@ if(CMAKE_SCRIPT_MODE_FILE)
   file(WRITE "${OUT}/counts.sms" "${counts_code}${counts_pad}")
   diag("${OUT}/counts.sms" "open_bus=1 unmapped=1 vdpnib=8 display=on" "fault=none")
   # DI; write register 0 = $02 (M2) then register 1 = $D0 (display on, M1): the mode select nibble
-  # is 3, a blocked mode, so the fault records its address and vdpnib must print that address.
-  string(ASCII 243 62 2 211 191 62 128 211 191 62 208 211 191 62 129 211 191 118 nibble3_code)
-  string(REPEAT v 1006 nibble3_pad)
+  # is 3, a blocked mode, so the fault records its address. A nested delay loop lets renders run in
+  # nibble 3, then XOR A and register 0 = $00, register 1 = $C0 leave the live nibble 0 before HALT:
+  # vdpnib must print the fault's 3, not the live 0, so replacing the fault-address branch with the
+  # live nibble fails here.
+  string(ASCII 243 62 2 211 191 62 128 211 191 62 208 211 191 62 129 211 191 6 52 22 255 14 255 13 32 253 21 32 248 16 244 175 211 191 62 128 211 191 62 192 211 191 62 129 211 191 118 nibble3_code)
+  string(REPEAT v 977 nibble3_pad)
   file(WRITE "${OUT}/nibble3.sms" "${nibble3_code}${nibble3_pad}")
   diag("${OUT}/nibble3.sms" "fault=unsupported_video_mode dev=vdp" "vdpnib=3 display=on")
   # DI; three nested delay loops sized past run call 600, then register 1 = $C0 (display on, mode 0)
