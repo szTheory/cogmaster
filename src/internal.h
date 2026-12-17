@@ -530,11 +530,10 @@ static inline uint32_t cogmaster__vdp_mode(const cogmaster *m)
 
 /* What the renderer does with the mode select nibble. Mode 4 is the nibble with M4 set; the
    315-5124 also treats the extended heights as invalid text, so only 8, 10 and 12 draw there
-   (SMS-VDP section 2.5). The Graphics I and II nibbles, 0 and 2, are LEGACY everywhere except the
-   native Game Gear LCD, which has no such modes. Every other nibble is BLOCKED. The TMS9918A
-   renders Graphics I, text, Graphics II and multicolour, nibbles 0, 1, 2 and 4, on the SG-1000
-   profile. It faults on every other nibble, including 3, 5, 6, 7 and any forced nibble from 8 to
-   15 (SMS-VDP section 7).
+   (SMS-VDP section 2.5). The Graphics I, text, Graphics II and multicolour nibbles, 0, 1, 2 and
+   4, are LEGACY on every profile except the native Game Gear LCD, which has no such modes. Every
+   other nibble is BLOCKED. The TMS9918A renders the same four modes on the SG-1000 and faults on
+   every other nibble, including 3, 5, 6, 7 and any forced nibble from 8 to 15 (SMS-VDP section 7).
  */
 enum { COGMASTER__VDP_MODE4, COGMASTER__VDP_LEGACY, COGMASTER__VDP_BLOCKED };
 static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
@@ -549,8 +548,9 @@ static inline uint32_t cogmaster__vdp_class(const cogmaster *m)
     if (mode4) {
         return COGMASTER__VDP_MODE4;
     }
-    return (mode == 0u || mode == 2u) && !cogmaster__native_gg(m) ? COGMASTER__VDP_LEGACY
-                                                                  : COGMASTER__VDP_BLOCKED;
+    return (mode == 0u || mode == 1u || mode == 2u || mode == 4u) && !cogmaster__native_gg(m)
+               ? COGMASTER__VDP_LEGACY
+               : COGMASTER__VDP_BLOCKED;
 }
 
 /* The six-bit CRAM colour as RGB444: each two-bit channel c becomes 5c (0, 5, 10, 15). */

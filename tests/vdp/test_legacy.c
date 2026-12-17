@@ -2218,16 +2218,17 @@ static void faults(uint32_t profile, uint32_t mode, uint32_t want)
 
 static void unsupported_text(void)
 {
-    /* The SG-1000 renders text; the first four profiles still record the fault. */
-    for (uint32_t profile = 0u; profile < 4u; profile++)
-        faults(profile, 1u, 1u);
+    /* Text draws on every profile except the native Game Gear, which still records the fault. */
+    for (uint32_t profile = 0u; profile < 5u; profile++)
+        faults(profile, 1u, profile == 3u);
 }
 
 static void unsupported_multicolour(void)
 {
-    /* The SG-1000 renders multicolour; the first four profiles still record the fault. */
-    for (uint32_t profile = 0u; profile < 4u; profile++)
-        faults(profile, 4u, 1u);
+    /* Multicolour draws on every profile except the native Game Gear, which still records the
+       fault. */
+    for (uint32_t profile = 0u; profile < 5u; profile++)
+        faults(profile, 4u, profile == 3u);
 }
 
 /* Text with Graphics II (3) and the three mixes of multicolour with other bits (5, 6, 7). When a
@@ -2247,7 +2248,7 @@ static void unsupported_mixed(void)
         cogmaster__bus_out(m, 0xBFu, 0x00u);
         cogmaster__bus_out(m, 0xBFu, 0x80u);
         CHECK_EQ_U64(cogmaster__vdp_mode(m), 1u);
-        CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), 1u);
+        CHECK_EQ_U64(cogmaster__vdp_render_blocked(m), profile == 3u);
         CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
         CHECK_EQ_U64(m->fault_present, 1u);
         CHECK(memcmp(&m->fault, &first, sizeof first) == 0);
