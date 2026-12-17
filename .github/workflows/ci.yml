@@ -8,6 +8,13 @@ on:
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+  # The platform sweep between releases: a non-pull-request event is always
+  # heavy, so this weekly run builds the macOS and Windows legs as well as
+  # Linux. Monday 06:43 UTC, offset from the nightly's 04:17 so the two do not
+  # contend for the shared macOS runners. Owner decision 2026-12-17:
+  # pull-request CI is Linux only.
+  schedule:
+    - cron: '43 6 * * 1'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -48,8 +55,10 @@ jobs:
   # name, is under .planning/ or is the .planning submodule pointer; then the
   # heavy jobs are skipped. CI never checks the submodule out: planning is
   # private and nothing here reads it.
-  # release_inputs=true when a path the release pipeline reads changed,
-  # unknown when the file listing could not be fetched; both rehearse.
+  # release_inputs=true when a path the release pipeline reads changed, and
+  # unknown when the file listing could not be fetched. The rehearsal no longer
+  # gates on it: it runs on every push, schedule and dispatch, and a pull
+  # request never runs it. The classifier keeps reporting it for ci.classify.
   changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor (API); 2 x 27 s, slowest of 40 runs, run 48490193011
@@ -118,6 +127,9 @@ jobs:
           gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
             sh scripts/check-title.sh "$title"
 
+  # Linux only on every event. A job-level `if` cannot read `matrix`, so the
+  # platform legs are a second job rather than two more matrix entries. Owner
+  # decision 2026-12-17: pull-request CI is Linux only.
   build:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
@@ -125,18 +137,14 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 19  # 2 x 557 s, slowest of 36 runs, run 48511202080
     strategy:
-      # A pull request wants the first red fast: one failing leg cancels its siblings
-      # instead of letting five more run to the timeout. A push, a dispatch and the
-      # release call want every leg's result, so they keep the full matrix.
+      # A pull request wants the first red fast: one failing leg cancels its
+      # sibling. A push, a dispatch and the release call want every leg's
+      # result, so they keep the full matrix.
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         include:
           - { runner: ubuntu-26.04, preset: ci, os: linux, arch: x64 }
           - { runner: ubuntu-26.04-arm, preset: ci, os: linux, arch: arm64 }
-          - { runner: macos-15, preset: ci, os: macos, arch: arm64 }
-          - { runner: macos-15-intel, preset: ci, os: macos, arch: x64 }
-          - { runner: windows-2025, preset: ci-msvc, os: windows, arch: x64 }
-          - { runner: windows-11-arm, preset: ci-msvc, os: windows, arch: arm64 }
     steps:
       - name: Check out compatibility baseline before candidate code
         if: matrix.os == 'linux' && matrix.arch == 'x64'
@@ -161,16 +169,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      # The MSVC developer environment for the runner's own architecture,
-      # without a third-party action.
-      - name: MSVC environment
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
-            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Build, test, package
         run: cmake --workflow --preset ${{ matrix.preset }}
       # Prevents a package that grows past its measured size unseen: each leg's
@@ -222,6 +220,82 @@ jobs:
             sh scripts/compat-ratchet.sh tests/compat/ledger.csv tests/compat/ledger.csv \
               tests/compat/allow.txt "$date" "$head_rev" "$head_rev" build/ci/tests/compat-fixtures/results.csv
           fi
+      - name: Every test ran
+        run: >-
+          cmake -DJUNIT=build/${{ matrix.preset }}/junit.xml -DINVENTORY=tests/inventory/ci.txt
+          -DEXCLUDE=release -DCHECK=check_junit -P tests/cmake/repository.cmake
+      - name: Every release test ran
+        run: >-
+          cmake -DJUNIT=build/${{ matrix.preset }}/junit-release.xml -DINVENTORY=tests/inventory/ci.txt
+          -DLABELS=release -DCHECK=check_junit -P tests/cmake/repository.cmake
+      # The commit these archives were built from; a release publishes only
+      # archives that all record its own commit.
+      - name: The commit built
+        run: git rev-parse HEAD > build/${{ matrix.preset }}/commit.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            build/${{ matrix.preset }}/cogmaster-*.zip
+            build/${{ matrix.preset }}/commit.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hashes-${{ matrix.os }}-${{ matrix.arch }}
+          path: build/${{ matrix.preset }}/hashes.txt
+          if-no-files-found: error
+
+  # macOS and Windows, on a push, a schedule and the release call, never a
+  # pull request. The artifacts keep the names the platform consumers already
+  # use: archives-<os>-<arch>, hashes-<os>-<arch> and retroarch-owned-input.
+  build-platform:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true' && github.event_name != 'pull_request'
+    name: build (${{ matrix.os }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 19  # 2 x 557 s, slowest of 36 runs, run 48511202080
+    strategy:
+      # A push, a schedule and the release call want every leg's result.
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, preset: ci, os: macos, arch: arm64 }
+          - { runner: macos-15-intel, preset: ci, os: macos, arch: x64 }
+          - { runner: windows-2025, preset: ci-msvc, os: windows, arch: x64 }
+          - { runner: windows-11-arm, preset: ci-msvc, os: windows, arch: arm64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || '' }}
+      # The MSVC developer environment for the runner's own architecture,
+      # without a third-party action.
+      - name: MSVC environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
+            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
+      - name: Build, test, package
+        run: cmake --workflow --preset ${{ matrix.preset }}
+      # Prevents a package that grows past its measured size unseen: each leg's
+      # three zips against quality.json, then a control that an oversize value
+      # exits 1 naming the key.
+      - name: Size ceilings
+        shell: bash
+        run: |
+          dir=build/${{ matrix.preset }}
+          leg=${{ matrix.os }}-${{ matrix.arch }}
+          measured="size.zip.library=bytes:$dir/cogmaster-library-$leg.zip"
+          measured="$measured;size.zip.runner=bytes:$dir/cogmaster-runner-$leg.zip"
+          measured="$measured;size.zip.libretro=bytes:$dir/cogmaster-libretro-$leg.zip"
+          cmake -DQUALITY=quality.json "-DMEASURED=$measured" -P tests/cmake/quality.cmake
+          cmake "-DCMD=cmake;-DQUALITY=quality.json;-DMEASURED=size.zip.library=999999999;-P;tests/cmake/quality.cmake" \
+            -DCODE=1 -DREGEX=size.zip.library -P tests/cmake/expect_fail.cmake
+          cmake "-DCMD=cmake;-DQUALITY=quality.json;-DMEASURED=size.cartdb=999999;-P;tests/cmake/quality.cmake" \
+            -DCODE=1 -DREGEX=size.cartdb -P tests/cmake/expect_fail.cmake
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/${{ matrix.preset }}/junit.xml -DINVENTORY=tests/inventory/ci.txt
@@ -334,11 +408,16 @@ jobs:
           path: build/be32/hashes.txt
           if-no-files-found: error
 
-  # The same inputs give the same hashes everywhere: exactly eight files, the
-  # six build legs, be32 and wasm32, byte-identical.
+  # The same inputs give the same hashes everywhere. A pull request runs only
+  # the Linux lanes, be32 and wasm32, so it compares those four; a push, a
+  # schedule and the release call add the four platform legs, for exactly
+  # eight. The count names the lanes that must have uploaded, so a skipped
+  # platform lane can never pass as proof of equality. `always()` lets the job
+  # run on a pull request, where build-platform is skipped; a lane that failed
+  # or did not upload is then missing from the count.
   hash-equality:
-    needs: [changes, build, be32, wasm32]
-    if: needs.changes.outputs.heavy == 'true'
+    needs: [changes, build, build-platform, be32, wasm32]
+    if: always() && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 14 s, slowest of 36 runs, run 46329731404
     steps:
@@ -351,9 +430,12 @@ jobs:
           pattern: hashes-*
           path: hashes
       - name: Hashes are byte-identical
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$EVENT" = pull_request ]; then count=4; else count=8; fi
           files=$(printf '%s;' hashes/*/hashes.txt)
-          cmake "-DFILES=${files%;}" -DCOUNT=8 -DMODE=compare -P tests/cmake/hashes.cmake
+          cmake "-DFILES=${files%;}" -DCOUNT=$count -DMODE=compare -P tests/cmake/hashes.cmake
 
   wasm32:
     # No build artifact: this lane compiles its own target from source. Waiting on
@@ -393,10 +475,13 @@ jobs:
   # A real frontend shows the same frame the runner hashes: RetroArch from
   # the pinned DMG runs the built core with no content, and its screenshot,
   # decoded by sips, equals the runner's frame pixel for pixel. A CI step,
-  # not a CTest, so nothing skips itself off macOS. It runs when the build
-  # did: a skipped need skips this job, so a docs-only change never reaches it.
+  # not a CTest, so nothing skips itself off macOS. It downloads the macOS
+  # arm64 archives and fixtures, both uploaded by build-platform. It moved to
+  # release/nightly by owner decision 2026-12-17: pull-request CI is Linux
+  # only, and this frontend test has no Linux lane.
   retroarch:
-    needs: [build]
+    needs: [build-platform]
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 5  # 5-minute floor (download); 2 x 83 s, slowest of 36 runs, run 48552643104
     steps:
@@ -734,21 +819,19 @@ jobs:
           echo "$summary" >> "$GITHUB_STEP_SUMMARY"
 
   # Every publish step of a release, rehearsed with the release App's token on
-  # a same-repository pull request that changes a release input, against a
-  # prerelease that is never latest: the 18 archives the build legs made from
-  # the merge commit, SHA256SUMS, attestations that verify and a tampered copy
-  # that does not, then the published release downloaded and checked. Direct
-  # runs only (a nested call passes ref). A fork's pull request has no secrets
-  # and skips it, and so does Dependabot's: its pull_request token is
-  # read-only, so attestations and release writes cannot run.
+  # a push, the weekly schedule or a dispatch, against a prerelease that is
+  # never latest: the 18 archives the build and build-platform legs made from
+  # the commit, SHA256SUMS, attestations that verify and a tampered copy that
+  # does not, then the published release downloaded and checked. It never runs
+  # on a pull request: the Linux-only pull-request build has no platform
+  # archives and prepare requires all six legs (owner decision 2026-12-17).
+  # Direct runs only (a nested call passes ref, so the release call skips it).
   # docs/testing.md describes the rehearsal.
   rehearsal:
-    needs: [changes, build]
+    needs: [changes, build, build-platform]
     if: >-
-      github.event_name == 'pull_request' && !inputs.ref &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      needs.changes.outputs.release_inputs != 'false'
+      github.event_name != 'pull_request' && !inputs.ref &&
+      needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 14  # 2 x 382 s, slowest of 10 runs, run 48504137347
     permissions:
@@ -758,11 +841,11 @@ jobs:
     outputs:
       id: ${{ steps.draft.outputs.id }}
     env:
-      # The merge commit the build legs checked out and recorded.
+      # The commit the build legs checked out and recorded.
       EXPECTED_SHA: ${{ github.sha }}
-      # The ref a pull_request run attests from, so a rehearsal's attestation
-      # never passes for a release's; its signer is this file, not release.yml.
-      SOURCE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+      # The ref this run attests from. A rehearsal's signer is this file, not
+      # release.yml, so a release never accepts its attestation.
+      SOURCE_REF: ${{ github.ref }}
       SIGNER_WORKFLOW: ci.yml
     steps:
       - name: The release App is configured
@@ -854,16 +937,15 @@ jobs:
   # a job whose dependency failed, so this always runs and requires every
   # result to be success, except: a heavy job skipped when changes said
   # heavy=false; title, perf, rehearsal and cleanup skipped outside pull
-  # requests; perf, rehearsal and cleanup skipped in a nested call that
-  # passes ref (release.yml's); and rehearsal and cleanup skipped only when
-  # changes explicitly said release_inputs=false, or the pull request's author
-  # is dependabot[bot], whose read-only token cannot run the rehearsal (a
-  # rehearsal that runs must still succeed). An empty or unknown
-  # release_inputs fails closed: that skip is allowed only on false.
+  # requests; perf skipped in a nested call that passes ref (release.yml's);
+  # build-platform and retroarch skipped on a pull request, where the platform
+  # legs do not run (owner decision 2026-12-17); and rehearsal and cleanup
+  # skipped on a pull request or in that nested call. A platform job skipped
+  # in a nested call is never allowed: that is the release path.
   ci-required:
     name: CI required
     if: always()
-    needs: [changes, hygiene, title, build, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
+    needs: [changes, hygiene, title, build, build-platform, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 7 s, slowest of 40 runs, run 48586270502
     steps:
@@ -873,13 +955,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           HEAVY: ${{ needs.changes.outputs.heavy }}
           CALLED: ${{ inputs.ref && 'true' || 'false' }}
-          RELEASE_INPUTS: ${{ needs.changes.outputs.release_inputs }}
-          ACTOR: ${{ github.event.pull_request.user.login }}
         run: |
-          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" --arg release_inputs "$RELEASE_INPUTS" --arg actor "$ACTOR" 'to_entries | all(
+          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" 'to_entries | all(
             .value.result == "success"
             or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
             or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true"))
+            or (.key == "build-platform" and .value.result == "skipped" and $event == "pull_request")
+            or (.key == "retroarch" and .value.result == "skipped" and $event == "pull_request")
             or ((.key | IN("rehearsal", "cleanup")) and .value.result == "skipped"
-              and ($release_inputs == "false" or $event != "pull_request" or $called == "true" or $actor == "dependabot[bot]"))
+              and ($event == "pull_request" or $called == "true"))
             or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene", "title") | not)))'

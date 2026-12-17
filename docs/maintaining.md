@@ -48,21 +48,23 @@ Release runs queue behind each other and are never cancelled. A version moves to
 
 ## The rehearsal
 
-A same-repository pull request that changes a release input (`release.yml`, `ci.yml`, `scripts/publish.sh`,
-`release-please-config.json` or `cmake/packaging.cmake`) runs every publish step inside `ci.yml`, and so inside
-`CI required`, before it can merge:
+A push to `main`, the weekly schedule or a manual dispatch runs every publish step inside `ci.yml`:
 
 - `rehearsal` checks that the App is configured (it fails naming `COGMASTER_APP_CLIENT_ID` and
-  `COGMASTER_APP_PRIVATE_KEY` otherwise), mints the App token, gathers the six build legs' archives from the
-  pull request's merge commit, and runs `prepare`, `rehearsal-create rehearsal-<run id>-<attempt>`, `upload`,
-  `actions/attest`, `attested`, a publish as a prerelease that is never latest, and `verify`;
+  `COGMASTER_APP_PRIVATE_KEY` otherwise), mints the App token, gathers the six build legs' archives (two Linux,
+  four platform) from the run's commit, and runs `prepare`, `rehearsal-create rehearsal-<run id>-<attempt>`,
+  `upload`, `actions/attest`, `attested`, a publish as a prerelease that is never latest, and `verify`;
 - `cleanup` runs whatever the rehearsal did, once it started, and deletes the release and its tag.
 
+It never runs on a pull request: the Linux-only pull-request build has no platform archives, and `prepare`
+requires all six legs. A release-input change is therefore rehearsed on the push to `main` after it merges; to
+rehearse before merging, dispatch `ci.yml` on the branch.
+
 Only the trigger, the signer workflow, the source ref and the `latest` flag differ from a real release, and
-`policy.publish_ref` and `policy.publish_signer` keep a release from ever accepting a rehearsal's attestation. Each
-attempt gets a new tag, because a deleted tag of a published immutable release can never be reused. A pull request
-from a fork has no secrets, skips the rehearsal and so fails `CI required` when it changes a release input:
-rehearse such a change from a branch in this repository.
+`policy.publish_ref` and `policy.publish_signer` keep a release from ever accepting a rehearsal's attestation. A
+rehearsal signs from `ci.yml` on the run's own ref (`refs/heads/main` on a push or the schedule), while a release
+requires `release.yml` on `refs/heads/main`. Each attempt gets a new tag, because a deleted tag of a published
+immutable release can never be reused.
 
 After any rehearsal, `gh release list` shows no `rehearsal-*` release and
 `git ls-remote --tags origin 'rehearsal-*'` prints nothing.
@@ -215,18 +217,14 @@ schedule other than one Monday cron, a missing `dry_run` input, an App token or 
 ## CI speed
 
 The critical path of a pull request run is the longest `needs:` chain, not the longest single job. `wasm32` needs only
-`changes`: it compiles its own target and downloads no build artifact, so it no longer waits behind the slowest of the
-six build legs. The normal-pull-request chain is therefore changes, build, retroarch and CI required, with `be32` and
-`hash-equality` running beside it. Derived from the job durations of run 49578148708 (changes 4 s, build 557 s,
-retroarch 55 s, CI required 2 s) that is about 620 s, against the 751 s the old chain measured. Run 49630058533, the
-change's own run, is structural evidence rather than a wall-clock figure: `wasm32` started 15 s in and finished in
-124 s where it used to start only after the slowest build leg, but its 31 minutes were dominated by macOS queueing (the
-two macOS legs waited 15 and 20 minutes for a runner). A pull request that changes a release input adds the rehearsal,
-so its chain is changes, build, rehearsal, cleanup and CI required. `be32` is the longest single job, but it runs
-beside build and does not lengthen the path.
+`changes`: it compiles its own target and downloads no build artifact, so it does not wait behind a build leg.
+The normal-pull-request chain is therefore changes, build and CI required, with `be32`, `wasm32` and
+`hash-equality` running beside it; `build-platform` and `retroarch` do not run on a pull request (owner decision
+2026-12-17). `be32` is the longest single job, but it runs beside build and does not lengthen the path.
 
-The six-leg build matrix fails fast on a pull request: the first failing leg cancels its siblings. A push, a
-`workflow_dispatch` and the release call keep the full matrix, because they want every leg's result.
+The Linux build matrix (x64 and arm64) fails fast on a pull request: the first failing leg cancels its sibling.
+`build-platform` runs its four legs only on a push, the schedule, a `workflow_dispatch` and the release call, and
+keeps every leg's result there.
 
 Those numbers come from `sh scripts/ci-durations.sh <workflow file> 40`, which reads the last 40 successful runs of
 each job; a conditional job with fewer successes is read over the runs it has. The static analyzer and the tree scan
