@@ -1412,13 +1412,22 @@ static void legacy_masks_differential(enum profile p)
     CHECK(memcmp(m3->field, multi->field, picture_bytes) == 0);
 
     /* (b) R4's low three bits select the legacy pattern base ((R4 & 7) << 11); $F8 clears them, so
-       the field is byte-identical. A mode-4 helper reading R4 as a plane base would not be. */
+       the field is byte-identical. A mode-4 helper reading R4 as a plane base would not be: R4 = 1
+       with the scene at $0800 is the positive differential. The correct base draws the oracle's
+       dots, while a mode-4 base ((R4 & 4) << 11) would read the zeroed VRAM at $0000 and draw the
+       background alone, so this check can fail for that leak. */
     cogmaster *t4 = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
     run(t4);
     CHECK(memcmp(t4->field, text->field, picture_bytes) == 0);
     cogmaster *m4 = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0xF8u);
     run(m4);
     CHECK(memcmp(m4->field, multi->field, picture_bytes) == 0);
+    cogmaster *t4lo = text_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x01u);
+    run(t4lo);
+    CHECK_EQ_U64(mismatches_text(t4lo, p, 0x4Bu, 0u, FIELD_H), 0u);
+    cogmaster *m4lo = multi_at(p, 0x0Eu, 0x0Eu, 0x00u, 0x01u);
+    run(m4lo);
+    CHECK_EQ_U64(mismatches_multi(m4lo, p, 0x0Bu, 0u, FIELD_H), 0u);
 
     /* (c) R2 bit 0 is a positive differential: (R2 & 15) << 10 is the raw legacy name-table base,
        while vdp_tile's A10 gate ignores bit 0. The scene sits at $0E's base only, so $0E matches
@@ -1468,6 +1477,8 @@ static void legacy_masks_differential(enum profile p)
     cogmaster_destroy(m3);
     cogmaster_destroy(t4);
     cogmaster_destroy(m4);
+    cogmaster_destroy(t4lo);
+    cogmaster_destroy(m4lo);
     cogmaster_destroy(t2);
     cogmaster_destroy(sat_clear);
     cogmaster_destroy(sat_set);
