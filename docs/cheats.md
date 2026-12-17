@@ -1,12 +1,13 @@
 # Game Genie, Pro Action Replay and X-Terminator codes
 
 A Game Gear Game Genie code replaces a byte the cartridge answers to the CPU. A Pro Action Replay code writes a
-byte to work RAM once per frame. An X-Terminator code writes a byte to work RAM when the CPU accepts a maskable
-interrupt. You type the code; the core decodes it. All three are typed host input, all three are decoded by the
-core, and all three live in the one 64-entry table. A Game Genie substitution does not write the loaded image and
-follows whatever bank the mapper is answering at the moment of the read; the two work-RAM kinds write only at
-their own moments, described below. This guide gives the accepted forms and refusals, the decode, the address
-bounds, when each kind applies, the model choices behind the table and the honest limits.
+byte to work RAM once per frame. An X-Terminator code writes a byte to work RAM when the CPU accepts the `$0038`
+interrupt vector (IM 0 or IM 1). You type the code; the core decodes it. All three are typed host input, all
+three are decoded by the core, and all three live in the one 64-entry table. A Game Genie substitution does not
+write the loaded image and follows whatever bank the mapper is answering at the moment of the read; the two
+work-RAM kinds write only at their own moments, described below. This guide gives the accepted forms and
+refusals, the decode, the address bounds, when each kind applies, the model choices behind the table and the
+honest limits.
 
 ## Accepted codes and refusals
 
@@ -37,7 +38,7 @@ A refused value produces a stable token and the token is never an echo of the ty
 - an address above `$DFFF`;
 - a malformed or over-long string.
 
-An add refuses a full table. An SG-1000 profile is refused at every address for both kinds; a Game Genie add also
+An add refuses a full table. An SG-1000 profile is refused at every address for every kind; a Game Genie add also
 refuses an SG RAM-window image outright at every address.
 
 ## The decode
@@ -74,7 +75,7 @@ rule as a model that reproduces every published example rather than as a stateme
 
 For a Game Genie code, two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as
 a model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
-SG-1000 profile at every address for both kinds; a Game Genie add also refuses an SG RAM-window image outright, at
+SG-1000 profile at every address for every kind; a Game Genie add also refuses an SG RAM-window image outright, at
 every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
@@ -104,10 +105,11 @@ the bit and reselects work RAM.
 ## When an X-Terminator byte is written
 
 An X-Terminator data byte is written when the CPU **accepts the `$0038` interrupt vector**, which IM 0 and IM 1
-both take. The write requires **IFF1 set** and the **VDP frame-interrupt enable** set (R1 bit 5, IE0), so a guest
-that runs `di`, or one that has not enabled the frame interrupt, receives nothing. A guest in **IM 2** reads its
-own vector table and never runs the `$0038` handler, so it receives nothing either. The write lands after the
-interrupt push and **before the guest handler's first instruction**, so the handler reads the code's byte.
+both take. Acceptance requires **IFF1 set** and **/INT asserted**: the frame interrupt asserts it when R1 bit 5
+(IE0) is set, and the line interrupt asserts it when R0 bit 4 (IE1) is set. A guest that runs `di` receives
+nothing, and an IM 2 guest reads its own table and receives nothing. A guest that enables only the line interrupt
+still receives the write. The write lands after the interrupt push and **before the guest handler's first
+instruction**, so the handler reads the code's byte.
 
 The write uses the same work-RAM seam as the Pro Action Replay write: a guest that sets `$3E` bit 4 deselects work
 RAM and sees no write until it clears the bit. The write records no fault and moves no beam.
@@ -122,10 +124,11 @@ paragraph below says.
 ## Capacity and matching
 
 The table holds **64 entries**. That number is the host list's bound, not a claim about how many codes the
-original device stored. A Pro Action Replay entry is a write, so every active entry writes in slot order and two
-codes at one address leave the later slot's byte. The Game Genie read path keeps its own tie-break: when more than
-one code matches a read, **the first match in slot order wins**, where the slot order is the host's slot index
-order, lowest index first. These are model choices pinned by tests, not documented device behaviour.
+original device stored. A Pro Action Replay or X-Terminator entry is a write, so every active entry of either kind
+writes in slot order and two codes at one address leave the later slot's byte. The Game Genie read path keeps its
+own tie-break: when more than one code matches a read, **the first match in slot order wins**, where the slot order
+is the host's slot index order, lowest index first. These are model choices pinned by tests, not documented device
+behaviour.
 
 ## State, rewind and run-ahead
 
@@ -133,8 +136,8 @@ A code is host configuration: it is not machine state and it is not guest input,
 a saved state. The consequences:
 
 - a state load **neither clears nor doubles** the set, because the table lives outside the state and a load leaves
-  it exactly as the host set it, and it **re-applies every active Pro Action Replay code** immediately after the
-  restored memory is in place, so the patch is back before the next frame;
+  it exactly as the host set it, and it **re-applies every active work-RAM code** (Pro Action Replay and
+  X-Terminator) immediately after the restored memory is in place, so the patch is back before the next frame;
 - a soft or power **reset preserves** the set, because the device stays in the cartridge slot;
 - a successful new content load clears it, so a new game never inherits the previous one's codes;
 - **rewind** replays with the current set, not the set as it was at the saved frame, so a rewind across a code
@@ -143,8 +146,8 @@ a saved state. The consequences:
   the second runs unpatched and its picture differs;
 - with no code active, a run is byte-identical to an unmodified run.
 
-Both are model writes to the console's work RAM, so a game that deselects work RAM through `$3E` bit 4 sees neither
-the per-frame write nor the load re-apply until it reselects it.
+These are model writes to the console's work RAM, so a game that deselects work RAM through `$3E` bit 4 sees
+neither the per-frame write nor the load re-apply until it reselects it.
 
 ## Formats not supported
 
