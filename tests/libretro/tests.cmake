@@ -303,7 +303,12 @@ if(TARGET cogmaster_libretro)
     # size, while the two distinguishable tokens stay future-proofing. The
     # Pro Action Replay sub-case fails when an eight-digit code never reaches the
     # table, its picture does not change, a disable does not return the baseline,
-    # or a state load loses the patch.
+    # or a state load loses the patch. The X-Terminator sub-case fails when a
+    # prefixed code never reaches the table, a kind is flattened to Pro Action
+    # Replay (the di fixture would then write where the prefixed form must write
+    # nothing), a picture that should change does not, a disable does not return
+    # the sentinel, or a state load loses the patch. The third fixture is the
+    # interrupt-write image whose handler reads the code address at $0038.
     # Timeout: 60 s floor; provisional until measured.
     cogmaster_add_test(NAME libretro.cheat.set
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> cheat
@@ -311,6 +316,7 @@ if(TARGET cogmaster_libretro)
         ${COGMASTER_CHEAT_BASELINE_SHA256} ${COGMASTER_CHEAT_ON_SHA256}
         ${PROJECT_BINARY_DIR}/fixtures/cheat_ram.sms
         ${COGMASTER_CHEAT_RAM_BASELINE_SHA256} ${COGMASTER_CHEAT_RAM_ON_SHA256}
+        ${PROJECT_BINARY_DIR}/fixtures/cheat_xt.sms
       LABELS libretro portable TIMEOUT 60)
     # Fault prevented: a refused load that quietly keeps the code, one that
     # silently loses it, a host-layer edge left to chance, and a fixed word
