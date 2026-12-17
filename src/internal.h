@@ -392,6 +392,12 @@ struct cogmaster__gun_stats {
     uint32_t samples, syncs, edges;
 };
 
+/* The diagnostic write counter; never saved and never read by behaviour. It counts a write no
+   device or rule decoded, at the two arms of cogmaster__io_out that mean exactly that. */
+struct cogmaster__diag_stats {
+    uint32_t unmapped_writes;
+};
+
 /* The instance's cheat table: Game Genie read substitutions and the two
    work-RAM writes, Pro Action Replay and X-Terminator; host input, never
    machine state and never saved. count code lines precede the fixed array so
@@ -441,6 +447,7 @@ struct cogmaster {
     cogmaster_input pending_input, input;
     uint8_t input_read;
     struct cogmaster__gun_stats gun_stats; /* counters the cost tests read; never saved */
+    struct cogmaster__diag_stats diag_stats; /* the diagnostic write counter; never saved */
     /* The controllers the matched table row names, per port, as COGMASTER_DEVICE_* values. They
        are derived at load and are not saved; zero (a pad) when no row matched. */
     uint8_t table_device[2];

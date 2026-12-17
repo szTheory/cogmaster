@@ -304,6 +304,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     m->table_device[0] = (uint8_t)probe.default_port1;
     m->table_device[1] = (uint8_t)probe.default_port2;
     memset(&m->counters, 0, sizeof m->counters);
+    memset(&m->diag_stats, 0, sizeof m->diag_stats);
     m->fault_present = 0u;
     memset(&m->fault, 0, sizeof m->fault);
     memset(m->field, 0, sizeof m->field);
@@ -391,6 +392,7 @@ cogmaster_status cogmaster_reset(cogmaster *m, uint32_t kind)
     memset(&m->fault, 0, sizeof m->fault);
     if (kind == COGMASTER_RESET_POWER) {
         memset(&m->counters, 0, sizeof m->counters);
+        memset(&m->diag_stats, 0, sizeof m->diag_stats);
     }
     cogmaster__synth_reset(m, kind == COGMASTER_RESET_POWER);
     return COGMASTER_STATUS_OK;

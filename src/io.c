@@ -488,6 +488,7 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
     /* The SG-1000 decodes neither $3E/$3F nor an I/O chip: an undecoded
        write, including $DC-$DF, latches nothing (MAME sg1000.cpp). */
     if (m->machine == COGMASTER_MACHINE_SG1000) {
+        m->diag_stats.unmapped_writes++;
         return;
     }
     if (has_gg_ports(m)) {
@@ -516,5 +517,7 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
             io->mem_ctrl = v;
             cogmaster__bus_decode(m);
         }
+        return;
     }
+    m->diag_stats.unmapped_writes++;
 }
