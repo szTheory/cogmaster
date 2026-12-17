@@ -291,6 +291,10 @@ static void diag_class(void)
     CHECK(strcmp(cogmaster__diag_header(0u, 0u), "none") == 0);
     CHECK(strcmp(cogmaster__diag_header(0x7FF0u, 1u), "valid") == 0);
     CHECK(strcmp(cogmaster__diag_header(0x7FF0u, 0u), "bad") == 0);
+    /* The count clamp: one to seven digits, saturating at the bound the line documents. */
+    CHECK_EQ_U64(cogmaster__diag_count(10000000u), 9999999u);
+    CHECK_EQ_U64(cogmaster__diag_count(9999999u), 9999999u);
+    CHECK_EQ_U64(cogmaster__diag_count(7u), 7u);
 }
 
 int main(int argc, char **argv)

@@ -9,6 +9,14 @@
 
 #include "cogmaster.h"
 
+/* A cumulative count as the line prints it: the value itself up to 9,999,999, that bound above
+   it. The reducer accepts one to seven digits, so a printed count is always that wide; eight
+   digits would match the leak scan's eight-hex-character rule and could read as a digest. */
+static inline uint32_t cogmaster__diag_count(uint32_t n)
+{
+    return n > 9999999u ? 9999999u : n;
+}
+
 /* The core keeps one first fault, with its 0-based frame. A fault at frame 599 happened within
    the first 600 run calls, so a frame-600 verdict sees it; one at 600 or later it does not. */
 static inline const char *cogmaster__diag_bucket(uint32_t frame)

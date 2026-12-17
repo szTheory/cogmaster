@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "diag_class.h"
+#include "diag_stats.h"
 #include "exit_status.h"
 #include "probe.h"
 
@@ -125,10 +126,19 @@ int cogmaster__diag_print(const cogmaster__diag *d, const cogmaster *m, const ui
     char slot_text[12] = "none";
     if (fault.present)
         snprintf(slot_text, sizeof slot_text, "%lu", (unsigned long)slot);
-    printf("diagnose 2 verdict600=%s first_display=%s first_nonblank=%s first_change=%s "
+    /* The exact mode nibble: the low nibble of the address a video-mode fault recorded (the
+       value is the mode select M4 M3 M2 M1, SMS-VDP section 2.5), else the live selection the
+       renderer would act on at the final frame. A word would collapse 3, 5, 6 and 7 to mixed. */
+    uint32_t nibble = fault.present && fault.kind == COGMASTER_FAULT_KIND_UNSUPPORTED_VIDEO_MODE
+                          ? (addr & 15u)
+                          : cogmaster__vdp_mode_nibble(m);
+    /* R1 bit 6 as the register holds it when the line prints; first_display is the tick-600
+       latch, which is historical. */
+    const char *disp = cogmaster__vdp_display_on(m) ? "on" : "off";
+    printf("diagnose 3 verdict600=%s first_display=%s first_nonblank=%s first_change=%s "
            "distinct600=%lu distinct1800=%lu ram=%s fault=%s dev=%s pc=%s pcslot=%s where=%s "
            "fault_frame=%s order=%s mapper=%s source=%s vdpmode=%s faddr=%s pow2=%s size=%s "
-           "header=%s\n",
+           "header=%s open_bus=%lu unmapped=%lu vdpnib=%lu display=%s\n",
            d->verdict600 ? "pass" : "fail", display, nonblank, change,
            (unsigned long)d->distinct600, (unsigned long)d->held, d->live ? "live" : "still",
            fault.present ? cogmaster__fault_kind_name(fault.kind) : "none",
@@ -139,6 +149,9 @@ int cogmaster__diag_print(const cogmaster__diag *d, const cogmaster *m, const ui
            cogmaster__board_name(cart.board), cogmaster__board_source_name(cart.board_source),
            cogmaster__diag_vdpmode(kind, addr), cogmaster__diag_faddr(kind, addr),
            cogmaster__diag_pow2(body), cogmaster__diag_size(body),
-           cogmaster__diag_header(cart.header_at, cart.checksum_ok));
+           cogmaster__diag_header(cart.header_at, cart.checksum_ok),
+           (unsigned long)cogmaster__diag_count(cogmaster__open_bus_reads(m)),
+           (unsigned long)cogmaster__diag_count(cogmaster__unmapped_writes(m)),
+           (unsigned long)nibble, disp);
     return COGMASTER__EXIT_OK;
 }
