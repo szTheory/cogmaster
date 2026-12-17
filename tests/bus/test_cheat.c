@@ -643,6 +643,70 @@ static void test_cheat_lifecycle(void)
     cogmaster_destroy(m);
 }
 
+/* The interrupt apply point: an accepted $0038 vector (IM 0 or IM 1) writes
+   every X-Terminator byte through the work-RAM seam before the guest handler's
+   first instruction; an accepted IM 2 vector reads its own table and writes
+   nothing. The handler copies the byte at $C100 to $C200 and halts, so the
+   write order is visible: the byte is patched before the copy reads it. */
+static void cheat_kind_interrupt(void)
+{
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;      /* HALT */
+    image[0x0038] = 0x3Au; /* LD A,($C100) */
+    image[0x0039] = 0x00u;
+    image[0x003A] = 0xC1u;
+    image[0x003B] = 0x32u; /* LD ($C200),A */
+    image[0x003C] = 0x00u;
+    image[0x003D] = 0xC2u;
+    image[0x003E] = 0x76u; /* HALT */
+
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.iff1 = 1u;
+    m->z80.iff2 = 1u;
+    m->z80.im = 1u;
+    m->z80.int_line = 1u;
+
+    /* Acceptance takes the $0038 vector and writes the byte before the
+       handler's first instruction reads it. */
+    cogmaster__z80_step(m);
+    CHECK_EQ_HEX(m->z80.pc, 0x0038u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x42);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x00);
+    cogmaster__z80_step(m); /* LD A,($C100) */
+    cogmaster__z80_step(m); /* LD ($C200),A */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x42);
+    cogmaster_destroy(m);
+
+    /* IM 2 reads the vector at I<<8 | $FF and never runs the $0038 handler,
+       so the same code writes nothing. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;      /* HALT */
+    image[0x20FF] = 0x00u; /* the vector at I<<8 | $FF points to $0300 */
+    image[0x2100] = 0x03u;
+
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.i = 0x20u;
+    m->z80.iff1 = 1u;
+    m->z80.iff2 = 1u;
+    m->z80.im = 2u;
+    m->z80.int_line = 1u;
+
+    cogmaster__z80_step(m);
+    CHECK_EQ_HEX(m->z80.pc, 0x0300u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+    cogmaster_destroy(m);
+}
+
 /* The one table holds all three kinds under one capacity with kind-aware
    bounds. A Pro Action Replay add is accepted only inside work RAM; an
    X-Terminator add shares that interval and its own counter; a Game Genie add
@@ -875,6 +939,8 @@ static void test_cheat_kind(void)
     CHECK_EQ_U64(m->cheats.xt_count, 0u);
     CHECK_EQ_U64(m->cheats.count, 0u);
     cogmaster_destroy(m);
+
+    cheat_kind_interrupt();
 }
 
 /* One stored Pro Action Replay entry writes its byte to work RAM on the next
