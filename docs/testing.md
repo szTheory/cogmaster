@@ -129,12 +129,13 @@ assembled fixture image, with Unix newlines on every host. CI collects the
 file from each lane, and the `hash-equality` job compares them:
 
 ```sh
-cmake "-DFILES=<file>;<file>;..." -DCOUNT=8 -DMODE=compare -P tests/cmake/hashes.cmake
+cmake "-DFILES=<file>;<file>;..." -DCOUNT=<lanes> -DMODE=compare -P tests/cmake/hashes.cmake
 ```
 
 It passes only for exactly `COUNT` files, all present and byte-identical, and otherwise names the first file that
-differs. The fixed count means a lane that stops uploading fails the job instead of silently dropping out. The
-eight files are the six `build` legs, `be32` and `wasm32`.
+differs. The fixed count means a lane that stops uploading fails the job instead of silently dropping out. A pull
+request sets `COUNT=4` for the lanes it ran (Linux x64 and arm64, `be32` and `wasm32`); every other event sets
+`COUNT=8`, adding the four `build-platform` legs. A skipped platform lane therefore never passes as proof.
 
 The V counter and Pause fixtures paint nothing, so a `mailbox` row carries the SHA-256 of their printed records on each
 TV and the same bytes are judged against `tests/diag/expected.csv`. A device row may end in `|<region>`; the Pause images
@@ -300,33 +301,46 @@ are recognised on Windows only. `abi.api_version` requires every name in the hea
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request, on each push to `main`, by hand, and when `release.yml`
-calls it with a `ref`. Each job runs the same workflow preset you run locally, then the JUnit check with its
-lane's inventory and labels. Every action is pinned by full commit SHA.
+`.github/workflows/ci.yml` runs on every pull request, on each push to `main`, on a Monday schedule, by hand, and
+when `release.yml` calls it with a `ref`. Each job runs the same workflow preset you run locally, then the JUnit
+check with its lane's inventory and labels. Every action is pinned by full commit SHA.
 [CI speed](maintaining.md#ci-speed) says where a run's time goes and what to do about a failed runner setup step.
 
 | Job | Runner | Runs |
 |---|---|---|
-| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` (`true`, `false`, or `unknown` when the file listing could not be read, which still rehearses) |
+| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` (`true`, `false`, or `unknown` when the file listing could not be read), which is now advisory: it no longer gates the rehearsal, which runs on every push, schedule and dispatch. |
 | `hygiene` | `ubuntu-26.04` | preset `hygiene` |
 | `title` | `ubuntu-26.04` | pull requests only: `scripts/check-title.sh` on the live title and body |
-| `build` ×6 | Linux, macOS and Windows, x64 and arm64 | preset `ci` (`ci-msvc` on Windows); uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>`; macOS arm64 also runs the README install line |
+| `build` ×2 | `ubuntu-26.04`, `ubuntu-26.04-arm` | preset `ci`; uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>` |
+| `build-platform` ×4 | macOS and Windows, x64 and arm64 | preset `ci` (`ci-msvc` on Windows); uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>`; macOS arm64 also runs the README install line and uploads `retroarch-owned-input`. Skipped on pull requests. |
 | `asan` | `ubuntu-26.04` | preset `asan` |
 | `nofp` ×2 | `ubuntu-26.04`, `ubuntu-26.04-arm` | preset `nofp` |
 | `be32` | `ubuntu-26.04` | preset `be32`; uploads `hashes-be32` |
-| `hash-equality` | `ubuntu-26.04` | exactly eight `hashes.txt` files byte-identical |
+| `hash-equality` | `ubuntu-26.04` | four `hashes.txt` files byte-identical on a pull request (Linux x64 and arm64, `be32`, `wasm32`), eight otherwise (those four plus the four platform legs) |
 | `wasm32` | `ubuntu-26.04` | preset `wasm32`; uploads `hashes-wasm32` for `hash-equality` |
-| `retroarch` | `macos-15` | the built core in RetroArch ([hosted.md](hosted.md)) |
+| `retroarch` | `macos-15` | the built core in RetroArch ([hosted.md](hosted.md)); skipped on pull requests |
 | `perf` | `ubuntu-26.04` | pull requests and dispatches: Cachegrind instructions per frame ([perf-fuzz.md](perf-fuzz.md)) |
-| `rehearsal`, `cleanup` | `ubuntu-26.04` | every publish step against a throwaway prerelease ([maintaining.md](maintaining.md#the-rehearsal)) |
+| `rehearsal`, `cleanup` | `ubuntu-26.04` | every publish step against a throwaway prerelease ([maintaining.md](maintaining.md#the-rehearsal)); skipped on pull requests |
 | `CI required` | `ubuntu-26.04` | the roll-up below |
+
+**Platform policy (owner decision 2026-12-17).** Pull-request CI is Linux only: `build-platform` and `retroarch`
+are skipped on a pull request, so a pull request proves the Linux x64 and arm64 legs, `be32` and `wasm32`. The
+platform legs run on each push to `main`, on the Monday schedule (`43 6 * * 1`, the sweep between releases, offset
+from the nightly's 04:17) and when `release.yml` calls the workflow; a release's `publish` job needs that call, so
+publishing still depends on every platform leg. `hash-equality` stays on pull requests and compares only the four
+lanes a pull request ran, and all eight otherwise; a skipped platform lane is never counted as proof. `retroarch`
+is a real frontend test with no Linux lane, so it moved to the release and scheduled runs explicitly. The
+rehearsal also moved off pull requests: the Linux-only pull-request build has no platform archives and `prepare`
+requires all six legs, so a release-input change is first rehearsed on the push to `main` after it merges, and
+`release_inputs` is advisory only. **The ruleset requires one check, `CI required`; no per-job check is
+required, so the platform jobs can be skipped on a PR without blocking it.**
 
 **The roll-up.** The ruleset requires one check, `CI required`. It always runs and passes only when every job it
 needs succeeded, except: the heavy jobs may be skipped when `changes` says `heavy=false`, which happens only when
-every changed path is under `.planning/`; `title`, `perf`, `rehearsal` and `cleanup` may be skipped outside pull
-requests; `perf`, `rehearsal` and `cleanup` in a nested call that passes `ref`; and `rehearsal` and `cleanup`
-only when `changes` says `release_inputs=false` (an empty or `unknown` value fails closed) or the pull request's
-author is `dependabot[bot]`, whose read-only token cannot run the rehearsal.
+every changed path is under `.planning/`; `title` and `perf` may be skipped outside pull requests; `perf` in a
+nested call that passes `ref`; `build-platform` and `retroarch` on a pull request; and `rehearsal` and `cleanup`
+on a pull request or in that nested call. A `build-platform`, `retroarch` or `hash-equality` skip is never allowed
+in the release call: that is the path publishing depends on.
 
 **Tests of CI itself** (hygiene lane). `policy.ci_required` runs the roll-up's `jq` program from `ci.yml` on
 synthetic job results, and fails when any job is missing from its needs. `ci.classify` runs the

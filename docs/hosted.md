@@ -5,9 +5,11 @@ The hosted frontend check that runs a real RetroArch against the core, and the i
 ## Hosted RetroArch
 
 The `retroarch` job proves that a real frontend shows the frame the runner hashes. It is a CI step, not a CTest,
-so it never skips itself off macOS. On `macos-15` it:
+so it never skips itself off macOS. It runs on a push, the weekly schedule and the release call, never on a pull
+request (owner decision 2026-12-17: pull-request CI is Linux only, and this frontend test has no Linux lane). On
+`macos-15` it:
 
-1. unzips the core and the runner from the macOS arm64 `build` leg's archives;
+1. unzips the core and the runner from the macOS arm64 `build-platform` leg's archives;
 2. fetches the pinned RetroArch Metal disk image with `scripts/fetch-pin.sh retroarch-dmg`, which checks its
    SHA-256 before anything opens it, copies the app out and checks its bundle version against `pins.txt`;
 3. runs `tests/retroarch/run_retroarch.cmake`: RetroArch gets its own `HOME`, `CFFIXED_USER_HOME` and the
