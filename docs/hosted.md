@@ -131,14 +131,16 @@ described above remains the separate frontend check.
 ## Cheats
 
 The chosen route is `retro_cheat_set` and `retro_cheat_reset` over an instance-owned table. The adapter
-decodes a typed Game Gear Game Genie code or a Pro Action Replay code through the shared host helper and stores
-both kinds in the one table through those two entry points. A Game Genie entry is a bounded set of decoded triples
-the instance consults on the cartridge read path, the one place every board's cartridge byte passes, so a
-substitution follows the bank the mapper is answering at the moment of the read. A Pro Action Replay entry is
-consulted at a second point rather than on that path: the library writes its data byte to work RAM once per frame
-at the frame interrupt and re-applies it after a state load. Both of those are work-RAM writes, so a game that
-deselects work RAM through `$3E` bit 4 sees neither until it reselects it.
-Memory descriptors are not exported and `memory_descriptors` stays false.
+decodes a typed Game Gear Game Genie code, a Pro Action Replay code or an `xt:` X-Terminator code through the
+shared host helper and stores all three kinds in the one table through those two entry points. The table has
+four application moments. A Game Genie entry is a bounded set of decoded triples the instance consults on the
+cartridge read path, the one place every board's cartridge byte passes, so a substitution follows the bank the
+mapper is answering at the moment of the read. A Pro Action Replay entry is written to work RAM once per frame at
+the frame interrupt. An X-Terminator entry is written when the CPU accepts the `$0038` interrupt vector (IM 0 or
+IM 1), after the interrupt push and before the guest handler's first instruction. After a state load, every active
+Pro Action Replay and X-Terminator entry is re-applied to the restored work RAM. Every moment except the read
+substitution is a work-RAM write, so a game that deselects work RAM through `$3E` bit 4 sees none of them until it
+reselects it. Memory descriptors are not exported and `memory_descriptors` stays false.
 
 Memory descriptors are rejected for four reasons:
 
@@ -151,17 +153,19 @@ Memory descriptors are rejected for four reasons:
 - a writable ROM descriptor would widen the frontend's write surface and break the read-only mapping the core
   publishes.
 
-The `HOSTS-AND-INTEGRATION.md` §7 Cheats row states the same route and the table's two apply points.
+The `HOSTS-AND-INTEGRATION.md` §7 Cheats row states the same route and the table's four application moments.
 
 Two address bounds apply to a Game Genie code, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a
 model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
-SG-1000 profile at every address for both kinds, and a Game Genie add also refuses an SG RAM-window image outright,
+SG-1000 profile at every address for all three kinds, and a Game Genie add also refuses an SG RAM-window image outright,
 at every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
 real cartridge byte to substitute. A Pro Action Replay add has one bound: the address must lie inside
-`$C000-$DFFF`, the work RAM answered before the mapper, and an address outside it is refused at decode. The two
-published Marble Madness codes that decode to `$DFAF` and `$DEEA` are therefore decoder tests; an add refuses them.
+`$C000-$DFFF`, the work RAM answered before the mapper, and an address outside it is refused at decode. An
+X-Terminator add shares that bound: the address must lie inside `$C000-$DFFF`, and an address outside it is
+refused at decode. The two published Marble Madness codes that decode to `$DFAF` and `$DEEA` are therefore
+decoder tests; an add refuses them.
 
 The table holds 64 entries. That number is the host list's bound, not a claim about how many codes the
 original device stored. A malformed code is refused with a stable token, and the token is never an echo of the typed string.

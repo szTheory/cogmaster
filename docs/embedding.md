@@ -142,7 +142,9 @@ The `cogmaster_cheat` contract:
 
 A Pro Action Replay or X-Terminator code is a work-RAM write. A caller passing the first released 12 bytes is accepted and
 behaves as a Game Genie add, because a `kind` outside the declared size reads as zero. Capacity and the
-first-match tie-break are in [cheats.md](cheats.md).
+first-match tie-break are in [cheats.md](cheats.md). The in-tree hosts spell an X-Terminator code `xt:` before the
+eight digits, because a bare eight-digit string stays Pro Action Replay; an embedder that decodes its own strings
+supplies `kind` and need not adopt the prefix.
 
 Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 76.
 
