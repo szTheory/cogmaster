@@ -1563,9 +1563,8 @@ int main(int argc, char **argv)
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL
-                     ? 1
-                     : frame_test(argv[3], argv[4], argv[5], argc == 7 ? argv[6] : NULL);
+        int rc =
+            missing != NULL ? 1 : frame_test(argv[3], argv[4], argv[5], argc == 7 ? argv[6] : NULL);
         module_close();
         return rc;
     }
