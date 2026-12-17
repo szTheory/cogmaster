@@ -572,7 +572,7 @@ set(COGMASTER_FIXTURES_DIR ${PROJECT_BINARY_DIR}/fixtures)
 set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
-    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram)
+    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt)
   set(extension sms)
   set(image_name ${name})
   if(name STREQUAL "boot_to_play_gg")
@@ -1073,6 +1073,17 @@ cogmaster_add_test(NAME fixtures.cheat_compare
 # Timeout: 10 s floor; 2 x 0.01 s, two short runs, provisional.
 cogmaster_add_test(NAME fixtures.cheat_ram
   COMMAND ${CMAKE_COMMAND} -DCASE=image -DNAME=cheat_ram -DIMAGE=${COGMASTER_FIXTURES_DIR}/cheat_ram.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -DRUN=$<TARGET_FILE:cogmaster-run>
+    "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: the owned interrupt-write fixture assembled to different bytes
+# than the ones pinned (another assembler, a changed source, CRLF line endings),
+# so the interrupt-write proof would run a different program than the one pinned,
+# or a header checksum the runner's probe disagrees with.
+# Timeout: 10 s floor; 2 x 0.01 s, two short runs, provisional.
+cogmaster_add_test(NAME fixtures.cheat_xt
+  COMMAND ${CMAKE_COMMAND} -DCASE=image -DNAME=cheat_xt -DIMAGE=${COGMASTER_FIXTURES_DIR}/cheat_xt.sms
     -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -DRUN=$<TARGET_FILE:cogmaster-run>
     "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
