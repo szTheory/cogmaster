@@ -1580,8 +1580,7 @@ static void rewind_xt(const char *dir)
     /* xt-rewind-reapply: load the newest saved slot, clear the restored code
        byte in the instance, save that state and load it back. The saved slot
        already holds $42, so only this sentinel state can show the re-apply. */
-    const uint8_t *newest =
-        ring + (size_t)((16u + XT_REWIND_WARM - 1u) % XT_REWIND_SLOTS) * size;
+    const uint8_t *newest = ring + (size_t)((16u + XT_REWIND_WARM - 1u) % XT_REWIND_SLOTS) * size;
     CHECK_EQ_U64(cogmaster_state_load(replay, newest, size), COGMASTER_STATUS_OK);
     replay_ram[XT_CODE_OFFSET] = 0x00u;
     CHECK_EQ_U64(cogmaster_state_save(replay, scratch, size), COGMASTER_STATUS_OK);

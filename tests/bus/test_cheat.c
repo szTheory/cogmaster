@@ -1413,17 +1413,17 @@ static void test_cheat_xt_gates(void)
        so the frame source never asserts /INT; the line source does, and the
        accepted $0038 vector writes the code byte all the same. */
     static const uint8_t line_prog[] = {
-        0xF3u, 0xEDu, 0x56u,             /* di; im 1 */
-        0x3Eu, 0x10u, 0xD3u, 0xBFu,      /* ld a,$10; out ($BF),a */
-        0x3Eu, 0x80u, 0xD3u, 0xBFu,      /* ld a,$80; out ($BF),a: R0 = $10 (IE1) */
-        0x3Eu, 0x10u, 0xD3u, 0xBFu,      /* ld a,$10; out ($BF),a */
-        0x3Eu, 0x8Au, 0xD3u, 0xBFu,      /* ld a,$8A; out ($BF),a: R10 = $10 (line 16) */
-        0xFBu, 0x76u, 0x18u, 0xFCu};     /* ei; halt; jr $ */
+        0xF3u, 0xEDu, 0x56u,         /* di; im 1 */
+        0x3Eu, 0x10u, 0xD3u, 0xBFu,  /* ld a,$10; out ($BF),a */
+        0x3Eu, 0x80u, 0xD3u, 0xBFu,  /* ld a,$80; out ($BF),a: R0 = $10 (IE1) */
+        0x3Eu, 0x10u, 0xD3u, 0xBFu,  /* ld a,$10; out ($BF),a */
+        0x3Eu, 0x8Au, 0xD3u, 0xBFu,  /* ld a,$8A; out ($BF),a: R10 = $10 (line 16) */
+        0xFBu, 0x76u, 0x18u, 0xFCu}; /* ei; halt; jr $ */
     static const uint8_t line_handler[] = {
-        0xDBu, 0xBFu,                    /* in a,($BF): read status, clear pending */
-        0x21u, 0x00u, 0xC1u,             /* ld hl,$C100 */
-        0x34u,                           /* inc (hl) */
-        0xFBu, 0xEDu, 0x4Du};            /* ei; reti */
+        0xDBu, 0xBFu,         /* in a,($BF): read status, clear pending */
+        0x21u, 0x00u, 0xC1u,  /* ld hl,$C100 */
+        0x34u,                /* inc (hl) */
+        0xFBu, 0xEDu, 0x4Du}; /* ei; reti */
     memset(image, 0, sizeof image);
     memcpy(image, line_prog, sizeof line_prog);
     memcpy(image + 0x38u, line_handler, sizeof line_handler);
