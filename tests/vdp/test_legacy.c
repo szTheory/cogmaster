@@ -806,10 +806,10 @@ static void palette(void)
     }
 }
 
-/* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in Graphics I
-   or II, the colour RAM entry 16 + (R7 & 15) with the display off, in mode 4 and in a mode that
-   faults. The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the
-   function and the frame descriptor value take the same colour. */
+/* The backdrop of a picture: the legacy palette entry R7 & 15 while the display is on in any of
+   the four legacy modes, the colour RAM entry 16 + (R7 & 15) with the display off and in mode 4.
+   The SG-1000's TMS9918A always uses its palette entry R7 & 15, on or off. Both the function and
+   the frame descriptor value take the same colour. */
 static void backdrop(void)
 {
     struct config {
@@ -819,7 +819,7 @@ static void backdrop(void)
                                             {0x02u, 0x40u, 1u},
                                             {0x00u, 0x00u, 0u},
                                             {0x04u, 0x40u, 0u},
-                                            {0x00u, 0x50u, 0u}};
+                                            {0x00u, 0x50u, 1u}};
     static const uint32_t r7s[] = {BACKDROP_NIBBLE, 0xA3u, 0x00u};
     for (enum profile p = PROFILE_SMS1; p < PROFILE_COUNT; p++) {
         for (size_t k = 0u; k < sizeof configs / sizeof configs[0]; k++) {
