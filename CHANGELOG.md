@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/szTheory/cogmaster/compare/v0.31.2...v0.32.0) (2026-12-17)
+
+
+### Features
+
+* **mode-gap:** draw text and multicolour on the SMS profiles ([#118](https://github.com/szTheory/cogmaster/issues/118)) ([fdf3b5a](https://github.com/szTheory/cogmaster/commit/fdf3b5af39736dbe7acab3a53eb565697a688ac5))
+
 ## [0.31.2](https://github.com/szTheory/cogmaster/compare/v0.31.1...v0.31.2) (2026-12-17)
 
 
