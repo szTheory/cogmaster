@@ -40,14 +40,23 @@ static int decode_nibble(char ch)
    than substituting a cartridge read, so it carries no compare and its kind is
    COGMASTER__CHEAT_KIND_PRO_ACTION_REPLAY. The model accepts Game Genie
    addresses up to $DFFF; $E000-$FFFF (the RAM mirror and mapper registers) is
-   refused as a model choice, though the format can encode it. */
+   refused as a model choice, though the format can encode it.
+
+   An "xt:" prefix selects the X-Terminator reading of the same eight digits
+   (provenance in decode.h): the first pair is ignored, the next pair is the
+   data byte, and the last two pairs are the work-RAM address stored
+   little-endian. Its kind is COGMASTER__CHEAT_KIND_X_TERMINATOR and it carries
+   no compare. A bare eight-digit string stays Pro Action Replay, so the kind
+   is never inferred from the digits. */
 uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code *out)
 {
     uint8_t c[9];
     uint32_t n = 0;
     uint32_t i = 0;
+    uint32_t start = 0;
     uint32_t address;
     uint32_t data;
+    int xt = 0;
     int bad_digit = 0;
     int too_many = 0;
     struct cogmaster__cheat_code code;
@@ -62,11 +71,24 @@ uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code 
         return COGMASTER__CHEAT_ERR_NO_CONTENT;
     }
 
+    /* The explicit prefix is detected before the digit scan, reading the second
+       and third characters only after the earlier one is non-NUL, so the check
+       never reads past a terminator inside the bound below. It selects a rule;
+       it is not itself a refusal gate. */
+    if (text[0] == 'x' || text[0] == 'X') {
+        if (text[1] == 't' || text[1] == 'T') {
+            if (text[2] == ':') {
+                xt = 1;
+                start = 3u;
+            }
+        }
+    }
+
     /* The text bound is established before any content gate: a buffer with no
        terminator within the bound is refused as BAD_LENGTH whatever it holds.
        A bad digit and a tenth digit are recorded and the scan continues, so
        the bound is known before either is named. */
-    for (i = 0; i < COGMASTER_CHEAT_TEXT_MAX; i++) {
+    for (i = start; i < COGMASTER_CHEAT_TEXT_MAX; i++) {
         char ch = text[i];
         int v;
         if (ch == '\0') {
@@ -100,6 +122,23 @@ uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code 
     }
 
     if (n == 8u) {
+        if (xt != 0) {
+            /* X-Terminator: PP DD LL HH, the first pair ignored, the data byte
+               second, and the address little-endian. */
+            data = ((uint32_t)c[2] << 4) | (uint32_t)c[3];
+            address = ((uint32_t)c[6] << 12) | ((uint32_t)c[7] << 8) | ((uint32_t)c[4] << 4) |
+                      (uint32_t)c[5];
+            code.address = (uint16_t)address;
+            code.data = (uint8_t)data;
+            code.compare = 0u;
+            code.has_compare = 0u;
+            code.kind = COGMASTER__CHEAT_KIND_X_TERMINATOR;
+            if (address < COGMASTER_CHEAT_APPLY_MAX || address > COGMASTER_CHEAT_ADDR_MAX) {
+                return COGMASTER__CHEAT_ERR_ADDRESS;
+            }
+            *out = code;
+            return COGMASTER__CHEAT_OK;
+        }
         /* Pro Action Replay: the two leading digits are a format tag and must
            be zero, then address and data. A leading digit that is not zero is
            refused by prefix rather than read as a Game Genie form. */
@@ -119,6 +158,11 @@ uint32_t cogmaster__cheat_decode(const char *text, struct cogmaster__cheat_code 
         }
         *out = code;
         return COGMASTER__CHEAT_OK;
+    }
+    if (xt != 0) {
+        /* A prefixed form carries exactly eight digits; six and nine are Game
+           Genie counts, not X-Terminator ones. */
+        return COGMASTER__CHEAT_ERR_BAD_LENGTH;
     }
     if (n != 6u && n != 9u) {
         return COGMASTER__CHEAT_ERR_BAD_LENGTH;
