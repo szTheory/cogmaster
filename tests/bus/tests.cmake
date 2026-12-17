@@ -132,6 +132,15 @@ cogmaster_add_test(NAME core.cheat.kind
   COMMAND cogmaster-test-cheat kind ${PROJECT_BINARY_DIR}/fixtures
   LABELS core portable TIMEOUT 10)
 
+# Fault prevented: an X-Terminator write that runs while the CPU has masked
+# interrupts or the VDP has not enabled the frame interrupt, an IM 2 guest
+# receiving it, the $3E bit-4 deselection ignored, or the shared work-RAM seam
+# moving a tick, beam, counter, fault or bus last-data byte.
+# Timeout: 10 s floor, provisional: no measured run yet.
+cogmaster_add_test(NAME core.cheat.xt_gates
+  COMMAND cogmaster-test-cheat xt_gates ${PROJECT_BINARY_DIR}/fixtures
+  LABELS core portable TIMEOUT 10)
+
 # Fault prevented: a later code shadowing an earlier match at the same address,
 # or a failed compare byte treated as a match, so the wrong byte is substituted.
 # Timeout: 10 s floor, provisional: no measured run yet.

@@ -130,6 +130,7 @@ core.cheat.lifecycle	core,portable
 core.cheat.reapply	core,portable
 core.cheat.tie_break	core,portable
 core.cheat.write_order	core,portable
+core.cheat.xt_gates	core,portable
 core.create.allocator	core,portable
 core.fault.empty_after_create	core,portable
 core.fault.first_wins	core,portable

@@ -1306,6 +1306,144 @@ static void test_cheat_reapply(void)
     cogmaster_destroy(m);
 }
 
+/* The interrupt-apply gate: the $0038 write runs only at an accepted maskable
+   interrupt (IFF1 set and the VDP frame-interrupt enable set) and never at an
+   IM 2 vector; the shared work-RAM seam honours the $3E bit-4 deselection and
+   moves no tick, beam, counter, fault or bus last-data byte. The shared seam's
+   Pro Action Replay window branch is covered by bus.cheat.write_select; no
+   X-Terminator window entry is reachable through the public add path because
+   the SG-1000 profile is refused. */
+static void test_cheat_xt_gates(void)
+{
+    /* xt-gates */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+
+    /* IFF1 clear: the interrupt line is high but the CPU has masked
+       interrupts, so it takes no vector and the write does not run. */
+    cogmaster *m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.iff1 = 0u;
+    m->z80.iff2 = 0u;
+    m->z80.im = 1u;
+    m->z80.int_line = 1u;
+    cogmaster__z80_step(m);
+    CHECK(m->z80.pc != 0x0038u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+    CHECK_EQ_U64(m->fault_present, 0u);
+    cogmaster_destroy(m);
+
+    /* IE0 set: the proven byte program writes VDP R1 $20 (the frame-interrupt
+       enable at bit 5), enables interrupts and halts, and its $0038 handler
+       reads the status port and increments $C100. The X-Terminator code at
+       $C200 is written when each frame interrupt is accepted. */
+    static const uint8_t ie_prog[] = {
+        0xF3u, 0xEDu, 0x56u, 0x3Eu, 0x20u, 0xD3u, 0xBFu, 0x3Eu, 0x81u, 0xD3u, 0xBFu, 0xFBu, 0x76u,
+        0x18u, 0xFCu, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0xDBu, 0xBFu, 0x21u, 0x00u, 0xC1u, 0x34u, 0xFBu, 0xEDu, 0x4Du};
+    memset(image, 0, sizeof image);
+    memcpy(image, ie_prog, sizeof ie_prog);
+    m = load_image(image, sizeof image, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC200u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    for (uint32_t i = 0; i < 3u; i++) {
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    }
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x42);
+    CHECK(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u) > 0u);
+    cogmaster_destroy(m);
+
+    /* IE0 clear: the same EI; HALT image writes no R1, so the frame flag rises
+       but /INT stays low, no interrupt is accepted and the code writes
+       nothing. */
+    static const uint8_t ei_halt[] = {0xFBu, 0x76u};
+    memset(image, 0, sizeof image);
+    memcpy(image, ei_halt, sizeof ei_halt);
+    m = load_image(image, sizeof image, COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC200u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    for (uint32_t i = 0; i < 3u; i++) {
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->z80.int_line, 0u);
+    }
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC200u), 0x00);
+    cogmaster_destroy(m);
+
+    /* IM 2 reads its own vector table and never runs the $0038 handler, so the
+       same code writes nothing. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    image[0x20FF] = 0x00u;
+    image[0x2100] = 0x03u;
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    m->z80.pc = 0x0100u;
+    m->z80.sp = 0x8000u;
+    m->z80.i = 0x20u;
+    m->z80.iff1 = 1u;
+    m->z80.iff2 = 1u;
+    m->z80.im = 2u;
+    m->z80.int_line = 1u;
+    cogmaster__z80_step(m);
+    CHECK_EQ_HEX(m->z80.pc, 0x0300u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u), 0x00);
+    cogmaster_destroy(m);
+
+    /* The direct writer moves no tick, beam, counter, fault or bus last-data
+       byte: leave the bus one access behind m->ticks, as it stands between Z80
+       accesses, and assert the byte is written while every captured value is
+       unchanged. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    m = load_rom_only();
+    CHECK_EQ_U64(
+        cheat_add_kind(m, 0xC100u, 0x42u, COGMASTER_CHEAT_ANY, COGMASTER__CHEAT_KIND_X_TERMINATOR),
+        COGMASTER_STATUS_OK);
+    uint8_t *ram = NULL;
+    size_t ram_length = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &ram_length), COGMASTER_STATUS_OK);
+    CHECK(ram != NULL);
+    CHECK(ram_length >= 0x0101u);
+    m->bus.data = 0x5Au;
+    m->ticks += 4u;
+    uint64_t ticks = m->ticks;
+    uint64_t at = m->bus.at;
+    uint32_t line = m->bus.line;
+    uint32_t t = m->bus.t;
+    struct cogmaster__counters counters = m->counters;
+    cogmaster__cheat_write_ram_interrupt(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    CHECK_EQ_HEX(m->bus.data, 0x5A);
+    CHECK_EQ_U64(m->ticks, ticks);
+    CHECK_EQ_U64(m->bus.at, at);
+    CHECK_EQ_U64(m->bus.line, line);
+    CHECK_EQ_U64(m->bus.t, t);
+    CHECK(memcmp(&m->counters, &counters, sizeof counters) == 0);
+    CHECK_EQ_U64(m->fault_present, 0u);
+
+    /* $3E bit 4 deselects work RAM, so the same writer lands nowhere until the
+       guest clears the bit. */
+    cogmaster__bus_out(m, 0x3Eu, 0x10u);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0x10);
+    ram[0x0100] = 0x11u;
+    cogmaster__cheat_write_ram_interrupt(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x11);
+    cogmaster__bus_out(m, 0x3Eu, 0x00u);
+    cogmaster__cheat_write_ram_interrupt(m);
+    CHECK_EQ_HEX(ram[0x0100], 0x42);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -1330,6 +1468,7 @@ int main(int argc, char **argv)
         {"sg_window_refused", test_cheat_sg_window_refused},
         {"lifecycle", test_cheat_lifecycle},
         {"reapply", test_cheat_reapply},
+        {"xt_gates", test_cheat_xt_gates},
     };
     if (argc < 2) {
         fprintf(stderr, "usage: cogmaster-test-cheat <case> [fixtures]\n");
