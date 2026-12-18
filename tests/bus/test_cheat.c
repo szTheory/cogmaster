@@ -1391,10 +1391,11 @@ static void test_cheat_xt_gates(void)
     CHECK(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC100u) > 0u);
     cogmaster_destroy(m);
 
-    /* IE0 clear: the same EI; HALT image writes no R1, so the frame flag rises
-       but /INT stays low, no interrupt is accepted and the code writes
-       nothing. */
-    static const uint8_t ei_halt[] = {0xFBu, 0x76u};
+    /* IE0 clear: the image writes R1 = 0 first (the hand-off leaves IE0 set),
+       then enables interrupts and halts, so the frame flag rises but /INT
+       stays low, no interrupt is accepted and the code writes nothing. */
+    static const uint8_t ei_halt[] = {0x3Eu, 0x00u, 0xD3u, 0xBFu, 0x3Eu,
+                                      0x81u, 0xD3u, 0xBFu, 0xFBu, 0x76u};
     memset(image, 0, sizeof image);
     memcpy(image, ei_halt, sizeof ei_halt);
     m = load_image(image, sizeof image, COGMASTER_MACHINE_SMS2);
@@ -1416,6 +1417,8 @@ static void test_cheat_xt_gates(void)
         0xF3u, 0xEDu, 0x56u,         /* di; im 1 */
         0x3Eu, 0x10u, 0xD3u, 0xBFu,  /* ld a,$10; out ($BF),a */
         0x3Eu, 0x80u, 0xD3u, 0xBFu,  /* ld a,$80; out ($BF),a: R0 = $10 (IE1) */
+        0x3Eu, 0x00u, 0xD3u, 0xBFu,  /* ld a,0; out ($BF),a */
+        0x3Eu, 0x81u, 0xD3u, 0xBFu,  /* ld a,$81; out ($BF),a: R1 = 0 (IE0 clear) */
         0x3Eu, 0x10u, 0xD3u, 0xBFu,  /* ld a,$10; out ($BF),a */
         0x3Eu, 0x8Au, 0xD3u, 0xBFu,  /* ld a,$8A; out ($BF),a: R10 = $10 (line 16) */
         0xFBu, 0x76u, 0x18u, 0xFCu}; /* ei; halt; jr $ */

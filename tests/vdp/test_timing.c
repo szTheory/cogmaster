@@ -140,6 +140,10 @@ static void irq_reload(void)
 static void irq_pending(void)
 {
     cogmaster *m = make();
+    /* Clear the hand-off's sourced table so both interrupt gates start zero,
+       as the sequences below assume. */
+    reg(m, 0u, 0u);
+    reg(m, 1u, 0u);
     reg(m, 10u, 0u);
     beam(m, 261u, 607u);
     pass(m, 1u);
@@ -189,6 +193,9 @@ static void irq_cpu(void)
 static void irq_state(void)
 {
     cogmaster *m = make();
+    /* The hand-off leaves IE0 set; the saved state's frame source must be the
+       test's own, so clear it before the frame runs. */
+    reg(m, 1u, 0u);
     reg(m, 0u, 0x14u);
     reg(m, 10u, 0u);
     CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
