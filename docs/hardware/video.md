@@ -126,8 +126,8 @@ Power palette page), the Game Gear in Master System mode shows CRAM entry 16 + n
 measures either against a console. The backdrop is a legacy palette entry, R7's
 low nibble, only while the display is on in a legacy mode. With the display off
 it is CRAM entry 16 + that nibble as in Mode 4, where MAME and ares show the TMS
-colour. The deviation is bounded and pin-safe: the power-on registers select
-Graphics I with the display off, so a TMS backdrop there would repaint the boot
+colour. The deviation is bounded and pin-safe: the hand-off registers select
+Mode 4 with the display off, so a TMS backdrop there would repaint the boot
 frames of every Mode 4 game; a legacy game's frames before it enables the
 display show the CRAM backdrop on a Master System.
 

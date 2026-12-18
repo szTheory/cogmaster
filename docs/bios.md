@@ -93,11 +93,13 @@ hostile or test image, and the core handles it within its usual bounds. These ro
 
 ## What the tests can show
 
-No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes. It proves the
-mechanism: the BIOS window, the `$3E` walk, the hand-off to the cartridge through the mapper, and that the fast boot
-and the BIOS boot take their constants from one place in the core. It cannot show what Sega's BIOS leaves behind: the
-logo tiles, the video registers, work RAM above `$C000`, the Z80 registers, the sound chip's attenuation or the
-beam's phase. Treat a game that depends on any of those as untested under a BIOS.
+No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes. It writes
+the sourced BIOS 1.3 VDP register table and executes `di; im 1`, so the video registers and the interrupt
+mode are now reproduced from the public hand-off facts as well as the window, the `$3E` walk and the mapper
+hand-off. The fast boot takes the table from `src/boot.c`; the owned image writes the same table from those
+public facts, and the comparator fails if either side drifts. It still cannot show what Sega's BIOS leaves
+beyond those facts: the logo tiles, work RAM above `$C000`, the rest of the Z80 register file, the sound
+chip's attenuation or the beam's phase. Treat a game that depends on any of those as untested under a BIOS.
 
 The checks are named `bios.*` for the core, `runner.bios.*` for the runner, `host.bios` for the file reader and
 the digest table, `libretro.host.bios` for the RetroArch option and `policy.firmware_*` for the scans that keep dumps
