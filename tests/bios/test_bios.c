@@ -1702,7 +1702,7 @@ static void test_removed(void)
     cogmaster_destroy(a);
     /* Negative: clearing R1 IE0 and setting IM 0 removes delivery; the guest halts. */
     cogmaster *b = removed_boot();
-    b->vdp.reg[1] &= (uint8_t)~0x20u;
+    b->vdp.reg[1] &= (uint8_t)0xDFu;
     b->z80.im = 0u;
     b->ram[REMOVED_MARKER] = 0u;
     if (removed_reached(b)) {
