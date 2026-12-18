@@ -180,13 +180,31 @@ if(MODE STREQUAL "write")
         endif()
       endforeach()
       # Fault prevented: a settled VDP timing page that differs between lanes, or a lane that
-      # stops drawing the diagnostic image. Both pages are pinned: page0 is the screen's first
-      # page at frame 100, page1 the second at frame 400, after the frame-330 flip, on the
-      # Master System 2 profile; the full-field page digests are what the hash-equality job
-      # compares across lanes. Both rows come from no-input runs, so 0A and 0B render ----.
-      if(name MATCHES "^vdp_timing_sms2$")
-        hashes_playing(${filename} "${image}" sms2 sms sms ntsc-u page0 100)
-        hashes_playing(${filename} "${image}" sms2 sms sms ntsc-u page1 400)
+      # stops drawing the diagnostic image. Both pages are pinned on every profile: page0 is the
+      # screen's first page at frame 100, page1 the second at frame 400, after the frame-330 flip.
+      # The SMS1 runs as machine sms1, the Japanese image as machine sms with region ntsc-j, and
+      # the Game Gear as machine gg in SMS video mode, so every profile hashes the 256x192 field
+      # the in-process host hashes. Both rows come from no-input runs, so 0A and 0B render ----.
+      if(name MATCHES "^vdp_timing_(sms2|sms1|jp|gg)$")
+        set(vt_profile sms2)
+        set(vt_machine sms)
+        set(vt_video sms)
+        set(vt_region ntsc-u)
+        if(name STREQUAL "vdp_timing_sms1")
+          set(vt_profile sms1)
+          set(vt_machine sms1)
+        elseif(name STREQUAL "vdp_timing_jp")
+          set(vt_profile sms-jp)
+          set(vt_region ntsc-j)
+        elseif(name STREQUAL "vdp_timing_gg")
+          set(vt_profile gg)
+          set(vt_machine gg)
+          set(vt_video sms)
+        endif()
+        hashes_playing(${filename} "${image}" ${vt_profile} ${vt_machine} ${vt_video} ${vt_region}
+          page0 100)
+        hashes_playing(${filename} "${image}" ${vt_profile} ${vt_machine} ${vt_video} ${vt_region}
+          page1 400)
       endif()
       # Fault prevented: fixtures whose frame never changes (the V and Pause images paint nothing, so a
       # frame hash would be trivial) giving no cross-lane evidence. The digest of the printed records is

@@ -728,25 +728,42 @@ if(CMAKE_SCRIPT_MODE_FILE)
   elseif(CASE STREQUAL "page_control")
     # The lane hash file's two pinned rows for this image must exist and differ, and the
     # page-1 run compared with the pinned page-2 digest must fail with "hash mismatch", so a
-    # duplicated, absent or swapped page pin cannot pass.
-    file(STRINGS "${HASHES}" page_rows REGEX "^playing ${NAME}[.]sms ")
+    # duplicated, absent or swapped page pin cannot pass. PROFILE, MACHINE, VIDEO, REGION and
+    # EXT default to the Master System 2, so the profile that registers the control names its
+    # own hash-row label, machine and image extension.
+    if(NOT PROFILE)
+      set(PROFILE sms2)
+    endif()
+    if(NOT MACHINE)
+      set(MACHINE sms)
+    endif()
+    if(NOT VIDEO)
+      set(VIDEO sms)
+    endif()
+    if(NOT REGION)
+      set(REGION ntsc-u)
+    endif()
+    if(NOT EXT)
+      set(EXT sms)
+    endif()
+    file(STRINGS "${HASHES}" page_rows REGEX "^playing ${NAME}[.]${EXT} ")
     set(page0 "")
     set(page1 "")
     foreach(row IN LISTS page_rows)
-      if(row MATCHES "^playing ${NAME}[.]sms sms2 ntsc-u page0 frame 100 sha256 ([0-9a-f]+)$")
+      if(row MATCHES "^playing ${NAME}[.]${EXT} ${PROFILE} ${REGION} page0 frame 100 sha256 ([0-9a-f]+)$")
         set(page0 ${CMAKE_MATCH_1})
-      elseif(row MATCHES "^playing ${NAME}[.]sms sms2 ntsc-u page1 frame 400 sha256 ([0-9a-f]+)$")
+      elseif(row MATCHES "^playing ${NAME}[.]${EXT} ${PROFILE} ${REGION} page1 frame 400 sha256 ([0-9a-f]+)$")
         set(page1 ${CMAKE_MATCH_1})
       endif()
     endforeach()
     if(page0 STREQUAL "" OR page1 STREQUAL "")
-      message(FATAL_ERROR "page control: ${HASHES} has no page0/page1 pin for ${NAME}")
+      message(FATAL_ERROR "page control: ${HASHES} has no page0/page1 pin for ${NAME} (${PROFILE})")
     endif()
     if(page0 STREQUAL page1)
       message(FATAL_ERROR "page control: page0 and page1 are the same digest ${page0}")
     endif()
-    set(run_cmd ${EMULATOR} ${RUN} ${IMAGE} --machine sms --video-mode sms --region ntsc-u
-      --frames 100 --hash)
+    set(run_cmd ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE} --video-mode ${VIDEO}
+      --region ${REGION} --frames 100 --hash)
     string(REPLACE ";" "\\;" run_cmd "${run_cmd}")
     execute_process(COMMAND ${CMAKE_COMMAND} -DCMD=${run_cmd} -DEXPECTED=${page1} -P ${CHECK}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -2518,6 +2535,11 @@ string(REGEX REPLACE "\npause_nmi_192,02:[^\n]*" "" fixtures_missing "${fixtures
 # The VDP timing record's range moves below every value the image can report, so the judge must
 # refuse it: the unmodified row is 0015-0020 and the run reports 001E.
 string(REGEX REPLACE "(\nvdp_timing_sms2,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+# The three remaining profiles' record 00 ranges move below every value they report, so each
+# profile's wrong-value control must fail with "outside its row".
+string(REGEX REPLACE "(\nvdp_timing_sms1,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+string(REGEX REPLACE "(\nvdp_timing_jp,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+string(REGEX REPLACE "(\nvdp_timing_gg,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/wrong_value.csv "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/missing_row.csv "${fixtures_missing}")
 string(REPLACE ";" "\;" fixtures_inner_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
@@ -2596,6 +2618,90 @@ cogmaster_add_test(NAME fixtures.vdp_timing.page_control.sms2
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 set_tests_properties(fixtures.vdp_timing.page_control.sms2 PROPERTIES DEPENDS runner.hashes_file)
+
+# Fault prevented: a judge that accepts a VDP timing record outside its row on the SMS1, the
+# Japanese SMS or the Game Gear. Each image runs against the CSV copy whose record 00 range is
+# 0000-0001, below every value it reports, so the judge must exit 1 with "outside its row".
+set(vdp_wrong -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DCSV=${fixtures_out}/wrong_value.csv)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_sms1 -DMACHINE=sms1 -DVIDEO=sms
+  -DINPUT=${pause_input} -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms1.sms -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_sms1.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms1
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_jp -DMACHINE=sms -DVIDEO=sms
+  -DREGION=ntsc-j -DINPUT=${pause_input} -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_jp.sms -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_jp.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms-jp
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms
+  -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_gg.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.gg
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a page pin that is absent, duplicated or swapped on any profile, so a page
+# compared with its own pin passes. Each control reads that profile's two pinned rows, refuses
+# a missing or equal pair, and requires the page-1 run against the page-2 pin to fail with
+# "hash mismatch". The Game Gear's page 2 has zero valid records and still renders.
+foreach(spec IN ITEMS "vdp_timing_sms1|sms1|sms1|sms|ntsc-u|sms"
+    "vdp_timing_jp|sms-jp|sms|sms|ntsc-j|sms"
+    "vdp_timing_gg|gg|gg|sms|ntsc-u|gg")
+  string(REPLACE "|" ";" spec "${spec}")
+  list(GET spec 0 pc_rom)
+  list(GET spec 1 pc_profile)
+  list(GET spec 2 pc_machine)
+  list(GET spec 3 pc_video)
+  list(GET spec 4 pc_region)
+  list(GET spec 5 pc_ext)
+  cogmaster_add_test(NAME fixtures.vdp_timing.page_control.${pc_profile}
+    COMMAND ${CMAKE_COMMAND} -DCASE=page_control -DNAME=${pc_rom}
+      -DPROFILE=${pc_profile} -DMACHINE=${pc_machine} -DVIDEO=${pc_video}
+      -DREGION=${pc_region} -DEXT=${pc_ext}
+      -DHASHES=${PROJECT_BINARY_DIR}/hashes.txt
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/${pc_rom}.${pc_ext}
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+  set_tests_properties(fixtures.vdp_timing.page_control.${pc_profile}
+    PROPERTIES DEPENDS runner.hashes_file)
+endforeach()
+
+# Fault prevented: a Game Gear page-2 row that reads as a value, so the zero-valid page's six
+# ---- rows could pass as measurements. The CSV copy removes the ! from record 0A, and the Game
+# Gear image (which writes 0A invalid) must fail with the invalid-record message.
+file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv vdp_gg_flag_csv)
+string(REGEX REPLACE "(vdp_timing_gg,0A:[^,]*,ntsc,)0000!" "\\10000" vdp_gg_flag "${vdp_gg_flag_csv}")
+file(WRITE ${fixtures_out}/vdp_timing_gg_invalid_flag.csv "${vdp_gg_flag}")
+set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+  -DCSV=${fixtures_out}/vdp_timing_gg_invalid_flag.csv
+  -DOUT=${fixtures_out}/vdp_timing_gg.invalid_flag.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.gg_invalid_flag
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1
+    "-DREGEX=record 0A is marked invalid but its row expects a value"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: an invalid-record rule that cannot fail in either direction. One CSV copy
 # removes the trailing ! from record 07 (the record is invalid but the row would expect a
