@@ -647,6 +647,42 @@ cogmaster_add_test(NAME digest.timeouts
   COMMAND ${COGMASTER_SH} -c "${hygiene_digest_timeouts}" sh ${CMAKE_SOURCE_DIR}/scripts/digest.sh
     ${hygiene_digest}/sample.yml ${hygiene_digest}/timeouts.json ${COGMASTER_JQ}
   LABELS hygiene TIMEOUT 30)
+# Fault prevented: a digest median that divides by zero on an empty class or
+# averages the wrong pair on an even class. Two owned inputs hold four
+# successful jobs each: an even heavy/light split, and an empty heavy class
+# with an even light one, so all three median branches are exercised.
+file(CONFIGURE OUTPUT ${hygiene_digest}/classes_even.json NEWLINE_STYLE UNIX CONTENT [=[
+{
+  "jobs": [
+    {"run_id": 11, "name": "heavy-200", "conclusion": "success", "started_at": "2026-11-02T10:00:00Z", "completed_at": "2026-11-02T10:03:20Z"},
+    {"run_id": 12, "name": "heavy-160", "conclusion": "success", "started_at": "2026-11-02T10:05:00Z", "completed_at": "2026-11-02T10:07:40Z"},
+    {"run_id": 13, "name": "light-30", "conclusion": "success", "started_at": "2026-11-02T10:09:00Z", "completed_at": "2026-11-02T10:09:30Z"},
+    {"run_id": 14, "name": "light-50", "conclusion": "success", "started_at": "2026-11-02T10:11:00Z", "completed_at": "2026-11-02T10:11:50Z"}
+  ]
+}
+]=])
+file(CONFIGURE OUTPUT ${hygiene_digest}/classes_empty.json NEWLINE_STYLE UNIX CONTENT [=[
+{
+  "jobs": [
+    {"run_id": 21, "name": "light-30", "conclusion": "success", "started_at": "2026-11-03T10:00:00Z", "completed_at": "2026-11-03T10:00:30Z"},
+    {"run_id": 22, "name": "light-50", "conclusion": "success", "started_at": "2026-11-03T10:02:00Z", "completed_at": "2026-11-03T10:02:50Z"},
+    {"run_id": 23, "name": "light-70", "conclusion": "success", "started_at": "2026-11-03T10:04:00Z", "completed_at": "2026-11-03T10:05:10Z"},
+    {"run_id": 24, "name": "light-90", "conclusion": "success", "started_at": "2026-11-03T10:06:00Z", "completed_at": "2026-11-03T10:07:30Z"}
+  ]
+}
+]=])
+set(hygiene_digest_classes [=[
+sh "$1" < "$2" > "$3" || exit 1
+sh "$1" < "$4" > "$5" || exit 1
+grep -Eq '^Jobs by class: 2 heavy .*median 180 s.*, 2 light .*median 40 s' "$3" || { echo "digest.classes: even input has no matching class line"; cat "$3"; exit 1; }
+grep -Eq '^Jobs by class: 0 heavy .*median 0 s.*, 4 light .*median 60 s' "$5" || { echo "digest.classes: empty-heavy input has no matching class line"; cat "$5"; exit 1; }
+]=])
+cogmaster_add_test(NAME digest.classes
+  COMMAND ${COGMASTER_SH} -c "${hygiene_digest_classes}" sh ${CMAKE_SOURCE_DIR}/scripts/digest.sh
+    ${hygiene_digest}/classes_even.json ${hygiene_digest}/classes_even.md
+    ${hygiene_digest}/classes_empty.json ${hygiene_digest}/classes_empty.md
+  LABELS hygiene TIMEOUT 30)
+
 set(hygiene_digest_format [=[
 sh "$1" < "$2" > "$3" || exit 1
 for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 5$'
