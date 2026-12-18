@@ -971,7 +971,7 @@ void cogmaster__ports_frame(cogmaster *m);
 /* Whether the instance's profile can take the device on a port. */
 int cogmaster__device_ok(const cogmaster *m, uint32_t device);
 
-/* The fast-boot hand-off: the CPU, RAM and VDP as the BIOS 1.3 leaves them,
+/* The fast-boot hand-off: the CPU, RAM and VDP as the sourced BIOS leaves them,
    including IM 1 and the sourced register table. power also clears work RAM
    first. */
 void cogmaster__boot_handoff(cogmaster *m, int power);

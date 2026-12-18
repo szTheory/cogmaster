@@ -371,12 +371,12 @@ cogmaster_status cogmaster_get_info(const cogmaster *m, cogmaster_info *out)
 }
 
 /* Both kinds return the beam to the frame origin with frame and ticks 0, reset
-   the VDP to its power-on device state, apply the fast-boot hand-off again (or power on at address 0
-   when a BIOS is attached) and clear the first fault (ARCHITECTURE section 9); POWER also clears work
-   RAM, VRAM and CRAM and zeroes the counters, which a power cycle resets (section 8). The VDP reset
-   runs before the hand-off, so the hand-off overlays the sourced BIOS table on the fast-boot path
-   only; the synthesiser resets last: POWER restarts the audio cadence, SOFT keeps its phase and any
-   samples the host has not taken. */
+   the VDP to its power-on device state, apply the fast-boot hand-off again (or power on at address
+   0 when a BIOS is attached) and clear the first fault (ARCHITECTURE section 9); POWER also clears
+   work RAM, VRAM and CRAM and zeroes the counters, which a power cycle resets (section 8). The VDP
+   reset runs before the hand-off, so the hand-off overlays the sourced BIOS table on the fast-boot
+   path only; the synthesiser resets last: POWER restarts the audio cadence, SOFT keeps its phase
+   and any samples the host has not taken. */
 cogmaster_status cogmaster_reset(cogmaster *m, uint32_t kind)
 {
     if (m == NULL || (kind != COGMASTER_RESET_SOFT && kind != COGMASTER_RESET_POWER)) {

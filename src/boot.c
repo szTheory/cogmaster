@@ -34,7 +34,7 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     /* $3E as the BIOS leaves it ($AB, or $A8 on the Game Gear), $3F $FF and
        the Game Gear's own ports at their power-on values (C7). */
     cogmaster__io_reset(m);
-    /* The sourced BIOS 1.3 VDP_ResetData table (public annotated disassembly):
+    /* The sourced BIOS VDP_ResetData table (public annotated disassembly):
        R0 $36, R1 $A0, R2-R5 $FF, R6 $FB, R7-R9 $00 and R10 $FF, with the
        address/code latch left in CRAM-write mode at $10. R1 $A0 sets IE0 and
        clears the display, so the boot field is the backdrop. The TMS9918A has

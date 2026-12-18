@@ -92,7 +92,7 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     memset(v->reg, 0, sizeof v->reg);
     /* The power-on device reset (MAME's tms9928a.cpp): every register zero, then R2 $0E and
        R10 $FF on every non-TMS profile. The TMS9918A keeps all zero (SMS-VDP section 7). This
-       is not the BIOS hand-off; the fast boot overlays the sourced BIOS 1.3 table afterwards
+       is not the BIOS hand-off; the fast boot overlays the sourced BIOS table afterwards
        (src/boot.c), and a BIOS power-on keeps this state. */
     if (!cogmaster__tms(m)) {
         v->reg[2] = 0x0Eu;
