@@ -695,6 +695,7 @@ runner.gun.args	portable,runner
 runner.gun.crop	portable,runner
 runner.gun.gg_refused	portable,runner
 runner.gun.noshot	portable,runner
+runner.hash.boot	portable,runner
 runner.hash.gg	portable,runner
 runner.hash.repeat	portable,runner
 runner.hash.self_test	runner

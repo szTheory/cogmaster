@@ -39,3 +39,11 @@ set(COGMASTER_CHEAT_RAM_BASELINE_SHA256 e250ecbbbec223ddaa0711a82ada6f466233af73
 # oracle: the proof of the work-RAM write is this digest differing from
 # COGMASTER_CHEAT_RAM_BASELINE_SHA256, not this literal alone.
 set(COGMASTER_CHEAT_RAM_ON_SHA256 82aa756c6fde0f0874a49a0ca814f603b128b4a1cb70026bd9d7448f5bb8cd7c)
+# SHA-256 of the pure fast-boot field: bios_probe.sms runs di then halt and never
+# writes the VDP, so its frame 1 is the display-off backdrop alone. Measured at
+# the phase base with cogmaster-run --frames 1 --hash and checked by
+# runner.hash.boot. A runner-output regression lock, not an independent oracle:
+# it proves the display-off pixels do not move when the hand-off changes the
+# register table. Its equality with another uniform-field pin is coincidental and
+# not a shared derivation.
+set(COGMASTER_BOOT_FRAME_SHA256_SMS 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f330cc100a7e70ece2e6e4)

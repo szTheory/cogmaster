@@ -1907,6 +1907,18 @@ if(COGMASTER_FIXTURES)
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS runner TIMEOUT 30)
 
+  # Fault prevented: the pure fast-boot frame (bios_probe does di then halt and never writes the
+  # VDP) drifting while the display-off pixels are claimed unchanged. The literal is measured at
+  # the phase base, so a hand-off that repaints the boot field fails here instead of moving
+  # silently.
+  set(runner_boot_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-run> --frames 1 --hash
+    ${PROJECT_BINARY_DIR}/fixtures/bios_probe.sms)
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${runner_boot_cmd}")
+  cogmaster_add_test(NAME runner.hash.boot
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DEXPECTED=${COGMASTER_BOOT_FRAME_SHA256_SMS}
+      -P ${runner_check_hash}
+    LABELS portable runner TIMEOUT 30)
+
   # Fault prevented: the cheat comparison fixture's no-code picture or its
   # unpatched read drifts, so every code-on proof in this phase has no
   # independent anchor. The digest is the literal baseline pin and the same
