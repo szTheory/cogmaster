@@ -122,3 +122,5 @@ Super Boy 3 stays fail because it selects the mixed video mode whose nibble is 3
 Spider-Man - Return of the Sinister Six's ntsc row stayed fail after the owner's one library re-run, and it reopens through the owned timing fixture that reproduces the measured blank-but-live shape under the hand-off, or a new dump or measured picture.
 
 Spider-Man - Return of the Sinister Six's pal row stayed fail on the same measured shape, and it reopens the same way as the ntsc row.
+
+Not a closure: Sonic's Edusoft's ntsc and pal rows now pass. The fast boot's sourced hand-off supplies R1 `$A0` (IE0) and IM 1, so the title's wait for a frame interrupt before it writes any VDP register proceeds. The rows are the library run's verdict for that core through the unchanged ratchet, and they reopen only on new evidence.
