@@ -34,8 +34,8 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     /* $3E as the BIOS leaves it ($AB, or $A8 on the Game Gear), $3F $FF and
        the Game Gear's own ports at their power-on values (C7). */
     cogmaster__io_reset(m);
-    /* The sourced BIOS 1.3 VDP_ResetData table (public annotated
-       disassembly, maxim-zhao/smsbioses 1.3/Bios13.asm; recorded in
+    /* The sourced BIOS VDP_ResetData table (public annotated
+       disassembly, maxim-zhao/smsbioses Bios13.asm; recorded in
        .planning/research/FEATURES.md section 4.1):
        R0 $36, R1 $A0, R2-R5 $FF, R6 $FB, R7-R9 $00 and R10 $FF, with the
        address/code latch left in CRAM-write mode at $10. R1 $A0 sets IE0 and
