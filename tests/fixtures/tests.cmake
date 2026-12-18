@@ -914,20 +914,28 @@ foreach(height IN ITEMS 192 224 240)
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
-# One source builds the VDP timing diagnostic images: VDP_TIMING_PROFILE picks the header and the
-# two profile-dependent records, and each image gets its own committed link file. The image is the
-# phase's tracer, so only the Master System 2 link exists until the later plans expand the path.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/vdp_timing_sms2.link)
-set(vdp_timing_sms2_image ${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms)
-add_custom_command(OUTPUT ${vdp_timing_sms2_image}
-  COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=2
-    -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.o vdp_timing.asm
-  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
-    ${COGMASTER_WLALINK} -r ${fixtures_src}/vdp_timing_sms2.link ${vdp_timing_sms2_image}
-  WORKING_DIRECTORY ${fixtures_src}
-  DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_sms2.link
-    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
-list(APPEND fixtures_images ${vdp_timing_sms2_image})
+# One source builds the VDP timing diagnostic images, one per profile: VDP_TIMING_PROFILE picks
+# the header and the profile-dependent records, and each image gets its own committed link file.
+# Profile 1 is the Master System 1, 2 the Master System 2, 3 the Japanese SMS / Mark III (the
+# source sets region code 3) and 4 the Game Gear (the source sets FIXTURE_GG and the image is .gg).
+foreach(spec IN ITEMS sms1:1:sms sms2:2:sms jp:3:sms gg:4:gg)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 vdp_timing_name)
+  list(GET spec 1 vdp_timing_profile)
+  list(GET spec 2 vdp_timing_extension)
+  set(vdp_timing_image ${COGMASTER_FIXTURES_DIR}/vdp_timing_${vdp_timing_name}.${vdp_timing_extension})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/vdp_timing_${vdp_timing_name}.link)
+  add_custom_command(OUTPUT ${vdp_timing_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=${vdp_timing_profile}
+      -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_${vdp_timing_name}.o vdp_timing.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r ${fixtures_src}/vdp_timing_${vdp_timing_name}.link ${vdp_timing_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_${vdp_timing_name}.link
+      ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${vdp_timing_image})
+endforeach()
 # One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
 # hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/handoff_irq.link)
@@ -1607,6 +1615,35 @@ cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms2
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/vdp_timing_sms2.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a profile whose VDP timing records are not judged against their own rows,
+# a record marked valid without its stimulus, and the SMS1 zoom slot record (07) reading as a
+# value on a profile that has no such rule. The SMS1 and Japanese runs take the 40-frame Pause
+# script, so 0A and 0B are valid; the Game Gear has no Pause NMI, so its 07-0B are invalid and
+# its page 2 has zero valid records. Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms1
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_sms1
+    -DMACHINE=sms1 -DVIDEO=sms -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms1.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms1.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms-jp
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_jp
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-j -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_jp.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_jp.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.gg
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_gg
+    -DMACHINE=gg -DVIDEO=sms -DPROFILE=ntsc -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_gg.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a legacy sprite engine that draws a wrong dot in any of the 20 scenarios, on either of

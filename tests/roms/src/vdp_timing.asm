@@ -27,12 +27,13 @@
 ;   05 V at the line-interrupt reload edge
 ;   06 in-frame reg-9 write marker (the per-frame latch is settled by the
 ;      pinned page digest, not by a guest read)
-;   07 SMS1 zoom slot collision flag (invalid on this profile)
-;   08 open-bus byte on the SMS profiles
-;   09 second H-latch sample minus the first
-;   0A V at the Pause NMI entry
-;   0B V at $0066 entry
-;   0C-0F reserved
+;   07 SMS1 zoom slot collision flag (valid only on profile 1; invalid on
+;      the other profiles, which have no SMS1 zoom slot rule)
+;   08 open-bus byte (valid on the SMS profiles; invalid on the Game Gear)
+;   09 second H-latch sample minus the first (invalid on the Game Gear, no TH)
+;   0A V at the Pause NMI entry (invalid on the Game Gear, no Pause NMI)
+;   0B V at $0066 entry (invalid on the Game Gear, no Pause NMI)
+;   0C-0F reserved (invalid on every profile)
 ;
 ; One source builds every profile. VDP_TIMING_PROFILE picks the header and
 ; the seal frame: 1 Master System 1, 2 Master System 2, 3 Japanese SMS /
@@ -101,6 +102,7 @@
 .DEFINE H_LATCH1 $C22C
 .DEFINE H_LATCH_DIFF $C22D
 .DEFINE H_ACC $C22E
+.DEFINE ZOOM_COLLIDE $C22F
 .DEFINE MB_COUNT_ADDR $C106
 .DEFINE MB_RECORDS_ADDR $C110
 
@@ -150,8 +152,13 @@ clear_vars:
     out ($BF),a
     ld a,$80
     out ($BF),a
-    ; R1 = display on, frame interrupt enabled, screen height.
+    ; R1 = display on, frame interrupt enabled, screen height. Profile 1 also
+    ; sets sprite zoom (bit 0), so the two sprites record 07 places are
+    ; doubled horizontally on the SMS1 where the zoom slot rule applies.
     ld a,$60 | MODE_BITS
+.IF VDP_TIMING_PROFILE == 1
+    or 1
+.ENDIF
     out ($BF),a
     ld a,$81
     out ($BF),a
@@ -162,9 +169,22 @@ clear_vars:
     out ($BF),a
     ld a,$8A
     out ($BF),a
+    ; R5 = $7F on the SMS1: the sprite attribute table sits at $3F00 with A7
+    ; set, so the 256-byte table is whole there (R5 bit 0 gates A7 on the
+    ; SMS1, SMS-VDP sections 3.1 and 3.4). The other profiles keep the reset
+    ; R5, so their pages are unchanged.
+.IF VDP_TIMING_PROFILE == 1
+    ld a,$7F
+    out ($BF),a
+    ld a,$85
+    out ($BF),a
+.ENDIF
     call upload_glyphs
     call fill_names
     call clear_sat
+.IF VDP_TIMING_PROFILE == 1
+    call setup_zoom_sprites
+.ENDIF
     call set_palette
     call expand_double
     call draw_header
@@ -195,10 +215,35 @@ wait_line100:
     ld (R9_MARK),a
 
     ; Record 08: the open-bus byte after LD A,$12, the form the measurement
-    ; list names (SMS-SYSTEM section 9). $FF on the Master System 2.
+    ; list names (SMS-SYSTEM section 9). $FF on the Master System 2 and the
+    ; Game Gear; the SMS1 retains the last driven byte, the IN's port operand.
     ld a,$12
     in a,($3E)
     ld (OPEN_BUS),a
+
+.IF VDP_TIMING_PROFILE == 1
+    ; Record 07: two zoomed sprites 15 pixels apart on line 150 (X 100 and
+    ; 115, pattern columns 0 and 7 opaque). The wiki last-four rule leaves
+    ; neither 8 px sprite wide, so they do not overlap and the collision flag
+    ; stays clear; MAME's first-four model would widen both and collide at
+    ; dot 115 (SMS-VDP sections 3.6 and 10; CONFORMANCE section 4). Clear the
+    ; collision flag left by the frames before the sprite table was set, wait
+    ; for the beam to finish line 150, then read status bit 5.
+    in a,($BF)
+wait_line151:
+    in a,($7E)
+    cp $97
+    jr nz,wait_line151
+    in a,($BF)
+    and $20
+    jr z,zoom_clear
+    ld a,1
+    jr zoom_store
+zoom_clear:
+    xor a
+zoom_store:
+    ld (ZOOM_COLLIDE),a
+.ENDIF
 
     ; Drop any pending frame or line flag before enabling interrupts.
     in a,($BF)
@@ -343,18 +388,48 @@ seal_records:
     ld h,0
     ld a,6
     call mb_record
+    ; Record 07: the SMS1 zoom slot rule is measured only on profile 1; the
+    ; other profiles have no such rule and write it invalid.
+.IF VDP_TIMING_PROFILE == 1
+    ld a,(ZOOM_COLLIDE)
+    ld l,a
+    ld h,0
+    ld a,7
+    call mb_record
+.ELSE
     ld a,7
     call mb_record_invalid
+.ENDIF
+    ; Record 08: the open-bus byte is measured on the SMS profiles; the Game
+    ; Gear in SMS mode has no full decode or TH (SMS-SYSTEM sections 4 and 8).
+.IF VDP_TIMING_PROFILE == 4
+    ld a,8
+    call mb_record_invalid
+.ELSE
     ld a,(OPEN_BUS)
     ld l,a
     ld h,0
     ld a,8
     call mb_record
+.ENDIF
+    ; Record 09: the H latch needs TH, which the Game Gear lacks.
+.IF VDP_TIMING_PROFILE == 4
+    ld a,9
+    call mb_record_invalid
+.ELSE
     ld a,(H_LATCH_DIFF)
     ld l,a
     ld h,0
     ld a,9
     call mb_record
+.ENDIF
+    ; Records 0A and 0B: the Pause NMI, which the Game Gear has not.
+.IF VDP_TIMING_PROFILE == 4
+    ld a,$0A
+    call mb_record_invalid
+    ld a,$0B
+    call mb_record_invalid
+.ELSE
     ld a,(NMI_COUNT)
     or a
     jr z,no_nmi
@@ -374,6 +449,7 @@ no_nmi:
     call mb_record_invalid
     ld a,$0B
     call mb_record_invalid
+.ENDIF
 reserved:
     ld a,$0C
     call mb_record_invalid
@@ -454,6 +530,45 @@ clear_sat:
     ld a,$D0
     out ($BE),a
     ret
+
+; Profile 1 only: upload the two-sprite pattern and place the sprites record
+; 07 measures. Tile 200 at $1900 has columns 0 and 7 opaque, so a widened
+; sprite meets its neighbour at the shared dot; two sprites 15 px apart on
+; line 150 (X 100 and 115) collide only when both are widened (SMS-VDP 3.6).
+.IF VDP_TIMING_PROFILE == 1
+setup_zoom_sprites:
+    xor a
+    out ($BF),a
+    ld a,$59
+    out ($BF),a
+    ld b,32
+sz_pattern:
+    ld a,$81
+    out ($BE),a
+    djnz sz_pattern
+    xor a
+    out ($BF),a
+    ld a,$7F
+    out ($BF),a
+    ld a,$95
+    out ($BE),a
+    out ($BE),a
+    ld a,$D0
+    out ($BE),a
+    ld a,$80
+    out ($BF),a
+    ld a,$7F
+    out ($BF),a
+    ld a,100
+    out ($BE),a
+    ld a,200
+    out ($BE),a
+    ld a,115
+    out ($BE),a
+    ld a,200
+    out ($BE),a
+    ret
+.ENDIF
 
 set_palette:
     xor a

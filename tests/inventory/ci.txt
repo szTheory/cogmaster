@@ -346,6 +346,9 @@ fixtures.vdp_timing.judge.count_low	fixtures,portable
 fixtures.vdp_timing.judge.invalid_flag	fixtures,portable
 fixtures.vdp_timing.judge.valid_flag	fixtures,portable
 fixtures.vdp_timing.judge.wrong_value.sms2	fixtures,portable
+fixtures.vdp_timing.mailbox.gg	fixtures,portable
+fixtures.vdp_timing.mailbox.sms-jp	fixtures,portable
+fixtures.vdp_timing.mailbox.sms1	fixtures,portable
 fixtures.vdp_timing.mailbox.sms2	fixtures,portable
 fixtures.vdp_timing.page_control.sms2	fixtures,portable
 fixtures.vdp_vtable.closed_form	fixtures,portable

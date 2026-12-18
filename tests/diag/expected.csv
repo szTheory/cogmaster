@@ -101,6 +101,54 @@ vdp_timing_sms2,0C:reserved,ntsc,0000!,derived,reserved id written invalid with 
 vdp_timing_sms2,0D:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
 vdp_timing_sms2,0E:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
 vdp_timing_sms2,0F:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_sms1,00:h_at_frame_handler,ntsc,0032-0045,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the handler listing to the entry sample
+vdp_timing_sms1,01:h_at_line_handler,ntsc,0036-0049,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the handler listing to the entry sample
+vdp_timing_sms1,02:v_at_boundary,ntsc,0040,derived,SMS-VDP 4.4 first sample after the 3F to 40 increment
+vdp_timing_sms1,03:h_at_frame_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the first 7F sample
+vdp_timing_sms1,04:h_at_line_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the first 7F sample
+vdp_timing_sms1,05:v_at_line_reload,ntsc,00C0,derived,SMS-VDP 4.5 last active line underflow plus 4.4 V at line 192
+vdp_timing_sms1,06:vscroll_write_marker,ntsc,0001,derived,the in-frame R9 write is performed and the per-frame latch is SMS-VDP 3.3 and 4.7 settled by the page digest
+vdp_timing_sms1,07:sms1_zoom_slot,ntsc,0000,derived,SMS-VDP 3.6 and 10 two zoomed sprites 15 px apart and the wiki last-four rule leaves neither 8 px sprite wide so the collision flag stays clear
+vdp_timing_sms1,08:open_bus_3e,ntsc,003E,derived,SMS-SYSTEM section 4 and C5 the SMS1 retains the last driven byte and the IN port operand 3E
+vdp_timing_sms1,09:h_latch_edge,ntsc,0026-0027,derived,SMS-SYSTEM section 4 TH low-to-high capture plus the listing 153-tick separation
+vdp_timing_sms1,0A:pause_nmi_v,ntsc,00FF,derived,SP.047 NMI at tick 611 of line 260 plus SMS-VDP 4.4 V stepped to line 261
+vdp_timing_sms1,0B:nmi_handler_v,ntsc,00FF,derived,SP.047 NMI at tick 611 of line 260 plus SMS-VDP 4.4 V stepped to line 261
+vdp_timing_sms1,0C:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_sms1,0D:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_sms1,0E:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_sms1,0F:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_jp,00:h_at_frame_handler,ntsc,0032-0045,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the handler listing to the entry sample
+vdp_timing_jp,01:h_at_line_handler,ntsc,0036-0049,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the handler listing to the entry sample
+vdp_timing_jp,02:v_at_boundary,ntsc,0040,derived,SMS-VDP 4.4 first sample after the 3F to 40 increment
+vdp_timing_jp,03:h_at_frame_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the first 7F sample
+vdp_timing_jp,04:h_at_line_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the first 7F sample
+vdp_timing_jp,05:v_at_line_reload,ntsc,00C0,derived,SMS-VDP 4.5 last active line underflow plus 4.4 V at line 192
+vdp_timing_jp,06:vscroll_write_marker,ntsc,0001,derived,the in-frame R9 write is performed and the per-frame latch is SMS-VDP 3.3 and 4.7 settled by the page digest
+vdp_timing_jp,07:sms1_zoom_slot,ntsc,0000!,derived,the profile has no SMS1 zoom slot rule so the valid flag is clear
+vdp_timing_jp,08:open_bus_3e,ntsc,00FF,derived,SMS-SYSTEM section 9 undriven read returns the pull-up on the SMS2-class profile
+vdp_timing_jp,09:h_latch_edge,ntsc,0026-0027,derived,SMS-SYSTEM section 4 TH low-to-high capture plus the listing 153-tick separation
+vdp_timing_jp,0A:pause_nmi_v,ntsc,00FF,derived,SP.047 NMI at tick 611 of line 260 plus SMS-VDP 4.4 V stepped to line 261
+vdp_timing_jp,0B:nmi_handler_v,ntsc,00FF,derived,SP.047 NMI at tick 611 of line 260 plus SMS-VDP 4.4 V stepped to line 261
+vdp_timing_jp,0C:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_jp,0D:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_jp,0E:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_jp,0F:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_gg,00:h_at_frame_handler,ntsc,0032-0045,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the handler listing to the entry sample
+vdp_timing_gg,01:h_at_line_handler,ntsc,0036-0049,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the handler listing to the entry sample
+vdp_timing_gg,02:v_at_boundary,ntsc,0040,derived,SMS-VDP 4.4 first sample after the 3F to 40 increment
+vdp_timing_gg,03:h_at_frame_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.6 event607 plus the halted wake and the first 7F sample
+vdp_timing_gg,04:h_at_line_accept,ntsc,000E-001F,derived,SMS-VDP 4.3 and 4.5 event608 plus the halted wake and the first 7F sample
+vdp_timing_gg,05:v_at_line_reload,ntsc,00C0,derived,SMS-VDP 4.5 last active line underflow plus 4.4 V at line 192
+vdp_timing_gg,06:vscroll_write_marker,ntsc,0001,derived,the in-frame R9 write is performed and the per-frame latch is SMS-VDP 3.3 and 4.7 settled by the page digest
+vdp_timing_gg,07:sms1_zoom_slot,ntsc,0000!,derived,the Game Gear VDP has no SMS1 zoom slot rule (SMS-VDP 3.6) so the valid flag is clear
+vdp_timing_gg,08:open_bus_3e,ntsc,0000!,derived,the Game Gear has no TH and full decode in SMS mode (SMS-SYSTEM sections 4 and 8) so the open-bus record is not measured
+vdp_timing_gg,09:h_latch_edge,ntsc,0000!,derived,the Game Gear has no TH (SMS-SYSTEM sections 4 and 8) so the H latch is not measured
+vdp_timing_gg,0A:pause_nmi_v,ntsc,0000!,derived,the Game Gear has no Pause NMI (SMS-SYSTEM section 7) so the NMI records are not measured
+vdp_timing_gg,0B:nmi_handler_v,ntsc,0000!,derived,the Game Gear has no Pause NMI (SMS-SYSTEM section 7) so the NMI records are not measured
+vdp_timing_gg,0C:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_gg,0D:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_gg,0E:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
+vdp_timing_gg,0F:reserved,ntsc,0000!,derived,reserved id written invalid with the valid flag clear
 vdp_vtable_192,04:cyclic_descents,*,0002,derived,SMS-VDP section 4.4 literal intervals recomputed
 vdp_vtable_192,05:max,*,00FF,derived,SMS-VDP section 4.4 literal intervals recomputed
 vdp_vtable_192,06:min,*,0000,derived,SMS-VDP section 4.4 literal intervals recomputed
