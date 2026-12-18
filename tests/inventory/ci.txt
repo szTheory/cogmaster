@@ -124,6 +124,7 @@ core.api.error_changes_nothing	core,portable
 core.api.first_released_sizes	core,portable
 core.api.size_tags	core,portable
 core.api.statuses	core,portable
+core.boot.f0_ret	core,portable
 core.boot.handoff	core,portable
 core.cheat.bounds	core,portable
 core.cheat.kind	core,portable

@@ -1465,6 +1465,61 @@ static void test_boot_handoff(void)
     cogmaster_destroy(m);
 }
 
+/* The `$F0` (`RET P`) work-RAM power-on residue that the Block Hole closure
+   names. An interrupt vector at the top of work RAM carries `call $4010` with
+   no following RET, so once the called routine returns the byte after the call
+   executes. On a unit whose work RAM powered up as `$F0`, that byte is `RET P`
+   and returns up the chain. This case injects the residue only into this test
+   instance; the ledger row stays fail because the core does not fill work RAM
+   with `$F0` on power. */
+static void test_boot_f0_ret(void)
+{
+    cogmaster *m = make(COGMASTER_MACHINE_SMS2);
+    /* $C900: call $FF20; then the residue byte; then halt. $FF20: ret.
+       $C800: ld a,$5A; halt. $DFF0 holds the caller address the final RET P
+       pops. The 8 KiB mirror keeps the program ($C900 -> $0900) and the stack
+       ($DFF0 -> $1FF0) on distinct bytes. */
+    m->ram[0x0900] = 0xCDu; /* call $FF20 */
+    m->ram[0x0901] = 0x20u;
+    m->ram[0x0902] = 0xFFu;
+    m->ram[0x0904] = 0x76u; /* halt */
+    m->ram[0x1F20] = 0xC9u; /* ret */
+    m->ram[0x0800] = 0x3Eu; /* ld a,$5A */
+    m->ram[0x0801] = 0x5Au;
+    m->ram[0x0802] = 0x76u; /* halt */
+    m->ram[0x1FF0] = 0x00u; /* $C800 low byte */
+    m->ram[0x1FF1] = 0xC8u; /* $C800 high byte */
+
+    /* Positive: F is cleared, so the sign flag is clear and `$F0` (RET P, the
+       positive condition) pops the caller address and reaches ld a,$5A. The
+       loaded state leaves F at $FF with the sign flag set, and CALL and RET do
+       not change flags, so F must be cleared before the residue byte. */
+    m->ram[0x0903] = 0xF0u;
+    m->z80.reg[COGMASTER__Z80_F] = 0u;
+    m->z80.reg[COGMASTER__Z80_A] = 0u;
+    m->z80.pc = 0xC900u;
+    m->z80.sp = 0xDFF0u;
+    for (uint32_t i = 0; i < 5u; i++) {
+        cogmaster__z80_step(m);
+    }
+    CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_A], 0x5A);
+
+    /* Negative: the same program with $00 at the residue byte falls through
+       into the halt, and A never becomes $5A. */
+    m->ram[0x0903] = 0x00u;
+    m->z80.reg[COGMASTER__Z80_F] = 0u;
+    m->z80.reg[COGMASTER__Z80_A] = 0u;
+    m->z80.pc = 0xC900u;
+    m->z80.sp = 0xDFF0u;
+    m->z80.halted = 0u;
+    for (uint32_t i = 0; i < 5u; i++) {
+        cogmaster__z80_step(m);
+    }
+    CHECK_EQ_U64(m->z80.halted, 1);
+    CHECK(m->z80.reg[COGMASTER__Z80_A] != 0x5A);
+    cogmaster_destroy(m);
+}
+
 /* The addresses the peek program reads with LD A,(nn): slot 0 inside and
    past its fixed first 1 KiB, slots 1 and 2, work RAM and its mirror, and
    the mapper register's mirror at $FFFF. */
@@ -1610,6 +1665,7 @@ static const struct {
     {"api.first_released_sizes", test_first_released_sizes},
     {"api.size_tags", test_size_tags},
     {"api.statuses", test_statuses},
+    {"boot.f0_ret", test_boot_f0_ret},
     {"boot.handoff", test_boot_handoff},
     {"create.allocator", test_allocator},
     {"frame.pitch_wide", test_pitch_wide},

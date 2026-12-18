@@ -10,7 +10,7 @@ cogmaster_warnings(cogmaster-test-core)
 
 foreach(case IN ITEMS testcard.static testcard.boundaries testcard.all_colours testcard.full_field
     info load.profile_rejected load.profiles load.sizes load.rejected_unchanged load.board
-    boot.handoff api.size_tags
+    boot.f0_ret boot.handoff api.size_tags
     api.statuses api.first_released_sizes
     create.allocator frame.pitch_wide)
   # Timeout: 10 s floor; 2 x 0.06 s, slowest of 2 runs, run 39376644025, provisional.
