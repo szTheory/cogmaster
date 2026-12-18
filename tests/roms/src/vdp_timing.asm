@@ -554,13 +554,20 @@ fn_loop:
     jr nz,fn_loop
     ret
 
+; Clear the whole 256-byte sprite attribute table to the $D0 end-of-list Y,
+; not only entry 0: the scan reads 64 Y bytes, and on a real console the rest
+; are whatever VRAM held, so a garbage sprite could set the collision or
+; overflow flag. The two sprites record 07 places are written afterwards.
 clear_sat:
     xor a
     out ($BF),a
     ld a,$7F
     out ($BF),a
+    ld b,0
     ld a,$D0
+cs_loop:
     out ($BE),a
+    djnz cs_loop
     ret
 
 ; Profile 1 only: upload the two-sprite pattern and place the sprites record
