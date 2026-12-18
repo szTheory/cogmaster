@@ -2281,6 +2281,9 @@ string(REGEX REPLACE "(\nvdp_vtable_192,02:[^,]*,ntsc,)848D," "\\1848E," fixture
 string(REGEX REPLACE "\nvdp_vtable_192,02:[^\n]*" "" fixtures_missing "${fixtures_missing}")
 string(REGEX REPLACE "(\npause_nmi_192,01:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
 string(REGEX REPLACE "\npause_nmi_192,02:[^\n]*" "" fixtures_missing "${fixtures_missing}")
+# The VDP timing record's range moves below every value the image can report, so the judge must
+# refuse it: the unmodified row is 0015-0020 and the run reports 001E.
+string(REGEX REPLACE "(\nvdp_timing_sms2,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/wrong_value.csv "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/missing_row.csv "${fixtures_missing}")
 string(REPLACE ";" "\;" fixtures_inner_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
@@ -2329,6 +2332,22 @@ foreach(rom IN ITEMS mapper_sega vdp_lines_192 vdp_vtable_192 pause_nmi_192)
       LABELS fixtures portable TIMEOUT 10)
   endforeach()
 endforeach()
+
+# Fault prevented: a judge that accepts a VDP timing record outside its row. The same SMS2 image
+# runs against a CSV copy whose record 00 range is 0000-0001, below every value the image reports,
+# so the judge must exit 1 with "outside its row".
+set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DNAME=vdp_timing_sms2 -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+  -DCSV=${fixtures_out}/wrong_value.csv -DOUT=${fixtures_out}/vdp_timing_sms2.wrong_value.txt
+  -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms2
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: a PAL image that passes on an NTSC run. The 192-line image runs at --region ntsc-u
 # and is judged against the PAL rows: the line count reads 262 against 313 and the sum 33,933 against
