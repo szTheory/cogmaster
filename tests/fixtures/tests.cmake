@@ -733,13 +733,17 @@ foreach(spec IN ITEMS korean:1 zemina:2 hes_4pak:3)
       ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
-# One source builds the BIOS-shaped test image, its probe cartridge and the two bad images:
+# One source builds the BIOS-shaped test image, its probe cartridge and the four bad images:
 # name:extension:selector, as vdp_lines does. The image is not a cartridge and has no header.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/bios_shape.link)
 file(READ ${fixtures_src}/bios_shape.link bios_link)
-set(bios_images bios_probe bios_shape bios_shape_bad_ram bios_shape_bad_sp)
+set(bios_images bios_probe bios_shape bios_shape_bad_ram bios_shape_bad_sp
+    bios_shape_bad_im
+    bios_shape_bad_reg)
 foreach(spec IN ITEMS bios_probe:sms:PROBE=1 bios_shape:bin:FULL=1 bios_shape_bad_ram:bin:BAD_RAM=1
-    bios_shape_bad_sp:bin:BAD_SP=1)
+    bios_shape_bad_sp:bin:BAD_SP=1
+    bios_shape_bad_im:bin:BAD_IM=1
+    bios_shape_bad_reg:bin:BAD_REG=1)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 name)
   list(GET spec 1 extension)
@@ -1119,7 +1123,7 @@ cogmaster_add_test(NAME fixtures.cheat_xt
     "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
 
-# Fault prevented: a BIOS-shaped test image, its probe cartridge or one of the two bad images
+# Fault prevented: a BIOS-shaped test image, its probe cartridge or one of the four bad images
 # whose bytes drift from their pin (another assembler, a changed source, CRLF line endings), so
 # the equivalence check would judge a different program than the one pinned.
 # Timeout: 20 s floor; 2 x 0.06 s (windows-arm64), slowest of 9 runs, run 43074158512.
