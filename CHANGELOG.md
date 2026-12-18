@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.3](https://github.com/szTheory/cogmaster/compare/v0.32.2...v0.32.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* write the cleared interrupt-gate masks as byte literals ([#125](https://github.com/szTheory/cogmaster/issues/125)) ([a19f7c5](https://github.com/szTheory/cogmaster/commit/a19f7c5e943509c554ec380b5898b26f181180ba))
+
 ## [0.32.2](https://github.com/szTheory/cogmaster/compare/v0.32.1...v0.32.2) (2026-12-18)
 
 
