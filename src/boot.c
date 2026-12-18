@@ -9,8 +9,12 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     struct cogmaster__z80 *z = &m->z80;
     /* The Z80 after /RESET: PC, I, R, IFF1, IFF2 and IM 0; AF $FFFF; the
        other pairs are left 0 by convention. The Master System and Game Gear
-       BIOSes leave SP at $DFF0; the SG-1000 leaves it at 0. */
+       BIOSes leave SP at $DFF0 in interrupt mode 1 after their di; im 1; the
+       SG-1000 has no interrupt-mode change and stays at IM 0. */
     memset(z, 0, sizeof *z);
+    if (!cogmaster__tms(m)) {
+        z->im = 1u;
+    }
     z->reg[COGMASTER__Z80_A] = 0xFFu;
     z->reg[COGMASTER__Z80_F] = 0xFFu;
     z->sp = m->machine == COGMASTER_MACHINE_SG1000 ? 0x0000u : 0xDFF0u;
@@ -30,6 +34,27 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     /* $3E as the BIOS leaves it ($AB, or $A8 on the Game Gear), $3F $FF and
        the Game Gear's own ports at their power-on values (C7). */
     cogmaster__io_reset(m);
+    /* The sourced BIOS 1.3 VDP_ResetData table (public annotated disassembly):
+       R0 $36, R1 $A0, R2-R5 $FF, R6 $FB, R7-R9 $00 and R10 $FF, with the
+       address/code latch left in CRAM-write mode at $10. R1 $A0 sets IE0 and
+       clears the display, so the boot field is the backdrop. The TMS9918A has
+       no such hand-off and keeps its power-on registers. */
+    if (!cogmaster__tms(m)) {
+        struct cogmaster__vdp *v = &m->vdp;
+        v->reg[0] = 0x36u;
+        v->reg[1] = 0xA0u;
+        v->reg[2] = 0xFFu;
+        v->reg[3] = 0xFFu;
+        v->reg[4] = 0xFFu;
+        v->reg[5] = 0xFFu;
+        v->reg[6] = 0xFBu;
+        v->reg[7] = 0x00u;
+        v->reg[8] = 0x00u;
+        v->reg[9] = 0x00u;
+        v->reg[10] = 0xFFu;
+        v->addr = 0x10u;
+        v->code = COGMASTER__VDP_CODE_CRAM_WRITE;
+    }
 }
 
 /* Power-on with a BIOS attached: the Z80 starts at address 0 with the BIOS visible and the BIOS
@@ -41,7 +66,8 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
    approximation after the BIOS checksums a larger one. $3E is $E0 (expansion, cartridge and card
    off; RAM, BIOS and I/O on): a derived constant, the value that BIOS visible and cartridge
    hidden force, which MAME builds the same way and ares approximates with only the BIOS enabled;
-   it is not a value measured from a BIOS. The VDP reset is the one the fast boot already uses. */
+   it is not a value measured from a BIOS. The VDP keeps the power-on device reset that runs before
+   this function; only the fast boot overlays the sourced BIOS table (SMS-SYSTEM section 2). */
 void cogmaster__boot_power_on(cogmaster *m, int power)
 {
     struct cogmaster__z80 *z = &m->z80;

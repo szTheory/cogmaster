@@ -18,9 +18,10 @@
 ; Program. At $0000 jump to the main; at $0038 jump to the handler; at $0066
 ; return (no Pause NMI is used). The main clears the marker, starts the
 ; mailbox, then loops: ei, halt, read the marker, and halt again while it is
-; zero. The handler pushes AF, sets the marker, pops AF, enables interrupts and
-; returns with reti. Once the marker is non-zero the main disables interrupts,
-; records one value through the mailbox and reports done.
+; zero. The handler pushes AF, sets the marker, reads the VDP status port to
+; release the level-triggered /INT, pops AF, enables interrupts and returns
+; with reti. Once the marker is non-zero the main disables interrupts, records
+; one value through the mailbox and reports done.
 ;
 ; Memory: marker $C300 (16-bit; the handler sets its low byte). Mailbox
 ; $C100-$C1FF (mailbox.inc). Records (value 16 bits, low byte first):
@@ -46,6 +47,9 @@ irq_handler:
     push af
     ld a,1
     ld (MARKER),a
+    ; Acknowledge: the frame flag holds /INT as a level until a status read
+    ; (SMS-VDP section 2.6), so the handler must read it or re-enter forever.
+    in a,($BF)
     pop af
     ei
     reti
