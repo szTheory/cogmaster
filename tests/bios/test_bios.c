@@ -1388,11 +1388,14 @@ static size_t eq_read(const char *path, uint8_t *buf, size_t want)
     return n;
 }
 
-/* Typed from the hand-off table of SMS-SYSTEM C7: $3E $AB written to the port and stored at the
-   top of work RAM, $3F $FF, SP $DFF0, AF $FFFF, the mapper at 0, 0, 1, 2 and PC 0. */
+/* Typed from the hand-off table of SMS-SYSTEM C7 and the sourced BIOS 1.3 VDP_ResetData: $3E $AB
+   written to the port and stored at the top of work RAM, $3F $FF, SP $DFF0, AF $FFFF, IM 1, the
+   mapper at 0, 0, 1, 2, PC 0, the eleven VDP register values, the display off and /INT released. */
 static void eq_literals(const cogmaster *m, const char *which)
 {
     int bad = check_failures;
+    static const uint8_t vdp_table[11] = {0x36u, 0xA0u, 0xFFu, 0xFFu, 0xFFu, 0xFFu,
+                                          0xFBu, 0x00u, 0x00u, 0x00u, 0xFFu};
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xABu);
     CHECK_EQ_HEX(m->ram[0], 0xABu);
     CHECK_EQ_HEX(m->io.io_ctrl, 0xFFu);
@@ -1404,6 +1407,25 @@ static void eq_literals(const cogmaster *m, const char *which)
     CHECK_EQ_HEX(m->mapper.bank[1], 1u);
     CHECK_EQ_HEX(m->mapper.bank[2], 2u);
     CHECK_EQ_HEX(m->z80.pc, 0u);
+    if (m->z80.im != 1u) {
+        fprintf(stderr, "equivalence: z80_im is %u, want 1\n", (unsigned)m->z80.im);
+        check_failures++;
+    }
+    for (size_t i = 0; i < sizeof vdp_table / sizeof vdp_table[0]; i++) {
+        if (m->vdp.reg[i] != vdp_table[i]) {
+            fprintf(stderr, "equivalence: vdp_reg[%zu] is 0x%02x, want 0x%02x\n", i,
+                    (unsigned)m->vdp.reg[i], (unsigned)vdp_table[i]);
+            check_failures++;
+        }
+    }
+    if (m->vdp.display != 0u) {
+        fprintf(stderr, "equivalence: vdp_display is %u, want 0\n", (unsigned)m->vdp.display);
+        check_failures++;
+    }
+    if (m->z80.int_line != 0u) {
+        fprintf(stderr, "equivalence: z80_int_line is %u, want 0\n", (unsigned)m->z80.int_line);
+        check_failures++;
+    }
     if (check_failures != bad) {
         fprintf(stderr, "equivalence: the %s instance is not the hand-off of SMS-SYSTEM C7\n",
                 which);

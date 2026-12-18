@@ -1385,7 +1385,8 @@ static void test_load_profiles(void)
 }
 
 /* After load the CPU and RAM are as the BIOS leaves them, with no BIOS code
-   in RAM: SP $DFF0, $C000 = $AB (Master System only), PC 0. */
+   in RAM: IM 1, SP $DFF0, $C000 = $AB (Master System only), PC 0, and the
+   sourced BIOS 1.3 VDP register table with the display off. */
 static void test_boot_handoff(void)
 {
     fill_big();
@@ -1401,10 +1402,26 @@ static void test_boot_handoff(void)
     CHECK_EQ_HEX(m->z80.pc, 0x0000);
     CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_A], 0xFF);
     CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_F], 0xFF);
-    CHECK_EQ_U64(m->z80.im, 0);
+    CHECK_EQ_U64(m->z80.im, 1);
     CHECK_EQ_U64(m->z80.iff1, 0);
     CHECK_EQ_U64(m->z80.iff2, 0);
     CHECK_EQ_U64(m->z80.halted, 0);
+    CHECK_EQ_U64(m->z80.int_line, 0);
+    /* The sourced BIOS 1.3 hand-off table, display off, and the CRAM-write latch at $10. */
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x36);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0xA0);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[3], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[4], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[5], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[6], 0xFB);
+    CHECK_EQ_HEX(m->vdp.reg[7], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[8], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[9], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0xFF);
+    CHECK_EQ_U64(m->vdp.display, 0);
+    CHECK_EQ_HEX(m->vdp.addr, 0x10);
+    CHECK_EQ_U64(m->vdp.code, 3);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0xC000u), 0xAB);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0xE000u), 0xAB);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xAB);
@@ -1419,13 +1436,29 @@ static void test_boot_handoff(void)
     media = image_media(big, IMAGE_MIN, COGMASTER_MACHINE_GG);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(m->z80.sp, 0xDFF0);
+    CHECK_EQ_U64(m->z80.im, 1);
+    CHECK_EQ_U64(m->z80.int_line, 0);
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x36);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0xA0);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[6], 0xFB);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0xFF);
+    CHECK_EQ_U64(m->vdp.display, 0);
+    CHECK_EQ_HEX(m->vdp.addr, 0x10);
+    CHECK_EQ_U64(m->vdp.code, 3);
     CHECK_EQ_HEX(m->ram[0], 0x00);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     CHECK_EQ_HEX(m->io.io_ctrl, 0xFF);
-    /* The SG-1000 has no $AB hand-off byte and leaves SP at 0. */
+    /* The SG-1000 has no $AB hand-off byte and leaves SP at 0 and its TMS9918A at power-on. */
     media = image_media(big, IMAGE_MIN, COGMASTER_MACHINE_SG1000);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(m->z80.sp, 0x0000);
+    CHECK_EQ_U64(m->z80.im, 0);
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0x00);
+    CHECK_EQ_U64(m->vdp.display, 0);
     CHECK_EQ_HEX(m->ram[0], 0x00);
     cogmaster_destroy(m);
 }

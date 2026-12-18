@@ -1149,11 +1149,11 @@ cogmaster_add_test(NAME bios.equivalence
     ${COGMASTER_FIXTURES_DIR}/bios_shape.bin
   LABELS bios fixtures portable TIMEOUT 20)
 
-# Fault prevented: a bad image (the top-of-RAM store left out, SP two bytes high) that passes, or
-# fails for another reason than the field the comparator names; the pattern is the comparator's own
-# fixed failure line, which a missing file or a crash does not print.
+# Fault prevented: a bad image (the top-of-RAM store left out, SP two bytes high, IM 0, or R2 $0E)
+# that passes, or fails for another reason than the field the comparator names; the pattern is the
+# comparator's own fixed failure line, which a missing file or a crash does not print.
 # Timeout: 20 s floor; 2 x 0.21 s (be32), slowest of 9 runs, run 43074158512.
-foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp)
+foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp bad_im:z80_im bad_reg:vdp_reg)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 bad)
   list(GET spec 1 field)
