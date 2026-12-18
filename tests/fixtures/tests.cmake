@@ -1409,13 +1409,15 @@ foreach(tv IN ITEMS ntsc pal)
   endforeach()
 endforeach()
 
-# Fault prevented: a VDP timing record that is measured but never judged, or an H counter sampled
-# at the wrong point in the handler. The image seals at frame 30 inside a 40-frame run and the
-# record is judged against its derived row.
+# Fault prevented: a VDP timing record that is measured but never judged, an H counter sampled
+# at the wrong point in the handler, a record the profile cannot measure reading as a value, and
+# a count field that disagrees with the sixteen written records. The image seals at frame 30
+# inside a 40-frame run; the Pause script presses at frame 20, so 0A and 0B are valid.
 # Timeout: 20 s floor; provisional until measured.
 cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms2
   COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_sms2
     -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/vdp_timing_sms2.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}

@@ -1,32 +1,58 @@
-; Owned VDP timing diagnostic image: one record measured into the RAM
-; mailbox and drawn as NN VVVV, with the mailbox CRC-16 in double-height
-; digits, inside the Game Gear window. Geometry and timing: SMS-VDP
-; sections 4.3, 4.4 and 4.6; mailbox layout: CONFORMANCE section 4.
+; Owned VDP timing diagnostic image: the fixed record set 00-0F measured
+; into the RAM mailbox and drawn as NN VVVV (or NN ---- when the profile or
+; the run cannot measure the record), with the mailbox CRC-16 in
+; double-height digits, inside the Game Gear window. Geometry and timing:
+; SMS-VDP sections 3.3, 4.3, 4.4, 4.5 and 4.6; the H latch and open bus:
+; SMS-SYSTEM sections 4 and 9; mailbox layout: CONFORMANCE section 4.
 ;
 ; Fault prevented: a VDP timing measurement that is printed but never
-; judged, an H counter sampled at the wrong point in the handler, and a
-; CRC that cannot be checked from a photograph. The image measures and
-; never judges; tests/diag/expected.csv holds the verdict.
+; judged, an H counter sampled at the wrong point in the handler, a record
+; the profile cannot measure reading as a zero, and a CRC that cannot be
+; checked from a photograph. The image measures and never judges;
+; tests/diag/expected.csv holds the verdict, and no branch here compares a
+; measured value with an expected one.
+;
+; Byte layout, stated once: every record is a u16 whose low byte is the
+; measurement and whose high byte is zero, except record 09, which is the
+; second H-latch sample minus the first in the low byte. An id the profile
+; or the run cannot measure is written with flags bit 0 clear and value
+; zero, so a zero never reads as a measurement.
+;
+; Record set:
+;   00 H at frame-handler entry
+;   01 H at line-handler entry
+;   02 first V sample after the $3F-to-$40 increment
+;   03 H at frame-interrupt acceptance
+;   04 H at line-interrupt acceptance
+;   05 V at the line-interrupt reload edge
+;   06 in-frame reg-9 write marker (the per-frame latch is settled by the
+;      pinned page digest, not by a guest read)
+;   07 SMS1 zoom slot collision flag (invalid on this profile)
+;   08 open-bus byte on the SMS profiles
+;   09 second H-latch sample minus the first
+;   0A V at the Pause NMI entry
+;   0B V at $0066 entry
+;   0C-0F reserved
 ;
 ; One source builds every profile. VDP_TIMING_PROFILE picks the header and
 ; the seal frame: 1 Master System 1, 2 Master System 2, 3 Japanese SMS /
-; Mark III, 4 Game Gear. The seal is a named rule, not the second frame:
-; 30 on a profile that can take Pause, so a Pause edge inside a 40-frame
-; run is captured, and 2 on the Game Gear, which has no Pause NMI.
+; Mark III, 4 Game Gear. The seal is a named rule: 30 on a profile that can
+; take Pause, so a Pause edge inside a 40-frame run is captured, and 2 on
+; the Game Gear, which has no Pause NMI.
 ;
-; Record 00 is the H counter at frame-handler entry. The handler's first
-; $7F read samples it. The frame interrupt is raised at tick 607 of the
-; line (SMS-VDP 4.3 and 4.6). An IM 1 accept is 13 T-states, PUSH AF 11,
-; IN A,($BF) samples at T3 of its 4-T-state I/O cycle (10 T-states in),
-; and IN A,($7F) samples the same way: the sample is 44 T-states, 132
-; master ticks, after the accept starts. The longest instruction before
-; the accept is LD A,(nn), 13 T-states = 39 ticks, plus one cycle of tick
-; rounding: the sample lies at tick 607 + 0..42 + 132. The H counter
-; translation of SMS-VDP 4.3 gives $15..$20 for that window. The row in
-; tests/diag/expected.csv is derived from this arithmetic, never from a
-; run.
+; Records 00 and 03 are the two reads of one frame handler: 03 is the first
+; $7F sample, the acceptance position; 00 is the sample after the status
+; acknowledge, the handler entry. Records 01 and 04 are the same pair in the
+; line handler, and 05 is the V sample there. The handler tells the two
+; interrupts apart by status bit 7 (the frame flag), then acknowledges.
 ;
-; Memory: H sample $C220, frame count $C221. The mailbox is $C100-$C1FF.
+; Record 09 counts two TH low-to-high captures. The second is 153 ticks
+; after the first by the listing's cycle counts (the first OUT's remaining
+; T-state, IN 11, LD C,A 4, LD A,n 7, OUT 11, LD A,n 7 and the last OUT's
+; write at T3, 10), so the difference is 38 or 39 H counts on a line with
+; no H jump in the window (SMS-VDP section 4.3).
+;
+; Memory: records and counters $C220-$C22F. The mailbox is $C100-$C1FF.
 
 .IFNDEF VDP_TIMING_PROFILE
 .DEFINE VDP_TIMING_PROFILE 2
@@ -61,8 +87,22 @@
 .ENDIF
 
 .DEFINE ROM_ID 17
-.DEFINE H_SAMPLE $C220
+.DEFINE H_FRAME $C220
 .DEFINE FRAME_COUNT $C221
+.DEFINE H_ACC_FRAME $C223
+.DEFINE H_LINE $C224
+.DEFINE H_ACC_LINE $C225
+.DEFINE V_LINE $C226
+.DEFINE V_BOUND $C227
+.DEFINE NMI_V $C228
+.DEFINE NMI_COUNT $C229
+.DEFINE R9_MARK $C22A
+.DEFINE OPEN_BUS $C22B
+.DEFINE H_LATCH1 $C22C
+.DEFINE H_LATCH_DIFF $C22D
+.DEFINE H_ACC $C22E
+.DEFINE MB_COUNT_ADDR $C106
+.DEFINE MB_RECORDS_ADDR $C110
 
 ; Name-table tile indices. Tiles 0-15 are the hex digits, so a nibble is
 ; already its tile index. Tiles 128-159 are the double-height digits.
@@ -92,15 +132,20 @@
     jp interrupt
 
 .ORG $0066
-    retn
+    jp nmi
 
 main:
     ld a,ROM_ID
     call mb_init
     xor a
-    ld (H_SAMPLE),a
-    ld (FRAME_COUNT),a
-    ; R0 = $F6: M4 and M2, the mask and both locks, as the other Mode 4 fixtures.
+    ld hl,$C220
+    ld b,16
+clear_vars:
+    ld (hl),a
+    inc hl
+    djnz clear_vars
+    ; R0 = $F6: M4 and M2, the mask and both locks, IE1 enabled, as the
+    ; other Mode 4 fixtures.
     ld a,$F6
     out ($BF),a
     ld a,$80
@@ -110,47 +155,262 @@ main:
     out ($BF),a
     ld a,$81
     out ($BF),a
+    ; R10 = 191: the counter underflows on the last active line, so the
+    ; line interrupt fires there once per frame, clear of the frame
+    ; interrupt at line 192 (SMS-VDP section 4.5).
+    ld a,191
+    out ($BF),a
+    ld a,$8A
+    out ($BF),a
     call upload_glyphs
     call fill_names
     call clear_sat
     call set_palette
     call expand_double
     call draw_header
+
+    ; Record 02: the first V sample after the $3F-to-$40 increment
+    ; (SMS-VDP section 4.4).
+wait_v3f:
+    in a,($7E)
+    cp $3F
+    jr nz,wait_v3f
+wait_v40:
+    in a,($7E)
+    cp $3F
+    jr z,wait_v40
+    ld (V_BOUND),a
+
+    ; Record 06: write R9 at line 100, inside the frame before the tick-600
+    ; latch (SMS-VDP sections 3.3 and 4.7). The marker is the write itself.
+wait_line100:
+    in a,($7E)
+    cp $64
+    jr nz,wait_line100
+    ld a,8
+    out ($BF),a
+    ld a,$89
+    out ($BF),a
+    ld a,1
+    ld (R9_MARK),a
+
+    ; Record 08: the open-bus byte after LD A,$12, the form the measurement
+    ; list names (SMS-SYSTEM section 9). $FF on the Master System 2.
+    ld a,$12
+    in a,($3E)
+    ld (OPEN_BUS),a
+
+    ; Drop any pending frame or line flag before enabling interrupts.
+    in a,($BF)
     im 1
     ei
 wait_seal:
     halt
+    ld a,(FRAME_COUNT+1)
+    or a
+    jr nz,sealed
     ld a,(FRAME_COUNT)
     cp VDP_TIMING_SEAL_FRAME
     jr c,wait_seal
+sealed:
     di
-    ; Record 00: the H counter at frame-handler entry.
-    ld a,(H_SAMPLE)
+    ; Record 09: two TH low-to-high captures, after the handler records are
+    ; collected because the first capture freezes every later $7F read.
+    in a,($7E)
+    ld b,a
+wait_v_change:
+    in a,($7E)
+    cp b
+    jr z,wait_v_change
+    ld a,$DD
+    out ($3F),a
+    ld a,$FD
+    out ($3F),a
+    in a,($7F)
+    ld c,a
+    ld a,$DD
+    out ($3F),a
+    ld a,$FD
+    out ($3F),a
+    in a,($7F)
+    sub c
+    ld (H_LATCH_DIFF),a
+    call seal_records
+    call draw_page1
+    ei
+forever:
+    halt
+    ld de,330
+    call frame_equals
+    jr nz,check_page1
+    call draw_page2
+    jr forever
+check_page1:
+    ld de,630
+    call frame_equals
+    jr nz,forever
+    call draw_page1
+    jr forever
+
+; Z set when the 16-bit FRAME_COUNT equals DE.
+frame_equals:
+    ld a,(FRAME_COUNT)
+    cp e
+    ret nz
+    ld a,(FRAME_COUNT+1)
+    cp d
+    ret
+
+; The frame and line handler. Its first $7F read is the acceptance sample;
+; the read after the acknowledge is the handler entry. The status read
+; tells the two sources apart and clears both flags (SMS-VDP section 2.6).
+interrupt:
+    push af
+    in a,($7F)          ; H at acceptance
+    ld (H_ACC),a
+    in a,($BF)          ; status, acknowledge
+    bit 7,a
+    jr z,line_irq
+    in a,($7F)          ; H at frame-handler entry
+    ld (H_FRAME),a
+    ld a,(H_ACC)
+    ld (H_ACC_FRAME),a
+    ld hl,FRAME_COUNT
+    inc (hl)
+    jr nz,irq_done
+    inc hl
+    inc (hl)
+    jr irq_done
+line_irq:
+    in a,($7F)          ; H at line-handler entry
+    ld (H_LINE),a
+    ld a,(H_ACC)
+    ld (H_ACC_LINE),a
+    in a,($7E)          ; V at the reload edge
+    ld (V_LINE),a
+irq_done:
+    pop af
+    ei
+    reti
+
+; The Pause NMI: V at the assertion and the count the seal reads to decide
+; whether the run delivered the stimulus (SMS-SYSTEM section 7).
+nmi:
+    push af
+    in a,($7E)
+    ld (NMI_V),a
+    ld a,(NMI_COUNT)
+    inc a
+    ld (NMI_COUNT),a
+    pop af
+    retn
+
+; Write all sixteen ids in order, then seal the CRC. Records 0A and 0B are
+; valid only when the run delivered a Pause NMI.
+seal_records:
+    ld a,(H_FRAME)
     ld l,a
     ld h,0
     ld a,0
     call mb_record
+    ld a,(H_LINE)
+    ld l,a
+    ld h,0
+    ld a,1
+    call mb_record
+    ld a,(V_BOUND)
+    ld l,a
+    ld h,0
+    ld a,2
+    call mb_record
+    ld a,(H_ACC_FRAME)
+    ld l,a
+    ld h,0
+    ld a,3
+    call mb_record
+    ld a,(H_ACC_LINE)
+    ld l,a
+    ld h,0
+    ld a,4
+    call mb_record
+    ld a,(V_LINE)
+    ld l,a
+    ld h,0
+    ld a,5
+    call mb_record
+    ld a,(R9_MARK)
+    ld l,a
+    ld h,0
+    ld a,6
+    call mb_record
+    ld a,7
+    call mb_record_invalid
+    ld a,(OPEN_BUS)
+    ld l,a
+    ld h,0
+    ld a,8
+    call mb_record
+    ld a,(H_LATCH_DIFF)
+    ld l,a
+    ld h,0
+    ld a,9
+    call mb_record
+    ld a,(NMI_COUNT)
+    or a
+    jr z,no_nmi
+    ld a,(NMI_V)
+    ld l,a
+    ld h,0
+    ld a,$0A
+    call mb_record
+    ld a,(NMI_V)
+    ld l,a
+    ld h,0
+    ld a,$0B
+    call mb_record
+    jr reserved
+no_nmi:
+    ld a,$0A
+    call mb_record_invalid
+    ld a,$0B
+    call mb_record_invalid
+reserved:
+    ld a,$0C
+    call mb_record_invalid
+    ld a,$0D
+    call mb_record_invalid
+    ld a,$0E
+    call mb_record_invalid
+    ld a,$0F
+    call mb_record_invalid
     call mb_done
-    call draw_values
-    ei
-forever:
-    halt
-    jr forever
+    ret
 
-; The frame handler. Its first $7F read is the H sample; it is stored
-; before any other counter read. The accept and the two IN instructions
-; are the 132 ticks the derived row names.
-interrupt:
-    push af
-    in a,($BF)          ; acknowledge the frame interrupt
-    in a,($7F)          ; first $7F sample: H at handler entry
-    ld (H_SAMPLE),a
-    ld a,(FRAME_COUNT)
+; A = test id. Appends an invalid record (flags bit 0 clear, value zero)
+; with mb_record's 4-byte layout; mailbox.inc is unchanged.
+mb_record_invalid:
+    ld c,a
+    ld a,(MB_COUNT_ADDR)
+    cp 60
+    jr nc,mb_invalid_full
+    ld l,a
     inc a
-    ld (FRAME_COUNT),a
-    pop af
-    ei
-    reti
+    ld (MB_COUNT_ADDR),a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    ld de,MB_RECORDS_ADDR
+    add hl,de
+    ld (hl),c
+    inc hl
+    ld (hl),0
+    inc hl
+    ld (hl),0
+    inc hl
+    ld (hl),0
+    ret
+mb_invalid_full:
+    ret
 
 upload_glyphs:
     xor a
@@ -297,16 +557,77 @@ draw_header:
     call put_string
     ret
 
-; Record 00 at row 3, columns 6-12, then the CRC at rows 15-16, columns
-; 6-9. A record with flags bit 0 clear draws dashes, never 0000.
-draw_values:
+; Page 1 is records 00-09 on rows 3-12; page 2 is records 0A-0F on rows
+; 3-8 with rows 9-12 blank. Row 13 prints the page and its record range;
+; rows 15-16 draw the four CRC digits double height.
+draw_page1:
     ld hl,$38CC
+    ld a,0
+    ld b,10
+    call draw_rows
+    ld hl,$3B4C
+    ld de,page1_label
     ld b,$F0
-    xor a
+    call put_string
+    call draw_crc
+    ret
+
+draw_page2:
+    ld hl,$38CC
+    ld a,$0A
+    ld b,6
+    call draw_rows
+    ld hl,$3A4C
+    ld b,4
+    call blank_rows
+    ld hl,$3B4C
+    ld de,page2_label
+    ld b,$F0
+    call put_string
+    call draw_crc
+    ret
+
+; A = first record id, B = count, HL = first name-table cell (column 6).
+draw_rows:
+    ld c,a
+dr_loop:
+    push bc
+    push hl
+    ld a,c
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    ld de,MB_RECORDS_ADDR
+    add hl,de
+    pop de
+    push de
+    ex de,hl
+    call draw_row
+    pop hl
+    pop bc
+    ld de,64
+    add hl,de
+    inc c
+    djnz dr_loop
+    ret
+
+; HL = name-table cell at column 6, DE = record address. Draws the id, a
+; space and four hex digits, or four dashes when flags bit 0 is clear.
+draw_row:
+    ld b,$F0
+    ld a,(de)
+    ld c,a
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
     call put_cell
     inc hl
     inc hl
-    xor a
+    ld a,c
+    and $0F
     call put_cell
     inc hl
     inc hl
@@ -314,18 +635,15 @@ draw_values:
     call put_cell
     inc hl
     inc hl
-    ld a,($C111)
+    inc de
+    ld a,(de)
     and 1
-    jr z,draw_dashes
-    xor a
-    call put_cell
-    inc hl
-    inc hl
-    xor a
-    call put_cell
-    inc hl
-    inc hl
-    ld a,(H_SAMPLE)
+    jr z,row_dashes
+    inc de
+    ld a,(de)
+    ld c,a
+    inc de
+    ld a,(de)
     ld d,a
     ld a,d
     rrca
@@ -339,8 +657,22 @@ draw_values:
     ld a,d
     and $0F
     call put_cell
-    jr draw_crc
-draw_dashes:
+    inc hl
+    inc hl
+    ld a,c
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    call put_cell
+    inc hl
+    inc hl
+    ld a,c
+    and $0F
+    call put_cell
+    ret
+row_dashes:
     ld a,TILE_DASH
     call put_cell
     inc hl
@@ -355,6 +687,35 @@ draw_dashes:
     inc hl
     ld a,TILE_DASH
     call put_cell
+    ret
+
+; HL = first cell of a row, B = rows. Blanks columns 6-13 of each row.
+blank_rows:
+    ld c,8
+br_cells:
+    call put_space
+    dec c
+    jr nz,br_cells
+    ld de,48
+    add hl,de
+    djnz blank_rows
+    ret
+
+; HL = cell. Writes a space with attribute $F0; HL += 2.
+put_space:
+    ld a,l
+    out ($BF),a
+    ld a,h
+    or $40
+    out ($BF),a
+    ld a,TILE_SPACE
+    out ($BE),a
+    ld a,$F0
+    out ($BE),a
+    inc hl
+    inc hl
+    ret
+
 draw_crc:
     ld hl,$3BCC
     ld b,$F0
@@ -464,6 +825,10 @@ header_profile:
     .DB TILE_S,TILE_M,TILE_S,2,$FF
 header_crc:
     .DB TILE_C,TILE_R,TILE_C,$FF
+page1_label:
+    .DB TILE_P,10,TILE_G,14,TILE_SPACE,1,TILE_SPACE,0,0,TILE_DASH,0,9,$FF
+page2_label:
+    .DB TILE_P,10,TILE_G,14,TILE_SPACE,2,TILE_SPACE,0,10,TILE_DASH,0,15,$FF
 
 ; Sixteen hex digits, space, dash and the letters the header needs. Each
 ; tile is 8 rows of 4 plane bytes, the same byte in every plane, so a set
