@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.4](https://github.com/szTheory/cogmaster/compare/v0.32.3...v0.32.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* write the cleared IE0 mask as a byte literal ([#127](https://github.com/szTheory/cogmaster/issues/127)) ([b5aa584](https://github.com/szTheory/cogmaster/commit/b5aa584d128ac3f5a8615749f1b8afc1e38c9c11))
+
 ## [0.32.3](https://github.com/szTheory/cogmaster/compare/v0.32.2...v0.32.3) (2026-12-18)
 
 
