@@ -162,6 +162,132 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "pause_closed_form")
   message(STATUS "pause closed form: ${pz_checked} csv rows equal the recomputed bands")
   return()
 endif()
+if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
+  # The VDP timing rows recomputed from the documented event ticks and the listing's cycle
+  # counts, never from a run. H at tick t is ((t + 32) mod 684), plus 340 above the 592 jump,
+  # divided by 4 (SMS-VDP section 4.3). The frame event is tick 607 of line 192 and the line
+  # event tick 608 of the last active line (4.5 and 4.6); the halted CPU accepts within one
+  # instruction of the event, then the accept (13 T), PUSH AF (11 T) and the first IN sample
+  # (10 T) put the acceptance read 102 ticks later. The entry read adds the store (13 T), the
+  # status read (10 T), BIT (8 T) and the branch (7 T not taken, 12 T taken) before the IN.
+  set(vt_line_ticks 684)
+  set(vt_h_origin 32)
+  set(vt_h_jump 592)
+  set(vt_h_skip 340)
+  set(vt_frame_tick 607)
+  set(vt_line_tick 608)
+  set(vt_accept 39)
+  set(vt_push 33)
+  set(vt_in 30)
+  set(vt_wake_hi 69)
+  set(vt_store 39)
+  set(vt_ack 30)
+  set(vt_bit 24)
+  set(vt_jr_nt 21)
+  set(vt_jr_t 36)
+  set(vt_tail 8)
+  set(vt_height 192)
+  set(vt_lines 262)
+  set(vt_v_jump 218)
+  set(vt_v_shift 6)
+  function(vt_h out tick)
+    math(EXPR t "(${tick} + ${vt_h_origin}) % ${vt_line_ticks}")
+    if(t GREATER_EQUAL vt_h_jump)
+      math(EXPR t "${t} + ${vt_h_skip}")
+    endif()
+    math(EXPR h "${t} / 4")
+    set(${out} ${h} PARENT_SCOPE)
+  endfunction()
+  function(vt_band lo_var hi_var tick_lo tick_hi)
+    set(lo 255)
+    set(hi 0)
+    foreach(tick RANGE ${tick_lo} ${tick_hi})
+      vt_h(h ${tick})
+      if(h LESS lo)
+        set(lo ${h})
+      endif()
+      if(h GREATER hi)
+        set(hi ${h})
+      endif()
+    endforeach()
+    set(${lo_var} ${lo} PARENT_SCOPE)
+    set(${hi_var} ${hi} PARENT_SCOPE)
+  endfunction()
+  function(vt_hex out value)
+    math(EXPR value "${value}" OUTPUT_FORMAT HEXADECIMAL)
+    string(REGEX REPLACE "^0x" "" value "${value}")
+    string(TOUPPER "${value}" value)
+    string(LENGTH "${value}" digits)
+    math(EXPR pad "4 - ${digits}")
+    string(REPEAT 0 ${pad} zeros)
+    set(${out} "${zeros}${value}" PARENT_SCOPE)
+  endfunction()
+  function(vt_range_hex out lo hi)
+    vt_hex(lo_hex ${lo})
+    vt_hex(hi_hex ${hi})
+    set(${out} "${lo_hex}-${hi_hex}" PARENT_SCOPE)
+  endfunction()
+  math(EXPR vt_first "${vt_accept} + ${vt_push} + ${vt_in}")
+  math(EXPR vt_frame_entry "${vt_store} + ${vt_ack} + ${vt_bit} + ${vt_jr_nt} + ${vt_in}")
+  math(EXPR vt_line_entry "${vt_store} + ${vt_ack} + ${vt_bit} + ${vt_jr_t} + ${vt_in}")
+  math(EXPR vt_accept_lo "${vt_frame_tick} + ${vt_first}")
+  math(EXPR vt_accept_hi "${vt_frame_tick} + ${vt_wake_hi} + ${vt_first}")
+  math(EXPR vt_line_accept_lo "${vt_line_tick} + ${vt_first}")
+  math(EXPR vt_line_accept_hi "${vt_line_tick} + ${vt_wake_hi} + ${vt_first}")
+  math(EXPR vt_entry_lo "${vt_accept_lo} + ${vt_frame_entry}")
+  math(EXPR vt_entry_hi "${vt_accept_hi} + ${vt_frame_entry} + ${vt_tail}")
+  math(EXPR vt_line_entry_lo "${vt_line_accept_lo} + ${vt_line_entry}")
+  math(EXPR vt_line_entry_hi "${vt_line_accept_hi} + ${vt_line_entry} + ${vt_tail}")
+  vt_band(h00lo h00hi ${vt_entry_lo} ${vt_entry_hi})
+  vt_range_hex(want_00 ${h00lo} ${h00hi})
+  vt_band(h01lo h01hi ${vt_line_entry_lo} ${vt_line_entry_hi})
+  vt_range_hex(want_01 ${h01lo} ${h01hi})
+  vt_band(h03lo h03hi ${vt_accept_lo} ${vt_accept_hi})
+  vt_range_hex(want_03 ${h03lo} ${h03hi})
+  vt_band(h04lo h04hi ${vt_line_accept_lo} ${vt_line_accept_hi})
+  vt_range_hex(want_04 ${h04lo} ${h04hi})
+  # The doc-settled rows: the V boundary at line 64, the reload edge on the last active line,
+  # the in-frame write marker, the SMS2 open-bus pull-up and the NMI's V on line 261.
+  vt_hex(want_02 64)
+  math(EXPR vt_reload_line "${vt_height} - 1")
+  math(EXPR vt_reload_v "${vt_reload_line} + 1")
+  vt_hex(want_05 ${vt_reload_v})
+  vt_hex(want_06 1)
+  vt_hex(want_08 255)
+  math(EXPR vt_nmi_line "${vt_lines} - 2")
+  math(EXPR vt_nmi_vline "${vt_nmi_line} + 1")
+  math(EXPR vt_nmi_v "${vt_nmi_vline} - ${vt_v_shift}")
+  vt_hex(want_0A ${vt_nmi_v})
+  vt_hex(want_0B ${vt_nmi_v})
+  # The latch edge: the second capture follows the first by the listing's cycle counts,
+  # 1 + 11 + 4 + 7 + 11 + 7 + 10 = 51 T-states = 153 ticks, so the H difference is 38 or 39.
+  math(EXPR vt_latch_ticks "(1 + 11 + 4 + 7 + 11 + 7 + 10) * 3")
+  math(EXPR vt_latch_lo "${vt_latch_ticks} / 4")
+  math(EXPR vt_latch_hi "(${vt_latch_ticks} + 3) / 4")
+  vt_range_hex(want_09 ${vt_latch_lo} ${vt_latch_hi})
+  file(STRINGS "${CSV}" vt_rows REGEX "^vdp_timing_sms2,")
+  set(vt_checked 0)
+  set(vt_skipped 0)
+  foreach(row IN LISTS vt_rows)
+    string(REPLACE "," ";" f "${row}")
+    list(GET f 1 test)
+    list(GET f 3 expected)
+    string(SUBSTRING "${test}" 0 2 id)
+    if(expected MATCHES "!$")
+      math(EXPR vt_skipped "${vt_skipped} + 1")
+      continue()
+    endif()
+    if(NOT DEFINED want_${id})
+      message(FATAL_ERROR "vdp timing closed form: row ${test} has no recomputation")
+    endif()
+    if(NOT expected STREQUAL want_${id})
+      message(FATAL_ERROR "vdp timing closed form: ${test} csv ${expected} computed ${want_${id}}")
+    endif()
+    math(EXPR vt_checked "${vt_checked} + 1")
+  endforeach()
+  message(STATUS "vdp timing closed form: ${vt_checked} rows recomputed, ${vt_skipped} invalid rows skipped")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
   # Every owned SG-1000 board image's SHA-256 equals its line in tests/built/expected.txt.
   foreach(name IN ITEMS sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b
@@ -599,6 +725,66 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(digest STREQUAL first_digest)
       message(FATAL_ERROR "two different files print the same digest ${digest}")
     endif()
+  elseif(CASE STREQUAL "page_control")
+    # The lane hash file's two pinned rows for this image must exist and differ, and the
+    # page-1 run compared with the pinned page-2 digest must fail with "hash mismatch", so a
+    # duplicated, absent or swapped page pin cannot pass.
+    file(STRINGS "${HASHES}" page_rows REGEX "^playing ${NAME}[.]sms ")
+    set(page0 "")
+    set(page1 "")
+    foreach(row IN LISTS page_rows)
+      if(row MATCHES "^playing ${NAME}[.]sms sms2 ntsc-u page0 frame 100 sha256 ([0-9a-f]+)$")
+        set(page0 ${CMAKE_MATCH_1})
+      elseif(row MATCHES "^playing ${NAME}[.]sms sms2 ntsc-u page1 frame 400 sha256 ([0-9a-f]+)$")
+        set(page1 ${CMAKE_MATCH_1})
+      endif()
+    endforeach()
+    if(page0 STREQUAL "" OR page1 STREQUAL "")
+      message(FATAL_ERROR "page control: ${HASHES} has no page0/page1 pin for ${NAME}")
+    endif()
+    if(page0 STREQUAL page1)
+      message(FATAL_ERROR "page control: page0 and page1 are the same digest ${page0}")
+    endif()
+    set(run_cmd ${EMULATOR} ${RUN} ${IMAGE} --machine sms --video-mode sms --region ntsc-u
+      --frames 100 --hash)
+    string(REPLACE ";" "\\;" run_cmd "${run_cmd}")
+    execute_process(COMMAND ${CMAKE_COMMAND} -DCMD=${run_cmd} -DEXPECTED=${page1} -P ${CHECK}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    if(NOT rc STREQUAL "1" OR NOT out MATCHES "hash mismatch")
+      message(FATAL_ERROR "page control: the page-1 run against the page-2 pin: exit ${rc}\n${out}")
+    endif()
+  elseif(CASE STREQUAL "count_control")
+    # Run the judged image once, duplicate or drop one record line, then judge the copy with
+    # WANT_RECORDS=16; the count check must fail with "record lines".
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine sms --video-mode sms
+        --region ntsc-u --frames 40 --input ${INPUT} --mailbox
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "count control: exit ${rc}\n${err}")
+    endif()
+    string(REPLACE "\n" ";" lines "${out}")
+    set(body "")
+    set(mutated 0)
+    foreach(line IN LISTS lines)
+      if(line STREQUAL "")
+        continue()
+      endif()
+      if(NOT mutated AND line MATCHES "^[0-9A-F][0-9A-F]=[0-9A-F]+ flags=")
+        set(mutated 1)
+        if(MODE STREQUAL "low")
+          continue()
+        endif()
+        string(APPEND body "${line}\n")
+        string(APPEND body "${line}\n")
+        continue()
+      endif()
+      string(APPEND body "${line}\n")
+    endforeach()
+    file(WRITE "${OUT}" "${body}")
+    set(ROM vdp_timing_sms2)
+    set(PROFILE ntsc)
+    set(WANT_RECORDS 16)
+    include("${JUDGE}")
   elseif(CASE STREQUAL "pin")
     # The digest check above is the whole case: the image is not a cartridge, so nothing runs it.
   else()
@@ -1529,6 +1715,15 @@ cogmaster_add_test(NAME fixtures.pause_nmi.closed_form
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# Fault prevented: a VDP timing row fitted to a run. The sixteen rows are recomputed from the
+# documented event ticks and the listing's cycle counts; the invalid rows are skipped, and a
+# valid literal moved by one fails.
+cogmaster_add_test(NAME fixtures.vdp_timing.closed_form
+  COMMAND ${CMAKE_COMMAND} -DCASE=vdp_timing_closed_form
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
 # Fault prevented: a hand-off that looks complete from the state but never delivers the frame interrupt,
 # and an expectation fitted to a run. The image sets no IM and no VDP register; EI/HALT must wake because
 # the hand-off supplies R1 $A0 and IM 1. At the phase base it never wakes and the judge reports (hang).
@@ -2350,6 +2545,69 @@ cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms2
   COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a page pin that is absent, duplicated or swapped, so a page compared with
+# its own pin passes. The test reads the lane hash file's two pinned rows, refuses a missing
+# or equal pair, and requires the page-1 run against the page-2 pin to fail with "hash mismatch".
+cogmaster_add_test(NAME fixtures.vdp_timing.page_control.sms2
+  COMMAND ${CMAKE_COMMAND} -DCASE=page_control -DNAME=vdp_timing_sms2
+    -DHASHES=${PROJECT_BINARY_DIR}/hashes.txt
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+set_tests_properties(fixtures.vdp_timing.page_control.sms2 PROPERTIES DEPENDS runner.hashes_file)
+
+# Fault prevented: an invalid-record rule that cannot fail in either direction. One CSV copy
+# removes the trailing ! from record 07 (the record is invalid but the row would expect a
+# value); the other adds one to record 00 (the record is valid but the row would mark it
+# invalid). Each must fail with its own message naming the record.
+file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv vdp_flag_csv)
+string(REGEX REPLACE "(vdp_timing_sms2,07:[^,]*,ntsc,)0000!" "\\10000" vdp_flag_invalid "${vdp_flag_csv}")
+string(REGEX REPLACE "(vdp_timing_sms2,00:[^,]*,ntsc,)0032-0045," "\\10032-0045!," vdp_flag_valid "${vdp_flag_csv}")
+file(WRITE ${fixtures_out}/flag_invalid.csv "${vdp_flag_invalid}")
+file(WRITE ${fixtures_out}/flag_valid.csv "${vdp_flag_valid}")
+foreach(spec IN ITEMS "invalid_flag;flag_invalid;record 07 is marked invalid but its row expects a value"
+    "valid_flag;flag_valid;record 00 is valid but its row marks it invalid")
+  string(REPLACE ";" ";" spec "${spec}")
+  list(GET spec 0 flag_case)
+  list(GET spec 1 flag_csv)
+  list(GET spec 2 flag_regex)
+  set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+    -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+    -DNAME=vdp_timing_sms2 -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+    -DCSV=${fixtures_out}/${flag_csv}.csv -DOUT=${fixtures_out}/vdp_timing_sms2.${flag_case}.txt
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME fixtures.vdp_timing.judge.${flag_case}
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=${flag_regex}"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
+
+# Fault prevented: a count field that exceeds or falls short of the sixteen written records
+# while the per-row bijection alone would pass a duplicate. One control duplicates a record
+# line, the other drops one; both must fail with "record lines".
+foreach(mode IN ITEMS high low)
+  set(cmd ${CMAKE_COMMAND} -DCASE=count_control -DMODE=${mode}
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+    -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake
+    -DNAME=vdp_timing_sms2 -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DINPUT=${pause_input} -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms2.count_${mode}.txt
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME fixtures.vdp_timing.judge.count_${mode}
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=record lines"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
 
 # Fault prevented: a PAL image that passes on an NTSC run. The 192-line image runs at --region ntsc-u
 # and is judged against the PAL rows: the line count reads 262 against 313 and the sum 33,933 against

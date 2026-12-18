@@ -334,6 +334,19 @@ if(TARGET cogmaster_libretro)
         -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
         -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
       LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: a second VDP timing page whose digest differs between the runner and the
+    # in-process host, so the page-2 pin is a property of one frontend rather than of the core.
+    # Both hash the same 256x192 SMS field at frame 400, after the frame-330 page flip.
+    # Timeout: 20 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.host.vdp_timing.sms2.page1
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=vdp_timing_sms2
+        -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/vdp_timing_sms2.sms
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=400 -DHOST_MACHINE=sms2
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 20)
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, does not accept both the nine-
