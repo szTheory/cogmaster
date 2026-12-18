@@ -9,8 +9,9 @@
 # The zip is untrusted input. Only its cores/cogmaster_libretro.* and
 # info/cogmaster_libretro.info members are read, the info is parsed as one
 # quoted key per line, and no value reaches a shell. The loader source below is
-# written into WORK and compiled with the preset's compiler. Four controls must
-# be refused: a copy of the core with its first byte flipped, a changed corename,
+# written into WORK and compiled with the compiler named by -DCMAKE_C_COMPILER
+# when one is passed, otherwise with the compiler find_program(cc) finds. Four
+# controls must be refused: a copy of the core with its first byte flipped, a changed corename,
 # a changed version, and a changed API version. The script exits 0 only after
 # all four refusals, so each comparison is an assertion that can fail.
 foreach(var ZIP HEADER WORK)
