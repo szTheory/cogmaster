@@ -22,15 +22,13 @@
 ; while it is zero. The handler pushes AF, sets the marker, reads the VDP
 ; status port to release the level-triggered /INT, pops AF, enables interrupts
 ; and returns with reti. Once the marker is non-zero the main disables
-; interrupts, records two values and reports done. The wait loop starts at
+; interrupts, records one value and reports done. The wait loop starts at
 ; $007F (the label `wait`): EI at $007F, HALT at $0080.
 ;
 ; Memory: marker $C300 (16-bit; the handler sets its low byte). Mailbox
 ; $C100-$C1FF (mailbox.inc). Records (value 16 bits, low byte first):
 ;   01  the $0038 vector ran (1 once the frame interrupt was taken); derived
 ;       from the hand-off facts (R1 $A0 IE0, IM 1) and this source
-;   02  the number of VDP register writes this program makes (0 by
-;       construction: the source contains no out ($BF)/out ($BE) write)
 
 .INCLUDE "header.inc"
 
@@ -75,9 +73,6 @@ wait:
     di
     ld a,1
     ld hl,1
-    call mb_record
-    ld a,2
-    ld hl,0
     call mb_record
     call mb_done
 done:

@@ -1499,7 +1499,7 @@ cogmaster_add_test(NAME fixtures.handoff_irq.mailbox.ntsc
 
 # Fault prevented: a Spider-Man closure resting on prose rather than a control, and an expectation fitted to a
 # run. The image waits with EI/HALT and writes no VDP register, so the hand-off's R1 $A0 and IM 1 must reach the
-# $0038 vector: irq_seen=1 and display_writes=0 are derived rows, judged green for the ntsc row that stayed fail.
+# $0038 vector: irq_seen=1 is a derived row, judged green for the ntsc row that stayed fail.
 # Timeout: 20 s floor; 2 x 0.02 s, one short run, provisional.
 cogmaster_add_test(NAME fixtures.spiderman_shape.mailbox.ntsc
   COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=spiderman_shape
