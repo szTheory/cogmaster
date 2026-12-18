@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/szTheory/cogmaster/compare/v0.32.0...v0.32.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **boots:** reproduce the sourced BIOS hand-off and close the last five titles ([#120](https://github.com/szTheory/cogmaster/issues/120)) ([67b0905](https://github.com/szTheory/cogmaster/commit/67b0905e31a782d8e6a62713983019e4dde9a9c4))
+
 ## [0.32.0](https://github.com/szTheory/cogmaster/compare/v0.31.2...v0.32.0) (2026-12-17)
 
 
