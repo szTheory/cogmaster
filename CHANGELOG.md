@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.5](https://github.com/szTheory/cogmaster/compare/v0.32.4...v0.32.5) (2026-12-18)
+
+
+### Bug Fixes
+
+* **tune-up:** make the milestone's bookkeeping and budgets honest ([#129](https://github.com/szTheory/cogmaster/issues/129)) ([9ea11c6](https://github.com/szTheory/cogmaster/commit/9ea11c68b9928b99f983e2de5ada1593222fbf64))
+
 ## [0.32.4](https://github.com/szTheory/cogmaster/compare/v0.32.3...v0.32.4) (2026-12-18)
 
 
