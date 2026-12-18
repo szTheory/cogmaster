@@ -145,9 +145,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 23. Both numbers are in the header, and a state loads only
+State format 19 pairs with behaviour revision 24. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 23 together once, as this section does.
+behaviour revision 24 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
@@ -174,7 +174,7 @@ header does not know stays at the zero you wrote.
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 23 changed rendering, input, sound, fault recording and the sprite state that
+- Behaviour revisions 10 to 24 changed rendering, input, sound, fault recording and the sprite state that
   this format carries; [video](hardware/video.md), [controllers.md](controllers.md), [audio.md](audio.md)
   and this guide describe the current behaviour.
 
