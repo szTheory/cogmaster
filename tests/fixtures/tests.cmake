@@ -1453,6 +1453,18 @@ cogmaster_add_test(NAME fixtures.pause_nmi.closed_form
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# Fault prevented: a hand-off that looks complete from the state but never delivers the frame interrupt,
+# and an expectation fitted to a run. The image sets no IM and no VDP register; EI/HALT must wake because
+# the hand-off supplies R1 $A0 and IM 1. At the phase base it never wakes and the judge reports (hang).
+# Timeout: 20 s floor; 2 x 0.02 s, one short run, provisional.
+cogmaster_add_test(NAME fixtures.handoff_irq.mailbox.ntsc
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=handoff_irq
+    -DREGION=ntsc-u -DPROFILE=ntsc
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/handoff_irq.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/handoff_irq.ntsc.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
 # The ports fixture once per profile: the I/O chip and the VDP answer by
 # machine, region and TV standard. The Game Gear runs ports_gg, the same
 # source under a Game Gear header, judged against the ports rows.
