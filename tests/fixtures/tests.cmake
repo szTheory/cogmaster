@@ -1719,7 +1719,8 @@ cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.gg
 # finish its 60 declared frames and print their digest inside the test's timeout, so a loop that
 # does not terminate fails by timing out rather than passing. The native Game Gear is excluded:
 # its legacy modes fault, so it does not reach the span.
-# Timeout: 20 s, provisional until Task 2 measures each run.
+# Timeout: 10 s floor; 2 x 0.05 s, slowest of three runs on the local ci preset, 2026-12-18
+# (sms1 0.04 s, sms2 0.05 s, sms-jp 0.05 s, gg-sms 0.04 s).
 foreach(spec IN ITEMS "sms1|sms1|sms1|sms|ntsc-u|sms" "sms2|sms2|sms|sms|ntsc-u|sms"
     "sms-jp|jp|sms|sms|ntsc-j|sms" "gg-sms|gg_sms|gg|sms|ntsc-u|gg")
   string(REPLACE "|" ";" spec "${spec}")
@@ -1736,7 +1737,7 @@ foreach(spec IN ITEMS "sms1|sms1|sms1|sms|ntsc-u|sms" "sms2|sms2|sms|sms|ntsc-u|
       -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
       -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
       -P ${CMAKE_CURRENT_LIST_FILE}
-    LABELS fixtures portable TIMEOUT 20)
+    LABELS fixtures portable TIMEOUT 10)
 endforeach()
 
 # Fault prevented: a legacy sprite engine that draws a wrong dot in any of the 20 scenarios, on either of
