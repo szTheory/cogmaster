@@ -93,11 +93,13 @@ hostile or test image, and the core handles it within its usual bounds. These ro
 
 ## What the tests can show
 
-No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes. It writes
-the sourced BIOS 1.3 VDP register table and executes `di; im 1`, so the video registers and the interrupt
-mode are now reproduced from the public hand-off facts as well as the window, the `$3E` walk and the mapper
-hand-off. The fast boot takes the table from `src/boot.c`; the owned image writes the same table from those
-public facts, and the comparator fails if either side drifts. It still cannot show what Sega's BIOS leaves
+No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes. It writes the
+VDP register table and executes `di; im 1`. That table is sourced from the Master System BIOS 1.3 `VDP_ResetData`
+table for the Master System profiles; the same table and `di; im 1` are applied to the Game Gear by analogy and
+pinned by test, and no Game Gear BIOS source is claimed. The video registers and the interrupt mode are thus
+reproduced from the public hand-off facts as well as the window, the `$3E` walk and the mapper hand-off. The fast
+boot takes the table from `src/boot.c`; the owned image writes the same table from those public facts, and the
+comparator fails if either side drifts. It still cannot show what Sega's BIOS leaves
 beyond those facts: the logo tiles, work RAM above `$C000`, the rest of the Z80 register file, the sound
 chip's attenuation or the beam's phase. Treat a game that depends on any of those as untested under a BIOS.
 
