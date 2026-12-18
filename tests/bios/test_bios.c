@@ -1658,8 +1658,7 @@ static const char *removed_path;
 static cogmaster *removed_boot(void)
 {
     cogmaster *m = blank();
-    cogmaster_media media =
-        media_of(removed_image, removed_size, COGMASTER_MACHINE_SMS2, NULL, 0u);
+    cogmaster_media media = media_of(removed_image, removed_size, COGMASTER_MACHINE_SMS2, NULL, 0u);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     return m;
 }
