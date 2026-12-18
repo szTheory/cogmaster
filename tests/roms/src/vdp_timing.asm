@@ -574,6 +574,9 @@ cs_loop:
 ; 07 measures. Tile 200 at $1900 has columns 0 and 7 opaque, so a widened
 ; sprite meets its neighbour at the shared dot; two sprites 15 px apart on
 ; line 150 (X 100 and 115) collide only when both are widened (SMS-VDP 3.6).
+; The SMS SAT is 64 Y bytes at $3F00 and then 64 (X, tile) pairs at $3F80, so
+; the first block below writes Y[0], Y[1] and the $D0 terminator Y[2], and the
+; second writes X/tile for entries 0 and 1.
 .IF VDP_TIMING_PROFILE == 1
 setup_zoom_sprites:
     xor a
