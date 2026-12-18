@@ -215,6 +215,9 @@ wait_v40:
 
     ; Record 06: write R9 at line 100, inside the frame before the tick-600
     ; latch (SMS-VDP sections 3.3 and 4.7). The marker is the write itself.
+    ; Restore R9 straight after: the field latch would otherwise carry 8 into
+    ; the background and scroll the page one tile row up, out of the Game Gear
+    ; window. The restore keeps the page at the rows the layout names.
 wait_line100:
     in a,($7E)
     cp $64
@@ -225,6 +228,10 @@ wait_line100:
     out ($BF),a
     ld a,1
     ld (R9_MARK),a
+    xor a
+    out ($BF),a
+    ld a,$89
+    out ($BF),a
 
     ; Record 08: the open-bus byte after LD A,$12, the form the measurement
     ; list names (SMS-SYSTEM section 9). $FF on the Master System 2 and the
@@ -601,6 +608,19 @@ sp_loop:
     out ($BF),a
     ld a,$3F
     out ($BE),a
+.IFDEF FIXTURE_GG
+    ; Native Game Gear palette entry 15 is the 12-bit pair at bytes 30-31; the
+    ; SMS entry 15 above is one byte. Set both, so the page reads on the
+    ; handheld in either video mode. In SMS mode bytes 30-31 are unused.
+    ld a,30
+    out ($BF),a
+    ld a,$C0
+    out ($BF),a
+    ld a,$FF
+    out ($BE),a
+    ld a,$0F
+    out ($BE),a
+.ENDIF
     ret
 
 ; Copy the sixteen normal hex digits into double-height tiles at $1000:

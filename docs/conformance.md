@@ -382,7 +382,9 @@ A record the profile or the run cannot measure is written with flags bit 0 clear
 zero never reads as a value.
 
 Both pages sit in the Game Gear window's cell range, columns 6-25 and rows 3-16, so one photograph per page
-reads on all four consoles. Page 1 holds the ten rows `00`-`09`; page 2 holds six record rows `0A`-`0F` and
+reads on all four consoles. The record-06 marker writes R9 at line 100 and restores it at once, so the field
+latch keeps the page at those rows rather than scrolling it one tile row up and out of the window. Page 1 holds
+the ten rows `00`-`09`; page 2 holds six record rows `0A`-`0F` and
 blanks the remaining four. Each page prints its number and record range, and the mailbox CRC-16 is drawn in
 double-height digits below the rows, so a transcription can be checked from the photograph. The page flips
 every 300 frames, at frames 330 and 630.

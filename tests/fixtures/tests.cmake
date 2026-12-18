@@ -789,6 +789,33 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "1" OR NOT out MATCHES "hash mismatch")
       message(FATAL_ERROR "page control: the page-1 run against the page-2 pin: exit ${rc}\n${out}")
     endif()
+    # Fault prevented: a page row that scrolls out of the Game Gear LCD window. The
+    # 256x192 field pins above cannot see the window, so the native 160x144 crop is
+    # compared with committed digests at frames 100 and 400: a page one row higher
+    # loses record 00 (page 1) or 0A (page 2) and changes the crop. The two crops
+    # must differ, so a frozen or duplicated page cannot pass.
+    if(CROP0 AND CROP1)
+      function(page_crop result frames)
+        execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine gg --video-mode gg
+            --region ntsc-u --frames ${frames} --hash
+          RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE err)
+        if(NOT rc STREQUAL "0" OR NOT text MATCHES "frame ${frames} sha256 ([0-9a-f]+)")
+          message(FATAL_ERROR "page control: native crop at ${frames} frames: exit ${rc}\n${text}${err}")
+        endif()
+        set(${result} ${CMAKE_MATCH_1} PARENT_SCOPE)
+      endfunction()
+      page_crop(crop0 100)
+      page_crop(crop1 400)
+      if(NOT crop0 STREQUAL CROP0)
+        message(FATAL_ERROR "page control: native crop at frame 100 is ${crop0}, pinned ${CROP0}")
+      endif()
+      if(NOT crop1 STREQUAL CROP1)
+        message(FATAL_ERROR "page control: native crop at frame 400 is ${crop1}, pinned ${CROP1}")
+      endif()
+      if(crop0 STREQUAL crop1)
+        message(FATAL_ERROR "page control: the two pages have the same native crop ${crop0}")
+      endif()
+    endif()
   elseif(CASE STREQUAL "count_control")
     # Run the judged image once, duplicate or drop one record line, then judge the copy with
     # WANT_RECORDS=16; the count check must fail with "record lines".
@@ -2734,7 +2761,8 @@ cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.gg
 # Fault prevented: a page pin that is absent, duplicated or swapped on any profile, so a page
 # compared with its own pin passes. Each control reads that profile's two pinned rows, refuses
 # a missing or equal pair, and requires the page-1 run against the page-2 pin to fail with
-# "hash mismatch". The Game Gear's page 2 has zero valid records and still renders.
+# "hash mismatch". The Game Gear's page 2 has zero valid records and still renders; its control
+# also pins the native 160x144 crop, which is the only view that shows the LCD window.
 foreach(spec IN ITEMS "vdp_timing_sms1|sms1|sms1|sms|ntsc-u|sms"
     "vdp_timing_jp|sms-jp|sms|sms|ntsc-j|sms"
     "vdp_timing_gg|gg|gg|sms|ntsc-u|gg")
@@ -2745,10 +2773,15 @@ foreach(spec IN ITEMS "vdp_timing_sms1|sms1|sms1|sms|ntsc-u|sms"
   list(GET spec 3 pc_video)
   list(GET spec 4 pc_region)
   list(GET spec 5 pc_ext)
+  set(pc_crop "")
+  if(pc_profile STREQUAL "gg")
+    set(pc_crop -DCROP0=${COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256}
+      -DCROP1=${COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256})
+  endif()
   cogmaster_add_test(NAME fixtures.vdp_timing.page_control.${pc_profile}
     COMMAND ${CMAKE_COMMAND} -DCASE=page_control -DNAME=${pc_rom}
       -DPROFILE=${pc_profile} -DMACHINE=${pc_machine} -DVIDEO=${pc_video}
-      -DREGION=${pc_region} -DEXT=${pc_ext}
+      -DREGION=${pc_region} -DEXT=${pc_ext} ${pc_crop}
       -DHASHES=${PROJECT_BINARY_DIR}/hashes.txt
       -DIMAGE=${COGMASTER_FIXTURES_DIR}/${pc_rom}.${pc_ext}
       -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt

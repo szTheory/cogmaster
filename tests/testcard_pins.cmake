@@ -47,3 +47,11 @@ set(COGMASTER_CHEAT_RAM_ON_SHA256 82aa756c6fde0f0874a49a0ca814f603b128b4a1cb7002
 # register table. Its equality with another uniform-field pin is coincidental and
 # not a shared derivation.
 set(COGMASTER_BOOT_FRAME_SHA256_SMS 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f330cc100a7e70ece2e6e4)
+# SHA-256 of the vdp_timing_gg image's native 160x144 Game Gear crop at frames
+# 100 and 400, the same crop hash the runner prints for --frames N --hash with
+# --machine gg --video-mode gg. A runner-output regression lock, not an
+# independent oracle: the 256x192 field pins cannot see the LCD window, so a
+# page row scrolled out of it (record 00 on page 1, record 0A on page 2) changes
+# these while the field pins stay green.
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256 e0a7758d5876a29010e0b50586e306d290b82969d2b7232594c8558d43c9c0ff)
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256 bca5f98a4a87cc02230a6e413ab50170eb9201d1c213c6a941c3f47dc148de1c)
