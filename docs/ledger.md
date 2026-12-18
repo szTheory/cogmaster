@@ -118,3 +118,7 @@ Block Hole stays fail because its interrupt vector returns only on a `$F0` work-
 Back to the Future Part III's NTSC row stays fail because it is a PAL-only title while its PAL row passes, and it reopens with an NTSC-capable release or a measured NTSC picture.
 
 Super Boy 3 stays fail because it selects the mixed video mode whose nibble is 3 with no independent oracle, and it reopens with a hardware capture or a permissively licensed reference with its own evidence.
+
+Spider-Man - Return of the Sinister Six's ntsc row stayed fail after the owner's one library re-run, and it reopens through the owned timing fixture that reproduces the measured blank-but-live shape under the hand-off, or a new dump or measured picture.
+
+Spider-Man - Return of the Sinister Six's pal row stayed fail on the same measured shape, and it reopens the same way as the ntsc row.
