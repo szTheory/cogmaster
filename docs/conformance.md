@@ -394,8 +394,9 @@ every 300 frames, at frames 330 and 630.
 The image includes `mailbox.inc` unchanged and seals every record, valid or not, before its CRC, as the other
 fixtures do. `tests/cmake/mailbox.cmake` judges the runner's `--mailbox` output against one derived row per
 record in `tests/diag/expected.csv`; a row's trailing `!` marks an invalid record and requires flags bit 0
-clear. `fixtures.vdp_timing.closed_form` recomputes the H bands, the boundary and reload literals and the
-marker from the documented event ticks and the handler listing, and skips the invalid rows.
+clear. `fixtures.vdp_timing.closed_form` recomputes the H bands, the boundary and reload literals, the marker
+and every profile's `07`/`08` literals from the documented event ticks and the handler listing, and requires
+every invalid row to read `0000!`.
 
 Both pages are pinned per profile in the lane hash file, at frames 100 and 400, and the runner and the
 in-process libretro host must print the same 256x192 digest. `fixtures.vdp_timing.page_control.<profile>`
