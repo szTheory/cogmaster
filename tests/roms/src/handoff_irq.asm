@@ -30,6 +30,7 @@
 .INCLUDE "header.inc"
 
 .DEFINE MARKER $C300
+.DEFINE ROM_ID 16
 
 .BANK 0 SLOT 0
 .ORG $0000
@@ -57,7 +58,7 @@ irq_handler:
 main:
     ld hl,0
     ld (MARKER),hl
-    ld a,9
+    ld a,ROM_ID
     call mb_init
 wait:
     ei
