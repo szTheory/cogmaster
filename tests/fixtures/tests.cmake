@@ -712,6 +712,18 @@ foreach(height IN ITEMS 192 224 240)
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
+# One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
+# hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/handoff_irq.link)
+set(handoff_irq_image ${COGMASTER_FIXTURES_DIR}/handoff_irq.sms)
+add_custom_command(OUTPUT ${handoff_irq_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/handoff_irq.o handoff_irq.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/handoff_irq.link ${handoff_irq_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/handoff_irq.asm ${fixtures_src}/handoff_irq.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${handoff_irq_image})
 # One source builds the Korean, Zemina and 4 PAK images, as vdp_lines does: FIXTURE_BOARD picks
 # the board and each image gets its own link file.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/mapper_korean.link)
@@ -1137,6 +1149,16 @@ foreach(name IN LISTS bios_images)
       -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS fixtures portable TIMEOUT 20)
 endforeach()
+
+# Fault prevented: the wait-for-interrupt image assembled to different bytes than the ones pinned (another
+# assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
+# than the one pinned.
+# Timeout: 20 s floor; 2 x 0.01 s, one digest check, provisional.
+cogmaster_add_test(NAME fixtures.handoff_irq.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=handoff_irq
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/handoff_irq.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a fast-boot hand-off that drifts from the state the hand-off facts describe, a
 # comparator that ignores a field silently, and a vacuous equivalence that passes because both

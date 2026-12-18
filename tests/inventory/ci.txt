@@ -232,6 +232,7 @@ fixtures.glasses.eyes.export	fixtures,portable
 fixtures.glasses.eyes.gg	fixtures,portable
 fixtures.glasses.eyes.japan	fixtures,portable
 fixtures.glasses.hash_same	fixtures,portable
+fixtures.handoff_irq.pin	fixtures,portable
 fixtures.hello	fixtures,portable
 fixtures.judge.hang	fixtures,portable
 fixtures.judge.missing_row	fixtures,portable
