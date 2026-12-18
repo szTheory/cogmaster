@@ -1189,6 +1189,16 @@ foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp bad_im:z80_im bad_reg:vdp_reg)
     LABELS bios fixtures portable TIMEOUT 20)
 endforeach()
 
+# Fault prevented: a fast-boot hand-off that looks complete from the state but never delivers the
+# frame interrupt to a guest (the positive branch), and a marker reached after R1 IE0 is cleared
+# and IM is 0 (the negative branch), which would mean the marker came from something other than
+# the hand-off. At the phase base the positive branch fails because the hand-off supplies neither
+# IE0 nor IM 1; after the core change it exits 0. The image sets no IM and no VDP register.
+# Timeout: 20 s floor; two short runs of a 32 KiB image, provisional.
+cogmaster_add_test(NAME bios.handoff.removed
+  COMMAND cogmaster-test-bios removed ${COGMASTER_FIXTURES_DIR}/handoff_irq.sms
+  LABELS bios fixtures portable TIMEOUT 20)
+
 # Fault prevented: a BIOS boot whose first frame is the fast-boot frame (the BIOS never ran), a boot that differs
 # between two runs, a fast boot that changes when the flag is merely spelled, and a label line that prints a constant
 # or the digest of other bytes than the file's. Recognition of a known dump is proved by host.bios through the real
