@@ -724,6 +724,18 @@ add_custom_command(OUTPUT ${handoff_irq_image}
   DEPENDS ${fixtures_src}/handoff_irq.asm ${fixtures_src}/handoff_irq.link
     ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
 list(APPEND fixtures_images ${handoff_irq_image})
+# One source builds the Spider-Man timing image: like handoff_irq it waits on EI/HALT and writes no VDP
+# register, so the blank-but-live shape the library measured is reproduced by the hand-off and this program.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/spiderman_shape.link)
+set(spiderman_shape_image ${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms)
+add_custom_command(OUTPUT ${spiderman_shape_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/spiderman_shape.o spiderman_shape.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/spiderman_shape.link ${spiderman_shape_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/spiderman_shape.asm ${fixtures_src}/spiderman_shape.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${spiderman_shape_image})
 # One source builds the Korean, Zemina and 4 PAK images, as vdp_lines does: FIXTURE_BOARD picks
 # the board and each image gets its own link file.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/mapper_korean.link)
@@ -1157,6 +1169,16 @@ endforeach()
 cogmaster_add_test(NAME fixtures.handoff_irq.pin
   COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=handoff_irq
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/handoff_irq.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the Spider-Man timing image assembled to different bytes than the ones pinned (another
+# assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
+# than the one pinned.
+# Timeout: 20 s floor; 2 x 0.01 s, one digest check, provisional.
+cogmaster_add_test(NAME fixtures.spiderman_shape.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=spiderman_shape
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms
     -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 

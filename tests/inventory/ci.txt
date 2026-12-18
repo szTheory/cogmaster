@@ -316,6 +316,7 @@ fixtures.sg_modes.g2.sg	fixtures,portable
 fixtures.sg_modes.multi.sg	fixtures,portable
 fixtures.sg_modes.text.sg	fixtures,portable
 fixtures.sg_modes.wrong_hash	fixtures,portable
+fixtures.spiderman_shape.pin	fixtures,portable
 fixtures.sports_pad.control.dropped_delta	fixtures,portable
 fixtures.sports_pad.control.pad	fixtures,portable
 fixtures.sports_pad.default	fixtures,portable
