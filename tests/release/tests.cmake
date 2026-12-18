@@ -63,3 +63,33 @@ cogmaster_add_test(NAME release.floor.self_test
   COMMAND ${CMAKE_COMMAND} "-DCMD=${release_cmd}" -DCODE=1
     "-DREGEX=${release_regex}" -P ${release_scripts}/expect_fail.cmake
   LABELS release TIMEOUT 60)
+
+# Fault prevented: the release load script recursively removing a caller-supplied
+# WORK path that is the repository, a filesystem root or an ancestor of the
+# repository. Three controls cover the three refusal branches: the repository
+# itself, a root spelling of "//" that the bare "/" case would not catch, and
+# the repository's parent.
+set(release_guard_cmd ${CMAKE_COMMAND} -DZIP=${release_fixture}/guard/missing.zip
+  -DHEADER=${release_fixture}/guard/missing.h -DWORK=${PROJECT_SOURCE_DIR}
+  -P ${release_scripts}/installed_load.cmake)
+string(REPLACE ";" "$<SEMICOLON>" release_guard_cmd "${release_guard_cmd}")
+cogmaster_add_test(NAME release.installed_load.guard
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${release_guard_cmd}" -DCODE=1
+    "-DREGEX=refusing unsafe WORK" -P ${release_scripts}/expect_fail.cmake
+  LABELS release TIMEOUT 10)
+set(release_guard_root_cmd ${CMAKE_COMMAND} -DZIP=${release_fixture}/guard/missing.zip
+  -DHEADER=${release_fixture}/guard/missing.h -DWORK=//
+  -P ${release_scripts}/installed_load.cmake)
+string(REPLACE ";" "$<SEMICOLON>" release_guard_root_cmd "${release_guard_root_cmd}")
+cogmaster_add_test(NAME release.installed_load.guard.root
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${release_guard_root_cmd}" -DCODE=1
+    "-DREGEX=refusing unsafe WORK" -P ${release_scripts}/expect_fail.cmake
+  LABELS release TIMEOUT 10)
+set(release_guard_ancestor_cmd ${CMAKE_COMMAND} -DZIP=${release_fixture}/guard/missing.zip
+  -DHEADER=${release_fixture}/guard/missing.h -DWORK=${PROJECT_SOURCE_DIR}/..
+  -P ${release_scripts}/installed_load.cmake)
+string(REPLACE ";" "$<SEMICOLON>" release_guard_ancestor_cmd "${release_guard_ancestor_cmd}")
+cogmaster_add_test(NAME release.installed_load.guard.ancestor
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${release_guard_ancestor_cmd}" -DCODE=1
+    "-DREGEX=refusing unsafe WORK" -P ${release_scripts}/expect_fail.cmake
+  LABELS release TIMEOUT 10)

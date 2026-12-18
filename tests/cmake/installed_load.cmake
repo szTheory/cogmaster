@@ -9,8 +9,9 @@
 # The zip is untrusted input. Only its cores/cogmaster_libretro.* and
 # info/cogmaster_libretro.info members are read, the info is parsed as one
 # quoted key per line, and no value reaches a shell. The loader source below is
-# written into WORK and compiled with the preset's compiler. Four controls must
-# be refused: a copy of the core with its first byte flipped, a changed corename,
+# written into WORK and compiled with the compiler named by -DCMAKE_C_COMPILER
+# when one is passed, otherwise with the compiler find_program(cc) finds. Four
+# controls must be refused: a copy of the core with its first byte flipped, a changed corename,
 # a changed version, and a changed API version. The script exits 0 only after
 # all four refusals, so each comparison is an assertion that can fail.
 foreach(var ZIP HEADER WORK)
@@ -18,6 +19,71 @@ foreach(var ZIP HEADER WORK)
     message(FATAL_ERROR "installed_load: -D${var}=... is required")
   endif()
 endforeach()
+# Fault prevented: the recursive removal below turning a mistyped caller path
+# into data loss, by removing the tree, a filesystem root or an ancestor of the
+# tree. The caller supplies WORK, so a root path in any spelling, the
+# repository and any ancestor of it are all refused before anything is removed.
+# Symlinks are resolved and case is folded first, so a differently cased
+# spelling on a case-insensitive filesystem and a path routed through a
+# symlinked component into the tree are refused too.
+#
+# Resolve a path through symlinks: the path itself when it exists, otherwise
+# the nearest existing ancestor with the not-yet-created remainder appended (a
+# component that does not exist cannot be a symlink). The path is not collapsed
+# lexically first, because "link/.." follows the link to its target's parent and
+# a lexical ".." would name a different directory. file(REAL_PATH) warns on a
+# path that does not exist, so it is only asked about existing ones.
+if(POLICY CMP0152)
+  # Resolve "link/.." through the link, as the removal below does; the old
+  # lexical behaviour would name a different directory and miss the tree.
+  cmake_policy(SET CMP0152 NEW)
+endif()
+function(installed_load_real_path out path)
+  if(EXISTS "${path}")
+    file(REAL_PATH "${path}" real)
+  else()
+    get_filename_component(parent "${path}" DIRECTORY)
+    get_filename_component(leaf "${path}" NAME)
+    if(parent STREQUAL path OR parent STREQUAL "")
+      get_filename_component(real "${path}" ABSOLUTE)
+    else()
+      installed_load_real_path(parent_real "${parent}")
+      string(REGEX REPLACE "/$" "" parent_base "${parent_real}")
+      if("${parent_base}" STREQUAL "")
+        get_filename_component(real "${path}" ABSOLUTE)
+      else()
+        set(real "${parent_base}/${leaf}")
+      endif()
+    endif()
+  endif()
+  set(${out} "${real}" PARENT_SCOPE)
+endfunction()
+installed_load_real_path(work_real "${WORK}")
+installed_load_real_path(repo_real "${CMAKE_CURRENT_LIST_DIR}/../..")
+# One spelling for the comparison: a run of separators is one separator, and
+# case is folded because a case-insensitive filesystem maps every spelling of
+# a path to one directory. (get_filename_component keeps a leading "//".)
+string(REGEX REPLACE "/+" "/" work_cmp "${work_real}")
+string(REGEX REPLACE "/+" "/" repo_cmp "${repo_real}")
+string(TOLOWER "${work_cmp}" work_cmp)
+string(TOLOWER "${repo_cmp}" repo_cmp)
+set(unsafe_work FALSE)
+if("${work_cmp}" MATCHES "^/+$" OR "${work_cmp}" MATCHES "^[a-z]:/?$"
+   OR "${work_cmp}" STREQUAL "${repo_cmp}")
+  set(unsafe_work TRUE)
+endif()
+string(LENGTH "${work_cmp}" work_len)
+string(LENGTH "${repo_cmp}" repo_len)
+if(NOT unsafe_work AND work_len LESS repo_len)
+  string(SUBSTRING "${repo_cmp}" 0 ${work_len} repo_prefix)
+  string(SUBSTRING "${repo_cmp}" ${work_len} 1 repo_sep)
+  if("${repo_prefix}" STREQUAL "${work_cmp}" AND "${repo_sep}" STREQUAL "/")
+    set(unsafe_work TRUE)
+  endif()
+endif()
+if(unsafe_work)
+  message(FATAL_ERROR "installed_load: refusing unsafe WORK: pass a scratch directory outside the repository")
+endif()
 if(NOT EXISTS "${ZIP}")
   message(FATAL_ERROR "installed_load: ${ZIP} does not exist")
 endif()

@@ -9,8 +9,10 @@
 # but one could not be read (a failed gh call, a rate limit, a CI run still in progress).
 # A final report-only share line names added lines by path set over the latest release tag (or BASE): source
 # (src include runner host libretro), verification (tests) and docs (docs, README.md, AGENTS.md, PROVENANCE.md,
-# ASSET_POLICY.md), with verification divided by source. It is excluded from the 0/1/2 contract: an unreadable
-# range prints unknown range and never changes the exit status, with no threshold, quota or ceiling.
+# ASSET_POLICY.md), with verification divided by source. Added lines under cmake/, scripts/ and tools/ fall in
+# no bucket, so the printed sets do not sum to the diff. It is excluded from the 0/1/2 contract: an unreadable
+# range prints unknown range and never changes the exit status, with no threshold, quota or ceiling. No fourth
+# bucket is added for those paths because the row is report-only and rule 7 keeps a report-only line report-only.
 # Fault prevented: a milestone closed while a pull request is open, CI or a release is red or stuck, a
 # releasable commit is unreleased, or the work tree is not a clean copy of main. It only reads: no write
 # request, no retry. Every gh answer is taken as v=$(gh ...) || v=unknown and never goes through a pipe,
