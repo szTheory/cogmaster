@@ -221,12 +221,15 @@ cmake -DOUT=build/ci/tests/mailbox/mapper_sega.txt -DCSV=tests/diag/expected.csv
 ```
 
 It passes only when every record is inside its row and every row has its record. Otherwise it fails with one of
-five messages:
+these messages:
 
 | Message | Cause |
 |---|---|
 | `bad CRC or magic` | no `CMDG` magic (the ROM never wrote it), or records that fail their CRC (they changed after `mb_done`) |
 | `the status is not 00 at the frame cap (hang)` | the ROM did not reach `mb_done` within `--frames` |
+| `NN record lines, expected MM` | `WANT_RECORDS` is set and the printed record-line count differs (a duplicated or dropped record) |
+| `record NN is marked invalid but its row expects a value` | the record's flags bit 0 is clear but its CSV row has no trailing `!` |
+| `record NN is valid but its row marks it invalid` | the record's flags bit 0 is set but its CSV row ends with `!` |
 | `record NN=VVVV is outside its row` | a measurement differs from the expected value or range |
 | `record NN has no row` | the ROM reported a record the CSV does not list |
 | `row ... has no record` | the CSV lists a record the ROM did not report |
