@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2](https://github.com/szTheory/cogmaster/compare/v0.32.1...v0.32.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **quality:** re-derive the test floors after phases 41-43 ([#122](https://github.com/szTheory/cogmaster/issues/122)) ([cdf5841](https://github.com/szTheory/cogmaster/commit/cdf5841569fad441997ba63b127b59b402eee31a))
+
 ## [0.32.1](https://github.com/szTheory/cogmaster/compare/v0.32.0...v0.32.1) (2026-12-18)
 
 
