@@ -547,6 +547,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "hostile")
+    # The hostile guest spins in the legacy span: it fills VRAM with garbage and cycles the
+    # legacy mode nibble every frame. The runner's frame cap is the bound, so the run must exit 0
+    # after printing its declared frame count's digest; a render loop that hangs fails by timeout.
+    set(machine "")
+    if(MACHINE)
+      set(machine --machine ${MACHINE})
+    endif()
+    if(VIDEO)
+      list(APPEND machine --video-mode ${VIDEO})
+    endif()
+    if(REGION)
+      list(APPEND machine --region ${REGION})
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${machine} ${IMAGE} --frames 60 --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame 60 sha256 [0-9a-f]+\n")
+      message(FATAL_ERROR "hostile: ${IMAGE}: exit ${rc}, no frame 60 line\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "host_frame")
     # The runner's frame digest of IMAGE at FRAMES on MACHINE/VIDEO/REGION; the in-process host's
     # frame mode must accept it on HOST_MACHINE, which hashes the same 256x192 SMS field. Nothing
@@ -952,6 +971,38 @@ foreach(spec IN ITEMS sms1:1:sms sms2:2:sms jp:3:sms gg:4:gg)
     DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_${vdp_timing_name}.link
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${vdp_timing_image})
+endforeach()
+# One hostile variant per profile that reaches the legacy span: the same source with
+# VDP_TIMING_HOSTILE=1 fills VRAM with deterministic garbage and cycles the legacy mode nibble
+# every frame, so the guest spins in the legacy span. The native Game Gear is excluded: its legacy
+# modes fault, so it does not reach the span. Each hostile image gets its own generated link file;
+# the four committed profile link files are unchanged.
+foreach(spec IN ITEMS sms1:1:sms:vdp_timing_sms1 sms2:2:sms:vdp_timing_sms2
+    jp:3:sms:vdp_timing_jp gg_sms:4:gg:vdp_timing_gg)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 hostile_name)
+  list(GET spec 1 hostile_profile)
+  list(GET spec 2 hostile_extension)
+  list(GET spec 3 hostile_source)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/${hostile_source}.link)
+  file(READ ${fixtures_src}/${hostile_source}.link hostile_link)
+  string(REPLACE "${hostile_source}.o" "vdp_timing_hostile_${hostile_name}.o"
+    hostile_link "${hostile_link}")
+  set(hostile_image
+    ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.${hostile_extension})
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.link
+    CONTENT "${hostile_link}")
+  add_custom_command(OUTPUT ${hostile_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=${hostile_profile}
+      -D VDP_TIMING_HOSTILE=1
+      -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.o vdp_timing.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r vdp_timing_hostile_${hostile_name}.link ${hostile_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/${hostile_source}.link
+      ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${hostile_image})
 endforeach()
 # One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
 # hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
@@ -1662,6 +1713,31 @@ cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.gg
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/vdp_timing_gg.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: an unbounded legacy render loop that a guest can hang. The hostile guest fills
+# VRAM with deterministic garbage and cycles the legacy mode nibble every frame; every run must
+# finish its 60 declared frames and print their digest inside the test's timeout, so a loop that
+# does not terminate fails by timing out rather than passing. The native Game Gear is excluded:
+# its legacy modes fault, so it does not reach the span.
+# Timeout: 20 s, provisional until Task 2 measures each run.
+foreach(spec IN ITEMS "sms1|sms1|sms1|sms|ntsc-u|sms" "sms2|sms2|sms|sms|ntsc-u|sms"
+    "sms-jp|jp|sms|sms|ntsc-j|sms" "gg-sms|gg_sms|gg|sms|ntsc-u|gg")
+  string(REPLACE "|" ";" spec "${spec}")
+  list(GET spec 0 hostile_test)
+  list(GET spec 1 hostile_build)
+  list(GET spec 2 hostile_machine)
+  list(GET spec 3 hostile_video)
+  list(GET spec 4 hostile_region)
+  list(GET spec 5 hostile_ext)
+  cogmaster_add_test(NAME fixtures.vdp_timing.hostile.${hostile_test}
+    COMMAND ${CMAKE_COMMAND} -DCASE=hostile -DNAME=vdp_timing_hostile_${hostile_build}
+      -DMACHINE=${hostile_machine} -DVIDEO=${hostile_video} -DREGION=${hostile_region}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_build}.${hostile_ext}
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+endforeach()
 
 # Fault prevented: a legacy sprite engine that draws a wrong dot in any of the 20 scenarios, on either of
 # the two frames each is on screen, on any of the three profiles, or a runner hash of the last scenario's

@@ -128,13 +128,25 @@
 .ORG $0000
     di
     ld sp,$DFF0
+.IFDEF VDP_TIMING_HOSTILE
+    jp hostile
+.ELSE
     jp main
+.ENDIF
 
 .ORG $0038
+.IFDEF VDP_TIMING_HOSTILE
+    reti
+.ELSE
     jp interrupt
+.ENDIF
 
 .ORG $0066
+.IFDEF VDP_TIMING_HOSTILE
+    retn
+.ELSE
     jp nmi
+.ENDIF
 
 main:
     ld a,ROM_ID
@@ -1009,3 +1021,134 @@ glyphs:
     .DB $7C,$7C,$7C,$7C,$66,$66,$66,$66,$66,$66,$66,$66,$7C,$7C,$7C,$7C,$6C,$6C,$6C,$6C,$66,$66,$66,$66,$66,$66,$66,$66,$00,$00,$00,$00
 
 .INCLUDE "mailbox.inc"
+
+; The hostile build: it never measures and writes no mailbox. At boot it fills all of VRAM with a
+; deterministic multiply-add sequence (fixed seed, no host input), turns the display on and writes
+; a legacy mode nibble; every frame it takes the frame flag and writes eight garbage register
+; bytes, forcing the nibble through multicolour, text and Graphics I or II with the sprite size
+; and magnification bits taken from the same sequence. The guest spins in the legacy span by
+; construction; the runner's frame cap and the test timeout are the bound.
+;
+; Fault prevented: a legacy render loop that a guest can hang. The in-process case bounds one
+; call at 69 ticks; this build puts the same span behind a real ROM so a frame cap and a timeout
+; are what must hold.
+.IFDEF VDP_TIMING_HOSTILE
+hostile:
+    di
+    ld sp,$DFF0
+    ; VRAM $0000-$3FFF from the generator, seed $91, x = 5x + 13 (mod 256).
+    xor a
+    out ($BF),a
+    ld a,$40
+    out ($BF),a
+    ld e,$91
+    ld bc,$4000
+hostile_fill:
+    ld a,e
+    ld d,a
+    add a,a
+    add a,a
+    add a,d
+    add a,13
+    ld e,a
+    out ($BE),a
+    dec bc
+    ld a,b
+    or c
+    jr nz,hostile_fill
+    ; R0 = 0 (Graphics I), R1 = $C0 (display on, 16K VRAM, frame interrupt disabled).
+    xor a
+    out ($BF),a
+    ld a,$80
+    out ($BF),a
+    ld a,$C0
+    out ($BF),a
+    ld a,$81
+    out ($BF),a
+    ; $C300 frame index, $C301 generator seed, $C302 mode cycle.
+    xor a
+    ld ($C300),a
+    ld ($C302),a
+    ld a,$5A
+    ld ($C301),a
+hostile_frame:
+    ; Wait for the frame flag; the read acknowledges it.
+hostile_wait:
+    in a,($BF)
+    bit 7,a
+    jr z,hostile_wait
+    ld a,($C300)
+    inc a
+    ld ($C300),a
+    ; Advance the three-way mode cycle: 0 multicolour, 1 text, 2 Graphics I or II.
+    ld a,($C302)
+    inc a
+    cp 3
+    jr c,hostile_cycle_ok
+    xor a
+hostile_cycle_ok:
+    ld ($C302),a
+    ld e,a
+    ld hl,$C301
+    ld c,0
+hostile_regs:
+    ld a,(hl)
+    ld d,a
+    add a,a
+    add a,a
+    add a,d
+    add a,13
+    ld (hl),a
+    ld a,c
+    or a
+    jr z,hostile_r0
+    cp 1
+    jr z,hostile_r1
+    ld a,d              ; R2-R7: raw garbage
+    jr hostile_write
+hostile_r0:
+    ld a,d
+    and $FB             ; M4 clear: never mode 4
+    ld d,a
+    ld a,e
+    cp 2
+    jr nz,hostile_r0_clear
+    ld a,($C300)
+    and 1
+    rlca                ; bit 0 to M2
+    or d
+    jr hostile_write
+hostile_r0_clear:
+    ld a,d
+    and $FD             ; M2 clear for text and multicolour
+    jr hostile_write
+hostile_r1:
+    ld a,d
+    and 3               ; sprite size and magnification garbage
+    or $C0              ; display on, 16K VRAM, frame interrupt disabled
+    ld d,a
+    ld a,e
+    or a
+    jr nz,hostile_r1_not_multi
+    ld a,d
+    or $08              ; M3 set, M2 and M1 clear: multicolour
+    jr hostile_write
+hostile_r1_not_multi:
+    cp 1
+    jr nz,hostile_r1_gfx
+    ld a,d
+    or $10              ; M1 set, M2 and M3 clear: text
+    jr hostile_write
+hostile_r1_gfx:
+    ld a,d              ; M1 and M3 clear, M2 alternating in R0
+hostile_write:
+    out ($BF),a
+    ld a,c
+    or $80
+    out ($BF),a
+    inc c
+    ld a,c
+    cp 8
+    jr nz,hostile_regs
+    jr hostile_frame
+.ENDIF

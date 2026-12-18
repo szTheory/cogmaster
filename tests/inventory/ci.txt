@@ -341,6 +341,10 @@ fixtures.vdp_lines.pixels.pal.192	fixtures,portable
 fixtures.vdp_lines.pixels.pal.224	fixtures,portable
 fixtures.vdp_lines.pixels.pal.240	fixtures,portable
 fixtures.vdp_timing.closed_form	fixtures,portable
+fixtures.vdp_timing.hostile.gg-sms	fixtures,portable
+fixtures.vdp_timing.hostile.sms-jp	fixtures,portable
+fixtures.vdp_timing.hostile.sms1	fixtures,portable
+fixtures.vdp_timing.hostile.sms2	fixtures,portable
 fixtures.vdp_timing.judge.count_high	fixtures,portable
 fixtures.vdp_timing.judge.count_low	fixtures,portable
 fixtures.vdp_timing.judge.gg_invalid_flag	fixtures,portable
