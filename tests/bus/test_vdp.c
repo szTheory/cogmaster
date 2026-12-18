@@ -171,7 +171,9 @@ static void test_control_port(void)
 {
     cogmaster *m = load_sms();
     struct cogmaster__vdp *v = &m->vdp;
-    CHECK_EQ_HEX(v->reg[2], 0x0E);
+    /* The fast-boot hand-off leaves the sourced BIOS 1.3 table, so R2-R5 are
+       $FF rather than the device reset's R2 $0E. */
+    CHECK_EQ_HEX(v->reg[2], 0xFF);
     CHECK_EQ_HEX(v->reg[10], 0xFF);
     out(m, 0xBFu, 0x34u);
     CHECK_EQ_U64(v->latch, 1);
@@ -273,6 +275,9 @@ static void test_status(void)
 {
     cogmaster *m = load_sms();
     struct cogmaster__vdp *v = &m->vdp;
+    /* The fast-boot hand-off leaves IE0 set; this test drives R1 itself, so
+       start from the gates the sequences below assume. */
+    control(m, 0x00u, 0x81u);
     CHECK_EQ_HEX(v->status, 0x00);
     put_beam(m, 191u, 600u);
     pass(m, 20u);

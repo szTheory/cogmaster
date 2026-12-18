@@ -1388,11 +1388,14 @@ static size_t eq_read(const char *path, uint8_t *buf, size_t want)
     return n;
 }
 
-/* Typed from the hand-off table of SMS-SYSTEM C7: $3E $AB written to the port and stored at the
-   top of work RAM, $3F $FF, SP $DFF0, AF $FFFF, the mapper at 0, 0, 1, 2 and PC 0. */
+/* Typed from the hand-off table of SMS-SYSTEM C7 and the sourced BIOS 1.3 VDP_ResetData: $3E $AB
+   written to the port and stored at the top of work RAM, $3F $FF, SP $DFF0, AF $FFFF, IM 1, the
+   mapper at 0, 0, 1, 2, PC 0, the eleven VDP register values, the display off and /INT released. */
 static void eq_literals(const cogmaster *m, const char *which)
 {
     int bad = check_failures;
+    static const uint8_t vdp_table[11] = {0x36u, 0xA0u, 0xFFu, 0xFFu, 0xFFu, 0xFFu,
+                                          0xFBu, 0x00u, 0x00u, 0x00u, 0xFFu};
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xABu);
     CHECK_EQ_HEX(m->ram[0], 0xABu);
     CHECK_EQ_HEX(m->io.io_ctrl, 0xFFu);
@@ -1404,6 +1407,25 @@ static void eq_literals(const cogmaster *m, const char *which)
     CHECK_EQ_HEX(m->mapper.bank[1], 1u);
     CHECK_EQ_HEX(m->mapper.bank[2], 2u);
     CHECK_EQ_HEX(m->z80.pc, 0u);
+    if (m->z80.im != 1u) {
+        fprintf(stderr, "equivalence: z80_im is %u, want 1\n", (unsigned)m->z80.im);
+        check_failures++;
+    }
+    for (size_t i = 0; i < sizeof vdp_table / sizeof vdp_table[0]; i++) {
+        if (m->vdp.reg[i] != vdp_table[i]) {
+            fprintf(stderr, "equivalence: vdp_reg[%zu] is 0x%02x, want 0x%02x\n", i,
+                    (unsigned)m->vdp.reg[i], (unsigned)vdp_table[i]);
+            check_failures++;
+        }
+    }
+    if (m->vdp.display != 0u) {
+        fprintf(stderr, "equivalence: vdp_display is %u, want 0\n", (unsigned)m->vdp.display);
+        check_failures++;
+    }
+    if (m->z80.int_line != 0u) {
+        fprintf(stderr, "equivalence: z80_int_line is %u, want 0\n", (unsigned)m->z80.int_line);
+        check_failures++;
+    }
     if (check_failures != bad) {
         fprintf(stderr, "equivalence: the %s instance is not the hand-off of SMS-SYSTEM C7\n",
                 which);
@@ -1607,6 +1629,94 @@ static void test_equivalence(void)
     eq_leg(COGMASTER_MACHINE_SMS2);
 }
 
+/* ---- the removal control: the hand-off is the cause of the marker ----
+
+   The owned wait-for-interrupt fixture starts its mailbox, then loops EI/HALT and
+   reads a 16-bit marker at $C300 that its $0038 handler sets. Loaded through the
+   fast boot on an SMS2, the marker is reached only when the hand-off supplies the
+   frame interrupt: the positive branch must reach it within the bound. A second
+   instance of the same image, with R1 IE0 cleared and the interrupt mode set to 0,
+   must never reach it and must stay halted, so removing the interrupt removes
+   delivery. Nothing here writes R1 or runs IM before the positive branch, and the
+   marker lives only in the test instance, so no global fill can fake it.
+
+   The honest limit: on an SMS2 the interrupt acknowledge reads $FF, so IM 0 runs
+   RST 38h and IM 1 vectors to $0038 as well. This test therefore proves delivery
+   and its removal through R1 IE0, not the mode by vector. The mode is proven as
+   state by core.boot.handoff, eq_literals and the bad_im image, whose BAD_IM
+   selector leaves IM 0 and must be named by the comparator's z80_im field. */
+
+#define REMOVED_FRAMES 60u
+#define REMOVED_MARKER 0x300u
+#define REMOVED_MAX 65536u
+
+static uint8_t removed_image[REMOVED_MAX];
+static size_t removed_size;
+static const char *removed_path;
+
+/* One fast-boot SMS2 instance of the owned fixture. */
+static cogmaster *removed_boot(void)
+{
+    cogmaster *m = blank();
+    cogmaster_media media = media_of(removed_image, removed_size, COGMASTER_MACHINE_SMS2, NULL, 0u);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* Whether the low byte of the marker becomes non-zero within the frame bound. */
+static int removed_reached(cogmaster *m)
+{
+    for (uint32_t f = 0; f < REMOVED_FRAMES; f++) {
+        if (m->ram[REMOVED_MARKER] != 0u) {
+            return 1;
+        }
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    }
+    return m->ram[REMOVED_MARKER] != 0u;
+}
+
+/* Fault prevented: a hand-off that looks complete from the state but never delivers
+   the frame interrupt (the positive branch), and a delivery that survives removing
+   R1 IE0 and IM 1 (the negative branch), which would mean the marker came from
+   something other than the hand-off. */
+static void test_removed(void)
+{
+    if (removed_path == NULL) {
+        fprintf(stderr, "removal control: the fixture path was not given\n");
+        check_failures++;
+        return;
+    }
+    removed_size = eq_read(removed_path, removed_image, sizeof removed_image - 1u);
+    if (removed_size == 0u) {
+        fprintf(stderr, "removal control: the fixture could not be read\n");
+        check_failures++;
+        return;
+    }
+    /* Positive: with the hand-off present the frame interrupt reaches $0038. */
+    cogmaster *a = removed_boot();
+    if (!removed_reached(a)) {
+        fprintf(stderr, "removal control: the marker is not reached in %u frames\n",
+                (unsigned)REMOVED_FRAMES);
+        check_failures++;
+    }
+    cogmaster_destroy(a);
+    /* Negative: clearing R1 IE0 and setting IM 0 removes delivery; the guest halts. */
+    cogmaster *b = removed_boot();
+    b->vdp.reg[1] &= (uint8_t)~0x20u;
+    b->z80.im = 0u;
+    b->ram[REMOVED_MARKER] = 0u;
+    if (removed_reached(b)) {
+        fprintf(stderr, "removal control: the marker is reached with IE0 cleared\n");
+        check_failures++;
+    }
+    if (b->z80.halted != 1u) {
+        fprintf(stderr, "removal control: the guest is not halted with IE0 cleared (halted %u)\n",
+                (unsigned)b->z80.halted);
+        check_failures++;
+    }
+    cogmaster_destroy(b);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -1617,16 +1727,20 @@ static const struct {
     {"state", test_state},
     {"hostile", test_hostile},
     {"equivalence", test_equivalence},
+    {"removed", test_removed},
 };
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 && argc != 4) {
-        fprintf(stderr, "usage: cogmaster-test-bios <case> [<probe cartridge> <BIOS image>]\n");
+    if (argc != 2 && argc != 3 && argc != 4) {
+        fprintf(stderr,
+                "usage: cogmaster-test-bios <case> [<handoff fixture>] | <case> <probe cartridge> "
+                "<BIOS image>\n");
         return 2;
     }
     eq_probe_path = argc == 4 ? argv[2] : NULL;
     eq_bios_path = argc == 4 ? argv[3] : NULL;
+    removed_path = argc == 3 ? argv[2] : NULL;
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {
             cases[i].run();

@@ -811,8 +811,16 @@ void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v);
    the next frame's deadline is one frame after this one's. */
 uint32_t cogmaster__bus_run_frame(cogmaster *m);
 
-/* The VDP as load and reset leave it: registers zero except R2 $0E and R10
-   $FF, status, latch and Pause clear; power also zeroes VRAM and CRAM. */
+/* The control code in the second control byte's bits 7-6 that selects colour
+   RAM on the 315-5124 (SMS-VDP section 2.2). The fast-boot hand-off leaves the
+   address/code latch in this mode at CRAM $10. */
+#define COGMASTER__VDP_CODE_CRAM_WRITE 3u
+
+/* The VDP as load and reset leave it before the boot step: the power-on device
+   reset, registers zero except R2 $0E and R10 $FF (MAME's tms9928a reset),
+   status, latch and Pause clear; power also zeroes VRAM and CRAM. The fast-boot
+   hand-off overlays the sourced BIOS table afterwards; a BIOS power-on keeps
+   this state. */
 void cogmaster__vdp_reset(cogmaster *m, int power);
 
 /* The tick of the next VDP event on line after tick t, or the line's
@@ -963,15 +971,17 @@ void cogmaster__ports_frame(cogmaster *m);
 /* Whether the instance's profile can take the device on a port. */
 int cogmaster__device_ok(const cogmaster *m, uint32_t device);
 
-/* The fast-boot hand-off: the CPU and RAM as the BIOS leaves them. power
-   also clears work RAM first. */
+/* The fast-boot hand-off: the CPU, RAM and VDP as the sourced BIOS leaves them,
+   including IM 1 and the sourced register table. power also clears work RAM
+   first. */
 void cogmaster__boot_handoff(cogmaster *m, int power);
 /* The state a BIOS starts from: reset Z80 at address 0, BIOS visible, nothing handed off. */
 void cogmaster__boot_power_on(cogmaster *m, int power);
 
 /* The synthesiser. reset runs last in load and in both resets, after the bus,
-   hand-off, I/O and VDP resets: power zeroes everything, a soft reset keeps
-   the phase, ring, integrator, DC estimate, levels and the undrained PCM.
+   the VDP power-on reset, the boot hand-off or BIOS power-on, and the mapper
+   and I/O resets: power zeroes everything, a soft reset keeps the phase, ring,
+   integrator, DC estimate, levels and the undrained PCM.
    frame_end runs when a frame's ticks are final and replaces the pending PCM
    with the frame's samples, counting any frames the host never took in the
    dropped counter. */

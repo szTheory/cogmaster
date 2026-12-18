@@ -904,6 +904,10 @@ static void reject_image_states(void)
 {
     fill_images();
     cogmaster *src = make_image(img_loop);
+    /* The hand-off leaves both interrupt gates set in its sourced table; this
+       image is meant to leave them clear, so a raised /INT is refused. */
+    src->vdp.reg[0] &= (uint8_t)~0x10u;
+    src->vdp.reg[1] &= (uint8_t)~0x20u;
     run_frames(src, 4u);
     cogmaster__z80_step(src);
     cogmaster *target = make_image(img_loop);
@@ -1605,13 +1609,23 @@ static void test_error_changes_nothing(void)
 }
 
 /* A Master System instance running the 1 KiB image with Graphics I selected and the display on
-   (R0 is 0 from reset and R1 is $40, so the mode select nibble is 0: SMS-VDP section 2.5), run
-   to the middle of a line. The first SAT entry ends the sprite list, so each line's scan finds
-   no sprite and the sprite fields stay as a test sets them between runs. */
+   (R0 is cleared and R1 is $40, overriding the fast-boot hand-off's sourced table: SMS-VDP
+   section 2.5), run to the middle of a line. The first SAT entry ends the sprite list, so each
+   line's scan finds no sprite and the sprite fields stay as a test sets them between runs. */
 static cogmaster *legacy_instance(void)
 {
     fill_images();
     cogmaster *m = make_image(img_loop);
+    /* The fast-boot hand-off leaves the sourced BIOS table (mode nibble 10 and
+       table bases at $FF), so select Graphics I and the reset table bases:
+       R0 = 0, R5 = 0, R6 = 0, then R1 = $40. R2 keeps the hand-off $FF: the
+       name table is never read because that VRAM is zero. */
+    cogmaster__bus_out(m, 0xBFu, 0x00u);
+    cogmaster__bus_out(m, 0xBFu, 0x80u);
+    cogmaster__bus_out(m, 0xBFu, 0x00u);
+    cogmaster__bus_out(m, 0xBFu, 0x85u);
+    cogmaster__bus_out(m, 0xBFu, 0x00u);
+    cogmaster__bus_out(m, 0xBFu, 0x86u);
     cogmaster__bus_out(m, 0xBFu, 0x40u);
     cogmaster__bus_out(m, 0xBFu, 0x81u);
     m->vdp.vram[0] = 0xD0u;

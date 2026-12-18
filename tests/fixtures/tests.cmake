@@ -712,6 +712,30 @@ foreach(height IN ITEMS 192 224 240)
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
+# One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
+# hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/handoff_irq.link)
+set(handoff_irq_image ${COGMASTER_FIXTURES_DIR}/handoff_irq.sms)
+add_custom_command(OUTPUT ${handoff_irq_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/handoff_irq.o handoff_irq.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/handoff_irq.link ${handoff_irq_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/handoff_irq.asm ${fixtures_src}/handoff_irq.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${handoff_irq_image})
+# One source builds the Spider-Man timing image: like handoff_irq it waits on EI/HALT and writes no VDP
+# register, so the blank-but-live shape the library measured is reproduced by the hand-off and this program.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/spiderman_shape.link)
+set(spiderman_shape_image ${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms)
+add_custom_command(OUTPUT ${spiderman_shape_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/spiderman_shape.o spiderman_shape.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/spiderman_shape.link ${spiderman_shape_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/spiderman_shape.asm ${fixtures_src}/spiderman_shape.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${spiderman_shape_image})
 # One source builds the Korean, Zemina and 4 PAK images, as vdp_lines does: FIXTURE_BOARD picks
 # the board and each image gets its own link file.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/mapper_korean.link)
@@ -733,13 +757,17 @@ foreach(spec IN ITEMS korean:1 zemina:2 hes_4pak:3)
       ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
-# One source builds the BIOS-shaped test image, its probe cartridge and the two bad images:
+# One source builds the BIOS-shaped test image, its probe cartridge and the four bad images:
 # name:extension:selector, as vdp_lines does. The image is not a cartridge and has no header.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/bios_shape.link)
 file(READ ${fixtures_src}/bios_shape.link bios_link)
-set(bios_images bios_probe bios_shape bios_shape_bad_ram bios_shape_bad_sp)
+set(bios_images bios_probe bios_shape bios_shape_bad_ram bios_shape_bad_sp
+    bios_shape_bad_im
+    bios_shape_bad_reg)
 foreach(spec IN ITEMS bios_probe:sms:PROBE=1 bios_shape:bin:FULL=1 bios_shape_bad_ram:bin:BAD_RAM=1
-    bios_shape_bad_sp:bin:BAD_SP=1)
+    bios_shape_bad_sp:bin:BAD_SP=1
+    bios_shape_bad_im:bin:BAD_IM=1
+    bios_shape_bad_reg:bin:BAD_REG=1)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 name)
   list(GET spec 1 extension)
@@ -1119,7 +1147,7 @@ cogmaster_add_test(NAME fixtures.cheat_xt
     "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
 
-# Fault prevented: a BIOS-shaped test image, its probe cartridge or one of the two bad images
+# Fault prevented: a BIOS-shaped test image, its probe cartridge or one of the four bad images
 # whose bytes drift from their pin (another assembler, a changed source, CRLF line endings), so
 # the equivalence check would judge a different program than the one pinned.
 # Timeout: 20 s floor; 2 x 0.06 s (windows-arm64), slowest of 9 runs, run 43074158512.
@@ -1134,6 +1162,26 @@ foreach(name IN LISTS bios_images)
     LABELS fixtures portable TIMEOUT 20)
 endforeach()
 
+# Fault prevented: the wait-for-interrupt image assembled to different bytes than the ones pinned (another
+# assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
+# than the one pinned.
+# Timeout: 20 s floor; 2 x 0.01 s, one digest check, provisional.
+cogmaster_add_test(NAME fixtures.handoff_irq.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=handoff_irq
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/handoff_irq.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the Spider-Man timing image assembled to different bytes than the ones pinned (another
+# assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
+# than the one pinned.
+# Timeout: 20 s floor; 2 x 0.01 s, one digest check, provisional.
+cogmaster_add_test(NAME fixtures.spiderman_shape.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=spiderman_shape
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
 # Fault prevented: a fast-boot hand-off that drifts from the state the hand-off facts describe, a
 # comparator that ignores a field silently, and a vacuous equivalence that passes because both
 # sides came from the same constants. The probe cartridge and the owned BIOS-shaped image are
@@ -1145,11 +1193,11 @@ cogmaster_add_test(NAME bios.equivalence
     ${COGMASTER_FIXTURES_DIR}/bios_shape.bin
   LABELS bios fixtures portable TIMEOUT 20)
 
-# Fault prevented: a bad image (the top-of-RAM store left out, SP two bytes high) that passes, or
-# fails for another reason than the field the comparator names; the pattern is the comparator's own
-# fixed failure line, which a missing file or a crash does not print.
+# Fault prevented: a bad image (the top-of-RAM store left out, SP two bytes high, IM 0, or R2 $0E)
+# that passes, or fails for another reason than the field the comparator names; the pattern is the
+# comparator's own fixed failure line, which a missing file or a crash does not print.
 # Timeout: 20 s floor; 2 x 0.21 s (be32), slowest of 9 runs, run 43074158512.
-foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp)
+foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp bad_im:z80_im bad_reg:vdp_reg)
   string(REPLACE ":" ";" spec "${spec}")
   list(GET spec 0 bad)
   list(GET spec 1 field)
@@ -1162,6 +1210,16 @@ foreach(spec IN ITEMS bad_ram:ram bad_sp:z80_sp)
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS bios fixtures portable TIMEOUT 20)
 endforeach()
+
+# Fault prevented: a fast-boot hand-off that looks complete from the state but never delivers the
+# frame interrupt to a guest (the positive branch), and a marker reached after R1 IE0 is cleared
+# and IM is 0 (the negative branch), which would mean the marker came from something other than
+# the hand-off. At the phase base the positive branch fails because the hand-off supplies neither
+# IE0 nor IM 1; after the core change it exits 0. The image sets no IM and no VDP register.
+# Timeout: 20 s floor; two short runs of a 32 KiB image, provisional.
+cogmaster_add_test(NAME bios.handoff.removed
+  COMMAND cogmaster-test-bios removed ${COGMASTER_FIXTURES_DIR}/handoff_irq.sms
+  LABELS bios fixtures portable TIMEOUT 20)
 
 # Fault prevented: a BIOS boot whose first frame is the fast-boot frame (the BIOS never ran), a boot that differs
 # between two runs, a fast boot that changes when the flag is merely spelled, and a label line that prints a constant
@@ -1425,6 +1483,30 @@ cogmaster_add_test(NAME fixtures.pause_nmi.gg
 cogmaster_add_test(NAME fixtures.pause_nmi.closed_form
   COMMAND ${CMAKE_COMMAND} -DCASE=pause_closed_form -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a hand-off that looks complete from the state but never delivers the frame interrupt,
+# and an expectation fitted to a run. The image sets no IM and no VDP register; EI/HALT must wake because
+# the hand-off supplies R1 $A0 and IM 1. At the phase base it never wakes and the judge reports (hang).
+# Timeout: 20 s floor; 2 x 0.02 s, one short run, provisional.
+cogmaster_add_test(NAME fixtures.handoff_irq.mailbox.ntsc
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=handoff_irq
+    -DREGION=ntsc-u -DPROFILE=ntsc
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/handoff_irq.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/handoff_irq.ntsc.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a Spider-Man closure resting on prose rather than a control, and an expectation fitted to a
+# run. The image waits with EI/HALT and writes no VDP register, so the hand-off's R1 $A0 and IM 1 must reach the
+# $0038 vector: irq_seen=1 is a derived row, judged green for the ntsc row that stayed fail.
+# Timeout: 20 s floor; 2 x 0.02 s, one short run, provisional.
+cogmaster_add_test(NAME fixtures.spiderman_shape.mailbox.ntsc
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=spiderman_shape
+    -DREGION=ntsc-u -DPROFILE=ntsc
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/spiderman_shape.ntsc.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
 # The ports fixture once per profile: the I/O chip and the VDP answer by

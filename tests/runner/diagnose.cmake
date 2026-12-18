@@ -74,7 +74,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # DI; LD A,$50; OUT ($BF),A; LD A,$81; OUT ($BF),A; HALT: register 1 = $50, the display on with
   # the text bit, so the mode select nibble is 1. The .gg extension selects the native Game Gear,
   # which is the profile that still has no text renderer.
-  string(ASCII 243 62 80 211 191 62 129 211 191 118 mode0_code)
+  # DI; XOR A; OUT ($BF),A; LD A,$80; OUT ($BF),A (R0 = 0); LD A,$50; OUT ($BF),A;
+  # LD A,$81; OUT ($BF),A (R1 = $50, text); HALT. R0 is written explicitly because the
+  # fast-boot hand-off leaves the sourced BIOS table in it.
+  string(ASCII 243 175 211 191 62 128 211 191 62 80 211 191 62 129 211 191 118 mode0_code)
   string(REPEAT "v" 1014 mode0_pad)
   file(WRITE "${OUT}/mode0.gg" "${mode0_code}${mode0_pad}")
   diag("${OUT}/mode0.gg" "fault=unsupported_video_mode dev=vdp" "vdpmode=text")

@@ -14,6 +14,8 @@
 ;   (none)   bios_shape.bin, 8,192 bytes: the whole image below.
 ;   BAD_RAM  the same with the store of $AB at $C000 left out.
 ;   BAD_SP   the same with SP $DFF2 where $DFF0 belongs.
+;   BAD_IM   the same with im 0 where im 1 belongs.
+;   BAD_REG  the same with R2 $0E where $FF belongs.
 ;
 ; What the image does. Power-on has port $3E at $E0 (BIOS, work RAM and I/O on; the cartridge,
 ; card and expansion off), so the code starts at $0000 and gives the VDP a visible backdrop
@@ -25,12 +27,17 @@
 ;      off, each with RAM on), recording reads of $0000 and $0001 and a write then read of
 ;      $FFFC-$FFFF in the scratch results at $C1D0. The mapper and the work RAM mirror bytes it
 ;      wrote are put back at once, so the walk's only trace in compared state is in the window.
-;   2. waits about two frames, then puts R0, R1, R7 and CRAM entries 0 and 17 back to 0.
+;   2. waits about two frames, then puts CRAM entries 0 and 17 back to 0 and writes the sourced BIOS
+;      1.3 hand-off table through the control port: R0 $36, R1 $A0, R2 $FF, R3 $FF, R4 $FF, R5 $FF,
+;      R6 $FB, R7 $00, R8 $00, R9 $00, R10 $FF. The final control pair $10 then $C0 leaves the
+;      address/code latch in CRAM-write mode at $10.
 ;   3. zeroes every register pair (main, shadow, IX, IY), writes $3F = $FF and $3E = $AB,
-;      stores $AB at $C000, loads AF = $FFFF by push and pop with SP first inside the window,
-;      sets SP $DFF0 and jumps to $0000: the hand-off a Master System BIOS gives a cartridge.
+;      stores $AB at $C000, runs di; im 1, reads the VDP status port $BF (R1 $A0 has IE0 set, so the
+;      frames the image ran left the flag set and /INT asserted; the read clears both, SMS-VDP
+;      section 2.6), then loads AF = $FFFF by push and pop with SP first inside the window, sets
+;      SP $DFF0 and jumps to $0000: the hand-off a Master System BIOS gives a cartridge.
 ; Everything written to work RAM except $C000 and the mirror bytes lies in $C100-$C1FF: the
-; code at $C100, the results at $C1D0, the stack below $C1F0. It never sets IM, so IM stays 0.
+; code at $C100, the results at $C1D0, the stack below $C1F0.
 
 .IFDEF PROBE
 .DEFINE LAST_BANK 3
@@ -143,19 +150,7 @@ pause:
     ld a,b
     or c
     jr nz,pause
-    ; The VDP back to its reset registers and CRAM entries 0 and 17 back to 0.
-    xor a
-    out ($BF),a
-    ld a,$80
-    out ($BF),a
-    xor a
-    out ($BF),a
-    ld a,$81
-    out ($BF),a
-    xor a
-    out ($BF),a
-    ld a,$87
-    out ($BF),a
+    ; CRAM entries 0 and 17 back to 0: the fast boot leaves both zero.
     xor a
     out ($BF),a
     ld a,$C0
@@ -168,6 +163,30 @@ pause:
     out ($BF),a
     xor a
     out ($BE),a
+    ; The sourced BIOS 1.3 hand-off table, written through the control port: a value from the table,
+    ; then the register select byte $80|R, which runs on from $80 to $8A. The table is written out
+    ; in full here, never inherited from the core's reset values.
+    ld hl,handoff_table - ram_start + $C100
+    ld bc,$0B80
+handoff:
+    ld a,(hl)
+    out ($BF),a
+    ld a,c
+    out ($BF),a
+    inc c
+    inc hl
+    djnz handoff
+    ; The address/code latch left in CRAM-write mode at $10, and the BIOS's masked IM 1.
+    ld a,$10
+    out ($BF),a
+    ld a,$C0
+    out ($BF),a
+    di
+.IFDEF BAD_IM
+    im 0
+.ELSE
+    im 1
+.ENDIF
     ; Every register pair to zero: AF by push and pop, the shadow set through EX and EXX.
     ld hl,0
     push hl
@@ -180,8 +199,10 @@ pause:
     ld de,0
     ld hl,0
     exx
-    ld ix,0
-    ld iy,0
+    push hl
+    pop ix
+    push hl
+    pop iy
     ; The ports and the byte at the top of work RAM.
     ld a,$FF
     out ($3F),a
@@ -190,6 +211,10 @@ pause:
 .IFNDEF BAD_RAM
     ld ($C000),a
 .ENDIF
+    ; The status read clears the frame flag and releases /INT (SMS-VDP section 2.6), leaving
+    ; z80.int_line 0 as the fast boot's zero status does. It sits in the last few instructions of a
+    ; line, so no new frame or line interrupt can raise the line before PC reaches $0000.
+    in a,($BF)
     ; AF = $FFFF by push and pop (SP is inside the window), then HL back to 0 and SP to its value.
     ld hl,$FFFF
     push hl
@@ -201,6 +226,17 @@ pause:
     ld sp,$DFF0
 .ENDIF
     jp $0000
+
+; The eleven values of the sourced BIOS 1.3 hand-off table, in register order R0 to R10. BAD_REG
+; replaces R2's $FF with $0E and leaves every other value correct.
+handoff_table:
+    .DB $36,$A0
+.IFDEF BAD_REG
+    .DB $0E
+.ELSE
+    .DB $FF
+.ENDIF
+    .DB $FF,$FF,$FF,$FB,$00,$00,$00,$FF
 
 ; A = the $3E value to try. Reads $0000 and $0001, writes $20 to $23 to $FFFC-$FFFF and reads
 ; them back, appending the six bytes at DE. The values keep every bit the Sega mapper treats as

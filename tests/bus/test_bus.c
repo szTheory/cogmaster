@@ -137,6 +137,11 @@ static cogmaster *halt_bound(const uint8_t *prog, size_t n, uint32_t tv, uint64_
                              uint8_t iff1)
 {
     cogmaster *m = load_tv(prog, n, tv);
+    /* These bound tests model a frame-interrupt gate the image chooses; the
+       fast-boot hand-off leaves the sourced BIOS table (R0 $36, R1 $A0), so
+       start from both gates clear. */
+    m->vdp.reg[0] = 0u;
+    m->vdp.reg[1] = 0u;
     uint32_t overshoot = 0u;
     for (uint32_t i = 0; i < 10u; i++) {
         cogmaster_run_result r = run(m);
@@ -484,6 +489,9 @@ static void test_stamps(void)
         {0x000Bu, 16u}, {0x000Du, 11u}, {0x000Fu, 13u}, {0x0012u, 13u},
     };
     cogmaster *m = load(prog, sizeof prog);
+    /* The hand-off leaves the CRAM-write code from the BIOS table; the stamps
+       below assume a fresh VRAM address code after the first control byte. */
+    m->vdp.code = 0u;
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
         CHECK_EQ_HEX(m->z80.pc, steps[i].pc);
         uint64_t start = m->ticks;

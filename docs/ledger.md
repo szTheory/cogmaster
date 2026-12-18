@@ -108,3 +108,19 @@ unsupported as described in [Cartridge identity and RAM](hardware/cartridges.md)
 `cmake -DLEDGER=tests/compat/ledger.csv -DINFO=libretro/cogmaster_libretro.info.in -P tests/compat/exit.cmake` (or `ctest --preset ci -R compat.exit -V`) is the exit command. It refuses a ledger no parser reads, a reasonless `unsupported` or `skipped` row, a fixture `fail` and a count that drifts from the pin. It then judges three floors in `quality.json`: 20 cart images with a judged pass, one PAL row and one Japanese FM row. They show a real library run reached the ledger and are not a pass rate. A cart `fail` row prints and never blocks.
 
 A judged row's `core=` stamp names the commit the run judged. When a run judged a commit on a phase branch, a squash merge leaves that commit outside `main`, so fetch it with `git fetch origin pull/<n>/head`; its sources equal the merge commit's, and only the ledger, the page, the docs and the workflows differ. To stamp a commit that is already on `main`, judge it through a detached worktree of `origin/main` and carry the ledger and page diff into the branch.
+
+## Closed titles
+
+A closed title keeps its ledger row `fail`; the source and counts stay in a private decision record, and the row reopens only on the condition named there.
+
+Block Hole stays fail because its interrupt vector returns only on a `$F0` work-RAM power-on residue this core does not fill, and it reopens with a dump that shows the vector returning on zeroed RAM.
+
+Back to the Future Part III's NTSC row stays fail because it is a PAL-only title while its PAL row passes, and it reopens with an NTSC-capable release or a measured NTSC picture.
+
+Super Boy 3 stays fail because it selects the mixed video mode whose nibble is 3 with no independent oracle, and it reopens with a hardware capture or a permissively licensed reference with its own evidence.
+
+Spider-Man - Return of the Sinister Six's ntsc row stayed fail after the owner's one library re-run, and it reopens through the owned timing fixture that reproduces the measured blank-but-live shape under the hand-off, or a new dump or measured picture.
+
+Spider-Man - Return of the Sinister Six's pal row stayed fail on the same measured shape, and it reopens the same way as the ntsc row.
+
+Not a closure: Sonic's Edusoft's ntsc and pal rows now pass. The fast boot's sourced hand-off supplies R1 `$A0` (IE0) and IM 1, so the title's wait for a frame interrupt before it writes any VDP register proceeds. The rows are the library run's verdict for that core through the unchanged ratchet, and they reopen only on new evidence.

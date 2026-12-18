@@ -72,10 +72,10 @@ static uint32_t vdp_int_tick(const cogmaster *m)
 #define VDP_ADDR_MASK 0x3FFFu
 
 /* The control codes in the second control byte's bits 7-6 (SMS-VDP
-   section 2.2). */
+   section 2.2). COGMASTER__VDP_CODE_CRAM_WRITE is shared with the fast-boot
+   hand-off, which leaves the latch in that mode. */
 #define VDP_CODE_VRAM_READ 0u
 #define VDP_CODE_REGISTER 2u
-#define VDP_CODE_CRAM_WRITE 3u
 
 void cogmaster__vdp_reset(cogmaster *m, int power)
 {
@@ -90,10 +90,10 @@ void cogmaster__vdp_reset(cogmaster *m, int power)
     v->addr = 0u;
     v->vline = 193u; /* bus origin line 192, after the 604 V step */
     memset(v->reg, 0, sizeof v->reg);
-    /* The registers as the BIOS leaves them (ARCHITECTURE section 9). The TMS9918A powers on with
-       every register zero: Graphics I, display off, backdrop black, tables at $0000, IE0 clear
-       (SMS-VDP section 7; MAME tms9928a.cpp sets them all zero), so the SMS hand-off is gated off.
-     */
+    /* The power-on device reset (MAME's tms9928a.cpp): every register zero, then R2 $0E and
+       R10 $FF on every non-TMS profile. The TMS9918A keeps all zero (SMS-VDP section 7). This
+       is not the BIOS hand-off; the fast boot overlays the sourced BIOS table afterwards
+       (src/boot.c), and a BIOS power-on keeps this state. */
     if (!cogmaster__tms(m)) {
         v->reg[2] = 0x0Eu;
         v->reg[10] = 0xFFu;
@@ -364,7 +364,7 @@ static void vdp_control_write(cogmaster *m, uint8_t b)
         v->buffer = v->vram[v->addr];
         v->addr = (uint16_t)((v->addr + 1u) & VDP_ADDR_MASK);
     } else if (v->code == VDP_CODE_REGISTER ||
-               (cogmaster__tms(m) && v->code == VDP_CODE_CRAM_WRITE)) {
+               (cogmaster__tms(m) && v->code == COGMASTER__VDP_CODE_CRAM_WRITE)) {
         uint32_t r = b & 0x0Fu;
         uint8_t value = v->first;
         if (cogmaster__tms(m)) {
@@ -401,7 +401,7 @@ static void vdp_data_write(cogmaster *m, uint8_t b)
 {
     struct cogmaster__vdp *v = &m->vdp;
     v->latch = 0u;
-    if (v->code == VDP_CODE_CRAM_WRITE && !cogmaster__tms(m)) {
+    if (v->code == COGMASTER__VDP_CODE_CRAM_WRITE && !cogmaster__tms(m)) {
         /* Native GG commits both bytes only on an odd address; an even
            write changes the shared latch (SMS-VDP section 6.2). */
         if (cogmaster__native_gg(m)) {

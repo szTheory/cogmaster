@@ -101,7 +101,9 @@ if(CASE STREQUAL main)
   diag_standin()
   string(REPEAT v 32768 halt)
   file(WRITE "${OUT}/halt.sms" "${halt}${bytes_canary}")  # a short tail past a power of two is not a copier-header size
-  string(ASCII 243 62 80 211 191 62 129 211 191 118 mode0_code)  # DI; LD A,$50; OUT ($BF),A; LD A,$81; OUT ($BF),A; HALT
+  # DI; XOR A; OUT ($BF),A; LD A,$80; OUT ($BF),A (R0 = 0); LD A,$50; OUT ($BF),A;
+  # LD A,$81; OUT ($BF),A (R1 = $50, text); HALT. The hand-off leaves its table in R0.
+  string(ASCII 243 175 211 191 62 128 211 191 62 80 211 191 62 129 211 191 118 mode0_code)
   string(REPEAT "v" 1014 mode0_pad)
   file(WRITE "${OUT}/mode0.gg" "${mode0_code}${mode0_pad}")  # the display on with mode select 1 (text) on the native Game Gear: an unsupported video mode fault
   set(images "never.sms|${OUT}/halt.sms|unknown|-|Synthetic never draws|sms" "pass.sms|${FIXTURES}/boot_to_play.sms|unknown|-|Synthetic pass|sms"

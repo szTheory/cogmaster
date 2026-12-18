@@ -432,11 +432,13 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 23 draws TMS9918 text and multicolour on the Master System 1, the
-       Master System 2 and the Game Gear in Master System video mode; the api v16
-       case keeps its at-least-20 floor because API 16 first appeared at revision 20,
-       so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 23u);
+    /* Revision 24 hands the cartridge the sourced BIOS 1.3 VDP register table and
+       IM 1 on fast boot, which moves the vdp_lines_192 boot picture; revision 23
+       drew TMS9918 text and multicolour on the Master System 1, the Master System
+       2 and the Game Gear in Master System video mode. The api v16 case keeps its
+       at-least-20 floor because API 16 first appeared at revision 20, so a revert
+       fails here. */
+    CHECK_EQ_U64(v.behaviour, 24u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
@@ -1385,7 +1387,8 @@ static void test_load_profiles(void)
 }
 
 /* After load the CPU and RAM are as the BIOS leaves them, with no BIOS code
-   in RAM: SP $DFF0, $C000 = $AB (Master System only), PC 0. */
+   in RAM: IM 1, SP $DFF0, $C000 = $AB (Master System only), PC 0, and the
+   sourced BIOS 1.3 VDP register table with the display off. */
 static void test_boot_handoff(void)
 {
     fill_big();
@@ -1401,10 +1404,26 @@ static void test_boot_handoff(void)
     CHECK_EQ_HEX(m->z80.pc, 0x0000);
     CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_A], 0xFF);
     CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_F], 0xFF);
-    CHECK_EQ_U64(m->z80.im, 0);
+    CHECK_EQ_U64(m->z80.im, 1);
     CHECK_EQ_U64(m->z80.iff1, 0);
     CHECK_EQ_U64(m->z80.iff2, 0);
     CHECK_EQ_U64(m->z80.halted, 0);
+    CHECK_EQ_U64(m->z80.int_line, 0);
+    /* The sourced BIOS 1.3 hand-off table, display off, and the CRAM-write latch at $10. */
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x36);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0xA0);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[3], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[4], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[5], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[6], 0xFB);
+    CHECK_EQ_HEX(m->vdp.reg[7], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[8], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[9], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0xFF);
+    CHECK_EQ_U64(m->vdp.display, 0);
+    CHECK_EQ_HEX(m->vdp.addr, 0x10);
+    CHECK_EQ_U64(m->vdp.code, 3);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0xC000u), 0xAB);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0xE000u), 0xAB);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xAB);
@@ -1419,14 +1438,87 @@ static void test_boot_handoff(void)
     media = image_media(big, IMAGE_MIN, COGMASTER_MACHINE_GG);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(m->z80.sp, 0xDFF0);
+    CHECK_EQ_U64(m->z80.im, 1);
+    CHECK_EQ_U64(m->z80.int_line, 0);
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x36);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0xA0);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0xFF);
+    CHECK_EQ_HEX(m->vdp.reg[6], 0xFB);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0xFF);
+    CHECK_EQ_U64(m->vdp.display, 0);
+    CHECK_EQ_HEX(m->vdp.addr, 0x10);
+    CHECK_EQ_U64(m->vdp.code, 3);
     CHECK_EQ_HEX(m->ram[0], 0x00);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     CHECK_EQ_HEX(m->io.io_ctrl, 0xFF);
-    /* The SG-1000 has no $AB hand-off byte and leaves SP at 0. */
+    /* The SG-1000 has no $AB hand-off byte and leaves SP at 0 and its TMS9918A at power-on. */
     media = image_media(big, IMAGE_MIN, COGMASTER_MACHINE_SG1000);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(m->z80.sp, 0x0000);
+    CHECK_EQ_U64(m->z80.im, 0);
+    CHECK_EQ_HEX(m->vdp.reg[0], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[1], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[2], 0x00);
+    CHECK_EQ_HEX(m->vdp.reg[10], 0x00);
+    CHECK_EQ_U64(m->vdp.display, 0);
     CHECK_EQ_HEX(m->ram[0], 0x00);
+    cogmaster_destroy(m);
+}
+
+/* The `$F0` (`RET P`) work-RAM power-on residue that the Block Hole closure
+   names. An interrupt vector at the top of work RAM carries `call $4010` with
+   no following RET, so once the called routine returns the byte after the call
+   executes. On a unit whose work RAM powered up as `$F0`, that byte is `RET P`
+   and returns up the chain. This case injects the residue only into this test
+   instance; the ledger row stays fail because the core does not fill work RAM
+   with `$F0` on power. It proves the Z80 `RET P` mechanism the closure names,
+   not the boot: it calls no load, reset or hand-off, so it would not notice a
+   core that fails to fill work RAM. */
+static void test_boot_f0_ret(void)
+{
+    cogmaster *m = make(COGMASTER_MACHINE_SMS2);
+    /* $C900: call $FF20; then the residue byte; then halt. $FF20: ret.
+       $C800: ld a,$5A; halt. $DFF0 holds the caller address the final RET P
+       pops. The 8 KiB mirror keeps the program ($C900 -> $0900) and the stack
+       ($DFF0 -> $1FF0) on distinct bytes. */
+    m->ram[0x0900] = 0xCDu; /* call $FF20 */
+    m->ram[0x0901] = 0x20u;
+    m->ram[0x0902] = 0xFFu;
+    m->ram[0x0904] = 0x76u; /* halt */
+    m->ram[0x1F20] = 0xC9u; /* ret */
+    m->ram[0x0800] = 0x3Eu; /* ld a,$5A */
+    m->ram[0x0801] = 0x5Au;
+    m->ram[0x0802] = 0x76u; /* halt */
+    m->ram[0x1FF0] = 0x00u; /* $C800 low byte */
+    m->ram[0x1FF1] = 0xC8u; /* $C800 high byte */
+
+    /* Positive: F is cleared, so the sign flag is clear and `$F0` (RET P, the
+       positive condition) pops the caller address and reaches ld a,$5A. The
+       loaded state leaves F at $FF with the sign flag set, and CALL and RET do
+       not change flags, so F must be cleared before the residue byte. */
+    m->ram[0x0903] = 0xF0u;
+    m->z80.reg[COGMASTER__Z80_F] = 0u;
+    m->z80.reg[COGMASTER__Z80_A] = 0u;
+    m->z80.pc = 0xC900u;
+    m->z80.sp = 0xDFF0u;
+    for (uint32_t i = 0; i < 5u; i++) {
+        cogmaster__z80_step(m);
+    }
+    CHECK_EQ_HEX(m->z80.reg[COGMASTER__Z80_A], 0x5A);
+
+    /* Negative: the same program with $00 at the residue byte falls through
+       into the halt, and A never becomes $5A. */
+    m->ram[0x0903] = 0x00u;
+    m->z80.reg[COGMASTER__Z80_F] = 0u;
+    m->z80.reg[COGMASTER__Z80_A] = 0u;
+    m->z80.pc = 0xC900u;
+    m->z80.sp = 0xDFF0u;
+    m->z80.halted = 0u;
+    for (uint32_t i = 0; i < 5u; i++) {
+        cogmaster__z80_step(m);
+    }
+    CHECK_EQ_U64(m->z80.halted, 1);
+    CHECK(m->z80.reg[COGMASTER__Z80_A] != 0x5A);
     cogmaster_destroy(m);
 }
 
@@ -1575,6 +1667,7 @@ static const struct {
     {"api.first_released_sizes", test_first_released_sizes},
     {"api.size_tags", test_size_tags},
     {"api.statuses", test_statuses},
+    {"boot.f0_ret", test_boot_f0_ret},
     {"boot.handoff", test_boot_handoff},
     {"create.allocator", test_allocator},
     {"frame.pitch_wide", test_pitch_wide},

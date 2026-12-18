@@ -1069,8 +1069,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(0 "^fault frame=[0-9]+ line=[0-9]+ dot=[0-9]+ pc=[$]0000 op=[$]00 addr=[$]0001 width=8 dev=cpu kind=ed_undefined\n$"
       ${SEEDS}/ed-00.sms --frames 10 --trace first-fault)
     # Enable display with the text bit and without Mode 4 (register 1 = $50, nibble 1), which the
-    # native Game Gear has no renderer for: the VDP fault must keep its public names.
-    string(ASCII 243 62 80 211 191 62 129 211 191 118 code)
+    # native Game Gear has no renderer for: the VDP fault must keep its public names. R0 is
+    # written first because the fast-boot hand-off leaves the sourced BIOS table in it.
+    string(ASCII 243 175 211 191 62 128 211 191 62 80 211 191 62 129 211 191 118 code)
     string(REPEAT "v" 1014 padding)
     set(rom "${SEEDS}/../unsupported-video.gg")
     file(WRITE "${rom}" "${code}${padding}")
@@ -1906,6 +1907,18 @@ if(COGMASTER_FIXTURES)
     COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=hash mismatch"
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS runner TIMEOUT 30)
+
+  # Fault prevented: the pure fast-boot frame (bios_probe does di then halt and never writes the
+  # VDP) drifting while the display-off pixels are claimed unchanged. The literal is measured at
+  # the phase base, so a hand-off that repaints the boot field fails here instead of moving
+  # silently.
+  set(runner_boot_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-run> --frames 1 --hash
+    ${PROJECT_BINARY_DIR}/fixtures/bios_probe.sms)
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${runner_boot_cmd}")
+  cogmaster_add_test(NAME runner.hash.boot
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DEXPECTED=${COGMASTER_BOOT_FRAME_SHA256_SMS}
+      -P ${runner_check_hash}
+    LABELS portable runner TIMEOUT 30)
 
   # Fault prevented: the cheat comparison fixture's no-code picture or its
   # unpatched read drifts, so every code-on proof in this phase has no

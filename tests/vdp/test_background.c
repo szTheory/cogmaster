@@ -34,6 +34,7 @@ static cogmaster *make_video(uint32_t machine, uint32_t video)
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     m->vdp.reg[0] = 4u;
     m->vdp.reg[1] = 0x40u;
+    m->vdp.reg[2] = 0x0Eu;
     m->vdp.reg[7] = 3u;
     m->vdp.cram[19] = 0x30u;
     m->vdp.cram[1] = 3u;

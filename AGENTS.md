@@ -36,7 +36,7 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
    catch recurring regressions; a check with no recurring value is run once by the agent and recorded as a
    command and an exit status. A phase's verification digest covers only the files its must-haves' evidence
    reads, compiles or executes, directly or transitively, and never the phase's whole changed-file list. The
-   agent makes the judgement calls itself: it reads docs against the code, views images and screenshots, and runs RetroArch. What only a merge can show is confirmed at ship (rule 9), not in
+   agent makes the judgement calls itself: it reads docs against the code, views images and screenshots, and runs RetroArch. A command against the owner's private library is automated too: once the owner authorizes automation, the agent runs it and records only counts or verdicts, never a byte, name or path. What only a merge can show is confirmed at ship (rule 9), not in
    UAT. Ask the owner only for identity-bound consent (the App key, admin settings, a merge that rule 10's
    auto-merge cannot make) or a run on their own hardware, and say why.
 7. **Proportional gates.** Repository-check code is CMake `-P` or POSIX sh and, from phase 3, stays under a
