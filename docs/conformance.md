@@ -243,7 +243,8 @@ mapper_sega,01:bank_sum_slot1,*,F1F0,doc,SMS-CARTRIDGES section 2.1
 - `rom` is the fixture's name, `tests/roms/src/<rom>.asm`.
 - `test` is the record's id in two hex digits, a colon and a short name.
 - `profile` is the machine profile the row applies to, or `*` for every profile.
-- `expected` is a hex value, or `lo-hi` with both ends inclusive for a measurement that varies.
+- `expected` is a hex value, or `lo-hi` with both ends inclusive for a measurement that varies; a trailing
+  `!` marks the record invalid and requires flags bit 0 clear.
 - `source` is `hw` (measured on hardware), `doc` (a document says so), `oracle` (a reference emulator's output)
   or `derived` (computed from other rows), and `citation` names the document and section, or the oracle and its
   pin.
@@ -364,6 +365,44 @@ judged. Controls: `judge.*` and `control.wrong_profile` (PAL image, NTSC run).
 NMI, then the NMI count after a held press and a second one. The NMI follows the interrupt by
 (lines - 2 - height) x 684 + 4 ticks; `fixtures.pause_nmi.closed_form` computes the count band from the listing's
 cycles, and V reads `$FF`. PAL placement is derived, not captured; the Game Gear has none.
+
+## The VDP timing diagnostic image
+
+`vdp_timing` is one owned source, `tests/roms/src/vdp_timing.asm`, assembled four times: the Master System 1,
+the Master System 2, the Japanese SMS / Mark III and the Game Gear. The timing set is identical across profiles;
+only the header, the seal frame and the records a profile cannot measure differ. The image measures and never
+judges.
+
+The record set is fixed at `00`-`0F`: H at frame-handler entry, H at line-handler entry, V at its boundary, the
+frame and line interrupt acceptance positions, the line-interrupt reload edge, the vertical-scroll write marker,
+the SMS1 zoom slot rule, the open-bus byte, the H-counter latch edge, V at the Pause NMI, V at `$0066` entry,
+and `0C`-`0F` reserved. `00`-`0B` are measured where the profile supplies the stimulus; the Game Gear writes
+`07`-`0B` invalid because it has no SMS1 zoom slot rule, no TH, no full decode in SMS mode and no Pause NMI.
+A record the profile or the run cannot measure is written with flags bit 0 clear and drawn as `NN ----`, so a
+zero never reads as a value.
+
+Both pages sit in the Game Gear window's cell range, columns 6-25 and rows 3-16, so one photograph per page
+reads on all four consoles. Page 1 holds the ten rows `00`-`09`; page 2 holds six record rows `0A`-`0F` and
+blanks the remaining four. Each page prints its number and record range, and the mailbox CRC-16 is drawn in
+double-height digits below the rows, so a transcription can be checked from the photograph. The page flips
+every 300 frames, at frames 330 and 630.
+
+The image includes `mailbox.inc` unchanged and seals every record, valid or not, before its CRC, as the other
+fixtures do. `tests/cmake/mailbox.cmake` judges the runner's `--mailbox` output against one derived row per
+record in `tests/diag/expected.csv`; a row's trailing `!` marks an invalid record and requires flags bit 0
+clear. `fixtures.vdp_timing.closed_form` recomputes the H bands, the boundary and reload literals and the
+marker from the documented event ticks and the handler listing, and skips the invalid rows.
+
+Both pages are pinned per profile in the lane hash file, at frames 100 and 400, and the runner and the
+in-process libretro host must print the same 256x192 digest. `fixtures.vdp_timing.page_control.<profile>`
+refuses an absent or equal pair and requires a page run against the neighbouring page's pin to fail, so the
+pin is not vacuous. The wrong-value, invalid-flag, valid-flag and record-count controls each fail on the
+intended record while the expected run stays green.
+
+A hostile build of the same source fills VRAM with deterministic garbage and cycles the legacy mode nibble
+every frame; four runner tests hold it to 60 frames inside a declared CTest timeout on the Master System 1,
+the Master System 2, the Japanese SMS and the Game Gear in Master System video mode. The native Game Gear is
+excluded because its legacy modes fault, so it does not reach the span.
 
 ## Frontend play evidence
 
