@@ -1471,7 +1471,9 @@ static void test_boot_handoff(void)
    executes. On a unit whose work RAM powered up as `$F0`, that byte is `RET P`
    and returns up the chain. This case injects the residue only into this test
    instance; the ledger row stays fail because the core does not fill work RAM
-   with `$F0` on power. */
+   with `$F0` on power. It proves the Z80 `RET P` mechanism the closure names,
+   not the boot: it calls no load, reset or hand-off, so it would not notice a
+   core that fails to fill work RAM. */
 static void test_boot_f0_ret(void)
 {
     cogmaster *m = make(COGMASTER_MACHINE_SMS2);
