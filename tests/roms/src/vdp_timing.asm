@@ -308,13 +308,21 @@ forever:
     ld de,330
     call frame_equals
     jr nz,check_page1
+    ; The page draw is a few thousand T-states, well inside the 47k-tick
+    ; VBlank window (SMS-VDP section 4.6). Interrupts stay off across it so
+    ; the handler's status read cannot clear the control-port write latch
+    ; between the two bytes of a cell address (SMS-VDP section 2.6).
+    di
     call draw_page2
+    ei
     jr forever
 check_page1:
     ld de,630
     call frame_equals
     jr nz,forever
+    di
     call draw_page1
+    ei
     jr forever
 
 ; Z set when the 16-bit FRAME_COUNT equals DE.
@@ -328,7 +336,11 @@ frame_equals:
 
 ; The frame and line handler. Its first $7F read is the acceptance sample;
 ; the read after the acknowledge is the handler entry. The status read
-; tells the two sources apart and clears both flags (SMS-VDP section 2.6).
+; tells the two sources apart and clears both flags and the control-port
+; write latch (SMS-VDP section 2.6), so it must never land between the two
+; bytes of a control write: the page draws below run with interrupts off.
+; HL is the handler's own counter pointer; the only paths that keep HL live
+; are the bracketed draws, so the handler cannot corrupt a cell address.
 interrupt:
     push af
     in a,($7F)          ; H at acceptance
