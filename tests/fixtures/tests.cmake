@@ -421,6 +421,22 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "host_frame")
+    # The runner's frame digest of IMAGE at FRAMES on MACHINE/VIDEO/REGION; the in-process host's
+    # frame mode must accept it on HOST_MACHINE, which hashes the same 256x192 SMS field. Nothing
+    # is printed on success. The image pin above is checked by the generic block.
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE} --video-mode ${VIDEO}
+        --region ${REGION} --frames ${FRAMES} --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame ${FRAMES} sha256 ([0-9a-f]+)\n")
+      message(FATAL_ERROR "host_frame: the runner's hash of ${IMAGE}: exit ${rc}\n${out}${err}")
+    endif()
+    set(digest ${CMAKE_MATCH_2})
+    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "probe")
     # The runner's probe finds each board in BOARDS (comma separated) by the scan: board_source is
     # SOURCE (default heuristic), the board is named for the image, and no ROM header was read.
@@ -712,6 +728,20 @@ foreach(height IN ITEMS 192 224 240)
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
+# One source builds the VDP timing diagnostic images: VDP_TIMING_PROFILE picks the header and the
+# two profile-dependent records, and each image gets its own committed link file. The image is the
+# phase's tracer, so only the Master System 2 link exists until the later plans expand the path.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/vdp_timing_sms2.link)
+set(vdp_timing_sms2_image ${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms)
+add_custom_command(OUTPUT ${vdp_timing_sms2_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=2
+    -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.o vdp_timing.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/vdp_timing_sms2.link ${vdp_timing_sms2_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_sms2.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${vdp_timing_sms2_image})
 # One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
 # hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/handoff_irq.link)
@@ -1378,6 +1408,18 @@ foreach(tv IN ITEMS ntsc pal)
       LABELS fixtures portable TIMEOUT 10)
   endforeach()
 endforeach()
+
+# Fault prevented: a VDP timing record that is measured but never judged, or an H counter sampled
+# at the wrong point in the handler. The image seals at frame 30 inside a 40-frame run and the
+# record is judged against its derived row.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms2
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_sms2
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=ntsc
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms2.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a legacy sprite engine that draws a wrong dot in any of the 20 scenarios, on either of
 # the two frames each is on screen, on any of the three profiles, or a runner hash of the last scenario's

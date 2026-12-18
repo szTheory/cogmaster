@@ -340,6 +340,7 @@ fixtures.vdp_lines.pixels.ntsc.240	fixtures,portable
 fixtures.vdp_lines.pixels.pal.192	fixtures,portable
 fixtures.vdp_lines.pixels.pal.224	fixtures,portable
 fixtures.vdp_lines.pixels.pal.240	fixtures,portable
+fixtures.vdp_timing.mailbox.sms2	fixtures,portable
 fixtures.vdp_vtable.closed_form	fixtures,portable
 fixtures.vdp_vtable.control.wrong_profile	fixtures,portable
 fixtures.vdp_vtable.judge.hang	fixtures,portable
@@ -449,6 +450,7 @@ libretro.host.sgboard	libretro,portable
 libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
+libretro.host.vdp_timing.sms2.page0	libretro,portable
 libretro.host.xrgb8888	libretro,portable
 libretro.info_claims	libretro
 libretro.info_claims.self_test	libretro

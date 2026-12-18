@@ -179,6 +179,13 @@ if(MODE STREQUAL "write")
           string(APPEND lines "playing ${filename} sms ${device_region} device ${frame}")
         endif()
       endforeach()
+      # Fault prevented: a settled VDP timing page that differs between lanes, or a lane that
+      # stops drawing the diagnostic image. The page0 row is the screen's first page at frame 100,
+      # after the frame-30 seal, on the Master System 2 profile; the full-field page digest is what
+      # the hash-equality job compares across lanes.
+      if(name MATCHES "^vdp_timing_sms2$")
+        hashes_playing(${filename} "${image}" sms2 sms sms ntsc-u page0 100)
+      endif()
       # Fault prevented: fixtures whose frame never changes (the V and Pause images paint nothing, so a
       # frame hash would be trivial) giving no cross-lane evidence. The digest of the printed records is
       # written for the PAL profile of every height and the NTSC profile of 192 and 224 (the NTSC 240
