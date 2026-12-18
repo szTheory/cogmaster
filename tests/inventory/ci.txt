@@ -656,6 +656,8 @@ release.firmware_scan	release
 release.floor	release
 release.floor.self_test	release
 release.installed_load.guard	release
+release.installed_load.guard.ancestor	release
+release.installed_load.guard.root	release
 release.single_version_source	policy
 release.single_version_source.next	policy
 release.single_version_source.self_test	policy
