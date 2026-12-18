@@ -1497,6 +1497,18 @@ cogmaster_add_test(NAME fixtures.handoff_irq.mailbox.ntsc
     -DOUT=${fixtures_out}/handoff_irq.ntsc.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# Fault prevented: a Spider-Man closure resting on prose rather than a control, and an expectation fitted to a
+# run. The image waits with EI/HALT and writes no VDP register, so the hand-off's R1 $A0 and IM 1 must reach the
+# $0038 vector: irq_seen=1 and display_writes=0 are derived rows, judged green for the ntsc row that stayed fail.
+# Timeout: 20 s floor; 2 x 0.02 s, one short run, provisional.
+cogmaster_add_test(NAME fixtures.spiderman_shape.mailbox.ntsc
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=spiderman_shape
+    -DREGION=ntsc-u -DPROFILE=ntsc
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/spiderman_shape.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/spiderman_shape.ntsc.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
 # The ports fixture once per profile: the I/O chip and the VDP answer by
 # machine, region and TV standard. The Game Gear runs ports_gg, the same
 # source under a Game Gear header, judged against the ports rows.
