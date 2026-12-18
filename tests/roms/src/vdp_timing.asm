@@ -121,8 +121,9 @@
 .DEFINE TILE_S 26
 .DEFINE TILE_C 27
 .DEFINE TILE_R 28
+.DEFINE TILE_J 29
 .DEFINE TILE_DOUBLE 128
-.DEFINE GLYPH_BYTES 928
+.DEFINE GLYPH_BYTES 960
 
 .BANK 0 SLOT 0
 .ORG $0000
@@ -691,12 +692,15 @@ write_row4:
     out ($BE),a
     ret
 
+; The header sits inside the Game Gear window (rows 3-4, columns 14-23), to
+; the right of the record rows, so a photograph of the handheld names the
+; profile it came from as well as the Master System picture does.
 draw_header:
     ld b,$F0
-    ld hl,$384C
+    ld hl,$38DC
     ld de,header_title
     call put_string
-    ld hl,$388C
+    ld hl,$391C
     ld de,header_profile
     call put_string
     ld hl,$3B8C
@@ -969,7 +973,19 @@ put_crc_pair:
 header_title:
     .DB TILE_V,TILE_D,TILE_P,TILE_SPACE,TILE_T,TILE_I,TILE_M,TILE_I,TILE_N,TILE_G,$FF
 header_profile:
+.IF VDP_TIMING_PROFILE == 1
+    .DB TILE_S,TILE_M,TILE_S,1,$FF
+.ELSE
+.IF VDP_TIMING_PROFILE == 2
     .DB TILE_S,TILE_M,TILE_S,2,$FF
+.ELSE
+.IF VDP_TIMING_PROFILE == 3
+    .DB TILE_S,TILE_M,TILE_S,TILE_DASH,TILE_J,TILE_P,$FF
+.ELSE
+    .DB TILE_G,TILE_G,$FF
+.ENDIF
+.ENDIF
+.ENDIF
 header_crc:
     .DB TILE_C,TILE_R,TILE_C,$FF
 page1_label:
@@ -1039,6 +1055,8 @@ glyphs:
     .DB $3C,$3C,$3C,$3C,$66,$66,$66,$66,$60,$60,$60,$60,$60,$60,$60,$60,$60,$60,$60,$60,$66,$66,$66,$66,$3C,$3C,$3C,$3C,$00,$00,$00,$00
     ; R
     .DB $7C,$7C,$7C,$7C,$66,$66,$66,$66,$66,$66,$66,$66,$7C,$7C,$7C,$7C,$6C,$6C,$6C,$6C,$66,$66,$66,$66,$66,$66,$66,$66,$00,$00,$00,$00
+    ; J
+    .DB $3C,$3C,$3C,$3C,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$0E,$0E,$0E,$0E,$00,$00,$00,$00
 
 .INCLUDE "mailbox.inc"
 
