@@ -1618,7 +1618,8 @@ static cogmaster *legacy_instance(void)
     cogmaster *m = make_image(img_loop);
     /* The fast-boot hand-off leaves the sourced BIOS table (mode nibble 10 and
        table bases at $FF), so select Graphics I and the reset table bases:
-       R0 = 0, R5 = 0, R6 = 0, then R1 = $40. */
+       R0 = 0, R5 = 0, R6 = 0, then R1 = $40. R2 keeps the hand-off $FF: the
+       name table is never read because that VRAM is zero. */
     cogmaster__bus_out(m, 0xBFu, 0x00u);
     cogmaster__bus_out(m, 0xBFu, 0x80u);
     cogmaster__bus_out(m, 0xBFu, 0x00u);
