@@ -906,8 +906,8 @@ static void reject_image_states(void)
     cogmaster *src = make_image(img_loop);
     /* The hand-off leaves both interrupt gates set in its sourced table; this
        image is meant to leave them clear, so a raised /INT is refused. */
-    src->vdp.reg[0] &= (uint8_t)~0x10u;
-    src->vdp.reg[1] &= (uint8_t)~0x20u;
+    src->vdp.reg[0] &= (uint8_t)0xEFu;
+    src->vdp.reg[1] &= (uint8_t)0xDFu;
     run_frames(src, 4u);
     cogmaster__z80_step(src);
     cogmaster *target = make_image(img_loop);
