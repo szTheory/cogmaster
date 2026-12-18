@@ -85,7 +85,7 @@ vdp_lines_224,07:v_before_boundary,*,003F,derived,SMS-VDP 4.4 counter value befo
 vdp_lines_224,08:v_after_boundary,*,0040,derived,SMS-VDP 4.4 first CPU sample after selected increment
 vdp_lines_240,07:v_before_boundary,*,003F,derived,SMS-VDP 4.4 counter value before selected increment
 vdp_lines_240,08:v_after_boundary,*,0040,derived,SMS-VDP 4.4 first CPU sample after selected increment
-vdp_timing_sms2,00:h_at_frame_handler,ntsc,0015-0020,derived,SMS-VDP 4.3 event607 plus 132 ticks handler plus 0..42 instruction tail
+vdp_timing_sms2,00:h_at_frame_handler,ntsc,0015-0020,derived,SMS-VDP 4.3 and 4.6 event607 plus 132 ticks handler plus 0..42 instruction tail
 vdp_vtable_192,04:cyclic_descents,*,0002,derived,SMS-VDP section 4.4 literal intervals recomputed
 vdp_vtable_192,05:max,*,00FF,derived,SMS-VDP section 4.4 literal intervals recomputed
 vdp_vtable_192,06:min,*,0000,derived,SMS-VDP section 4.4 literal intervals recomputed
