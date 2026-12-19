@@ -1123,6 +1123,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
     elseif(WHICH STREQUAL "malformed")
       expect_exit(2 "row [0-9]+: record 03 value '00GG' is not four hex digits"
         --mailbox-check ${MALFORMED})
+    elseif(WHICH STREQUAL "duplicate_block")
+      expect_exit(2 "console sms1 rom vdp_timing_sms1[.]sms appears in a second block"
+        --mailbox-check ${DUPLICATE_BLOCK})
     elseif(WHICH STREQUAL "usage")
       expect_exit(2 "usage" --mailbox-check --frames 1 ${CSV})
       expect_exit(2 "usage" --mailbox-check)
@@ -2481,22 +2484,40 @@ string(REPLACE "\n${session_sms2_02}" "\nsms2,vdp_timing_sms2.sms,02,FFFF," sess
 string(REPLACE "\n${session_sms2_03}" "\nsms2,vdp_timing_sms2.sms,03,00GG," session_malformed_text
   "${session_text}")
 string(REPLACE "\n${session_sms2_0a}" "\n" session_missing_text "${session_text}")
+# A duplicated non-adjacent block: the sms1 rows again after the last block. The
+# runner keys blocks by console and rom across the file, as the oracle does, so
+# this must be refused rather than accepted as a second block.
+set(session_sms1_rows "")
+string(REPLACE "\n" ";" session_lines "${session_text}")
+foreach(line IN LISTS session_lines)
+  if(line MATCHES "^sms1,")
+    string(APPEND session_sms1_rows "${line}\n")
+  endif()
+endforeach()
+if(session_sms1_rows STREQUAL "")
+  message(FATAL_ERROR "runner.mailbox_check: the shipped session.csv no longer holds an sms1 block")
+endif()
+set(session_duplicate_text "${session_text}${session_sms1_rows}")
 set(session_wrong ${PROJECT_BINARY_DIR}/tests/session-wrong-crc.csv)
 set(session_malformed ${PROJECT_BINARY_DIR}/tests/session-malformed.csv)
 set(session_missing ${PROJECT_BINARY_DIR}/tests/session-missing-row.csv)
+set(session_duplicate ${PROJECT_BINARY_DIR}/tests/session-duplicate-block.csv)
 file(CONFIGURE OUTPUT "${session_wrong}" CONTENT "${session_wrong_text}" NEWLINE_STYLE UNIX @ONLY)
 file(CONFIGURE OUTPUT "${session_malformed}" CONTENT "${session_malformed_text}" NEWLINE_STYLE UNIX
   @ONLY)
 file(CONFIGURE OUTPUT "${session_missing}" CONTENT "${session_missing_text}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT "${session_duplicate}" CONTENT "${session_duplicate_text}" NEWLINE_STYLE UNIX
+  @ONLY)
 
 # Fault prevented: --mailbox-check accepting a changed value, a missing record
 # or a malformed row, so a transcription error passes as a hardware capture.
 # Timeout: 10 s floor; pure text parsing, no emulation.
-foreach(case IN ITEMS wrong_crc missing_row malformed usage)
+foreach(case IN ITEMS wrong_crc missing_row malformed duplicate_block usage)
   cogmaster_add_test(NAME runner.mailbox_check.${case}
     COMMAND ${runner_check} -DCASE=mailbox_check -DWHICH=${case}
       -DCSV=${session_csv} -DWRONG_CRC=${session_wrong} -DMISSING_ROW=${session_missing}
-      -DMALFORMED=${session_malformed} -P ${CMAKE_CURRENT_LIST_FILE}
+      -DMALFORMED=${session_malformed} -DDUPLICATE_BLOCK=${session_duplicate}
+      -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 10)
 endforeach()
 

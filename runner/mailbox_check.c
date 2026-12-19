@@ -1,9 +1,12 @@
 /* --mailbox-check: recompute a typed hardware session's CRC-16 over the 16
    records of each console block and refuse a set that differs from the
-   photographed value (docs/runner.md, docs/conformance.md). The record layout
-   and the CRC are the mailbox's: record n at 4n as its id, its flags (bit 0
-   clear for ----), its value low byte first, zeros past 0F, and CCITT over
-   all 240 bytes. The check runs no emulation and takes no run option. */
+   photographed value (docs/runner.md, docs/conformance.md). Blocks are keyed
+   by console and rom across the whole file, as the policy oracle groups them,
+   so a repeated key is refused rather than treated as a second block. The
+   record layout and the CRC are the mailbox's: record n at 4n as its id, its
+   flags (bit 0 clear for ----), its value low byte first, zeros past 0F, and
+   CCITT over all 240 bytes. The check runs no emulation and takes no run
+   option. */
 #include "mailbox_check.h"
 
 #include <stdio.h>
@@ -18,6 +21,7 @@
 #define RECORDS 16
 #define SESSION_BYTES 240u
 #define NAME_MAX_BYTES 256
+#define BLOCKS_MAX 64
 
 static const char header[] =
     "console,rom,record,value,model,region,tv,vdp,cartridge,firmware,video,crc";
@@ -153,6 +157,11 @@ int cogmaster__mailbox_check(const char *path)
     int status = COGMASTER__EXIT_OK;
     block b;
     memset(&b, 0, sizeof b);
+    /* The keys of the blocks already finished, so a later row with the same
+       console and rom is refused instead of starting a second block. */
+    char done_console[BLOCKS_MAX][NAME_MAX_BYTES];
+    char done_rom[BLOCKS_MAX][NAME_MAX_BYTES];
+    unsigned done = 0;
 
     while (status == COGMASTER__EXIT_OK && fgets(line, (int)sizeof line, f) != NULL) {
         line_number++;
@@ -249,6 +258,29 @@ int cogmaster__mailbox_check(const char *path)
                 if (status != COGMASTER__EXIT_OK) {
                     break;
                 }
+                if (done == BLOCKS_MAX) {
+                    fprintf(stderr, "cogmaster-run: %s: row %lu: more than %u console blocks\n",
+                            path, line_number, (unsigned)BLOCKS_MAX);
+                    status = COGMASTER__EXIT_USAGE;
+                    break;
+                }
+                memcpy(done_console[done], b.console, strlen(b.console) + 1u);
+                memcpy(done_rom[done], b.rom, strlen(b.rom) + 1u);
+                done++;
+            }
+            for (unsigned k = 0u; k < done; k++) {
+                if (strcmp(fields[0], done_console[k]) == 0 &&
+                    strcmp(fields[1], done_rom[k]) == 0) {
+                    fprintf(stderr,
+                            "cogmaster-run: %s: row %lu: console %s rom %s appears in a second "
+                            "block\n",
+                            path, line_number, fields[0], fields[1]);
+                    status = COGMASTER__EXIT_USAGE;
+                    break;
+                }
+            }
+            if (status != COGMASTER__EXIT_OK) {
+                break;
             }
             if (!copy_name(b.console, fields[0], path, line_number, "console") ||
                 !copy_name(b.rom, fields[1], path, line_number, "rom")) {
