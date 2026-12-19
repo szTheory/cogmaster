@@ -505,6 +505,7 @@ policy.firmware_scan.vacuous_dir	policy
 policy.firmware_scan.vacuous_table	policy
 policy.firmware_scan.whole	policy
 policy.flubba_absent	policy
+policy.flubba_absent.semicolon	policy
 policy.flubba_absent.self_test	policy
 policy.lessons_unique	policy
 policy.lessons_unique.empty	policy
