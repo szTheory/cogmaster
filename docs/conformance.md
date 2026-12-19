@@ -331,7 +331,7 @@ fidelity to the selected models of the [video notes](hardware/video.md), not to 
 ### The SG-1000 status fixture
 
 `status_bits.asm` is the owned, headerless SG-1000 source, built as `status_bits.sg`: Graphics I, display
-on, a sprite attribute table at `$3800`, and a scan loop that polls `$BF` at known positions. It waits a
+on, a sprite attribute table at `$1400`, and a scan loop that polls `$BF` at known positions. It waits a
 frame with a counted delay because the TMS9918A has no readable V counter, and reports five records through
 the mailbox:
 
