@@ -519,7 +519,7 @@ self_test() {
         dd if=/dev/zero of="$FIXTURES/$name.sms" bs=32768 count=1 2>/dev/null || return 1
     done
     # The self-test's own matrix: one override row and one refused row.
-    printf 'probe.sms\t\tsms1\t\tjapan\t\t224\nsg_board_tie.sg\trefused\n' >"$MATRIX"
+    printf 'plain.sms\t\tsms1\nprobe.sms\t\tsms1\t\tjapan\t\t224\nsg_board_tie.sg\trefused\n' >"$MATRIX"
 
     # A separate listing directory holds one .sg, one .sms and one .gg, so the
     # enumeration, the defaults, the override and the refused row are counted
@@ -543,7 +543,7 @@ self_test() {
     fi
     for want in \
         'plain.sg sg sms export ntsc 192 none picture' \
-        'plain.sms sms sms export ntsc 192 none picture' \
+        'plain.sms sms1 sms export ntsc 192 none picture' \
         'plain.gg gg gg export ntsc 192 none picture' \
         'probe.sms sms1 sms japan ntsc 224 none picture' \
         'sg_board_tie.sg sg sms export ntsc 192 none refused'; do
@@ -634,6 +634,17 @@ self_test() {
         return 1
     }
 
+    # The first model (sms1) has no 224/240 height, so its rows run 192 lines:
+    # the 192-line active area is compared at visible row 16, never soft-lined
+    # as a geometry mismatch. The crop stub refuses any other crop.
+    : >"$REPORT/report.txt"
+    run_one plain.sms sms1 sms export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=sms1 video=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the sms1 192-line row was not compared at 256x192+2+16" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
+
     # A mapper row loads through the generated sms software list: the stub
     # refuses the old comma form and a missing -hashpath/-rompath, so a
     # regression is a written mame-error line and this control fails.
@@ -709,7 +720,7 @@ self_test() {
         return 1
     }
 
-    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the SMS palette and 256x192+2+16 crop wiring, the mapper software-list slot form, the Game Gear rgb444 wiring, the geometry guard, the full grammar and the tie exits pass"
+    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the SMS palette and 256x192+2+16 crop wiring, the sms1 192-line row, the mapper software-list slot form, the Game Gear rgb444 wiring, the geometry guard, the full grammar and the tie exits pass"
     return 0
 }
 

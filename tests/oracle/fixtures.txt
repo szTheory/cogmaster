@@ -35,7 +35,7 @@ mapper_korean.sms							korean
 mapper_zemina.sms							zemina
 ports_gg.sms		gg	gg
 vdp_timing_sms1.sms		sms1
-vdp_vtable_224.sms		sms1				224
+vdp_vtable_224.sms		sms1
 fm_sweep_jp.sms				japan
 vdp_timing_jp.sms				japan
 vdp_timing_hostile_jp.sms	diagnostic			japan
