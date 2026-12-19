@@ -340,9 +340,8 @@ static uint8_t vdp_status_read(cogmaster *m)
     uint8_t low;
     if ((v->status & VDP_STATUS_OVERFLOW) != 0u) {
         low = v->fifth_index;
-    } else if (v->sprite_legacy != 0u &&
-               cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY && v->display != 0u &&
-               (v->reg[1] & 0x10u) == 0u) {
+    } else if (v->sprite_legacy != 0u && cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY &&
+               v->display != 0u && (v->reg[1] & 0x10u) == 0u) {
         /* The scan counts the entries it visits; the status reports the last one, one less. */
         low = v->sprite_scanned != 0u ? (uint8_t)(v->sprite_scanned - 1u) : VDP_STATUS_LOW;
     } else {
