@@ -404,8 +404,9 @@ native-crop digests were re-measured with the source change because removing the
 handler's H samples within their derived bands. Page 1 holds the ten rows `00`-`09`; page 2 holds six record
 rows `0A`-`0F` and
 blanks the remaining four. Each page prints its number and record range, and the mailbox CRC-16 is drawn in
-double-height digits below the rows, so a transcription can be checked from the photograph. The page flips
-every 300 frames, at frames 330 and 630.
+double-height digits below the rows, so a transcription can be checked from the photograph. The guest flips
+the page when its own frame counter reaches 330 and 630; because the image spends its first three frames in
+setup with interrupts off, the flip is visible on the runner's frames 334 and 634.
 
 The image includes `mailbox.inc` unchanged and seals every record, valid or not, before its CRC, as the other
 fixtures do. `tests/cmake/mailbox.cmake` judges the runner's `--mailbox` output against one derived row per
