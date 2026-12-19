@@ -9,7 +9,7 @@ find_program(flubba_sh sh REQUIRED)
 execute_process(COMMAND ${flubba_sh} -c [=[
   root=$1 zip=$2 rom=$3
   if command -v sha256sum >/dev/null 2>&1; then h=sha256sum; else h="shasum -a 256"; fi
-  out=$(git -C "$root" ls-files -z | xargs -0 sh -c 'for p do [ -f "$p" ] && printf "%s\0" "$p"; done' sh | xargs -0 $h --) || exit 2
+  out=$(cd "$root" && git ls-files -z | xargs -0 sh -c 'for p do [ -f "$p" ] && printf "%s\0" "$p"; done' sh | xargs -0 $h --) || exit 2
   hit=$(printf '%s\n' "$out" | grep -F -e "$zip" -e "$rom" | head -n 1)
   [ -z "$hit" ] || { printf 'hit:%s\n' "$(printf '%s' "$hit" | sed 's/^[\\]*[0-9a-f]* [ *]//')"; exit 0; }
   printf 'files:%s\n' "$(git -C "$root" ls-files -z | tr '\0' '\n' | wc -l | tr -d ' ')"
