@@ -1341,6 +1341,327 @@ static int sgboard_test(const char *path, const char *frames, const char *digest
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* ---- the oracle mode: a foreign core, its own options, its own pixels ---- */
+
+/* A released third-party core answers its own option keys and delivers its own
+   geometry, so it cannot use the cogmaster env or video above: those assert
+   cogmaster's option contract and crop. This mode installs a second pair of
+   callbacks that assert nothing, converts whatever field the core delivers to
+   the RGB444 triples mame_compare reads, and hashes the packed little-endian
+   dot stream the runner's --hash hashes, so the two digests are comparable.
+   The option values are the ones the core itself defines: Genesis Plus GX
+   spells its hardware mode master system and game gear with spaces, and
+   sg-1000 with a hyphen, and cogmaster's own core spells the same choices
+   sms2, sms1, gg and sg1000. */
+static const char *oracle_hw;           /* the GPGX hardware mode */
+static const char *oracle_core_machine; /* cogmaster_machine */
+static const char *oracle_region;       /* both cores' region key */
+static char oracle_dir[1024];
+static enum retro_pixel_format oracle_format = RETRO_PIXEL_FORMAT_0RGB1555;
+static unsigned char oracle_frame[MAX_W * MAX_H * 3u];
+static unsigned oracle_w, oracle_h;
+
+/* The GPGX hardware-mode value for a machine token, or NULL when the token is
+   none of the four. */
+static const char *oracle_hw_value(const char *machine)
+{
+    if (strcmp(machine, "sms") == 0 || strcmp(machine, "sms1") == 0)
+        return "master system";
+    if (strcmp(machine, "gg") == 0)
+        return "game gear";
+    if (strcmp(machine, "sg") == 0)
+        return "sg-1000";
+    return NULL;
+}
+
+/* cogmaster's own core spells the same machine choices differently. */
+static const char *oracle_core_machine_value(const char *machine)
+{
+    if (strcmp(machine, "sms") == 0)
+        return "sms2";
+    if (strcmp(machine, "sms1") == 0)
+        return "sms1";
+    if (strcmp(machine, "gg") == 0)
+        return "gg";
+    if (strcmp(machine, "sg") == 0)
+        return "sg1000";
+    return NULL;
+}
+
+/* The region token to both cores' value; the two spellings agree. */
+static const char *oracle_region_value(const char *region)
+{
+    if (strcmp(region, "export") == 0)
+        return "ntsc-u";
+    if (strcmp(region, "japan") == 0)
+        return "ntsc-j";
+    if (strcmp(region, "pal") == 0)
+        return "pal";
+    return NULL;
+}
+
+/* The image's directory, as GET_SYSTEM_DIRECTORY answers it. */
+static void oracle_set_dir(const char *path)
+{
+    size_t n = strlen(path), cut = 0u, i;
+    for (i = 0; i < n; i++) {
+        if (path[i] == '/' || path[i] == '\\') {
+            cut = i;
+        }
+    }
+    if (cut == 0u) {
+        oracle_dir[0] = n != 0u && (path[0] == '/' || path[0] == '\\') ? path[0] : '.';
+        oracle_dir[1] = '\0';
+        return;
+    }
+    if (cut >= sizeof oracle_dir) {
+        cut = sizeof oracle_dir - 1u;
+    }
+    memcpy(oracle_dir, path, cut);
+    oracle_dir[cut] = '\0';
+}
+
+/* Writes nothing: the mode reports only its digest and its own errors. */
+static void RETRO_CALLCONV oracle_log(enum retro_log_level level, const char *fmt, ...)
+{
+    (void)level;
+    (void)fmt;
+}
+
+static bool RETRO_CALLCONV oracle_env(unsigned cmd, void *data)
+{
+    if (cmd == RETRO_ENVIRONMENT_GET_LOG_INTERFACE) {
+        ((struct retro_log_callback *)data)->log = oracle_log;
+        return true;
+    }
+    if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *v = data;
+        v->value = NULL;
+        if (strcmp(v->key, "genesis_plus_gx_system_hw") == 0)
+            v->value = oracle_hw;
+        else if (strcmp(v->key, "genesis_plus_gx_region_detect") == 0)
+            v->value = oracle_region;
+        else if (strcmp(v->key, "genesis_plus_gx_overscan") == 0)
+            v->value = "disabled";
+        else if (strcmp(v->key, "cogmaster_machine") == 0)
+            v->value = oracle_core_machine;
+        else if (strcmp(v->key, "cogmaster_region") == 0)
+            v->value = oracle_region;
+        return v->value != NULL;
+    }
+    if (cmd == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
+        *(const char **)data = oracle_dir;
+        return true;
+    }
+    if (cmd == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
+        *(unsigned *)data = 2u;
+        return true;
+    }
+    if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
+        *(bool *)data = false;
+        return true;
+    }
+    if (cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT) {
+        oracle_format = *(const enum retro_pixel_format *)data;
+        return true;
+    }
+    if (cmd == RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME ||
+        cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2 ||
+        cmd == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO ||
+        cmd == RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS) {
+        return true;
+    }
+    return false;
+}
+
+/* Converts every dot of the last delivered frame to an RGB444 triple, each
+   channel the four-bit value times 0x11, which is what mame_compare reads in
+   rgb444 mode. A field over the buffer is an error, never a CHECK: a foreign
+   core's geometry is untrusted. */
+static void RETRO_CALLCONV oracle_video(const void *data, unsigned width, unsigned height,
+                                        size_t pitch)
+{
+    size_t bpp = oracle_format == RETRO_PIXEL_FORMAT_XRGB8888 ? 4u : 2u;
+    unsigned x, y;
+    if (oracle_format != RETRO_PIXEL_FORMAT_RGB565 &&
+        oracle_format != RETRO_PIXEL_FORMAT_XRGB8888) {
+        fprintf(stderr, "oracle video: pixel format %u is neither RGB565 nor XRGB8888\n",
+                (unsigned)oracle_format);
+        exit(1);
+    }
+    if (data == NULL || width == 0u || width > MAX_W || height == 0u || height > MAX_H ||
+        pitch < (size_t)width * bpp) {
+        fprintf(stderr, "oracle video: %ux%u pitch %lu, expected at most %ux%u\n", width, height,
+                (unsigned long)pitch, MAX_W, MAX_H);
+        exit(1);
+    }
+    for (y = 0; y < height; y++) {
+        const unsigned char *row = (const unsigned char *)data + (size_t)y * pitch;
+        unsigned char *out = oracle_frame + (size_t)y * width * 3u;
+        for (x = 0; x < width; x++) {
+            unsigned r, g, b;
+            if (oracle_format == RETRO_PIXEL_FORMAT_RGB565) {
+                uint16_t px;
+                memcpy(&px, row + 2u * x, sizeof px);
+                r = (unsigned)((px >> 11) & 31u) >> 1;
+                g = (unsigned)((px >> 5) & 63u) >> 2;
+                b = (unsigned)(px & 31u) >> 1;
+            } else {
+                uint32_t px;
+                memcpy(&px, row + 4u * x, sizeof px);
+                r = ((px >> 16) & 0xFFu) >> 4;
+                g = ((px >> 8) & 0xFFu) >> 4;
+                b = (px & 0xFFu) >> 4;
+            }
+            out[3u * x + 0u] = (unsigned char)(r * 0x11u);
+            out[3u * x + 1u] = (unsigned char)(g * 0x11u);
+            out[3u * x + 2u] = (unsigned char)(b * 0x11u);
+        }
+    }
+    oracle_w = width;
+    oracle_h = height;
+}
+
+/* The oracle's audio and input callbacks are inert: the picture is the whole
+   comparison, and a foreign core may call any of them. */
+static void RETRO_CALLCONV oracle_silence(int16_t left, int16_t right)
+{
+    (void)left;
+    (void)right;
+}
+
+static size_t RETRO_CALLCONV oracle_silence_batch(const int16_t *data, size_t frames)
+{
+    (void)data;
+    return frames;
+}
+
+static void RETRO_CALLCONV oracle_idle(void)
+{
+}
+
+static int16_t RETRO_CALLCONV oracle_no_input(unsigned port, unsigned device, unsigned index,
+                                              unsigned id)
+{
+    (void)port;
+    (void)device;
+    (void)index;
+    (void)id;
+    return 0;
+}
+
+/* Hashes the kept frame exactly as cogmaster-run --hash hashes its crop: each
+   dot packed into the core's RGB444 word and serialised low byte first. */
+static void oracle_hash(char hex[65])
+{
+    cogmaster__sha256 s;
+    uint8_t digest[32];
+    uint8_t dot[2];
+    size_t i;
+    cogmaster__sha256_init(&s);
+    for (i = 0; i < (size_t)oracle_w * oracle_h; i++) {
+        const unsigned char *p = oracle_frame + 3u * i;
+        uint16_t c = (uint16_t)((p[0] / 0x11u) | ((p[1] / 0x11u) << 4) | ((p[2] / 0x11u) << 8));
+        dot[0] = (uint8_t)(c & 0xFFu);
+        dot[1] = (uint8_t)(c >> 8);
+        cogmaster__sha256_update(&s, dot, sizeof dot);
+    }
+    cogmaster__sha256_final(&s, digest);
+    cogmaster__sha256_hex(digest, hex);
+}
+
+/* Runs a core in the oracle mode: its own environment, the image, a frame
+   count, a raw RGB444 triple dump for mame_compare, a machine and region
+   token, and an optional expected digest. The printed digest is over the
+   packed little-endian dot stream, so it equals the runner's --hash. */
+static int oracle_test(const char *path, const char *frames, const char *raw, const char *machine,
+                       const char *region, const char *expected)
+{
+    static uint8_t image[262144];
+    struct retro_system_info sys;
+    struct retro_game_info game = {0};
+    FILE *f;
+    char hex[65];
+    unsigned n = parse(frames), i, rc = 0;
+
+    oracle_hw = oracle_hw_value(machine);
+    oracle_core_machine = oracle_core_machine_value(machine);
+    oracle_region = oracle_region_value(region);
+    if (oracle_hw == NULL || oracle_core_machine == NULL || oracle_region == NULL) {
+        fprintf(stderr, "oracle: unknown machine %s or region %s\n", machine, region);
+        return 2;
+    }
+    oracle_set_dir(path);
+    p_set_environment(oracle_env);
+    p_init();
+    memset(&sys, 0, sizeof sys);
+    p_get_system_info(&sys);
+    p_set_video_refresh(oracle_video);
+    p_set_audio_sample(oracle_silence);
+    p_set_audio_sample_batch(oracle_silence_batch);
+    p_set_input_poll(oracle_idle);
+    p_set_input_state(oracle_no_input);
+    if (sys.need_fullpath) {
+        /* A core that reads its own file gets the path and no data, as it
+           asks through retro_system_info. */
+        game.path = path;
+    } else {
+        f = fopen(path, "rb");
+        if (f == NULL) {
+            fprintf(stderr, "oracle: cannot read %s\n", path);
+            p_deinit();
+            return 1;
+        }
+        game.size = fread(image, 1u, sizeof image, f);
+        if (game.size == 0u || !feof(f)) {
+            fprintf(stderr, "oracle: %s is larger than the image buffer\n", path);
+            fclose(f);
+            p_deinit();
+            return 1;
+        }
+        fclose(f);
+        game.data = image;
+    }
+    if (!p_load_game(&game)) {
+        fprintf(stderr, "oracle: the core refused %s\n", path);
+        p_deinit();
+        return 1;
+    }
+    for (i = 0; i < n; i++) {
+        p_run();
+    }
+    if (oracle_w == 0u || oracle_h == 0u) {
+        fprintf(stderr, "oracle: the core delivered no frame in %u runs\n", n);
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
+    f = fopen(raw, "wb");
+    if (f == NULL) {
+        fprintf(stderr, "oracle: cannot write %s\n", raw);
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
+    if (fwrite(oracle_frame, 1u, (size_t)oracle_w * oracle_h * 3u, f) !=
+            (size_t)oracle_w * oracle_h * 3u ||
+        fclose(f) != 0) {
+        fprintf(stderr, "oracle: cannot write %s\n", raw);
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
+    oracle_hash(hex);
+    printf("oracle %ux%u frame=%u sha256=%s\n", oracle_w, oracle_h, n, hex);
+    if (expected != NULL && strcmp(hex, expected) != 0) {
+        fprintf(stderr, "frame digest %s, expected %s\n", hex, expected);
+        rc = 1;
+    }
+    p_unload_game();
+    p_deinit();
+    return (int)rc;
+}
+
 #include "presentation.h"
 #include "controls.h"
 #include "battery.h"
@@ -1574,6 +1895,21 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sgboard_test(argv[3], argv[4], argv[5]);
+        module_close();
+        return rc;
+    }
+    if ((argc == 8 || argc == 9) && strcmp(argv[2], "oracle") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        if (missing != NULL) {
+            fprintf(stderr, "missing entry point %s\n", missing);
+            module_close();
+            return 1;
+        }
+        int rc =
+            oracle_test(argv[3], argv[4], argv[5], argv[6], argv[7], argc == 9 ? argv[8] : NULL);
         module_close();
         return rc;
     }
