@@ -91,8 +91,10 @@ deliberately reds the job, so the break cannot merge unseen.
 **The MAME lane.** `scripts/mame-report.sh` runs the released MAME 0.289 Windows executable `mame0289b_x64.exe`
 under Wine, fetched with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
 `a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d`. The release ships no Linux executable, so
-the Windows build under Wine is the pinned binary. Every owned SG-1000, Master System and Game Gear image is
-enumerated from `tests/oracle/fixtures.txt` and compared dot by dot with the runner's frame 60.
+the Windows build under Wine is the pinned binary. Every owned SG-1000, Master System and Game Gear image in
+the fixture directory is enumerated, with `tests/oracle/fixtures.txt` overriding a fixture's defaults, and each
+is compared dot by dot with the runner's frame 60. The board tie the core deliberately refuses is a named
+`refused` line, and a tool fault is a named soft line, so a line that is not a comparison says why.
 
 The SMS half is a **Mark III comparison**, and every SMS line says so. Every MAME SMS machine (`sms`, `smsj`,
 `sms1`, `smspal`) loads a required Sega BIOS, and `ASSET_POLICY.md` §1 forbids shipping or fetching those bytes.
