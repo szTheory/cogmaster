@@ -1094,6 +1094,19 @@ if(CMAKE_SCRIPT_MODE_FILE)
     unit(mailbox_stop)
     expect_exit(0 "^status=00\nrom=00\nmagic=bad\ncrc=bad\nframe 3 sha256 [0-9a-f]+\n$"
       ${SEEDS}/di-halt.sms --frames 3 --mailbox --hash)
+  elseif(CASE STREQUAL "mailbox_check")
+    # The shipped template's four blocks each exit 0 with a crc=ok line, so a
+    # checker that refuses the photographed value or the record layout fails.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --mailbox-check ${CSV}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "mailbox_check: ${CSV}: exit ${rc}\n${out}")
+    endif()
+    string(REGEX MATCHALL "console=[^ \n]+ rom=[^ \n]+ records=16 crc=ok" lines "${out}")
+    list(LENGTH lines n)
+    if(NOT n EQUAL 4 OR NOT out MATCHES "session=[0-9]+ consoles records=[0-9]+ crc=ok")
+      message(FATAL_ERROR "mailbox_check: expected four console lines and a session line, got\n${out}")
+    endif()
   elseif(CASE STREQUAL "png_unreached")
     # --trace first-fault stops after frame 1 of this image, so a --png for
     # frame 10 is not written: a line on standard error names it, standard
@@ -2425,6 +2438,15 @@ cogmaster_add_test(NAME runner.mailbox.crc
 cogmaster_add_test(NAME runner.mailbox.stop
   COMMAND ${bench_check} -DCASE=mailbox_stop -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
+
+# Fault prevented: --mailbox-check refusing the shipped template's photographed
+# CRC-16 or its record layout, so a correct transcription reports a fault.
+# Timeout: 10 s floor; pure text parsing, no emulation.
+cogmaster_add_test(NAME runner.mailbox_check.template
+  COMMAND ${runner_check} -DCASE=mailbox_check
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 10)
 
 # Fault prevented: a run that stops early on --trace or --mailbox and exits 0
 # with a requested --png silently missing, so a script reads a stale file.
