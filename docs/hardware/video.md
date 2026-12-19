@@ -337,3 +337,30 @@ beam; NTSC-240 reads $ED at the fourth IRQ because its rolling phase is four
 counts behind that beam. Prior line handlers clear sprite flags, leaving
 first frame status $9F and second $1F. These source-derived model checks
 are not console measurements.
+
+## Open questions
+
+A hypothesis here is a dated observation and never a source change: an oracle located a
+divergence that no preparation document settles, so the core keeps its selected model and the
+observation waits for evidence. The frame is the lane's comparison frame (60). An `sms` row's
+reference is MAME's Mark III (`sg1000m3`, the 315-5124) while the core runs the row's own SMS2
+or SMS1 profile, so a dot a chip revision changes may be the substitution rather than the core.
+An `sg` row's reference is MAME's `sg1000` driver, whose native 280×216 snapshot the lane
+scales to 256×192. A `gg` row's reference is MAME's `gamegear` driver. The oracle locates the
+divergence; it does not settle the constant.
+
+| Date | Fixture | Profile | Frame | First dot | Core shows | Reference shows | What would settle it |
+|------|---------|---------|-------|-----------|------------|-----------------|----------------------|
+| 2026-12-19 | sg_modes_g1 | sg/export/ntsc | 60 | 13,0 | TMS entry 1 (black; named 0) | TMS entry 11 (backdrop) | an SG-1000 hardware capture, or MAME's native 280×216 snapshot cropped to the active 256×192 instead of scaled; MAME's picture repeats tile 0, as if the name table read zero |
+| 2026-12-19 | sg_modes_g2 | sg/export/ntsc | 60 | 8,0 | TMS entry 3 | TMS entry 11 (backdrop) | an SG-1000 hardware capture, or a correctly cropped MAME snapshot; the scaled picture repeats tile 0 |
+| 2026-12-19 | sg_modes_multi | sg/export/ntsc | 60 | 8,0 | TMS entry 0 (black) | TMS entry 11 (backdrop) | an SG-1000 hardware capture of multicolour blocks, or a correctly cropped MAME snapshot |
+| 2026-12-19 | sg_modes_text | sg/export/ntsc | 60 | 17,0 | TMS entry 4 | TMS entry 11 (backdrop) | an SG-1000 hardware capture of a text cell, or a correctly cropped MAME snapshot |
+| 2026-12-19 | legacy_modes_g2_masked | sms/export/ntsc | 60 | 0,64 | SMS index 3 | SMS index 60 | a capture on the 315-5246 (the core's chip) or an SMS2 MAME machine, since the Graphics II table mask is a 315-5124 rule |
+| 2026-12-19 | legacy_modes_g2_switch | sms/export/ntsc | 60 | 0,48 | SMS index 21 | SMS index 0 | a hardware capture of the mid-frame mode switch dot on the 315-5246 |
+| 2026-12-19 | legacy_modes_text | sms/export/ntsc | 60 | 17,0 | SMS index 1 | SMS index 0 | a hardware capture of text-mode cells on the 315-5246 |
+| 2026-12-19 | vdp_lines_192 | sms/export/ntsc | 60 | 41,0 | SMS index 12 | SMS index 0 | a hardware capture of the SMS2 sprite zoom slot rule at dot 41,0 |
+| 2026-12-19 | vdp_timing_gg | gg/export/ntsc | 60 | 49,0 | RGB444 0x000 | RGB444 0xfff | a hardware capture of the Game Gear in SMS video mode at dot 49,0 |
+| 2026-12-19 | vdp_timing_jp | sms/japan/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the R8/R9 latch phase on the Japanese 315-5246 |
+| 2026-12-19 | vdp_timing_latch_control | sms/export/ntsc | 60 | 50,16 | SMS index 63 | SMS index 0 | a hardware capture of the latch control at dot 50,16 |
+| 2026-12-19 | vdp_timing_sms1 | sms1/export/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the 315-5124 latch phase at dot 97,24 |
+| 2026-12-19 | vdp_timing_sms2 | sms/export/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the 315-5246 latch phase at dot 97,24 |
