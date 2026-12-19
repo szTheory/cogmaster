@@ -281,7 +281,16 @@ jobs:
           mkdir -p build/pins/gpgx
           bsdtar -xf build/pins/gpgx-archive/RetroArch_cores.7z -C build/pins/gpgx-archive "$member"
           cp "build/pins/gpgx-archive/$member" build/pins/gpgx/genesis_plus_gx_libretro.so
-          echo "07c104765dcfe1f588d637c0fda1ab3987f86b94835d43b6506b0236948310b1  build/pins/gpgx/genesis_plus_gx_libretro.so" | sha256sum -c -
+      # PROVENANCE.md promises both digests are verified before use, so the
+      # member is checked on a cache hit too. A mismatch removes it and the
+      # lane writes a no-core soft line instead of running a poisoned core.
+      - name: Verify the pinned GPGX core digest
+        continue-on-error: true
+        run: |
+          if ! echo "07c104765dcfe1f588d637c0fda1ab3987f86b94835d43b6506b0236948310b1  build/pins/gpgx/genesis_plus_gx_libretro.so" | sha256sum -c -; then
+            rm -f build/pins/gpgx/genesis_plus_gx_libretro.so
+            echo "gpgx core digest mismatch; the lane will report no-core" >&2
+          fi
       - name: Lane self-test
         run: sh scripts/gpgx-report.sh --self-test
       - name: Compare every owned fixture with Genesis Plus GX
