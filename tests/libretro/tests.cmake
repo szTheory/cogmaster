@@ -302,6 +302,53 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
+    # Fault prevented: a foreign core's frame is not the core's own picture, because the oracle
+    # digest is taken over a different byte stream than the runner's --hash. The runner's frame-60
+    # digest of boot_to_play.sms is fed in as the expected value and the oracle mode must print it,
+    # and the raw RGB444 triple dump must be exactly 256x192x3 bytes for mame_compare.
+    file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+    set(oracle_script ${PROJECT_BINARY_DIR}/tests/libretro-oracle.cmake)
+    file(CONFIGURE OUTPUT ${oracle_script} CONTENT [=[
+foreach(var RUN HOST MODULE IMAGE RAW)
+  if(NOT DEFINED ${var})
+    message(FATAL_ERROR "oracle: -D${var} is required")
+  endif()
+endforeach()
+execute_process(COMMAND ${RUN} ${IMAGE} --machine sms --region ntsc-u --video-mode sms
+    --frames 60 --hash
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame 60 sha256 ([0-9a-f]+)\n")
+  message(FATAL_ERROR "libretro.host.oracle: the runner's hash: exit ${rc}\n${out}${err}")
+endif()
+set(digest ${CMAKE_MATCH_2})
+execute_process(COMMAND ${HOST} ${MODULE} oracle ${IMAGE} 60 ${RAW} sms export ${digest}
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc STREQUAL "0")
+  message(FATAL_ERROR "libretro.host.oracle: the oracle mode: exit ${rc}\n${out}${err}")
+endif()
+file(SIZE ${RAW} size)
+if(NOT size EQUAL 147456)
+  message(FATAL_ERROR "libretro.host.oracle: the raw picture is ${size} bytes, not 147456")
+endif()
+]=] NEWLINE_STYLE UNIX @ONLY)
+    cogmaster_add_test(NAME libretro.host.oracle
+      COMMAND ${CMAKE_COMMAND} -DRUN=$<TARGET_FILE:cogmaster-run>
+        -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host> -DMODULE=$<TARGET_FILE:cogmaster_libretro>
+        -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/boot_to_play.sms
+        -DRAW=${PROJECT_BINARY_DIR}/tests/oracle.rgb -P ${oracle_script}
+      LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: an oracle mode that passes whatever frame it delivers. The same run with a
+    # digest of zeros must fail naming the frame digest.
+    string(REPEAT "0" 64 oracle_zero)
+    set(oracle_control_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
+      $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> oracle
+      ${PROJECT_BINARY_DIR}/fixtures/boot_to_play.sms 60
+      ${PROJECT_BINARY_DIR}/tests/oracle-control.rgb sms export ${oracle_zero})
+    string(REPLACE ";" "$<SEMICOLON>" oracle_control_cmd "${oracle_control_cmd}")
+    cogmaster_add_test(NAME libretro.host.oracle.control
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${oracle_control_cmd}" -DCODE=1 "-DREGEX=frame digest"
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 20)
     # Fault prevented: a text or multicolour field the in-process host delivers differently from the
     # runner and the closed-form oracle. Each profile plays the built image with the machine option
     # (Game Gear in Master System video mode) and hashes its own full field; the CASE reads the
