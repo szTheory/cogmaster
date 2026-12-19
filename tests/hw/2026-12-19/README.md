@@ -31,8 +31,7 @@ the photograph is the verdict.
 ## The sitting
 
 1. Write the console's image to a flash cartridge, insert it, and power the console on.
-2. Photograph page 1. The image flips to page 2 on its own counter at 330 and 630, which is the runner's
-   frames 334 and 634; photograph page 2 when it is up.
+2. Photograph page 1. The image flips to page 2 on its own counter at 330 and 630, which is the runner's frames 334 and 634; photograph page 2 when it is up.
 3. Read each record off the two photographs and type it into `session.csv` as `NN VVVV`, the record id and
    its four hex digits. A record the console cannot measure is drawn as `NN ----`; type `----` in its value
    column.
