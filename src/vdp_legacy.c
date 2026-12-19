@@ -15,6 +15,7 @@
 #define LEGACY_SLOTS 4u
 #define LEGACY_STATUS_COINCIDENCE 0x20u
 #define LEGACY_STATUS_FIFTH 0x40u
+#define LEGACY_STATUS_FRAME 0x80u
 
 /* The Master System fixed palette of the legacy modes, as six-bit BBGGRR values (SMS Power palette
    page; ares ms/vdp/dac.cpp gives the same sixteen). Model: no source measures the Sega chip's
@@ -94,7 +95,9 @@ static uint16_t legacy_dot(const cogmaster *m, uint32_t nibble)
    bit 0, below its top line, which is Y + 1. The first four fill the slots; the fifth match ends
    the scan. Its attribute table index plus 1 stays in sprite_overflow, because the fifth sprite
    flag asserts at the first dot of the line, up to 84 ticks after this scan, and a status read in
-   between clears the latched index but must not lose the candidate. Every Y match counts, a
+   between clears the latched index but must not lose the candidate. sprite_scanned counts every
+   entry visited, the $D0 terminator and the fifth match included, so a status read with no fifth
+   latched reports the last entry the scan saw. Every Y match counts, a
    transparent or off-screen sprite included. The slots keep the colour byte under the mask $8F
    (early clock and colour): the bits between are ignored by the chip (Young), and a state with them
    set would not load. Models, where the sources disagree: a Y of $E0 or more is negative (ares;
@@ -189,8 +192,10 @@ static uint32_t legacy_sprite_dot(const cogmaster *m, uint32_t x, uint32_t *hits
    and the colour RAM backdrop while it is off (cogmaster__vdp_backdrop); coincidence is decided by
    the pattern bits, so a sprite of colour 0 collides (TI and Young; MAME's 315_5124.cpp counts
    opaque dots only and ares only a dot over an earlier opaque sprite); the index of the first fifth
-   sprite stays until a read (Young; MAME's tms9928a.cpp keeps the first too), and the flag is not
-   held back by the frame flag (the manual sets it only while the frame flag is clear). */
+   sprite stays until a read (Young; MAME's tms9928a.cpp keeps the first too), and the flag is held
+   back by the frame flag: it asserts only while the frame flag is clear, so a fifth sprite met while
+   the flag is set leaves bit 6 clear and the same list asserts it in a later frame once a read
+   clears the flag (MAME's tms9928a.cpp m_FifthSprite; SMS-VDP section 7). */
 void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x1)
 {
     const struct cogmaster__vdp *v = &m->vdp;
@@ -243,7 +248,8 @@ void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x
         }
         return;
     }
-    if (x0 == 0u && v->sprite_overflow != 0u && (v->status & LEGACY_STATUS_FIFTH) == 0u) {
+    if (x0 == 0u && v->sprite_overflow != 0u && (v->status & LEGACY_STATUS_FIFTH) == 0u &&
+        (v->status & LEGACY_STATUS_FRAME) == 0u) {
         m->vdp.fifth_index = (uint8_t)(v->sprite_overflow - 1u);
         m->vdp.status |= LEGACY_STATUS_FIFTH;
     }

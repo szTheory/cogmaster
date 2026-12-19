@@ -52,16 +52,19 @@ static uint32_t vdp_int_tick(const cogmaster *m)
 }
 
 /* Status flags: bit 7 frame interrupt pending, 6 sprite overflow, 5 sprite
-   collision. Bits 4-0 are undriven and read as 1s (SMS-VDP section 2.6,
-   choice 2.A). */
+   collision. In mode 4 bits 4-0 are undriven and read as 1s (SMS-VDP
+   section 2.6, choice 2.A); in a legacy mode they report the last sprite
+   attribute entry the line's scan visited (SMS-VDP section 7). */
 #define VDP_STATUS_FRAME 0x80u
 #define VDP_STATUS_LOW 0x1Fu
 #define VDP_STATUS_FLAGS 0xE0u
 #define VDP_STATUS_OVERFLOW 0x40u
 
-/* fifth_index when no fifth sprite is latched: bits 4-0 then read as 1s. On a TMS9918 the SAT index
-   of the fifth sprite on a line shows in bits 4-0 while bit 6 is set (SMS-VDP section 7); that the
-   first one latched stays until a status read is a selected model. Mode 4 never latches one. */
+/* fifth_index when no fifth sprite is latched: bits 4-0 then read as 1s in mode 4, or the last
+   sprite attribute entry the line's scan visited in a legacy mode with sprites enabled. On a
+   TMS9918 the SAT index of the fifth sprite on a line shows in bits 4-0 while bit 6 is set
+   (SMS-VDP section 7); that the first one latched stays until a status read is a selected model.
+   Mode 4 never latches one. */
 #define VDP_FIFTH_NONE 31u
 
 /* R1 bit 5, IE0: the frame interrupt reaches /INT (SMS-VDP section 2.4). */
@@ -318,9 +321,10 @@ void cogmaster__vdp_latch_h(cogmaster *m)
     cogmaster__vdp_latch_h_at(m, m->bus.t);
 }
 
-/* A status read returns the flags with the low bits set (the latched fifth sprite's index while
-   bit 6 is set, 31 otherwise), then clears the flags, the latched index and the control latch and
-   releases /INT (SMS-VDP section 2.6). */
+/* A status read returns the flags with the low bits set: the latched fifth sprite's index while
+   bit 6 is set; otherwise the last sprite attribute entry the last scan visited in a legacy mode
+   with sprites enabled, or 31. It then clears the flags, the latched index and the control latch
+   and releases /INT (SMS-VDP section 2.6 and section 7). */
 static uint8_t vdp_status_read(cogmaster *m)
 {
     /* Events at this tick precede the read: include its current active dot,
@@ -330,7 +334,15 @@ static uint8_t vdp_status_read(cogmaster *m)
         cogmaster__vdp_render_until(m, m->bus.line, m->bus.t / 2u + 1u);
     }
     struct cogmaster__vdp *v = &m->vdp;
-    uint8_t low = (v->status & VDP_STATUS_OVERFLOW) != 0u ? v->fifth_index : VDP_STATUS_LOW;
+    uint8_t low;
+    if ((v->status & VDP_STATUS_OVERFLOW) != 0u) {
+        low = v->fifth_index;
+    } else if (v->sprite_legacy != 0u && v->display != 0u && (v->reg[1] & 0x10u) == 0u) {
+        /* The scan counts the entries it visits; the status reports the last one, one less. */
+        low = v->sprite_scanned != 0u ? (uint8_t)(v->sprite_scanned - 1u) : VDP_STATUS_LOW;
+    } else {
+        low = VDP_STATUS_LOW;
+    }
     uint8_t s = (uint8_t)((v->status & VDP_STATUS_FLAGS) | low);
     v->status = 0u;
     v->fifth_index = VDP_FIFTH_NONE;

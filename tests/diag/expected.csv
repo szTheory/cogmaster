@@ -432,3 +432,4 @@ legacy_sprites,13:magnified_overlap,*,00BF,derived,legacy_status in tests/fixtur
 legacy_sprites,14:tail_status,*,001F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: no sprite flag is set before dot 0 of the next line
 legacy_sprites,15:tail_hcount,*,0000-0013,derived,TAIL_HCOUNT_LO and TAIL_HCOUNT_HI in tests/fixtures/legacy.c from the H counter table in docs/hardware/video.md (model: timing)
 legacy_sprites,16:tail_frame_status,*,00C4,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: the fifth index survives a status read in the tail of the line before (model)
+status_bits,01:last_visited_3,*,0083,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a frame-end read reports the last sprite attribute entry the scan visited, the $D0 terminator at entry 3

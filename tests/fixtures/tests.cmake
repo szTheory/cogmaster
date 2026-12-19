@@ -1342,6 +1342,24 @@ fixtures_sg_board_image(sg_board_dahjee_a V_SG_BOARD_DAHJEE_A=1)
 fixtures_sg_board_image(sg_board_dahjee_b V_SG_BOARD_DAHJEE_B=1)
 fixtures_sg_board_image(sg_board_scan V_SG_BOARD_SCAN=1)
 fixtures_sg_board_image(sg_board_tie V_SG_BOARD_TIE=1)
+# The headerless SG-1000 status fixture: one 32 KiB image with no TMR SEGA header, assembled from
+# status_bits.asm with the shared mailbox. The .sg extension selects the machine.
+function(fixtures_sg_status_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/status_bits.link)
+  file(READ ${fixtures_src}/status_bits.link status_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/status_bits.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/status_bits.link CONTENT "${status_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/status_bits.o status_bits.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r status_bits.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/status_bits.asm ${fixtures_src}/status_bits.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sg_status_image()
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
@@ -1965,6 +1983,27 @@ foreach(spec IN ITEMS sms1:sms1 sms2:sms gg_sms:gg)
       -DOUT=${fixtures_out}/legacy_sprites.${legacy_profile}.txt -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
+
+# Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
+# assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
+# than the one pinned.
+cogmaster_add_test(NAME fixtures.status_bits.image
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=status_bits
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/status_bits.sg
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+# Fault prevented: the SG-1000 status register's two open cases measured by the guest but never judged:
+# bits 4-0 report the last sprite attribute entry the scan visited instead of a constant, and the fifth
+# flag is gated while the frame flag is set. The fixture polls at known scan positions and every record
+# is judged against its row in tests/diag/expected.csv, which the closed-form oracle derives.
+# Timeout: 10 s floor; provisional until the first hosted run.
+cogmaster_add_test(NAME fixtures.status_bits.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=status_bits -DMACHINE=sg1000
+    -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=sg
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/status_bits.sg -DFRAMES=30
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/status_bits.sg.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: V counter records that are measured but never judged, an expectation table with a
 # transcription error that passes because the same error is in the fixture, and a PAL image that

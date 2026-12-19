@@ -108,6 +108,9 @@ struct cogmaster__vdp {
     struct {
         uint8_t x, tile, row, attr;
     } sprite[8];
+    /* sprite_scanned is the number of attribute table entries the last scan visited, the $D0
+       terminator and the fifth match included; a legacy status read with no fifth latched reports
+       one less, the last entry the scan saw (SMS-VDP section 7). */
     uint8_t sprite_line, sprite_count, sprite_scanned;
     /* sprite_overflow is a 0 or 1 flag in mode 4 (an overflow is pending for the line). In a legacy
        mode it is 0 when the line has no fifth match and otherwise the SAT index of the fifth
