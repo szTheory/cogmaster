@@ -321,6 +321,69 @@ if(TARGET cogmaster_libretro)
           LABELS libretro portable TIMEOUT 10)
       endforeach()
     endforeach()
+    # Fault prevented: a VDP timing page whose digest differs between the runner and the in-process
+    # host, so the image is a property of one frontend rather than of the core. Both hash the same
+    # 256x192 SMS field at frame 100, after the frame-30 seal.
+    # Timeout: 20 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.host.vdp_timing.sms2.page0
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=vdp_timing_sms2
+        -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/vdp_timing_sms2.sms
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=100 -DHOST_MACHINE=sms2
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: a second VDP timing page whose digest differs between the runner and the
+    # in-process host, so the page-2 pin is a property of one frontend rather than of the core.
+    # Both hash the same 256x192 SMS field at frame 400, after the frame-330 page flip.
+    # Timeout: 20 s floor; provisional until measured.
+    cogmaster_add_test(NAME libretro.host.vdp_timing.sms2.page1
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=vdp_timing_sms2
+        -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/vdp_timing_sms2.sms
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=400 -DHOST_MACHINE=sms2
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: a VDP timing page whose digest differs between the runner and the
+    # in-process host on the SMS1, the Japanese SMS or the Game Gear, so a profile's page pins
+    # are a property of one frontend rather than of the core. Every profile hashes the 256x192
+    # SMS field at frames 100 and 400, from no-input runs; the Japanese image's region-code-3
+    # header makes the runner's explicit ntsc-j and the host's auto region agree, and the Game
+    # Gear comparison uses SMS video mode on both sides.
+    # Timeout: 20 s floor; provisional until measured.
+    foreach(spec IN ITEMS "sms1|sms1|sms|ntsc-u|sms" "sms-jp|sms|sms|ntsc-j|sms"
+        "gg|gg|sms|ntsc-u|gg")
+      string(REPLACE "|" ";" spec "${spec}")
+      list(GET spec 0 host_profile)
+      list(GET spec 1 host_machine)
+      list(GET spec 2 host_video)
+      list(GET spec 3 host_region)
+      set(host_rom vdp_timing_${host_profile})
+      set(host_ext sms)
+      if(host_profile STREQUAL "sms-jp")
+        set(host_rom vdp_timing_jp)
+      elseif(host_profile STREQUAL "gg")
+        set(host_ext gg)
+      endif()
+      foreach(spec_page IN ITEMS page0:100 page1:400)
+        string(REPLACE ":" ";" spec_page "${spec_page}")
+        list(GET spec_page 0 host_page)
+        list(GET spec_page 1 host_frames)
+        cogmaster_add_test(NAME libretro.host.vdp_timing.${host_profile}.${host_page}
+          COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=${host_rom}
+            -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/${host_rom}.${host_ext}
+            -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+            -DMACHINE=${host_machine} -DVIDEO=${host_video} -DREGION=${host_region}
+            -DFRAMES=${host_frames} -DHOST_MACHINE=${host_machine}
+            -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+            -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+            -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+          LABELS libretro portable TIMEOUT 20)
+      endforeach()
+    endforeach()
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, does not accept both the nine-

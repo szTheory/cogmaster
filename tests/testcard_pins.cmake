@@ -47,3 +47,30 @@ set(COGMASTER_CHEAT_RAM_ON_SHA256 82aa756c6fde0f0874a49a0ca814f603b128b4a1cb7002
 # register table. Its equality with another uniform-field pin is coincidental and
 # not a shared derivation.
 set(COGMASTER_BOOT_FRAME_SHA256_SMS 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f330cc100a7e70ece2e6e4)
+# SHA-256 of the vdp_timing_gg image's native 160x144 Game Gear crop at frames
+# 100 and 400, the same crop hash the runner prints for --frames N --hash with
+# --machine gg --video-mode gg. A runner-output regression lock, not an
+# independent oracle: the 256x192 field pins cannot see the LCD window, so a
+# page row scrolled out of it (record 00 on page 1, record 0A on page 2) changes
+# these while the field pins stay green.
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256 9f73b5bb8967f748becef51f08675ac73a42b47e84799f82dbaf063f43c2ee14)
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256 db29ae05c13af8728eee30de8e65122f92ba509d29b07e74c1075523d6b2ebba)
+# SHA-256 of the vdp_timing_sms2 image at frame 59, and also at frames 60 and
+# 62, the same crop hash the runner prints for --frames N --hash. Record 06
+# writes R9=8 at line 100 of frame 60 and restores R9=0 at line 0 of frame 61;
+# the field latch at tick 600 of line 261 sits between them (SMS-VDP 3.3 and
+# 4.7), so a per-field latch leaves frame 60 equal to frame 59. A runner-output
+# regression lock, not an independent oracle: the relationship is the
+# assertion.
+set(COGMASTER_VDP_TIMING_LATCH_BASE_SHA256 fa1e8cc8fd223d6b919ebe440af135cec36492b37c84a20d8fb903b459485449)
+# SHA-256 of the same image at frame 61, the page scrolled one tile row: the
+# write's field latch reaches the next frame, and frame 62 is the frame-59
+# picture again. A runner-output regression lock, not an independent oracle.
+set(COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256 3b894bc24c4f7fe79a51cd6aefb138a03a269a8efa25d9b6a1118e8536b3c55b)
+# SHA-256 of the control build's frame 60. The control writes R9 in the vblank
+# before the field latch, at the frame-59 interrupt, so the same scroll reaches
+# the write frame one field earlier; on the primary path it is the main image's
+# scrolled frame-61 digest, so both images render the same latched vscroll from
+# the same VRAM and register state and the same-picture claim holds. A
+# runner-output regression lock, not an independent oracle.
+set(COGMASTER_VDP_TIMING_LATCH_CONTROL_SCROLLED_SHA256 ${COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256})

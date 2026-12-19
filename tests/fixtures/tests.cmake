@@ -162,6 +162,176 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "pause_closed_form")
   message(STATUS "pause closed form: ${pz_checked} csv rows equal the recomputed bands")
   return()
 endif()
+if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
+  # The VDP timing rows recomputed from the documented event ticks and the listing's cycle
+  # counts, never from a run. H at tick t is ((t + 32) mod 684), plus 340 above the 592 jump,
+  # divided by 4 (SMS-VDP section 4.3). The frame event is tick 607 of line 192 and the line
+  # event tick 608 of the last active line (4.5 and 4.6); the halted CPU accepts within one
+  # instruction of the event, then the accept (13 T), PUSH AF (11 T) and the first IN sample
+  # (10 T) put the acceptance read 102 ticks later. The entry read adds the store (13 T), the
+  # status read (10 T), BIT (8 T) and the branch (7 T not taken, 12 T taken) before the IN.
+  set(vt_line_ticks 684)
+  set(vt_h_origin 32)
+  set(vt_h_jump 592)
+  set(vt_h_skip 340)
+  set(vt_frame_tick 607)
+  set(vt_line_tick 608)
+  set(vt_accept 39)
+  set(vt_push 33)
+  set(vt_in 30)
+  set(vt_wake_hi 69)
+  set(vt_store 39)
+  set(vt_ack 30)
+  set(vt_bit 24)
+  set(vt_jr_nt 21)
+  set(vt_jr_t 36)
+  set(vt_tail 8)
+  set(vt_height 192)
+  set(vt_lines 262)
+  set(vt_v_jump 218)
+  set(vt_v_shift 6)
+  function(vt_h out tick)
+    math(EXPR t "(${tick} + ${vt_h_origin}) % ${vt_line_ticks}")
+    if(t GREATER_EQUAL vt_h_jump)
+      math(EXPR t "${t} + ${vt_h_skip}")
+    endif()
+    math(EXPR h "${t} / 4")
+    set(${out} ${h} PARENT_SCOPE)
+  endfunction()
+  function(vt_band lo_var hi_var tick_lo tick_hi)
+    set(lo 255)
+    set(hi 0)
+    foreach(tick RANGE ${tick_lo} ${tick_hi})
+      vt_h(h ${tick})
+      if(h LESS lo)
+        set(lo ${h})
+      endif()
+      if(h GREATER hi)
+        set(hi ${h})
+      endif()
+    endforeach()
+    set(${lo_var} ${lo} PARENT_SCOPE)
+    set(${hi_var} ${hi} PARENT_SCOPE)
+  endfunction()
+  function(vt_hex out value)
+    math(EXPR value "${value}" OUTPUT_FORMAT HEXADECIMAL)
+    string(REGEX REPLACE "^0x" "" value "${value}")
+    string(TOUPPER "${value}" value)
+    string(LENGTH "${value}" digits)
+    math(EXPR pad "4 - ${digits}")
+    string(REPEAT 0 ${pad} zeros)
+    set(${out} "${zeros}${value}" PARENT_SCOPE)
+  endfunction()
+  function(vt_range_hex out lo hi)
+    vt_hex(lo_hex ${lo})
+    vt_hex(hi_hex ${hi})
+    set(${out} "${lo_hex}-${hi_hex}" PARENT_SCOPE)
+  endfunction()
+  math(EXPR vt_first "${vt_accept} + ${vt_push} + ${vt_in}")
+  math(EXPR vt_frame_entry "${vt_store} + ${vt_ack} + ${vt_bit} + ${vt_jr_nt} + ${vt_in}")
+  math(EXPR vt_line_entry "${vt_store} + ${vt_ack} + ${vt_bit} + ${vt_jr_t} + ${vt_in}")
+  math(EXPR vt_accept_lo "${vt_frame_tick} + ${vt_first}")
+  math(EXPR vt_accept_hi "${vt_frame_tick} + ${vt_wake_hi} + ${vt_first}")
+  math(EXPR vt_line_accept_lo "${vt_line_tick} + ${vt_first}")
+  math(EXPR vt_line_accept_hi "${vt_line_tick} + ${vt_wake_hi} + ${vt_first}")
+  math(EXPR vt_entry_lo "${vt_accept_lo} + ${vt_frame_entry}")
+  math(EXPR vt_entry_hi "${vt_accept_hi} + ${vt_frame_entry} + ${vt_tail}")
+  math(EXPR vt_line_entry_lo "${vt_line_accept_lo} + ${vt_line_entry}")
+  math(EXPR vt_line_entry_hi "${vt_line_accept_hi} + ${vt_line_entry} + ${vt_tail}")
+  vt_band(h00lo h00hi ${vt_entry_lo} ${vt_entry_hi})
+  vt_range_hex(want_00 ${h00lo} ${h00hi})
+  vt_band(h01lo h01hi ${vt_line_entry_lo} ${vt_line_entry_hi})
+  vt_range_hex(want_01 ${h01lo} ${h01hi})
+  vt_band(h03lo h03hi ${vt_accept_lo} ${vt_accept_hi})
+  vt_range_hex(want_03 ${h03lo} ${h03hi})
+  vt_band(h04lo h04hi ${vt_line_accept_lo} ${vt_line_accept_hi})
+  vt_range_hex(want_04 ${h04lo} ${h04hi})
+  # The doc-settled rows: the V boundary at line 64, the reload edge on the last active line,
+  # the latch's one-field delay (the value the latch fixture derives from the pinned frame
+  # digests), the SMS2 open-bus pull-up and the NMI's V on line 261.
+  vt_hex(want_02 64)
+  math(EXPR vt_reload_line "${vt_height} - 1")
+  math(EXPR vt_reload_v "${vt_reload_line} + 1")
+  vt_hex(want_05 ${vt_reload_v})
+  set(vt_latch_write_field 60)
+  set(vt_latch_visible_field 61)
+  math(EXPR vt_latch_delay "${vt_latch_visible_field} - ${vt_latch_write_field}")
+  vt_hex(want_06 ${vt_latch_delay})
+  vt_hex(want_08 255)
+  math(EXPR vt_nmi_line "${vt_lines} - 2")
+  math(EXPR vt_nmi_vline "${vt_nmi_line} + 1")
+  math(EXPR vt_nmi_v "${vt_nmi_vline} - ${vt_v_shift}")
+  vt_hex(want_0A ${vt_nmi_v})
+  vt_hex(want_0B ${vt_nmi_v})
+  # The latch edge: the second capture follows the first by the listing's cycle counts,
+  # 1 + 11 + 4 + 7 + 11 + 7 + 10 = 51 T-states = 153 ticks, so the H difference is 38 or 39.
+  math(EXPR vt_latch_ticks "(1 + 11 + 4 + 7 + 11 + 7 + 10) * 3")
+  math(EXPR vt_latch_lo "${vt_latch_ticks} / 4")
+  math(EXPR vt_latch_hi "(${vt_latch_ticks} + 3) / 4")
+  vt_range_hex(want_09 ${vt_latch_lo} ${vt_latch_hi})
+  # Every profile's rows, not only the SMS2: the same derived values for 00-06
+  # and 09, the per-profile 07 and 08 literals, and the invalid rows. The SMS1
+  # zoom slot leaves the two 15-px sprites 8 px wide, so 07 is a measured zero;
+  # its open-bus read retains the IN operand $3E. The Japanese profile reads the
+  # pull-up $FF. The Game Gear measures neither 07 nor 08-0B. Every invalid row
+  # must read 0000! and every valid row must equal its recomputation, so a
+  # transcription error or a row fitted to the core fails.
+  set(want_07 0000)
+  set(want_08_sms1 003E)
+  set(want_08_pullup 00FF)
+  set(want_invalid "0000!")
+  set(vt_checked 0)
+  set(vt_skipped 0)
+  foreach(profile IN ITEMS sms2 sms1 jp gg)
+    set(want_08 ${want_08_pullup})
+    if(profile STREQUAL "sms1")
+      set(want_08 ${want_08_sms1})
+    endif()
+    file(STRINGS "${CSV}" vt_rows REGEX "^vdp_timing_${profile},")
+    if(NOT vt_rows)
+      message(FATAL_ERROR "vdp timing closed form: ${CSV} has no vdp_timing_${profile} rows")
+    endif()
+    foreach(row IN LISTS vt_rows)
+      string(REPLACE "," ";" f "${row}")
+      list(GET f 1 test)
+      list(GET f 3 expected)
+      string(SUBSTRING "${test}" 0 2 id)
+      set(vt_valid 1)
+      if(id STREQUAL "07")
+        # The zoom slot rule is measured only on the Master System 1.
+        if(NOT profile STREQUAL "sms1")
+          set(vt_valid 0)
+        endif()
+      elseif(profile STREQUAL "gg")
+        if(id STREQUAL "08" OR id STREQUAL "09" OR id STREQUAL "0A" OR id STREQUAL "0B")
+          set(vt_valid 0)
+        endif()
+      endif()
+      if(id MATCHES "^0[CDEF]$")
+        set(vt_valid 0)
+      endif()
+      if(NOT vt_valid)
+        if(NOT expected STREQUAL want_invalid)
+          message(FATAL_ERROR "vdp timing closed form: ${profile} ${test} is ${expected}, an invalid record must be 0000!")
+        endif()
+        math(EXPR vt_skipped "${vt_skipped} + 1")
+        continue()
+      endif()
+      if(expected MATCHES "!$")
+        message(FATAL_ERROR "vdp timing closed form: ${profile} ${test} is marked invalid but the profile measures it")
+      endif()
+      if(NOT DEFINED want_${id})
+        message(FATAL_ERROR "vdp timing closed form: row ${profile} ${test} has no recomputation")
+      endif()
+      if(NOT expected STREQUAL want_${id})
+        message(FATAL_ERROR "vdp timing closed form: ${profile} ${test} csv ${expected} computed ${want_${id}}")
+      endif()
+      math(EXPR vt_checked "${vt_checked} + 1")
+    endforeach()
+  endforeach()
+  message(STATUS "vdp timing closed form: ${vt_checked} rows recomputed, ${vt_skipped} invalid rows checked")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
   # Every owned SG-1000 board image's SHA-256 equals its line in tests/built/expected.txt.
   foreach(name IN ITEMS sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b
@@ -421,6 +591,41 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "hostile")
+    # The hostile guest spins in the legacy span: it fills VRAM with garbage and cycles the
+    # legacy mode nibble every frame. The runner's frame cap is the bound, so the run must exit 0
+    # after printing its declared frame count's digest; a render loop that hangs fails by timeout.
+    set(machine "")
+    if(MACHINE)
+      set(machine --machine ${MACHINE})
+    endif()
+    if(VIDEO)
+      list(APPEND machine --video-mode ${VIDEO})
+    endif()
+    if(REGION)
+      list(APPEND machine --region ${REGION})
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${machine} ${IMAGE} --frames 60 --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame 60 sha256 [0-9a-f]+\n")
+      message(FATAL_ERROR "hostile: ${IMAGE}: exit ${rc}, no frame 60 line\n${out}${err}")
+    endif()
+  elseif(CASE STREQUAL "host_frame")
+    # The runner's frame digest of IMAGE at FRAMES on MACHINE/VIDEO/REGION; the in-process host's
+    # frame mode must accept it on HOST_MACHINE, which hashes the same 256x192 SMS field. Nothing
+    # is printed on success. The image pin above is checked by the generic block.
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE} --video-mode ${VIDEO}
+        --region ${REGION} --frames ${FRAMES} --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame ${FRAMES} sha256 ([0-9a-f]+)\n")
+      message(FATAL_ERROR "host_frame: the runner's hash of ${IMAGE}: exit ${rc}\n${out}${err}")
+    endif()
+    set(digest ${CMAKE_MATCH_2})
+    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
+    endif()
   elseif(CASE STREQUAL "probe")
     # The runner's probe finds each board in BOARDS (comma separated) by the scan: board_source is
     # SOURCE (default heuristic), the board is named for the image, and no ROM header was read.
@@ -583,6 +788,207 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(digest STREQUAL first_digest)
       message(FATAL_ERROR "two different files print the same digest ${digest}")
     endif()
+  elseif(CASE STREQUAL "page_control")
+    # The lane hash file's two pinned rows for this image must exist and differ, and the
+    # page-1 run compared with the pinned page-2 digest must fail with "hash mismatch", so a
+    # duplicated, absent or swapped page pin cannot pass. PROFILE, MACHINE, VIDEO, REGION and
+    # EXT default to the Master System 2, so the profile that registers the control names its
+    # own hash-row label, machine and image extension.
+    if(NOT PROFILE)
+      set(PROFILE sms2)
+    endif()
+    if(NOT MACHINE)
+      set(MACHINE sms)
+    endif()
+    if(NOT VIDEO)
+      set(VIDEO sms)
+    endif()
+    if(NOT REGION)
+      set(REGION ntsc-u)
+    endif()
+    if(NOT EXT)
+      set(EXT sms)
+    endif()
+    file(STRINGS "${HASHES}" page_rows REGEX "^playing ${NAME}[.]${EXT} ")
+    set(page0 "")
+    set(page1 "")
+    foreach(row IN LISTS page_rows)
+      if(row MATCHES "^playing ${NAME}[.]${EXT} ${PROFILE} ${REGION} page0 frame 100 sha256 ([0-9a-f]+)$")
+        set(page0 ${CMAKE_MATCH_1})
+      elseif(row MATCHES "^playing ${NAME}[.]${EXT} ${PROFILE} ${REGION} page1 frame 400 sha256 ([0-9a-f]+)$")
+        set(page1 ${CMAKE_MATCH_1})
+      endif()
+    endforeach()
+    if(page0 STREQUAL "" OR page1 STREQUAL "")
+      message(FATAL_ERROR "page control: ${HASHES} has no page0/page1 pin for ${NAME} (${PROFILE})")
+    endif()
+    if(page0 STREQUAL page1)
+      message(FATAL_ERROR "page control: page0 and page1 are the same digest ${page0}")
+    endif()
+    set(run_cmd ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE} --video-mode ${VIDEO}
+      --region ${REGION} --frames 100 --hash)
+    string(REPLACE ";" "\\;" run_cmd "${run_cmd}")
+    execute_process(COMMAND ${CMAKE_COMMAND} -DCMD=${run_cmd} -DEXPECTED=${page1} -P ${CHECK}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    if(NOT rc STREQUAL "1" OR NOT out MATCHES "hash mismatch")
+      message(FATAL_ERROR "page control: the page-1 run against the page-2 pin: exit ${rc}\n${out}")
+    endif()
+    # Fault prevented: a page row that scrolls out of the Game Gear LCD window. The
+    # 256x192 field pins above cannot see the window, so the native 160x144 crop is
+    # compared with committed digests at frames 100 and 400: a page one row higher
+    # loses record 00 (page 1) or 0A (page 2) and changes the crop. The two crops
+    # must differ, so a frozen or duplicated page cannot pass.
+    if(CROP0 AND CROP1)
+      function(page_crop result frames)
+        execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine gg --video-mode gg
+            --region ntsc-u --frames ${frames} --hash
+          RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE err)
+        if(NOT rc STREQUAL "0" OR NOT text MATCHES "frame ${frames} sha256 ([0-9a-f]+)")
+          message(FATAL_ERROR "page control: native crop at ${frames} frames: exit ${rc}\n${text}${err}")
+        endif()
+        set(${result} ${CMAKE_MATCH_1} PARENT_SCOPE)
+      endfunction()
+      page_crop(crop0 100)
+      page_crop(crop1 400)
+      if(NOT crop0 STREQUAL CROP0)
+        message(FATAL_ERROR "page control: native crop at frame 100 is ${crop0}, pinned ${CROP0}")
+      endif()
+      if(NOT crop1 STREQUAL CROP1)
+        message(FATAL_ERROR "page control: native crop at frame 400 is ${crop1}, pinned ${CROP1}")
+      endif()
+      if(crop0 STREQUAL crop1)
+        message(FATAL_ERROR "page control: the two pages have the same native crop ${crop0}")
+      endif()
+    endif()
+  elseif(CASE STREQUAL "latch")
+    # The record-06 frame relationship. The image writes R9=8 at line 100 of frame 60 and
+    # restores R9=0 at line 0 of frame 61; the field latch at tick 600 of line 261 sits
+    # between them. A per-field latch leaves frame 60 equal to frame 59, scrolls frame 61 one
+    # tile row and returns frame 62 to the frame-59 picture; a per-line or immediate write
+    # would move frame 60 and fail the hold. The control build writes in the vblank before
+    # the latch, so its scroll reaches frame 60; the early expectation requires that, so the
+    # hold pin is not frozen. The hold derives the one-field delay from the observed frames
+    # and requires the CSV row to equal it.
+    foreach(var NAME IMAGE MACHINE VIDEO REGION BASE SCROLLED EXPECT CSV)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "latch: -D${var} is required")
+      endif()
+    endforeach()
+    function(latch_frame result frames)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE}
+          --video-mode ${VIDEO} --region ${REGION} --frames ${frames} --hash
+        RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0" OR NOT text MATCHES "^frame ${frames} sha256 ([0-9a-f]+)\n$")
+        message(FATAL_ERROR "latch: ${NAME} at ${frames} frames: exit ${rc}\n${text}${err}")
+      endif()
+      set(${result} ${CMAKE_MATCH_1} PARENT_SCOPE)
+    endfunction()
+    latch_frame(f59 59)
+    latch_frame(f60 60)
+    latch_frame(f61 61)
+    latch_frame(f62 62)
+    if(EXPECT STREQUAL "hold")
+      if(NOT f59 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 59 is ${f59}, not the baseline ${BASE}")
+      endif()
+      if(NOT f60 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 60 is ${f60}, not the baseline ${BASE}")
+      endif()
+      if(NOT f61 STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} frame 61 is ${f61}, not the pinned scrolled ${SCROLLED}")
+      endif()
+      if(NOT f62 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 62 is ${f62}, not the baseline ${BASE}")
+      endif()
+      if(BASE STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} baseline and scrolled pins are the same digest ${BASE}")
+      endif()
+      set(visible "")
+      if(NOT f59 STREQUAL BASE)
+        set(visible 59)
+      elseif(NOT f60 STREQUAL BASE)
+        set(visible 60)
+      elseif(NOT f61 STREQUAL BASE)
+        set(visible 61)
+      elseif(NOT f62 STREQUAL BASE)
+        set(visible 62)
+      endif()
+      if(NOT visible STREQUAL "61")
+        message(FATAL_ERROR "latch: ${NAME} the visible scroll is at frame '${visible}', not frame 61")
+      endif()
+      math(EXPR delay "${visible} - 60")
+      math(EXPR delay_hex "${delay}" OUTPUT_FORMAT HEXADECIMAL)
+      string(REGEX REPLACE "^0x" "" delay_hex "${delay_hex}")
+      string(TOUPPER "${delay_hex}" delay_hex)
+      string(LENGTH "${delay_hex}" digits)
+      math(EXPR pad "4 - ${digits}")
+      string(REPEAT 0 ${pad} zeros)
+      set(delay_hex "${zeros}${delay_hex}")
+      file(STRINGS "${CSV}" latch_rows REGEX "^${NAME},06:")
+      if(NOT latch_rows)
+        message(FATAL_ERROR "latch: ${CSV} has no ${NAME} 06 row")
+      endif()
+      list(GET latch_rows 0 latch_row)
+      string(REPLACE "," ";" latch_fields "${latch_row}")
+      list(GET latch_fields 3 latch_expected)
+      list(GET latch_fields 4 latch_source)
+      string(REGEX REPLACE "!$" "" latch_expected "${latch_expected}")
+      if(NOT latch_expected STREQUAL delay_hex)
+        message(FATAL_ERROR "latch: ${NAME} 06 row expects ${latch_expected}, the observation derives ${delay_hex}")
+      endif()
+      if(NOT latch_source STREQUAL "derived")
+        message(FATAL_ERROR "latch: ${NAME} 06 row source is '${latch_source}', not derived")
+      endif()
+      message(STATUS "latch: ${NAME} frames 59=${f59} 60=${f60} 61=${f61} 62=${f62}, 06 derives ${delay_hex}")
+    elseif(EXPECT STREQUAL "early")
+      if(NOT f59 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 59 is ${f59}, not the baseline ${BASE}")
+      endif()
+      if(NOT f60 STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} frame 60 is ${f60}, not the pinned scrolled ${SCROLLED}")
+      endif()
+      if(NOT f61 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 61 is ${f61}, not the baseline ${BASE}")
+      endif()
+      if(BASE STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} baseline and scrolled pins are the same digest ${BASE}")
+      endif()
+      message(STATUS "latch: ${NAME} control frames 59=${f59} 60=${f60} 61=${f61}: the scroll reached the write frame")
+    else()
+      message(FATAL_ERROR "latch: unknown EXPECT '${EXPECT}'")
+    endif()
+  elseif(CASE STREQUAL "count_control")
+    # Run the judged image once, duplicate or drop one record line, then judge the copy with
+    # WANT_RECORDS=16; the count check must fail with "record lines".
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine sms --video-mode sms
+        --region ntsc-u --frames 40 --input ${INPUT} --mailbox
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "count control: exit ${rc}\n${err}")
+    endif()
+    string(REPLACE "\n" ";" lines "${out}")
+    set(body "")
+    set(mutated 0)
+    foreach(line IN LISTS lines)
+      if(line STREQUAL "")
+        continue()
+      endif()
+      if(NOT mutated AND line MATCHES "^[0-9A-F][0-9A-F]=[0-9A-F]+ flags=")
+        set(mutated 1)
+        if(MODE STREQUAL "low")
+          continue()
+        endif()
+        string(APPEND body "${line}\n")
+        string(APPEND body "${line}\n")
+        continue()
+      endif()
+      string(APPEND body "${line}\n")
+    endforeach()
+    file(WRITE "${OUT}" "${body}")
+    set(ROM vdp_timing_sms2)
+    set(PROFILE ntsc)
+    set(WANT_RECORDS 16)
+    include("${JUDGE}")
   elseif(CASE STREQUAL "pin")
     # The digest check above is the whole case: the image is not a cartridge, so nothing runs it.
   else()
@@ -711,6 +1117,82 @@ foreach(height IN ITEMS 192 224 240)
     DEPENDS ${fixtures_src}/pause_nmi.asm ${fixtures_src}/pause_nmi.link
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${image})
+endforeach()
+# One source builds the VDP timing diagnostic images, one per profile: VDP_TIMING_PROFILE picks
+# the header and the profile-dependent records, and each image gets its own committed link file.
+# Profile 1 is the Master System 1, 2 the Master System 2, 3 the Japanese SMS / Mark III (the
+# source sets region code 3) and 4 the Game Gear (the source sets FIXTURE_GG and the image is .gg).
+foreach(spec IN ITEMS sms1:1:sms sms2:2:sms jp:3:sms gg:4:gg)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 vdp_timing_name)
+  list(GET spec 1 vdp_timing_profile)
+  list(GET spec 2 vdp_timing_extension)
+  set(vdp_timing_image ${COGMASTER_FIXTURES_DIR}/vdp_timing_${vdp_timing_name}.${vdp_timing_extension})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/vdp_timing_${vdp_timing_name}.link)
+  add_custom_command(OUTPUT ${vdp_timing_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=${vdp_timing_profile}
+      -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_${vdp_timing_name}.o vdp_timing.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r ${fixtures_src}/vdp_timing_${vdp_timing_name}.link ${vdp_timing_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_${vdp_timing_name}.link
+      ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${vdp_timing_image})
+endforeach()
+# One control build of the same source: VDP_TIMING_LATCH_CONTROL moves the record-06 R9 write into
+# the vblank before the field latch, at the frame-59 interrupt, so the same scroll reaches the
+# write frame and the frame-60 pin cannot be frozen. It gets a generated link file; the committed
+# profile link files are unchanged.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${fixtures_src}/vdp_timing_sms2.link)
+file(READ ${fixtures_src}/vdp_timing_sms2.link latch_control_link)
+string(REPLACE "vdp_timing_sms2.o" "vdp_timing_latch_control.o"
+  latch_control_link "${latch_control_link}")
+file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.link
+  CONTENT "${latch_control_link}")
+set(vdp_timing_latch_control_image
+  ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.sms)
+add_custom_command(OUTPUT ${vdp_timing_latch_control_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=2 -D VDP_TIMING_LATCH_CONTROL=1
+    -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.o vdp_timing.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r vdp_timing_latch_control.link ${vdp_timing_latch_control_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_sms2.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${vdp_timing_latch_control_image})
+# One hostile variant per profile that reaches the legacy span: the same source with
+# VDP_TIMING_HOSTILE=1 fills VRAM with deterministic garbage and cycles the legacy mode nibble
+# every frame, so the guest spins in the legacy span. The native Game Gear is excluded: its legacy
+# modes fault, so it does not reach the span. Each hostile image gets its own generated link file;
+# the four committed profile link files are unchanged.
+foreach(spec IN ITEMS sms1:1:sms:vdp_timing_sms1 sms2:2:sms:vdp_timing_sms2
+    jp:3:sms:vdp_timing_jp gg_sms:4:gg:vdp_timing_gg)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 hostile_name)
+  list(GET spec 1 hostile_profile)
+  list(GET spec 2 hostile_extension)
+  list(GET spec 3 hostile_source)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/${hostile_source}.link)
+  file(READ ${fixtures_src}/${hostile_source}.link hostile_link)
+  string(REPLACE "${hostile_source}.o" "vdp_timing_hostile_${hostile_name}.o"
+    hostile_link "${hostile_link}")
+  set(hostile_image
+    ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.${hostile_extension})
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.link
+    CONTENT "${hostile_link}")
+  add_custom_command(OUTPUT ${hostile_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=${hostile_profile}
+      -D VDP_TIMING_HOSTILE=1
+      -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_name}.o vdp_timing.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r vdp_timing_hostile_${hostile_name}.link ${hostile_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/${hostile_source}.link
+      ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${hostile_image})
 endforeach()
 # One source builds the wait-for-interrupt image: it sets no IM and writes no VDP register, so only the
 # hand-off's R1 $A0 and IM 1 make its EI/HALT wake and reach the $0038 vector.
@@ -1379,6 +1861,75 @@ foreach(tv IN ITEMS ntsc pal)
   endforeach()
 endforeach()
 
+# Fault prevented: a VDP timing record that is measured but never judged, an H counter sampled
+# at the wrong point in the handler, a record the profile cannot measure reading as a value, and
+# a count field that disagrees with the sixteen written records. The image seals at frame 30
+# inside a 40-frame run; the Pause script presses at frame 20, so 0A and 0B are valid.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms2
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_sms2
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms2.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a profile whose VDP timing records are not judged against their own rows,
+# a record marked valid without its stimulus, and the SMS1 zoom slot record (07) reading as a
+# value on a profile that has no such rule. The SMS1 and Japanese runs take the 40-frame Pause
+# script, so 0A and 0B are valid; the Game Gear has no Pause NMI, so its 07-0B are invalid and
+# its page 2 has zero valid records. Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms1
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_sms1
+    -DMACHINE=sms1 -DVIDEO=sms -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms1.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms1.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.sms-jp
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_jp
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-j -DPROFILE=ntsc
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_jp.sms -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_jp.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.vdp_timing.mailbox.gg
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=vdp_timing_gg
+    -DMACHINE=gg -DVIDEO=sms -DPROFILE=ntsc -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_gg.mailbox.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: an unbounded legacy render loop that a guest can hang. The hostile guest fills
+# VRAM with deterministic garbage and cycles the legacy mode nibble every frame; every run must
+# finish its 60 declared frames and print their digest inside the test's timeout, so a loop that
+# does not terminate fails by timing out rather than passing. The native Game Gear is excluded:
+# its legacy modes fault, so it does not reach the span.
+# Timeout: 10 s floor; 2 x 0.05 s, slowest of three runs on the local ci preset, 2026-12-18
+# (sms1 0.04 s, sms2 0.05 s, sms-jp 0.05 s, gg-sms 0.04 s).
+foreach(spec IN ITEMS "sms1|sms1|sms1|sms|ntsc-u|sms" "sms2|sms2|sms|sms|ntsc-u|sms"
+    "sms-jp|jp|sms|sms|ntsc-j|sms" "gg-sms|gg_sms|gg|sms|ntsc-u|gg")
+  string(REPLACE "|" ";" spec "${spec}")
+  list(GET spec 0 hostile_test)
+  list(GET spec 1 hostile_build)
+  list(GET spec 2 hostile_machine)
+  list(GET spec 3 hostile_video)
+  list(GET spec 4 hostile_region)
+  list(GET spec 5 hostile_ext)
+  cogmaster_add_test(NAME fixtures.vdp_timing.hostile.${hostile_test}
+    COMMAND ${CMAKE_COMMAND} -DCASE=hostile -DNAME=vdp_timing_hostile_${hostile_build}
+      -DMACHINE=${hostile_machine} -DVIDEO=${hostile_video} -DREGION=${hostile_region}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_hostile_${hostile_build}.${hostile_ext}
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
+
 # Fault prevented: a legacy sprite engine that draws a wrong dot in any of the 20 scenarios, on either of
 # the two frames each is on screen, on any of the three profiles, or a runner hash of the last scenario's
 # picture (frame 47, then held) that differs from the oracle's digest. One run steps through the whole list
@@ -1482,6 +2033,15 @@ cogmaster_add_test(NAME fixtures.pause_nmi.gg
   LABELS fixtures portable TIMEOUT 20)
 cogmaster_add_test(NAME fixtures.pause_nmi.closed_form
   COMMAND ${CMAKE_COMMAND} -DCASE=pause_closed_form -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a VDP timing row fitted to a run. The sixteen rows are recomputed from the
+# documented event ticks and the listing's cycle counts; the invalid rows are skipped, and a
+# valid literal moved by one fails.
+cogmaster_add_test(NAME fixtures.vdp_timing.closed_form
+  COMMAND ${CMAKE_COMMAND} -DCASE=vdp_timing_closed_form
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
@@ -2239,6 +2799,14 @@ string(REGEX REPLACE "(\nvdp_vtable_192,02:[^,]*,ntsc,)848D," "\\1848E," fixture
 string(REGEX REPLACE "\nvdp_vtable_192,02:[^\n]*" "" fixtures_missing "${fixtures_missing}")
 string(REGEX REPLACE "(\npause_nmi_192,01:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
 string(REGEX REPLACE "\npause_nmi_192,02:[^\n]*" "" fixtures_missing "${fixtures_missing}")
+# The VDP timing record's range moves below every value the image can report, so the judge must
+# refuse it: the unmodified row is 0015-0020 and the run reports 001E.
+string(REGEX REPLACE "(\nvdp_timing_sms2,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+# The three remaining profiles' record 00 ranges move below every value they report, so each
+# profile's wrong-value control must fail with "outside its row".
+string(REGEX REPLACE "(\nvdp_timing_sms1,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+string(REGEX REPLACE "(\nvdp_timing_jp,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
+string(REGEX REPLACE "(\nvdp_timing_gg,00:[^,]*,ntsc,)[0-9A-F]+-[0-9A-F]+," "\\10000-0001," fixtures_wrong "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/wrong_value.csv "${fixtures_wrong}")
 file(WRITE ${fixtures_out}/missing_row.csv "${fixtures_missing}")
 string(REPLACE ";" "\;" fixtures_inner_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
@@ -2286,6 +2854,215 @@ foreach(rom IN ITEMS mapper_sega vdp_lines_192 vdp_vtable_192 pause_nmi_192)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS fixtures portable TIMEOUT 10)
   endforeach()
+endforeach()
+
+# Fault prevented: a judge that accepts a VDP timing record outside its row. The same SMS2 image
+# runs against a CSV copy whose record 00 range is 0000-0001, below every value the image reports,
+# so the judge must exit 1 with "outside its row".
+set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DNAME=vdp_timing_sms2 -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+  -DCSV=${fixtures_out}/wrong_value.csv -DOUT=${fixtures_out}/vdp_timing_sms2.wrong_value.txt
+  -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms2
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a page pin that is absent, duplicated or swapped, so a page compared with
+# its own pin passes. The test reads the lane hash file's two pinned rows, refuses a missing
+# or equal pair, and requires the page-1 run against the page-2 pin to fail with "hash mismatch".
+cogmaster_add_test(NAME fixtures.vdp_timing.page_control.sms2
+  COMMAND ${CMAKE_COMMAND} -DCASE=page_control -DNAME=vdp_timing_sms2
+    -DHASHES=${PROJECT_BINARY_DIR}/hashes.txt
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+set_tests_properties(fixtures.vdp_timing.page_control.sms2 PROPERTIES DEPENDS runner.hashes_file)
+
+# Fault prevented: a judge that accepts a VDP timing record outside its row on the SMS1, the
+# Japanese SMS or the Game Gear. Each image runs against the CSV copy whose record 00 range is
+# 0000-0001, below every value it reports, so the judge must exit 1 with "outside its row".
+# The emulator is inserted quoted at each command, not in the shared list: expanding a list
+# variable here unquoted resolves the escaped semicolons that keep wasmtime's --dir preopen
+# inside one argument of the inner command, so on the wasm32 lane the guest cannot read the image.
+set(vdp_wrong -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run>
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DCSV=${fixtures_out}/wrong_value.csv)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_sms1 -DMACHINE=sms1 -DVIDEO=sms
+  -DINPUT=${pause_input} -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms1.sms -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_sms1.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms1
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_jp -DMACHINE=sms -DVIDEO=sms
+  -DREGION=ntsc-j -DINPUT=${pause_input} -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_jp.sms -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_jp.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms-jp
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms
+  -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+  -DOUT=${fixtures_out}/vdp_timing_gg.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.gg
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a page pin that is absent, duplicated or swapped on any profile, so a page
+# compared with its own pin passes. Each control reads that profile's two pinned rows, refuses
+# a missing or equal pair, and requires the page-1 run against the page-2 pin to fail with
+# "hash mismatch". The Game Gear's page 2 has zero valid records and still renders; its control
+# also pins the native 160x144 crop, which is the only view that shows the LCD window.
+foreach(spec IN ITEMS "vdp_timing_sms1|sms1|sms1|sms|ntsc-u|sms"
+    "vdp_timing_jp|sms-jp|sms|sms|ntsc-j|sms"
+    "vdp_timing_gg|gg|gg|sms|ntsc-u|gg")
+  string(REPLACE "|" ";" spec "${spec}")
+  list(GET spec 0 pc_rom)
+  list(GET spec 1 pc_profile)
+  list(GET spec 2 pc_machine)
+  list(GET spec 3 pc_video)
+  list(GET spec 4 pc_region)
+  list(GET spec 5 pc_ext)
+  set(pc_crop "")
+  if(pc_profile STREQUAL "gg")
+    set(pc_crop -DCROP0=${COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256}
+      -DCROP1=${COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256})
+  endif()
+  cogmaster_add_test(NAME fixtures.vdp_timing.page_control.${pc_profile}
+    COMMAND ${CMAKE_COMMAND} -DCASE=page_control -DNAME=${pc_rom}
+      -DPROFILE=${pc_profile} -DMACHINE=${pc_machine} -DVIDEO=${pc_video}
+      -DREGION=${pc_region} -DEXT=${pc_ext} ${pc_crop}
+      -DHASHES=${PROJECT_BINARY_DIR}/hashes.txt
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/${pc_rom}.${pc_ext}
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+  set_tests_properties(fixtures.vdp_timing.page_control.${pc_profile}
+    PROPERTIES DEPENDS runner.hashes_file)
+endforeach()
+
+# Fault prevented: a latch that is claimed but never observed, so a per-line or immediate write
+# passes. The image writes R9=8 at line 100 of frame 60 and restores it at line 0 of frame 61;
+# the hold requires frame 60 to equal frame 59, frame 61 to be the pinned scroll and frame 62 to
+# be the baseline again, and derives the CSV row's one-field delay from those frames.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.latch.sms2
+  COMMAND ${CMAKE_COMMAND} -DCASE=latch -DNAME=vdp_timing_sms2
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DEXPECT=hold
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DBASE=${COGMASTER_VDP_TIMING_LATCH_BASE_SHA256}
+    -DSCROLLED=${COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256}
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a frame-60 pin that is frozen and cannot catch a scroll in the write frame.
+# The control build writes R9 in the vblank before the field latch, so its frame 60 is the
+# scrolled picture and frames 59 and 61 are the baseline; a frozen pin would fail the early
+# scroll, and a scroll that persists would fail the frame-61 baseline.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.latch.control
+  COMMAND ${CMAKE_COMMAND} -DCASE=latch -DNAME=vdp_timing_latch_control
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DEXPECT=early
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.sms
+    -DBASE=${COGMASTER_VDP_TIMING_LATCH_BASE_SHA256}
+    -DSCROLLED=${COGMASTER_VDP_TIMING_LATCH_CONTROL_SCROLLED_SHA256}
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a Game Gear page-2 row that reads as a value, so the zero-valid page's six
+# ---- rows could pass as measurements. The CSV copy removes the ! from record 0A, and the Game
+# Gear image (which writes 0A invalid) must fail with the invalid-record message.
+file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv vdp_gg_flag_csv)
+string(REGEX REPLACE "(vdp_timing_gg,0A:[^,]*,ntsc,)0000!" "\\10000" vdp_gg_flag "${vdp_gg_flag_csv}")
+file(WRITE ${fixtures_out}/vdp_timing_gg_invalid_flag.csv "${vdp_gg_flag}")
+set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+  -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms -DWANT_RECORDS=16
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
+  -DCSV=${fixtures_out}/vdp_timing_gg_invalid_flag.csv
+  -DOUT=${fixtures_out}/vdp_timing_gg.invalid_flag.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+cogmaster_add_test(NAME fixtures.vdp_timing.judge.gg_invalid_flag
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1
+    "-DREGEX=record 0A is marked invalid but its row expects a value"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: an invalid-record rule that cannot fail in either direction. One CSV copy
+# removes the trailing ! from record 07 (the record is invalid but the row would expect a
+# value); the other adds one to record 00 (the record is valid but the row would mark it
+# invalid). Each must fail with its own message naming the record.
+file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv vdp_flag_csv)
+string(REGEX REPLACE "(vdp_timing_sms2,07:[^,]*,ntsc,)0000!" "\\10000" vdp_flag_invalid "${vdp_flag_csv}")
+string(REGEX REPLACE "(vdp_timing_sms2,00:[^,]*,ntsc,)0032-0045," "\\10032-0045!," vdp_flag_valid "${vdp_flag_csv}")
+file(WRITE ${fixtures_out}/flag_invalid.csv "${vdp_flag_invalid}")
+file(WRITE ${fixtures_out}/flag_valid.csv "${vdp_flag_valid}")
+foreach(spec IN ITEMS "invalid_flag;flag_invalid;record 07 is marked invalid but its row expects a value"
+    "valid_flag;flag_valid;record 00 is valid but its row marks it invalid")
+  string(REPLACE ";" ";" spec "${spec}")
+  list(GET spec 0 flag_case)
+  list(GET spec 1 flag_csv)
+  list(GET spec 2 flag_regex)
+  set(cmd ${CMAKE_COMMAND} -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+    -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
+    -DNAME=vdp_timing_sms2 -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u
+    -DINPUT=${pause_input} -DWANT_RECORDS=16
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms -DFRAMES=40
+    -DCSV=${fixtures_out}/${flag_csv}.csv -DOUT=${fixtures_out}/vdp_timing_sms2.${flag_case}.txt
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME fixtures.vdp_timing.judge.${flag_case}
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=${flag_regex}"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
+
+# Fault prevented: a count field that exceeds or falls short of the sixteen written records
+# while the per-row bijection alone would pass a duplicate. One control duplicates a record
+# line, the other drops one; both must fail with "record lines".
+foreach(mode IN ITEMS high low)
+  set(cmd ${CMAKE_COMMAND} -DCASE=count_control -DMODE=${mode}
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+    -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake
+    -DNAME=vdp_timing_sms2 -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DINPUT=${pause_input} -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/vdp_timing_sms2.count_${mode}.txt
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME fixtures.vdp_timing.judge.count_${mode}
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=record lines"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS fixtures portable TIMEOUT 10)
 endforeach()
 
 # Fault prevented: a PAL image that passes on an NTSC run. The 192-line image runs at --region ntsc-u
