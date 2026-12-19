@@ -413,14 +413,42 @@ static uint16_t pixel_sprites(enum profile p, const struct scenario *sc, uint32_
     return palette(p, sc->backdrop);
 }
 
+/* The SAT index where the scan of one line stops: the first Y $D0 entry, or the fifth Y match, or
+   31 when neither occurs. The scan visits the terminator and the fifth match (sprite_scanned counts
+   them), and the status low bits report one less, so this index is what bits 4-0 show while bit 6
+   is clear. */
+static uint32_t scan_last(const struct scenario *sc, int line)
+{
+    uint32_t matches = 0u;
+    for (uint32_t i = 0u; i < 32u; i++) {
+        int y = i < sc->count ? sc->list[i].y : 0xD0;
+        if (y == 0xD0)
+            return i;
+        const struct sprite *s = &sc->list[i];
+        int top = sprite_top(s);
+        if (line >= top && line < top + sprite_span(sc)) {
+            matches++;
+            if (matches == 5u)
+                return i;
+        }
+    }
+    return 31u;
+}
+
 /* The status byte a read returns after the dots of line read_line have been drawn; a line of
    FIELD_H or more is a read in vertical blank, after the frame flag. Bit 7 the frame flag. Bit 6
    the fifth sprite flag: some line before the read had a fifth Y match. Bits 4..0 the SAT index of
-   the fifth match on the first such line, first wins until a read (a model); $1F when bit 6
-   is clear. Bit 5 coincidence: on some line two of its first four matches both have a set pattern
-   bit on one dot x in 0..255, colour 0 included (the datasheet counts the pattern bits; a model).
-   Every status row of the legacy_sprites mailbox cites this function. */
-static uint32_t legacy_status(const struct scenario *sc, uint32_t read_line)
+   the fifth match on the first such line, first wins until a read (a model), or, while bit 6 is
+   clear, the last entry the scan of last_line visited (scan_last). last_line is the last line whose
+   scan has run at the read: line 191 at a frame end, because the scan for line 191 runs at tick 600
+   of line 190 and the scan for line 0 runs only at tick 600 of the last line, and line 81 at a tail
+   read of line 80, because the scan for line 81 runs at tick 600 of line 80. Bit 5 coincidence: on
+   some line two of its first four matches both have a set pattern bit on one dot x in 0..255,
+   colour 0 included (the datasheet counts the pattern bits; a model). Every status row of the
+   legacy_sprites mailbox cites this function. The oracle does not model the frame gate: no existing
+   scenario has a fifth match while the frame flag is set. The gate is proven by the SG-1000
+   status_bits fixture and its controls. */
+static uint32_t legacy_status(const struct scenario *sc, uint32_t read_line, uint32_t last_line)
 {
     uint32_t last = read_line >= FIELD_H ? FIELD_H - 1u : read_line;
     uint32_t coincidence = 0u;
@@ -437,8 +465,8 @@ static uint32_t legacy_status(const struct scenario *sc, uint32_t read_line)
             coincidence = set >= 2u;
         }
     }
-    return (read_line >= FIELD_H ? 0x80u : 0u) | (coincidence != 0u ? 0x20u : 0u) |
-           (fifth >= 0 ? 0x40u | (uint32_t)fifth : 0x1Fu);
+    uint32_t low = fifth >= 0 ? 0x40u | (uint32_t)fifth : scan_last(sc, (int)last_line);
+    return (read_line >= FIELD_H ? 0x80u : 0u) | (coincidence != 0u ? 0x20u : 0u) | low;
 }
 
 /* The tail read. Line TAIL_LINE has no fifth match but TAIL_LINE + 1 has: the scan for that line
@@ -480,7 +508,7 @@ static size_t build_records(struct record *out)
             out[n].id = (uint32_t)i + 1u;
             snprintf(out[n].name, sizeof out[n].name, "tail_status");
             snprintf(out[n++].expected, sizeof out[n].expected, "%04X",
-                     legacy_status(sc, TAIL_LINE));
+                     legacy_status(sc, TAIL_LINE, TAIL_LINE + 1u));
             out[n].id = (uint32_t)i + 2u;
             snprintf(out[n].name, sizeof out[n].name, "tail_hcount");
             snprintf(out[n++].expected, sizeof out[n].expected, "%04X-%04X", TAIL_HCOUNT_LO,
@@ -491,7 +519,8 @@ static size_t build_records(struct record *out)
             out[n].id = (uint32_t)i + 1u;
             snprintf(out[n].name, sizeof out[n].name, "%s", sc->name);
         }
-        snprintf(out[n++].expected, sizeof out[n].expected, "%04X", legacy_status(sc, FIELD_H));
+        snprintf(out[n++].expected, sizeof out[n].expected, "%04X",
+                 legacy_status(sc, FIELD_H, FIELD_H - 1u));
     }
     return n;
 }
@@ -709,23 +738,32 @@ static const struct literal literals[] = {
 };
 
 /* Status bytes worked out by hand from the scenario lists (the csv is not hand typed; these check
-   legacy_status itself). The frame flag is bit 7. A lone sprite (single_8x8) sets nothing else: 9F.
-   five_on_a_line: the fifth, SAT index 4, sets bit 6: C4. overflow_two_lines: the first line in
-   raster order is line 40, whose fifth match is entry 9, and line 100's fifth match, entry 4, does
-   not replace it: C9. overlap_opaque: two solid sprites overlap and set bit 5: BF.
-   overlap_colour0: colour 0 sprites still collide: BF. touching: no overlap: 9F.
-   overlap_off_left_edge: the overlap is at negative dots only: 9F. after_terminator: sprites past
-   the end of list do not collide: 9F. fifth_overlaps: the fifth sprite is not drawn, so no
-   bit 5: C4. magnified_overlap: doubled, the touching pair overlaps: BF. tail: the read at line 80
-   has no flag yet, 1F, and the frame-end read has bit 6 with entry 4: C4. */
+   legacy_status itself). The frame flag is bit 7. With bit 6 clear, bits 4-0 are the last entry the
+   scan of the last scanned line visited (scan_last). A frame-end read sees the scan for line 191,
+   where no scenario has a sprite, so the terminator's index shows: single_8x8 has the end of list at
+   entry 1, so 81; early_clock at entry 3, so 83; after_terminator at entry 1, so 81; four_on_a_line
+   at entry 4, so 84. five_on_a_line: the fifth, SAT index 4, sets bit 6, so C4.
+   overflow_two_lines: the first line in raster order is line 40, whose fifth match is entry 9, and
+   line 100's fifth match, entry 4, does not replace it: C9. overlap_opaque: two solid sprites
+   overlap and set bit 5, and the terminator is entry 2: A2. overlap_colour0: colour 0 sprites still
+   collide: A2. touching: no overlap, terminator entry 2: 82. overlap_off_left_edge: the overlap is
+   at negative dots only, terminator entry 3: 83. fifth_overlaps: the fifth sprite is not drawn, so
+   no bit 5, and its index 4 sets bit 6: C4. magnified_overlap: doubled, the touching pair overlaps,
+   terminator entry 2: A2. tail: the read at line 80 tick 607 has no fifth flag yet (the fifth match
+   is on line 81, after the read) and bits 4-0 are the last entry the line-81 scan visited, its fifth
+   match index 4, so 04; the frame-end read has bit 6 with entry 4: C4. */
 struct status_literal {
-    uint32_t scenario, read_line;
+    uint32_t scenario, read_line, last_line;
     uint32_t want;
 };
 static const struct status_literal status_literals[] = {
-    {0u, FIELD_H, 0x9Fu},  {9u, FIELD_H, 0xC4u},  {10u, FIELD_H, 0xC9u},   {11u, FIELD_H, 0xBFu},
-    {12u, FIELD_H, 0xBFu}, {13u, FIELD_H, 0x9Fu}, {14u, FIELD_H, 0x9Fu},   {15u, FIELD_H, 0x9Fu},
-    {16u, FIELD_H, 0xC4u}, {18u, FIELD_H, 0xBFu}, {19u, TAIL_LINE, 0x1Fu}, {19u, FIELD_H, 0xC4u},
+    {0u, FIELD_H, FIELD_H - 1u, 0x81u},  {9u, FIELD_H, FIELD_H - 1u, 0xC4u},
+    {10u, FIELD_H, FIELD_H - 1u, 0xC9u}, {11u, FIELD_H, FIELD_H - 1u, 0xA2u},
+    {12u, FIELD_H, FIELD_H - 1u, 0xA2u}, {13u, FIELD_H, FIELD_H - 1u, 0x82u},
+    {14u, FIELD_H, FIELD_H - 1u, 0x83u}, {15u, FIELD_H, FIELD_H - 1u, 0x81u},
+    {16u, FIELD_H, FIELD_H - 1u, 0xC4u}, {18u, FIELD_H, FIELD_H - 1u, 0xA2u},
+    {19u, TAIL_LINE, TAIL_LINE + 1u, 0x04u},
+    {19u, FIELD_H, FIELD_H - 1u, 0xC4u},
 };
 
 static void digest_of(enum variant v, enum profile p, uint32_t scenario, char *hex)
@@ -843,7 +881,7 @@ static int check_literals(const char *csv)
     }
     for (size_t i = 0u; i < sizeof status_literals / sizeof status_literals[0]; i++) {
         const struct status_literal *l = &status_literals[i];
-        uint32_t got = legacy_status(&scenarios[l->scenario], l->read_line);
+        uint32_t got = legacy_status(&scenarios[l->scenario], l->read_line, l->last_line);
         if (got != l->want) {
             fprintf(stderr, "status literal %zu: scenario %u line %u is %02X, expected %02X\n", i,
                     l->scenario, l->read_line, got, l->want);

@@ -1287,8 +1287,27 @@ static int fifth_match(const struct scene *s, uint32_t line)
     return -1;
 }
 
+/* The SAT index where the scan of one line stops: the first Y $D0 entry, or the fifth Y match, or
+   31 when neither occurs. The scan visits the terminator and the fifth match, and the status low
+   bits report one less, so this index is what bits 4-0 show while bit 6 is clear (SMS-VDP section
+   7). */
+static uint32_t scene_scan_last(const struct scene *s, uint32_t line)
+{
+    int span = ((s->r1 & 2u) != 0u ? 16 : 8) * ((s->r1 & 1u) != 0u ? 2 : 1), matches = 0;
+    for (uint32_t i = 0u; i < 32u; i++) {
+        int y = i < s->count ? s->e[i].y : 0xD0;
+        if (y == 0xD0)
+            return i;
+        int top = y >= 0xE0 ? y - 255 : y + 1;
+        if ((int)line >= top && (int)line < top + span && ++matches == 5)
+            return i;
+    }
+    return 31u;
+}
+
 /* The status the oracles give at the end of a frame: the frame flag, the coincidence of any line,
-   and the fifth sprite flag with the index of the first fifth match in raster order, or 31. */
+   and the fifth sprite flag with the index of the first fifth match in raster order, or, while the
+   fifth flag is clear, the last entry the line-191 scan visited. */
 static uint32_t scene_status(const struct scene *s)
 {
     uint32_t coincidence = 0u;
@@ -1298,8 +1317,8 @@ static uint32_t scene_status(const struct scene *s)
             fifth = fifth_match(s, line);
         coincidence |= line_coincidence(s, line);
     }
-    return STATUS_FRAME | (coincidence != 0u ? STATUS_COINCIDENCE : 0u) |
-           (fifth >= 0 ? STATUS_FIFTH | (uint32_t)fifth : 0x1Fu);
+    uint32_t low = fifth >= 0 ? STATUS_FIFTH | (uint32_t)fifth : scene_scan_last(s, FIELD_H - 1u);
+    return STATUS_FRAME | (coincidence != 0u ? STATUS_COINCIDENCE : 0u) | low;
 }
 
 /* One frame of the scene on the three profiles: every dot of lines 0 to 191 equals the oracles,
@@ -1507,8 +1526,8 @@ static void sprites_basic(void)
                 for (uint32_t x = 100u; x < 108u; x++)
                     differ += m->field[y][x] != oracle_g1(p, x, y);
             CHECK(differ >= (k == 0u ? 32u : 8u));
-            CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x9Fu);
-            CHECK_EQ_HEX(scene_status(s), 0x9Fu);
+            CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x81u);
+            CHECK_EQ_HEX(scene_status(s), 0x81u);
             if (k == 0u) {
                 CHECK_EQ_HEX(m->field[40][100], colour5[p]);
                 CHECK_EQ_HEX(m->field[47][107], colour5[p]);
@@ -1531,10 +1550,10 @@ static const struct scene same_x = {0u, 2u, {{59, 100, 1, 5}, {59, 100, 1, 6}}};
    index, whether the program wrote its entry first or last, at a different X or the same one. */
 static void sprites_sizes(void)
 {
-    sprite_scene(&big, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&big, BG_G2, 0x00u, 0x9Fu);
-    sprite_scene(&opaque, BG_BLANK, 0x00u, 0xBFu);
-    sprite_scene(&same_x, BG_BLANK, 0x00u, 0xBFu);
+    sprite_scene(&big, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&big, BG_G2, 0x00u, 0x81u);
+    sprite_scene(&opaque, BG_BLANK, 0x00u, 0xA2u);
+    sprite_scene(&same_x, BG_BLANK, 0x00u, 0xA2u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &big, BG_BLANK, 0x00u, 0);
         run(m);
@@ -1572,9 +1591,9 @@ static const struct scene big_zoom = {3u, 1u, {{39, 100, 13, 6}}};
 
 static void sprites_zoom(void)
 {
-    sprite_scene(&lone_zoom, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&big_zoom, BG_G1, 0x00u, 0x9Fu);
-    sprite_scene(&doubled, BG_BLANK, 0x00u, 0xBFu);
+    sprite_scene(&lone_zoom, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&big_zoom, BG_G1, 0x00u, 0x81u);
+    sprite_scene(&doubled, BG_BLANK, 0x00u, 0xA2u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &lone_zoom, BG_BLANK, 0x00u, 0);
         run(m);
@@ -1599,9 +1618,9 @@ static const struct scene early_edge = {0u, 1u, {{19, 30, 1, 0x85}}};
 
 static void sprites_early_clock(void)
 {
-    sprite_scene(&early, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&early, BG_BLANK, 0x08u, 0x9Fu);
-    sprite_scene(&early_edge, BG_BLANK, 0x08u, 0x9Fu);
+    sprite_scene(&early, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&early, BG_BLANK, 0x08u, 0x81u);
+    sprite_scene(&early_edge, BG_BLANK, 0x08u, 0x81u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &early, BG_BLANK, 0x08u, 0);
         cogmaster *plain = sprite_frame(p, &early, BG_BLANK, 0x00u, 0);
@@ -1625,8 +1644,9 @@ static void sprites_early_clock(void)
 }
 
 /* A Y of $D0 ends the list wherever it stands: the entries after it do not exist, and at entry 0 no
-   sprite is drawn, no flag is set and the low bits of the status read $1F. The list ends in a
-   picture whose height a mode 4 frame latched as 224 too (mode 4 ends it only on a 192 line one).
+   sprite is drawn, no flag is set and the low bits of the status read the $D0 entry's index, $00.
+   The list ends in a picture whose height a mode 4 frame latched as 224 too (mode 4 ends it only on
+   a 192 line one).
  */
 static const struct scene empty = {0u,
                                    7u,
@@ -1642,9 +1662,9 @@ static const struct scene ended_at_two = {
 
 static void sprites_terminator(void)
 {
-    sprite_scene(&empty, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&ended, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&ended_at_two, BG_BLANK, 0x00u, 0x9Fu);
+    sprite_scene(&empty, BG_BLANK, 0x00u, 0x80u);
+    sprite_scene(&ended, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&ended_at_two, BG_BLANK, 0x00u, 0x82u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &ended_at_two, BG_BLANK, 0x00u, 0);
         run(m);
@@ -1657,8 +1677,8 @@ static void sprites_terminator(void)
         run(m);
         CHECK_EQ_U64(m->vdp.sprite_count, 0u);
         CHECK_EQ_U64(m->vdp.sprite_overflow, 0u);
-        CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x9Fu);
-        CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x80u);
+        CHECK_EQ_HEX(status_at(m, 192u, 608u), 0x00u);
         /* The height latched as 224: the second frame draws lines 0 to 191 as before. */
         m->vdp.height = 224u;
         run(m);
@@ -1676,9 +1696,9 @@ static const struct scene y_e8 = {3u, 1u, {{0xE8, 60, 8, 6}}};
 
 static void sprites_y_wrap(void)
 {
-    sprite_scene(&y_ff, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&y_e0, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&y_e8, BG_BLANK, 0x00u, 0x9Fu);
+    sprite_scene(&y_ff, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&y_e0, BG_BLANK, 0x00u, 0x81u);
+    sprite_scene(&y_e8, BG_BLANK, 0x00u, 0x81u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &y_ff, BG_BLANK, 0x00u, 0);
         run(m);
@@ -1733,7 +1753,7 @@ static const struct scene two_lines = {0u,
 
 static void sprites_fifth(void)
 {
-    sprite_scene(&four_sprites, BG_BLANK, 0x00u, 0x9Fu);
+    sprite_scene(&four_sprites, BG_BLANK, 0x00u, 0x84u);
     sprite_scene(&five, BG_BLANK, 0x00u, 0xC4u);
     sprite_scene(&five_hidden, BG_BLANK, 0x00u, 0xC4u);
     sprite_scene(&two_lines, BG_BLANK, 0x00u, 0xC9u);
@@ -1741,13 +1761,13 @@ static void sprites_fifth(void)
         cogmaster *m = sprite_frame(p, &two_lines, BG_BLANK, 0x00u, 0);
         /* Before line 40 nothing; after it the first fifth sprite; a read clears it, and the next
            overflow, on line 100, names entry 4. */
-        CHECK_EQ_HEX(status_at(m, 39u, 400u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 39u, 400u), 0x0Au);
         CHECK_EQ_HEX(status_at(m, 60u, 0u), 0x49u);
-        CHECK_EQ_HEX(status_at(m, 60u, 0u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 60u, 0u), 0x0Au);
         CHECK_EQ_U64(m->vdp.fifth_index, 31u);
-        CHECK_EQ_HEX(status_at(m, 99u, 400u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 99u, 400u), 0x0Au);
         CHECK_EQ_HEX(status_at(m, 150u, 0u), 0x44u);
-        CHECK_EQ_HEX(status_at(m, 150u, 0u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 150u, 0u), 0x0Au);
         cogmaster_destroy(m);
 
         /* Without a read in between the first stays when the second line asserts. */
@@ -1759,9 +1779,9 @@ static void sprites_fifth(void)
 }
 
 /* The fifth sprite flag asserts at dot 0 of a line, up to 84 ticks after the scan at tick 600 of
-   the line before, and a status read in between (tick 640 of the line before) clears the latched
-   index: the candidate waits in sprite_overflow as its entry plus 1, and the flag then asserts with
-   the index. The read in the tail sees nothing and takes nothing. */
+   the line before, and a status read in between (tick 640 of the line before) latches no index:
+   the candidate waits in sprite_overflow as its entry plus 1, the flag then asserts with the
+   index, and the tail read reports the last entry the line-40 scan visited, 4. */
 static void sprites_fifth_carry(void)
 {
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
@@ -1773,12 +1793,12 @@ static void sprites_fifth_carry(void)
             CHECK_EQ_U64(m->vdp.sprite_line, 40u);
             CHECK_EQ_U64(m->vdp.sprite_overflow, 5u);
             if (read != 0u) {
-                CHECK_EQ_HEX(status_at(m, 39u, 640u), 0x1Fu);
+                CHECK_EQ_HEX(status_at(m, 39u, 640u), 0x04u);
                 CHECK_EQ_U64(m->vdp.sprite_overflow, 5u);
                 CHECK_EQ_U64(m->vdp.fifth_index, 31u);
             }
             CHECK_EQ_HEX(status_at(m, 40u, 0u), 0x44u);
-            CHECK_EQ_HEX(status_at(m, 40u, 0u), 0x1Fu);
+            CHECK_EQ_HEX(status_at(m, 40u, 0u), 0x04u);
             cogmaster_destroy(m);
         }
     }
@@ -1798,21 +1818,21 @@ static const struct scene left_part = {0u, 2u, {{59, 28, 1, 0x85}, {59, 28, 1, 0
 
 static void sprites_collision(void)
 {
-    sprite_scene(&opaque, BG_BLANK, 0x00u, 0xBFu);
-    sprite_scene(&colour0, BG_BLANK, 0x00u, 0xBFu);
-    sprite_scene(&touching, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&edge, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&edge_in, BG_BLANK, 0x00u, 0xBFu);
-    sprite_scene(&left_off, BG_BLANK, 0x00u, 0x9Fu);
-    sprite_scene(&left_part, BG_BLANK, 0x00u, 0xBFu);
-    sprite_scene(&ended_overlap, BG_BLANK, 0x00u, 0x9Fu);
+    sprite_scene(&opaque, BG_BLANK, 0x00u, 0xA2u);
+    sprite_scene(&colour0, BG_BLANK, 0x00u, 0xA2u);
+    sprite_scene(&touching, BG_BLANK, 0x00u, 0x82u);
+    sprite_scene(&edge, BG_BLANK, 0x00u, 0x82u);
+    sprite_scene(&edge_in, BG_BLANK, 0x00u, 0xA2u);
+    sprite_scene(&left_off, BG_BLANK, 0x00u, 0x82u);
+    sprite_scene(&left_part, BG_BLANK, 0x00u, 0xA2u);
+    sprite_scene(&ended_overlap, BG_BLANK, 0x00u, 0x81u);
     sprite_scene(&fifth_overlap, BG_BLANK, 0x00u, 0xC4u);
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         cogmaster *m = sprite_frame(p, &opaque, BG_BLANK, 0x00u, 0);
-        CHECK_EQ_HEX(status_at(m, 60u, 206u), 0x1Fu); /* dots 0 to 103 drawn */
-        CHECK_EQ_HEX(status_at(m, 60u, 208u), 0x3Fu); /* dot 104 is the first shared one */
-        CHECK_EQ_HEX(status_at(m, 60u, 216u), 0x3Fu); /* dots 105 to 108: 105 to 107 are shared */
-        CHECK_EQ_HEX(status_at(m, 60u, 300u), 0x1Fu); /* dots 109 to 150: none */
+        CHECK_EQ_HEX(status_at(m, 60u, 206u), 0x02u); /* dots 0 to 103 drawn */
+        CHECK_EQ_HEX(status_at(m, 60u, 208u), 0x22u); /* dot 104 is the first shared one */
+        CHECK_EQ_HEX(status_at(m, 60u, 216u), 0x22u); /* dots 105 to 108: 105 to 107 are shared */
+        CHECK_EQ_HEX(status_at(m, 60u, 300u), 0x02u); /* dots 109 to 150: none */
         cogmaster_destroy(m);
     }
 }
@@ -1874,15 +1894,16 @@ static void sprites_class_switch(void)
     }
 }
 
-/* A status read returns the flags with the low bits $1F while the fifth sprite flag is clear and
-   the latched index while it is set, then clears the flags and the index: a second read returns $1F
-   and nothing else, and the latched index is 31 after any read. */
+/* A status read returns the flags with the low bits the last entry the line-191 scan visited while
+   the fifth sprite flag is clear, or the latched index while it is set; it then clears the flags
+   and the index, so a second read returns the scan's low bits alone (the fifth match's entry 4
+   reverts to the terminator's index 5), and the latched index is 31 after any read. */
 static void sprites_status_low(void)
 {
     static const struct {
         const struct scene *scene;
         uint32_t first, later;
-    } frames[3] = {{&lone, 0x9Fu, 0x1Fu}, {&opaque, 0xBFu, 0x1Fu}, {&five, 0xC4u, 0x1Fu}};
+    } frames[3] = {{&lone, 0x81u, 0x01u}, {&opaque, 0xA2u, 0x02u}, {&five, 0xC4u, 0x05u}};
     for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
         for (size_t k = 0u; k < 3u; k++) {
             cogmaster *m = sprite_frame(p, frames[k].scene, BG_BLANK, 0x00u, 0);
@@ -1893,9 +1914,10 @@ static void sprites_status_low(void)
             CHECK_EQ_U64(m->vdp.fifth_index, 31u);
             cogmaster_destroy(m);
         }
-        /* A read before any flag, in the middle of a picture, takes nothing either. */
+        /* A read in the middle of a picture, before any flag, reports the last entry the line's
+           scan visited and latches nothing. */
         cogmaster *m = sprite_frame(p, &five, BG_BLANK, 0x00u, 0);
-        CHECK_EQ_HEX(status_at(m, 10u, 0u), 0x1Fu);
+        CHECK_EQ_HEX(status_at(m, 10u, 0u), 0x05u);
         CHECK_EQ_U64(m->vdp.fifth_index, 31u);
         CHECK_EQ_HEX(status_at(m, 60u, 0u), 0x44u);
         CHECK_EQ_U64(m->vdp.fifth_index, 31u);

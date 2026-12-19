@@ -145,9 +145,11 @@ range fits above $E0 and $E0 or more alike. Colour byte bit 7 is the early
 clock (X minus 32); R0 bit 3 is ignored here (MAME and ares; msvdp says it also
 shifts by eight, which stays open). Four sprites fit a line. The fifth Y match,
 counted even for a transparent or off-screen sprite, sets status bit 6 at the
-first dot of its line, and its table index stays in bits 4–0, the first winning
-until a status read; with bit 6 clear they read $1F, as in Mode 4, whereas
-Young's notes and MAME's `tms9928a.cpp` give the last entry processed. Coincidence,
+first dot of its line while the frame flag is clear, and its table index stays
+in bits 4–0, the first winning until a status read. With bit 6 clear they read
+the last entry the scan visited (Young's notes and MAME's `tms9928a.cpp`; Mode 4
+reads $1F), and with the display off sprites are disabled and they read $1F.
+Coincidence,
 bit 5, follows the pattern bits, so a colour 0 sprite collides (TI's manual and
 Young; MAME's `315_5124.cpp` counts opaque dots, ares a dot over an earlier
 opaque sprite), only on dots 0–255 and not for a sprite after `$D0` or dropped
