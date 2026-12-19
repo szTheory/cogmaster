@@ -2889,11 +2889,15 @@ set_tests_properties(fixtures.vdp_timing.page_control.sms2 PROPERTIES DEPENDS ru
 # Fault prevented: a judge that accepts a VDP timing record outside its row on the SMS1, the
 # Japanese SMS or the Game Gear. Each image runs against the CSV copy whose record 00 range is
 # 0000-0001, below every value it reports, so the judge must exit 1 with "outside its row".
+# The emulator is inserted quoted at each command, not in the shared list: expanding a list
+# variable here unquoted resolves the escaped semicolons that keep wasmtime's --dir preopen
+# inside one argument of the inner command, so on the wasm32 lane the guest cannot read the image.
 set(vdp_wrong -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
-  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DRUN=$<TARGET_FILE:cogmaster-run>
   -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=ntsc
   -DCSV=${fixtures_out}/wrong_value.csv)
-set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_sms1 -DMACHINE=sms1 -DVIDEO=sms
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_sms1 -DMACHINE=sms1 -DVIDEO=sms
   -DINPUT=${pause_input} -DWANT_RECORDS=16
   -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms1.sms -DFRAMES=40
   -DOUT=${fixtures_out}/vdp_timing_sms1.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
@@ -2902,7 +2906,8 @@ cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms1
   COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
-set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_jp -DMACHINE=sms -DVIDEO=sms
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_jp -DMACHINE=sms -DVIDEO=sms
   -DREGION=ntsc-j -DINPUT=${pause_input} -DWANT_RECORDS=16
   -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_jp.sms -DFRAMES=40
   -DOUT=${fixtures_out}/vdp_timing_jp.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
@@ -2911,7 +2916,8 @@ cogmaster_add_test(NAME fixtures.vdp_timing.judge.wrong_value.sms-jp
   COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
-set(cmd ${CMAKE_COMMAND} ${vdp_wrong} -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms
+set(cmd ${CMAKE_COMMAND} ${vdp_wrong} "-DEMULATOR=${fixtures_inner_emulator}"
+  -DNAME=vdp_timing_gg -DMACHINE=gg -DVIDEO=sms
   -DWANT_RECORDS=16
   -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_gg.gg -DFRAMES=40
   -DOUT=${fixtures_out}/vdp_timing_gg.wrong_value.txt -P ${CMAKE_CURRENT_LIST_FILE})
