@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/szTheory/cogmaster/compare/v0.32.7...v0.33.0) (2026-12-19)
+
+
+### Features
+
+* **status:** settle the SG-1000 status register and stage the one sitting ([#136](https://github.com/szTheory/cogmaster/issues/136)) ([c746805](https://github.com/szTheory/cogmaster/commit/c746805ed08d2d41a7e071cfce3a661c76511bd5))
+
 ## [0.32.7](https://github.com/szTheory/cogmaster/compare/v0.32.6...v0.32.7) (2026-12-19)
 
 
