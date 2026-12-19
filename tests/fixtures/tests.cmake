@@ -247,12 +247,16 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
   vt_band(h04lo h04hi ${vt_line_accept_lo} ${vt_line_accept_hi})
   vt_range_hex(want_04 ${h04lo} ${h04hi})
   # The doc-settled rows: the V boundary at line 64, the reload edge on the last active line,
-  # the in-frame write marker, the SMS2 open-bus pull-up and the NMI's V on line 261.
+  # the latch's one-field delay (the value the latch fixture derives from the pinned frame
+  # digests), the SMS2 open-bus pull-up and the NMI's V on line 261.
   vt_hex(want_02 64)
   math(EXPR vt_reload_line "${vt_height} - 1")
   math(EXPR vt_reload_v "${vt_reload_line} + 1")
   vt_hex(want_05 ${vt_reload_v})
-  vt_hex(want_06 1)
+  set(vt_latch_write_field 60)
+  set(vt_latch_visible_field 61)
+  math(EXPR vt_latch_delay "${vt_latch_visible_field} - ${vt_latch_write_field}")
+  vt_hex(want_06 ${vt_latch_delay})
   vt_hex(want_08 255)
   math(EXPR vt_nmi_line "${vt_lines} - 2")
   math(EXPR vt_nmi_vline "${vt_nmi_line} + 1")
@@ -855,6 +859,100 @@ if(CMAKE_SCRIPT_MODE_FILE)
       if(crop0 STREQUAL crop1)
         message(FATAL_ERROR "page control: the two pages have the same native crop ${crop0}")
       endif()
+    endif()
+  elseif(CASE STREQUAL "latch")
+    # The record-06 frame relationship. The image writes R9=8 at line 100 of frame 60 and
+    # restores R9=0 at line 0 of frame 61; the field latch at tick 600 of line 261 sits
+    # between them. A per-field latch leaves frame 60 equal to frame 59, scrolls frame 61 one
+    # tile row and returns frame 62 to the frame-59 picture; a per-line or immediate write
+    # would move frame 60 and fail the hold. The control build writes in the vblank before
+    # the latch, so its scroll reaches frame 60; the early expectation requires that, so the
+    # hold pin is not frozen. The hold derives the one-field delay from the observed frames
+    # and requires the CSV row to equal it.
+    foreach(var NAME IMAGE MACHINE VIDEO REGION BASE SCROLLED EXPECT CSV)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "latch: -D${var} is required")
+      endif()
+    endforeach()
+    function(latch_frame result frames)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE}
+          --video-mode ${VIDEO} --region ${REGION} --frames ${frames} --hash
+        RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0" OR NOT text MATCHES "^frame ${frames} sha256 ([0-9a-f]+)\n$")
+        message(FATAL_ERROR "latch: ${NAME} at ${frames} frames: exit ${rc}\n${text}${err}")
+      endif()
+      set(${result} ${CMAKE_MATCH_1} PARENT_SCOPE)
+    endfunction()
+    latch_frame(f59 59)
+    latch_frame(f60 60)
+    latch_frame(f61 61)
+    latch_frame(f62 62)
+    if(EXPECT STREQUAL "hold")
+      if(NOT f59 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 59 is ${f59}, not the baseline ${BASE}")
+      endif()
+      if(NOT f60 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 60 is ${f60}, not the baseline ${BASE}")
+      endif()
+      if(NOT f61 STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} frame 61 is ${f61}, not the pinned scrolled ${SCROLLED}")
+      endif()
+      if(NOT f62 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 62 is ${f62}, not the baseline ${BASE}")
+      endif()
+      if(BASE STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} baseline and scrolled pins are the same digest ${BASE}")
+      endif()
+      set(visible "")
+      if(NOT f59 STREQUAL BASE)
+        set(visible 59)
+      elseif(NOT f60 STREQUAL BASE)
+        set(visible 60)
+      elseif(NOT f61 STREQUAL BASE)
+        set(visible 61)
+      elseif(NOT f62 STREQUAL BASE)
+        set(visible 62)
+      endif()
+      if(NOT visible STREQUAL "61")
+        message(FATAL_ERROR "latch: ${NAME} the visible scroll is at frame '${visible}', not frame 61")
+      endif()
+      math(EXPR delay "${visible} - 60")
+      math(EXPR delay_hex "${delay}" OUTPUT_FORMAT HEXADECIMAL)
+      string(REGEX REPLACE "^0x" "" delay_hex "${delay_hex}")
+      string(TOUPPER "${delay_hex}" delay_hex)
+      string(LENGTH "${delay_hex}" digits)
+      math(EXPR pad "4 - ${digits}")
+      string(REPEAT 0 ${pad} zeros)
+      set(delay_hex "${zeros}${delay_hex}")
+      file(STRINGS "${CSV}" latch_rows REGEX "^${NAME},06:")
+      if(NOT latch_rows)
+        message(FATAL_ERROR "latch: ${CSV} has no ${NAME} 06 row")
+      endif()
+      list(GET latch_rows 0 latch_row)
+      string(REPLACE "," ";" latch_fields "${latch_row}")
+      list(GET latch_fields 3 latch_expected)
+      list(GET latch_fields 4 latch_source)
+      string(REGEX REPLACE "!$" "" latch_expected "${latch_expected}")
+      if(NOT latch_expected STREQUAL delay_hex)
+        message(FATAL_ERROR "latch: ${NAME} 06 row expects ${latch_expected}, the observation derives ${delay_hex}")
+      endif()
+      if(NOT latch_source STREQUAL "derived")
+        message(FATAL_ERROR "latch: ${NAME} 06 row source is '${latch_source}', not derived")
+      endif()
+      message(STATUS "latch: ${NAME} frames 59=${f59} 60=${f60} 61=${f61} 62=${f62}, 06 derives ${delay_hex}")
+    elseif(EXPECT STREQUAL "early")
+      if(NOT f59 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 59 is ${f59}, not the baseline ${BASE}")
+      endif()
+      if(NOT f60 STREQUAL SCROLLED)
+        message(FATAL_ERROR "latch: ${NAME} frame 60 is ${f60}, not the pinned scrolled ${SCROLLED}")
+      endif()
+      if(NOT f61 STREQUAL BASE)
+        message(FATAL_ERROR "latch: ${NAME} frame 61 is ${f61}, not the baseline ${BASE}")
+      endif()
+      message(STATUS "latch: ${NAME} control frames 59=${f59} 60=${f60} 61=${f61}: the scroll reached the write frame")
+    else()
+      message(FATAL_ERROR "latch: unknown EXPECT '${EXPECT}'")
     endif()
   elseif(CASE STREQUAL "count_control")
     # Run the judged image once, duplicate or drop one record line, then judge the copy with
@@ -2854,6 +2952,40 @@ foreach(spec IN ITEMS "vdp_timing_sms1|sms1|sms1|sms|ntsc-u|sms"
   set_tests_properties(fixtures.vdp_timing.page_control.${pc_profile}
     PROPERTIES DEPENDS runner.hashes_file)
 endforeach()
+
+# Fault prevented: a latch that is claimed but never observed, so a per-line or immediate write
+# passes. The image writes R9=8 at line 100 of frame 60 and restores it at line 0 of frame 61;
+# the hold requires frame 60 to equal frame 59, frame 61 to be the pinned scroll and frame 62 to
+# be the baseline again, and derives the CSV row's one-field delay from those frames.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.latch.sms2
+  COMMAND ${CMAKE_COMMAND} -DCASE=latch -DNAME=vdp_timing_sms2
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DEXPECT=hold
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_sms2.sms
+    -DBASE=${COGMASTER_VDP_TIMING_LATCH_BASE_SHA256}
+    -DSCROLLED=${COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256}
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a frame-60 pin that is frozen and cannot catch a scroll in the write frame.
+# The control build writes R9 in the vblank before the field latch, so its frame 60 is the
+# scrolled picture and frames 59 and 61 are the baseline; a frozen pin would fail the early
+# scroll, and a scroll that persists would fail the frame-61 baseline.
+# Timeout: 20 s floor; provisional until measured.
+cogmaster_add_test(NAME fixtures.vdp_timing.latch.control
+  COMMAND ${CMAKE_COMMAND} -DCASE=latch -DNAME=vdp_timing_latch_control
+    -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DEXPECT=early
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.sms
+    -DBASE=${COGMASTER_VDP_TIMING_LATCH_BASE_SHA256}
+    -DSCROLLED=${COGMASTER_VDP_TIMING_LATCH_CONTROL_SCROLLED_SHA256}
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a Game Gear page-2 row that reads as a value, so the zero-valid page's six
 # ---- rows could pass as measurements. The CSV copy removes the ! from record 0A, and the Game

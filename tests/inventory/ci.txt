@@ -354,6 +354,8 @@ fixtures.vdp_timing.judge.wrong_value.gg	fixtures,portable
 fixtures.vdp_timing.judge.wrong_value.sms-jp	fixtures,portable
 fixtures.vdp_timing.judge.wrong_value.sms1	fixtures,portable
 fixtures.vdp_timing.judge.wrong_value.sms2	fixtures,portable
+fixtures.vdp_timing.latch.control	fixtures,portable
+fixtures.vdp_timing.latch.sms2	fixtures,portable
 fixtures.vdp_timing.mailbox.gg	fixtures,portable
 fixtures.vdp_timing.mailbox.sms-jp	fixtures,portable
 fixtures.vdp_timing.mailbox.sms1	fixtures,portable
