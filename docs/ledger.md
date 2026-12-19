@@ -76,6 +76,13 @@ over frames 1 to F, for an owned fixture, no script; a regression lock, never a 
 them. Format 1 files (`ntsc-u|ntsc-j|pal|any`, no `tv`, no `fm`) are still read and always written as format 2;
 `cases` prints a row's fields for readers.
 
+A judged row's evidence may carry one or more ` oracle=<lane>:<agree|diverge>@<frame>` suffixes appended to the
+evidence it already holds. The lane is one of `mame`, `gpgx` or `flubba`; the frame is the frame the comparison
+was taken at, which is the lane's comparison frame and not the row's predicate frame. The suffix is appended,
+never a replacement, and it never changes a row's status; an unjudged row keeps `no owner dump` and gains
+nothing. The whole-list gate accepts the optional suffix on a judged SG-1000 row and refuses a malformed one,
+such as an upper-case lane token.
+
 A `drawn@F` predicate (display enabled, no first fault, and at least one frame up to F holding a pixel that differs from that frame's first pixel) was evaluated and not adopted, because a measurement over a private library showed it would change no verdict there; `boots` remains the judged library predicate, and the ledger accepts no such kind.
 
 Format 2 replaced the single region column (`ntsc-u`, `ntsc-j`, `pal`, `any`) by `region` and `tv` and added
