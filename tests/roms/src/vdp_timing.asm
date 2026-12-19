@@ -25,8 +25,9 @@
 ;   03 H at frame-interrupt acceptance
 ;   04 H at line-interrupt acceptance
 ;   05 V at the line-interrupt reload edge
-;   06 in-frame reg-9 write marker (the per-frame latch is settled by the
-;      pinned page digest, not by a guest read)
+;   06 the scheduled mid-field reg-9 write marker (the per-field latch is
+;      measured by the pinned frame digests at frames 59-62, not by a guest
+;      read)
 ;   07 SMS1 zoom slot collision flag (valid only on profile 1; invalid on
 ;      the other profiles, which have no SMS1 zoom slot rule)
 ;   08 open-bus byte (valid on the SMS profiles; invalid on the Game Gear)
@@ -41,6 +42,17 @@
 ; take Pause, so a Pause edge inside a 40-frame run is captured, and 2 on
 ; the Game Gear, which has no Pause NMI.
 ;
+; Record 06 is the vertical-scroll latch. The image writes R9=8 at line 100
+; of field 60 and restores R9=0 at line 0 of field 61; the field latch at
+; tick 600 of line 261 sits between them (SMS-VDP 3.3 and 4.7;
+; docs/hardware/video.md). Under the per-field latch frame 60 is the frame-59
+; picture, frame 61 is the page scrolled one tile row and frame 62 is the
+; frame-59 picture again. A per-line or immediate write would apply to the
+; remainder of field 60, so frame 60 would differ from frame 59. The
+; VDP_TIMING_LATCH_CONTROL build writes R9 in the vblank before the field
+; latch, at the frame-59 interrupt, so the same scroll appears one field
+; earlier; the pinned frame digests at 59-62 are the observation.
+
 ; Records 00 and 03 are the two reads of one frame handler: 03 is the first
 ; $7F sample, the acceptance position; 00 is the sample after the status
 ; acknowledge, the handler entry. Records 01 and 04 are the same pair in the
@@ -87,6 +99,16 @@
 .DEFINE VDP_TIMING_SEAL_FRAME 30
 .ENDIF
 
+; Record 06's schedule: R9=8 at line 100 of the runner's frame 60, R9=0 at
+; line 0 of frame 61. The field latch at tick 600 of line 261 sits between
+; them (SMS-VDP 3.3 and 4.7; docs/hardware/video.md). The image spends its
+; first three frames in setup with interrupts off, so FRAME_COUNT, which
+; counts the interrupts the handler has taken, lags the runner's frame
+; number by VDP_TIMING_SETUP_FRAMES; the comparisons below subtract it.
+.DEFINE VDP_TIMING_SETUP_FRAMES 3
+.DEFINE VDP_TIMING_LATCH_WRITE_FIELD 60
+.DEFINE VDP_TIMING_LATCH_RESTORE_FIELD 61
+
 .DEFINE ROM_ID 17
 .DEFINE H_FRAME $C220
 .DEFINE FRAME_COUNT $C221
@@ -99,7 +121,7 @@
 .DEFINE NMI_COUNT $C229
 .DEFINE R9_MARK $C22A
 .DEFINE OPEN_BUS $C22B
-.DEFINE H_LATCH1 $C22C
+.DEFINE LATCH_DONE $C22C
 .DEFINE H_LATCH_DIFF $C22D
 .DEFINE H_ACC $C22E
 .DEFINE ZOOM_COLLIDE $C22F
@@ -214,26 +236,6 @@ wait_v40:
     jr z,wait_v40
     ld (V_BOUND),a
 
-    ; Record 06: write R9 at line 100, inside the frame before the tick-600
-    ; latch (SMS-VDP sections 3.3 and 4.7). The marker is the write itself.
-    ; Restore R9 straight after: the field latch would otherwise carry 8 into
-    ; the background and scroll the page one tile row up, out of the Game Gear
-    ; window. The restore keeps the page at the rows the layout names.
-wait_line100:
-    in a,($7E)
-    cp $64
-    jr nz,wait_line100
-    ld a,8
-    out ($BF),a
-    ld a,$89
-    out ($BF),a
-    ld a,1
-    ld (R9_MARK),a
-    xor a
-    out ($BF),a
-    ld a,$89
-    out ($BF),a
-
     ; Record 08: the open-bus byte after LD A,$12, the form the measurement
     ; list names (SMS-SYSTEM section 9). $FF on the Master System 2 and the
     ; Game Gear; the SMS1 retains the last driven byte, the IN's port operand.
@@ -279,6 +281,12 @@ wait_seal:
     jr c,wait_seal
 sealed:
     di
+    ; Record 06 records that the image schedules the mid-field write. The
+    ; latch itself is not guest-readable (the VDP has no framebuffer
+    ; readback), so the pinned frame digests are the evidence and the CSV
+    ; citation names the latch fixture.
+    ld a,1
+    ld (R9_MARK),a
     ; Record 09: two TH low-to-high captures, after the handler records are
     ; collected because the first capture freezes every later $7F read.
     in a,($7E)
@@ -305,6 +313,38 @@ wait_v_change:
     ei
 forever:
     halt
+    ; Record 06: run the scheduled write once, when the frame interrupt at
+    ; line 192 of the runner's frame 59 has advanced the 16-bit counter to
+    ; 56 (VDP_TIMING_LATCH_WRITE_FIELD - 1 - VDP_TIMING_SETUP_FRAMES). The
+    ; guard stops a re-entry on the line interrupt that wakes the loop
+    ; before the next frame interrupt.
+    ld a,(LATCH_DONE)
+    or a
+    jr nz,latch_guard_done
+    ld a,(FRAME_COUNT+1)
+    or a
+    jr nz,latch_guard_done
+    ld a,(FRAME_COUNT)
+    cp VDP_TIMING_LATCH_WRITE_FIELD - 1 - VDP_TIMING_SETUP_FRAMES
+    jr nz,latch_guard_done
+.IFDEF VDP_TIMING_LATCH_CONTROL
+    ; The control build writes in the vblank before the field latch, at the
+    ; frame-59 interrupt, so the same scroll reaches frame 60.
+    call latch_write
+    call wait_v100
+    call latch_restore
+.ELSE
+    ; The default build reaches line 100 of field 60, writes R9, then waits
+    ; for line 0 of field 61, after the field latch at the end of field 60.
+    call wait_v100
+    call latch_write
+    call wait_v0
+    call latch_restore
+.ENDIF
+    ld a,1
+    ld (LATCH_DONE),a
+    jr forever
+latch_guard_done:
     ld de,330
     call frame_equals
     jr nz,check_page1
@@ -332,6 +372,52 @@ frame_equals:
     ret nz
     ld a,(FRAME_COUNT+1)
     cp d
+    ret
+
+; Poll $7E until the V counter reads line 100 ($64). Uses A only, because
+; the frame handler clobbers HL.
+wait_v100:
+    in a,($7E)
+    cp $64
+    jr nz,wait_v100
+    ret
+
+; Poll $7E until line 0 of the field the schedule names. The 16-bit counter
+; is checked in an instruction, so a stale line 0 of an earlier field cannot
+; pass: the block runs at frame 59, so the high byte is zero. Uses A only,
+; because the frame handler clobbers HL.
+wait_v0:
+    in a,($7E)
+    or a
+    jr nz,wait_v0
+    ld a,(FRAME_COUNT+1)
+    or a
+    jr nz,wait_v0
+    ld a,(FRAME_COUNT)
+    cp VDP_TIMING_LATCH_RESTORE_FIELD - 1 - VDP_TIMING_SETUP_FRAMES
+    jr nz,wait_v0
+    ret
+
+; Write R9=8. The interrupts-off bracket protects the two-byte control write
+; from the handler's status read, which clears the control-port write latch
+; (SMS-VDP section 2.6), exactly as the page draws are bracketed.
+latch_write:
+    di
+    ld a,8
+    out ($BF),a
+    ld a,$89
+    out ($BF),a
+    ei
+    ret
+
+; Restore R9=0 in the same bracket.
+latch_restore:
+    di
+    xor a
+    out ($BF),a
+    ld a,$89
+    out ($BF),a
+    ei
     ret
 
 ; The frame and line handler. Its first $7F read is the acceptance sample;

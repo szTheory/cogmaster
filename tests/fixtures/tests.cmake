@@ -1039,6 +1039,28 @@ foreach(spec IN ITEMS sms1:1:sms sms2:2:sms jp:3:sms gg:4:gg)
       ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
   list(APPEND fixtures_images ${vdp_timing_image})
 endforeach()
+# One control build of the same source: VDP_TIMING_LATCH_CONTROL moves the record-06 R9 write into
+# the vblank before the field latch, at the frame-59 interrupt, so the same scroll reaches the
+# write frame and the frame-60 pin cannot be frozen. It gets a generated link file; the committed
+# profile link files are unchanged.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${fixtures_src}/vdp_timing_sms2.link)
+file(READ ${fixtures_src}/vdp_timing_sms2.link latch_control_link)
+string(REPLACE "vdp_timing_sms2.o" "vdp_timing_latch_control.o"
+  latch_control_link "${latch_control_link}")
+file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.link
+  CONTENT "${latch_control_link}")
+set(vdp_timing_latch_control_image
+  ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.sms)
+add_custom_command(OUTPUT ${vdp_timing_latch_control_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -D VDP_TIMING_PROFILE=2 -D VDP_TIMING_LATCH_CONTROL=1
+    -o ${COGMASTER_FIXTURES_DIR}/vdp_timing_latch_control.o vdp_timing.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r vdp_timing_latch_control.link ${vdp_timing_latch_control_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/vdp_timing.asm ${fixtures_src}/vdp_timing_sms2.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${vdp_timing_latch_control_image})
 # One hostile variant per profile that reaches the legacy span: the same source with
 # VDP_TIMING_HOSTILE=1 fills VRAM with deterministic garbage and cycles the legacy mode nibble
 # every frame, so the guest spins in the legacy span. The native Game Gear is excluded: its legacy
