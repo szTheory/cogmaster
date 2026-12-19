@@ -1,4 +1,10 @@
 #!/bin/sh
-# Scans every local-branch commit that no remote has yet, so the first push
-# covers the whole history and later pushes cover only what is new.
-exec "$(git rev-parse --show-toplevel)/scripts/hygiene.sh" --history --branches --not --remotes
+# Scans the commits this push sends (stdin refs); "no remote has it" grows forever after squash merges.
+set -eu
+zero=0000000000000000000000000000000000000000
+t=$(mktemp); trap 'rm -f "$t"' EXIT; cat > "$t"; set --
+while read -r _ l r m; do
+  case $l in 0000*) continue;; esac
+  case $m in 0000*) set -- "$@" "$l" --not --remotes;; *) set -- "$@" "$m..$l";; esac
+done < "$t"
+[ $# -eq 0 ] || exec "$(git rev-parse --show-toplevel)/scripts/hygiene.sh" --history "$@"

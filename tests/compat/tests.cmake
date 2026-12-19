@@ -777,11 +777,13 @@ cogmaster_add_test(NAME compat.migration
     -P ${CMAKE_CURRENT_LIST_DIR}/migration.cmake LABELS ${compat_labels} TIMEOUT 60)
 # Fault prevented: a classifier that writes a Game Gear line into a Master System row, an audio or RAM row that receives
 # picture evidence, a divergence that reaches no section or the wrong one, and an unreadable report that turns the queue red.
-# Timeout: 30 s floor; the stand-in ledger is five rows and the report is a literal.
+# Timeout: 90 s floor; the script makes 23 shell invocations and a shell start costs ~1.4 s on windows-arm64 (the
+# control's first invocation measures 1.48 s there), which overran 30 s in runs 50480905518, 50481620715 and
+# 50512116350.
 cogmaster_add_test(NAME compat.oracle
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=oracle
     -DOUT=${PROJECT_BINARY_DIR}/tests/compat-oracle -P ${CMAKE_CURRENT_LIST_DIR}/oracle.cmake
-  LABELS ${compat_labels} TIMEOUT 30)
+  LABELS ${compat_labels} TIMEOUT 90)
 set(compat_oracle_wrong ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=oracle -DWRONG=ON
   -DOUT=${PROJECT_BINARY_DIR}/tests/compat-oracle-wrong -P ${CMAKE_CURRENT_LIST_DIR}/oracle.cmake)
 string(REPLACE ";" "$<SEMICOLON>" compat_oracle_wrong "${compat_oracle_wrong}")
