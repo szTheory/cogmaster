@@ -17,6 +17,16 @@
    0x11, so that comparison is exact. A dot whose channels are not a nibble
    times 0x11 is named as a difference.
 
+   The Master System's colour is six bits, two per channel, and neither of the
+   modes above reads it: --palette sms maps a triple to the six-bit index
+   instead. cogmaster writes each two-bit channel c as the four-bit value 5c,
+   which the PNG expands by 0x11 to 0, 85, 170 or 255. MAME's 315-5124 writes
+   its measured ramp instead: 0, 78, 160 or 238 on red and green, and 0, 98,
+   160 or 238 on blue (MAME's BSD-3 src/devices/video/315_5124.cpp at pin
+   1d7a454ed79e, level[] and blue_level[]). The mode decodes both encodings to
+   the same index, so the comparison is symmetric, and names a channel that is
+   neither as not an SMS colour.
+
    The TMS palette facts are copied from tests/fixtures/legacy.c, which records
    them from MAME's BSD-3 src/devices/video/tms9928a.cpp at pin 1d7a454ed79e.
    This tool includes no core header. */
@@ -26,7 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum palette_mode { PALETTE_TMS, PALETTE_RGB444 };
+enum palette_mode { PALETTE_TMS, PALETTE_RGB444, PALETTE_SMS };
 
 struct tms_rgb {
     uint8_t r, g, b;
@@ -66,6 +76,38 @@ static int rgb444_value(uint8_t r, uint8_t g, uint8_t b, uint16_t *value)
         return -1;
     *value = (uint16_t)((r / 0x11u) | ((g / 0x11u) << 4) | ((b / 0x11u) << 8));
     return 0;
+}
+
+/* One two-bit SMS channel from its 8-bit level, or -1 when the level is
+   neither writer's. The core's levels are 0, 85, 170 and 255; MAME's measured
+   ramp is 0, 78, 160 and 238 on red and green, and 0, 98, 160 and 238 on blue.
+   The shared levels 0, 160 and 238 (and the core's own on blue) decode the
+   same either way, so one rule reads both pictures. */
+static int sms_level(uint8_t c, int blue)
+{
+    switch (c) {
+    case 0: return 0;
+    case 85: return 1;
+    case 170: return 2;
+    case 255: return 3;
+    case 78: return blue ? -1 : 1;
+    case 98: return blue ? 1 : -1;
+    case 160: return 2;
+    case 238: return 3;
+    default: return -1;
+    }
+}
+
+/* The packed six-bit SMS index of a triple (red shifted four, green two, blue
+   zero), or -1 when a channel is not an SMS level. */
+static int sms_index(uint8_t r, uint8_t g, uint8_t b)
+{
+    int ir = sms_level(r, 0);
+    int ig = sms_level(g, 0);
+    int ib = sms_level(b, 1);
+    if (ir < 0 || ig < 0 || ib < 0)
+        return -1;
+    return (ir << 4) | (ig << 2) | ib;
 }
 
 /* What one comparison found: the row width it used, the row count, and the
@@ -138,6 +180,24 @@ static int compare_rgb(const uint8_t *a, const uint8_t *b, size_t pixels, size_t
             }
             continue;
         }
+        if (mode == PALETTE_SMS) {
+            int ia = sms_index(pa[0], pa[1], pa[2]);
+            int ib = sms_index(pb[0], pb[1], pb[2]);
+            if (ia < 0 || ib < 0) {
+                result->diff_dot = i;
+                printf("first difference at %lu,%lu: %s is not an SMS colour\n",
+                       (unsigned long)(i % width), (unsigned long)(i / width),
+                       ia < 0 ? "the first picture" : "the second picture");
+                return 1;
+            }
+            if (ia != ib) {
+                result->diff_dot = i;
+                printf("first difference at %lu,%lu: SMS index %d, expected %d\n",
+                       (unsigned long)(i % width), (unsigned long)(i / width), ib, ia);
+                return 1;
+            }
+            continue;
+        }
         int ia = palette_index(pa[0], pa[1], pa[2]);
         int ib = palette_index(pb[0], pb[1], pb[2]);
         if (ia < 0 || ib < 0) {
@@ -188,6 +248,26 @@ static uint8_t *read_rgb(const char *path, size_t *size)
     fclose(file);
     *size = (size_t)end;
     return buf;
+}
+
+/* The core's six-bit SMS encoding: each two-bit channel times five, which the
+   PNG expands by 0x11 to 0, 85, 170 or 255. */
+static void sms_core_rgb(unsigned index, uint8_t *rgb)
+{
+    rgb[0] = (uint8_t)(((index >> 4) & 3u) * 85u);
+    rgb[1] = (uint8_t)(((index >> 2) & 3u) * 85u);
+    rgb[2] = (uint8_t)((index & 3u) * 85u);
+}
+
+/* MAME's measured 315-5124 ramp: 0, 78, 160, 238 on red and green; 0, 98,
+   160, 238 on blue. */
+static void sms_mame_rgb(unsigned index, uint8_t *rgb)
+{
+    static const uint8_t rg[4] = {0, 78, 160, 238};
+    static const uint8_t bl[4] = {0, 98, 160, 238};
+    rgb[0] = rg[(index >> 4) & 3u];
+    rgb[1] = rg[(index >> 2) & 3u];
+    rgb[2] = bl[index & 3u];
 }
 
 /* Two small in-memory pictures prove a match, a one-dot mismatch and a flip
@@ -297,10 +377,59 @@ static int self_test(void)
     free(gg_copy);
     free(gg_shift);
 
+    /* The Master System's six-bit palette: a 256x192 picture in the core's
+       encoding and the same indices in MAME's measured ramp must match in sms
+       mode, while a one-dot shift fails naming dot 0 and a channel neither
+       writer produces is named as not an SMS colour. */
+    const size_t sms_pixels = 256u * 192u;
+    uint8_t *sms_core = (uint8_t *)malloc(3u * sms_pixels);
+    uint8_t *sms_mame = (uint8_t *)malloc(3u * sms_pixels);
+    uint8_t *sms_shift = (uint8_t *)malloc(3u * sms_pixels);
+    uint8_t *sms_bad = (uint8_t *)malloc(3u * sms_pixels);
+    if (sms_core == NULL || sms_mame == NULL || sms_shift == NULL || sms_bad == NULL) {
+        free(sms_core);
+        free(sms_mame);
+        free(sms_shift);
+        free(sms_bad);
+        fputs("mame_compare self-test: out of memory\n", stderr);
+        return 1;
+    }
+    for (size_t i = 0u; i < sms_pixels; i++) {
+        unsigned index = (unsigned)((i * 7u + 1u) & 63u);
+        unsigned next = (unsigned)(((i + 1u) * 7u + 1u) & 63u);
+        sms_core_rgb(index, &sms_core[3u * i]);
+        sms_mame_rgb(index, &sms_mame[3u * i]);
+        sms_mame_rgb(next, &sms_shift[3u * i]);
+        sms_mame_rgb(index, &sms_bad[3u * i]);
+    }
+    /* Dot 5's green channel is neither the core's nor MAME's level. */
+    sms_bad[3u * 5u + 1u] = 120u;
+    if (compare_rgb(sms_core, sms_mame, sms_pixels, 256u, PALETTE_SMS, &result) != 0 ||
+        result.width != 256u || result.height != 192u)
+        failures++;
+    if (compare_rgb(sms_core, sms_shift, sms_pixels, 256u, PALETTE_SMS, &result) != 1 ||
+        result.diff_dot != 0u)
+        failures++;
+    if (compare_rgb(sms_core, sms_bad, sms_pixels, 256u, PALETTE_SMS, &result) != 1 ||
+        result.diff_dot != 5u)
+        failures++;
+    /* The pair is not readable as TMS9918A entries, so this control fails if
+       the sms mode above is dropped. */
+    if (compare_rgb(sms_core, sms_mame, sms_pixels, 256u, PALETTE_TMS, &result) != 1 ||
+        result.diff_dot != 0u)
+        failures++;
+    free(sms_core);
+    free(sms_mame);
+    free(sms_shift);
+    free(sms_bad);
+
     if (failures != 0) {
         fprintf(stderr, "mame_compare self-test: %d failures\n", failures);
         return 1;
     }
+    puts("mame_compare self-test: the SMS palette mode matches the core and MAME encodings, "
+         "names a one-index shift at dot 0,0 and an unreadable channel, and the tms mode "
+         "cannot read the pair");
     puts("mame_compare self-test: match, expansion, mismatch, flip, the Game Gear palette, "
          "one-dot shift and width controls pass");
     return 0;
@@ -323,12 +452,14 @@ static int parse_palette(const char *text)
         return PALETTE_TMS;
     if (strcmp(text, "rgb444") == 0)
         return PALETTE_RGB444;
+    if (strcmp(text, "sms") == 0)
+        return PALETTE_SMS;
     return -1;
 }
 
 static void usage(void)
 {
-    fputs("usage: mame_compare [--width N] [--palette tms|rgb444] FIRST.rgb SECOND.rgb | "
+    fputs("usage: mame_compare [--width N] [--palette tms|rgb444|sms] FIRST.rgb SECOND.rgb | "
           "mame_compare --self-test\n",
           stderr);
 }
