@@ -4,11 +4,18 @@ set -eu
 export LC_ALL=C
 export COMPAT_CATALOG="${COMPAT_CATALOG:-tests/compat/catalog.tsv}" COMPAT_REASONS="${COMPAT_REASONS:-tests/compat/reasons.txt}" COMPAT_SLOTS="${COMPAT_SLOTS:-tests/compat/slots.txt}"
 mode=$1; shift
+if [ "$mode" = oracle ]; then
+  [ "$#" -eq 2 ] && [ -f "$1" ] && [ -f "$2" ] && [ "$(wc -c < "$2")" -le 4194304 ] || { echo 'compat: invalid ledger input' >&2; exit 2; }
+  export DELTA=$2
+  set -- "$1"
+fi
 for input do
   [ -f "$input" ] && [ "$(wc -c < "$input")" -le 4194304 ] || { echo 'compat: invalid ledger input' >&2; exit 2; }
 done
 awk -v mode="$mode" '
 function bad() { print "compat: invalid ledger record " NR > "/dev/stderr"; failed=1; exit 2 }
+function dbad(s) { print "compat: oracle delta " s > "/dev/stderr"; failed=1; exit 2 }
+function dwarn(s) { print "compat: oracle " s > "/dev/stderr" }
 function day(s, a,y,m,d,n,i) {
   if(s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) bad(); split(s,a,"-"); y=a[1]+0; m=a[2]+0; d=a[3]+0;
   n=(m==2?28+(y%4==0 && (y%100!=0 || y%400==0)):(m==4 || m==6 || m==9 || m==11?30:31)); if(y<1970 || m<1 || m>12 || d<1 || d>n) bad();
@@ -39,10 +46,14 @@ function reasons(r) { if(!loaded++) while((r=(getline line < ENVIRON["COMPAT_REA
 function slots(r) { if(!slots_loaded++) while((r=(getline line < ENVIRON["COMPAT_SLOTS"]))!=0) { if(r<0) bad(); if(line !~ /^#/ && line!="") { sl[line]=1; sn++ } } if(!sn) bad() }
 function rel(k, s) { s=statuses[1,k]; return (s=="unsupported" && ok[substr(evid[1,k],8)]=="retired" && cs[ids[k]]!="unsupported") || (s=="skipped" && cs[ids[k]]!="skipped") }
 function emit(k, j,line) { line=""; for(j=1;j<=10;j++) line=line (j>1?",":"") quote(r[k,j]); print line }
-BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date"; header="id,title,machine,region,tv,mapper,predicate,status,evidence,date"; empty="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"; if(mode!="normalize" && mode!="cases" && mode!="docs" && mode!="ratchet" && mode!="results" && mode!="update") bad();
+BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date"; header="id,title,machine,region,tv,mapper,predicate,status,evidence,date"; empty="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"; if(mode!="normalize" && mode!="cases" && mode!="docs" && mode!="ratchet" && mode!="results" && mode!="update" && mode!="oracle") bad();
   cap_fixture=24; cap_unsupported=20; cap_fail=40; cap_other=40; cap_groups=60; cap_reasons=32; split(cap_groups " " cap_reasons " " cap_fixture " " cap_unsupported " " cap_fail " " cap_other,pc," ")
   # Fault prevented: a protected comparison or an update that quietly skips the catalog rules because it could not read the data, so a pass on a board that does not exist is accepted.
   if(mode=="update" || mode=="ratchet" || mode=="docs") while((got=(getline line < ENVIRON["COMPAT_CATALOG"]))!=0) { if(got<0) bad(); split(line,t,"\t"); if(length(t[1])==40 && t[1] ~ /^[0-9a-f]+$/) titles[t[1]]=t[5]; cm[t[1]]=t[2]; cslot[t[1]]=t[4]; cp[t[1]]=(t[2]=="sg" ? (t[4] ~ /^[a-z][a-z0-9_-]*$/ ? t[4] : "none") : t[3]); cs[t[1]]=(t[6]==""?"unknown":t[6]); locked+=(t[6]=="unsupported" || t[6]=="skipped") }
+  if(mode=="oracle") { if(ENVIRON["DELTA"]=="") dbad("no delta"); while((got=(getline dl < ENVIRON["DELTA"]))>0) { split(dl,a,"\t")
+      if(length(a)!=7 || a[1]!~/^fixture\/[A-Za-z0-9_.-]+$/ || a[2]!~/^(sms|sms1|gg|sg)$/ || a[3]!~/^(export|japan)$/ || a[4]!~/^(ntsc|pal)$/ || a[5]!~/^(mame|gpgx|flubba)$/ || a[6]!~/^(agree|diverge)$/ || a[7]!~/^[0-9]+$/ || length(a[7])>10) dbad("bad line")
+      k=a[1] "|" a[2] "|" a[3] "|" a[4] SUBSEP a[5]; if(k in dv) dbad("duplicate " a[1]); dv[k]=a[6] "@" a[7] }
+    if(got<0) dbad("unreadable delta") }
 }
 {
   sub(/\r$/,"" ); if(length($0)>4096 || $0=="" || $0 ~ /[[:cntrl:]]/ || FNR>8193) bad();
@@ -68,6 +79,7 @@ BEGIN { header1="id,title,machine,region,mapper,predicate,status,evidence,date";
   f[7]=predicate(f[7],f[3],f[4]); key=f[1] "|" f[3] "|" f[4] "|" f[5] "|" f[6] "|" config "|" parameter;
   if(parameter ~ /^audio@/ && (config !~ /;script=none;/ || f[1] !~ /^fixture\//)) bad();
   if(length(f[1])==40 && kind!="boots" && !(mode=="update" && stage==2)) bad();
+  if(mode=="oracle") { o=f[1] "|" f[3] "|" f[4] "|" f[5]; anyrow[o]=1; if(kind=="frame" || kind=="boots") pic[o]=(o in pic?"":key) }
   if((stage SUBSEP key) in seen) bad(); seen[stage,key]=1;
   if(mode=="update" && stage==2) {
     # Fault prevented: a candidate adding rows by frame, device or profile for a catalog id, growing the page past its cap or smuggling a golden into the ledger; or turning a skipped or unsupported row into a pass, or its reason into core=<revision> (a library run observes only pass and fail). An SG-1000 identity is excluded from the ledger until judged, so its excluded row is updatable like an unknown one.
@@ -112,8 +124,14 @@ END {
     }
     print "compat: protected comparison passed"; exit 0
   }
+  if(mode=="oracle") { for(d in dv) { p=index(d,SUBSEP); o=substr(d,1,p-1); lane=substr(d,p+1)
+      if(!(o in pic)) { dwarn(((o in anyrow)?"not a picture row for ":"no picture row for ") o); continue }
+      if(pic[o]=="") { dwarn("ambiguous picture row for " o); continue }
+      ev=r[pic[o],9]; sub(" oracle=" lane ":[^ ]*","",ev); ev=ev " oracle=" lane ":" dv[d]
+      if(length(ev)>1024) { dwarn("evidence overflow for " o); continue }
+      r[pic[o],9]=ev } }
   for(i=2;i<=count;i++) { key=order[i]; j=i-1; while(j>0 && order[j]>key) { order[j+1]=order[j]; j-- } order[j+1]=key }
-  if(mode=="normalize" || mode=="results" || mode=="update") { print header; for(i=1;i<=count;i++) { if(mode=="results" && (r[order[i],1] !~ /^fixture\// || r[order[i],8] !~ /^(pass|fail)$/)) continue; emit(order[i]) } }
+  if(mode=="normalize" || mode=="results" || mode=="update" || mode=="oracle") { print header; for(i=1;i<=count;i++) { if(mode=="results" && (r[order[i],1] !~ /^fixture\// || r[order[i],8] !~ /^(pass|fail)$/)) continue; emit(order[i]) } }
   if(mode=="cases") { print "set(compat_count " count+0 ")"; split("id title machine region tv mapper predicate status evidence date parameter expected config cap",names," "); split("video fm port1 port2 script",parts," ");
     for(i=1;i<=count;i++) { key=order[i]; for(j=1;j<=14;j++) if(j!=2 && j!=9) print "set(compat_" i "_" names[j] " [[" r[key,j] "]])"; split(r[key,13],t,";");
       for(j=1;j<=5;j++) { sub(/^[a-z0-9:]*=/,"",t[j]); print "set(compat_" i "_" parts[j] " [[" t[j] "]])" } print "set(compat_" i "_runner_region [[" (r[key,5]=="pal"?"pal":(r[key,4]=="japan"?"ntsc-j":"ntsc-u")) "]])" } }
