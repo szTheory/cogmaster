@@ -64,11 +64,11 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-19 from the fresh inventory after Phase 46's oracle host rows landed: tests/inventory/ci.txt holds 927 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor stays at 925: it is a floor, not an expectation, and configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 46 added two rows: libretro.host.oracle and libretro.host.oracle.control."
+      "reason": "Measured 2026-12-19 from the fresh inventory after Phase 46's oracle rows landed: tests/inventory/ci.txt holds 931 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor stays at 925: it is a floor, not an expectation, and configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 46 added six rows: libretro.host.oracle, libretro.host.oracle.control, policy.flubba_absent, policy.flubba_absent.self_test, compat.oracle and compat.oracle.control."
     },
     {
       "key": "tests.wasm32",
-      "reason": "Measured 2026-12-18 from the fresh inventory after Phase 45's VDP timing diagnostic image landed: tests/inventory/wasm32.txt holds 858 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. The phase added twenty-four rows: the four mailbox judges, the four page controls, the nine judge controls, the closed form, the four hostile runs and the two latch rows; the eight two-host page digests are ci only."
+      "reason": "Measured 2026-12-19 from the fresh inventory after Phase 46's oracle rows landed: tests/inventory/wasm32.txt holds 862 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 46 added four rows here: policy.flubba_absent, policy.flubba_absent.self_test, compat.oracle and compat.oracle.control; its other two rows, libretro.host.oracle and libretro.host.oracle.control, are ci only."
     }
   ]
 }

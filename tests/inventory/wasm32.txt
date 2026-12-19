@@ -110,6 +110,8 @@ compat.exit.self_test	compat
 compat.fixtures	compat,portable
 compat.hardening	compat
 compat.migration	compat
+compat.oracle	compat
+compat.oracle.control	compat
 compat.page_bound	compat
 compat.page_bound.self_test	compat
 compat.public_update	compat

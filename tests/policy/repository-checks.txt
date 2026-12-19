@@ -55,6 +55,7 @@ behavior|tests/compat/tests.cmake|Executes quoted parser and runner predicate in
 check|scripts/compat-common.sh|Shared bounded quoted ledger normalization and deterministic public documentation generation
 behavior|tests/compat/exit.cmake|Computes the exit verdict from the ledger, catalog, pin counts and quality floors and ties the libretro flag to it; it judges no compatibility itself
 behavior|tests/compat/migration.cmake|Executes the ledger migration on embedded literals and a synthetic legacy file and asserts byte-for-byte output and exit statuses
+behavior|tests/compat/oracle.cmake|Constructs a stand-in ledger and report and asserts the classifier's agree, diverge, unreadable, collision, audio-row and idempotence decisions; implements no policy
 behavior|tests/compat/ratchet.cmake|Constructs independent ledger mutations and asserts observable protected-judge decisions
 behavior|tests/compat/update.cmake|Executes explicit public updates against synthetic private records and compares filtered output
 behavior|tests/compat/whole_list.cmake|Reads the ledger, catalog, pin counts and the compiled table and compares them, and runs seeded profiles; asserts the whole list without implementing policy
