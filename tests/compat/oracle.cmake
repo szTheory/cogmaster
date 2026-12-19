@@ -260,4 +260,16 @@ classify_run("--issue" "${report}" body err)
 expect_ok(forged_issue "${rc}")
 expect_no_match(forged_issue "${body}" "fixture=boot_to_play")
 
+# An unjudged row keeps `no owner dump` and gains no oracle suffix.
+set(unjudged "${OUT}/unjudged.csv")
+file(WRITE "${unjudged}" "${header}"
+  "fixture/boot_to_play,boot_to_play,sms,export,ntsc,none,${cfg_ms}frame@14=${digest},unknown,no owner dump,2026-10-20\n")
+set(ledger "${unjudged}")
+file(WRITE "${report}" "lane=mame fixture=boot_to_play machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\n")
+classify_run("" "${report}" out err)
+expect_ok(unjudged "${rc}")
+expect_match(unjudged "${err}" "unjudged picture row for fixture/boot_to_play")
+expect_no_match(unjudged "${out}" "oracle=")
+expect_same(unjudged "${out}" "${unjudged}")
+
 message(STATUS "compat.oracle: agree, diverge, collision, audio refusal, corroboration, both-lane, diagnostic, binary-oracle, unreadable and idempotence controls passed")

@@ -127,6 +127,7 @@ END {
   if(mode=="oracle") { for(d in dv) { p=index(d,SUBSEP); o=substr(d,1,p-1); lane=substr(d,p+1)
       if(!(o in pic)) { dwarn(((o in anyrow)?"not a picture row for ":"no picture row for ") o); continue }
       if(pic[o]=="") { dwarn("ambiguous picture row for " o); continue }
+      if(r[pic[o],8] !~ /^(pass|fail)$/) { dwarn("unjudged picture row for " o); continue }
       ev=r[pic[o],9]; sub(" oracle=" lane ":[^ ]*","",ev); ev=ev " oracle=" lane ":" dv[d]
       if(length(ev)>1024) { dwarn("evidence overflow for " o); continue }
       r[pic[o],9]=ev } }
