@@ -129,6 +129,15 @@ if(CMAKE_SCRIPT_MODE_FILE)
         message(FATAL_ERROR "playing matrix missing ${sg_image} frame 20")
       endif()
     endforeach()
+    # The SG-1000 status fixture has its image digest, its 20-frame picture row and its judged
+    # mailbox row, so a lane that drops one fails.
+    foreach(row IN ITEMS "fixture status_bits.sg sha256"
+        "playing status_bits.sg sg ntsc-u status frame 20 sha256"
+        "mailbox status_bits.sg sg ntsc-u sha256")
+      if(NOT hashes MATCHES "(^|\n)${row} [0-9a-f]+\n")
+        message(FATAL_ERROR "status matrix missing ${row}")
+      endif()
+    endforeach()
     # The V and Pause fixtures print and judge their records on both TVs, and the Pause images also run
     # as device rows on PAL (one frame per line of the script).
     foreach(row IN ITEMS "mailbox vdp_vtable_192.sms ntsc ntsc-u" "mailbox vdp_vtable_224.sms pal pal"
@@ -1085,6 +1094,44 @@ if(CMAKE_SCRIPT_MODE_FILE)
     unit(mailbox_stop)
     expect_exit(0 "^status=00\nrom=00\nmagic=bad\ncrc=bad\nframe 3 sha256 [0-9a-f]+\n$"
       ${SEEDS}/di-halt.sms --frames 3 --mailbox --hash)
+  elseif(CASE STREQUAL "mailbox_check")
+    # The shipped template's four blocks each exit 0 with a crc=ok line, so a
+    # checker that refuses the photographed value or the record layout fails.
+    # The controls are mutated copies: a changed value, a missing row and a
+    # non-hex value must each be refused naming the row, and the usage cases
+    # must refuse a run option and a missing file.
+    if(NOT DEFINED WHICH)
+      set(WHICH template)
+    endif()
+    if(WHICH STREQUAL "template")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --mailbox-check ${CSV}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "mailbox_check: ${CSV}: exit ${rc}\n${out}")
+      endif()
+      string(REGEX MATCHALL "console=[^ \n]+ rom=[^ \n]+ records=16 crc=ok" lines "${out}")
+      list(LENGTH lines n)
+      if(NOT n EQUAL 4 OR NOT out MATCHES "session=[0-9]+ consoles records=[0-9]+ crc=ok")
+        message(FATAL_ERROR "mailbox_check: expected four console lines and a session line, got\n${out}")
+      endif()
+    elseif(WHICH STREQUAL "wrong_crc")
+      expect_exit(3 "console sms2 rom vdp_timing_sms2[.]sms crc [0-9A-F]+ typed, [0-9A-F]+ computed"
+        --mailbox-check ${WRONG_CRC})
+    elseif(WHICH STREQUAL "missing_row")
+      expect_exit(3 "console sms2 rom vdp_timing_sms2[.]sms record 0A is missing"
+        --mailbox-check ${MISSING_ROW})
+    elseif(WHICH STREQUAL "malformed")
+      expect_exit(2 "row [0-9]+: record 03 value '00GG' is not four hex digits"
+        --mailbox-check ${MALFORMED})
+    elseif(WHICH STREQUAL "duplicate_block")
+      expect_exit(2 "console sms1 rom vdp_timing_sms1[.]sms appears in a second block"
+        --mailbox-check ${DUPLICATE_BLOCK})
+    elseif(WHICH STREQUAL "usage")
+      expect_exit(2 "usage" --mailbox-check --frames 1 ${CSV})
+      expect_exit(2 "usage" --mailbox-check)
+    else()
+      message(FATAL_ERROR "unknown WHICH '${WHICH}'")
+    endif()
   elseif(CASE STREQUAL "png_unreached")
     # --trace first-fault stops after frame 1 of this image, so a --png for
     # frame 10 is not written: a line on standard error names it, standard
@@ -2416,6 +2463,72 @@ cogmaster_add_test(NAME runner.mailbox.crc
 cogmaster_add_test(NAME runner.mailbox.stop
   COMMAND ${bench_check} -DCASE=mailbox_stop -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
+
+# The session controls are mutated copies of the shipped template. Each edit is
+# guarded at configure time, so a control cannot pass because the substitution
+# or the removal silently did nothing.
+set(session_csv ${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${session_csv})
+file(READ "${session_csv}" session_text)
+set(session_sms2_02 "sms2,vdp_timing_sms2.sms,02,0040,")
+set(session_sms2_03 "sms2,vdp_timing_sms2.sms,03,0018,")
+set(session_sms2_0a "sms2,vdp_timing_sms2.sms,0A,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F\n")
+foreach(row IN ITEMS "${session_sms2_02}" "${session_sms2_03}" "${session_sms2_0a}")
+  string(FIND "${session_text}" "\n${row}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "runner.mailbox_check: the shipped session.csv no longer holds '${row}'")
+  endif()
+endforeach()
+string(REPLACE "\n${session_sms2_02}" "\nsms2,vdp_timing_sms2.sms,02,FFFF," session_wrong_text
+  "${session_text}")
+string(REPLACE "\n${session_sms2_03}" "\nsms2,vdp_timing_sms2.sms,03,00GG," session_malformed_text
+  "${session_text}")
+string(REPLACE "\n${session_sms2_0a}" "\n" session_missing_text "${session_text}")
+# A duplicated non-adjacent block: the sms1 rows again after the last block. The
+# runner keys blocks by console and rom across the file, as the oracle does, so
+# this must be refused rather than accepted as a second block.
+set(session_sms1_rows "")
+string(REPLACE "\n" ";" session_lines "${session_text}")
+foreach(line IN LISTS session_lines)
+  if(line MATCHES "^sms1,")
+    string(APPEND session_sms1_rows "${line}\n")
+  endif()
+endforeach()
+if(session_sms1_rows STREQUAL "")
+  message(FATAL_ERROR "runner.mailbox_check: the shipped session.csv no longer holds an sms1 block")
+endif()
+set(session_duplicate_text "${session_text}${session_sms1_rows}")
+set(session_wrong ${PROJECT_BINARY_DIR}/tests/session-wrong-crc.csv)
+set(session_malformed ${PROJECT_BINARY_DIR}/tests/session-malformed.csv)
+set(session_missing ${PROJECT_BINARY_DIR}/tests/session-missing-row.csv)
+set(session_duplicate ${PROJECT_BINARY_DIR}/tests/session-duplicate-block.csv)
+file(CONFIGURE OUTPUT "${session_wrong}" CONTENT "${session_wrong_text}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT "${session_malformed}" CONTENT "${session_malformed_text}" NEWLINE_STYLE UNIX
+  @ONLY)
+file(CONFIGURE OUTPUT "${session_missing}" CONTENT "${session_missing_text}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT "${session_duplicate}" CONTENT "${session_duplicate_text}" NEWLINE_STYLE UNIX
+  @ONLY)
+
+# Fault prevented: --mailbox-check accepting a changed value, a missing record
+# or a malformed row, so a transcription error passes as a hardware capture.
+# Timeout: 10 s floor; pure text parsing, no emulation.
+foreach(case IN ITEMS wrong_crc missing_row malformed duplicate_block usage)
+  cogmaster_add_test(NAME runner.mailbox_check.${case}
+    COMMAND ${runner_check} -DCASE=mailbox_check -DWHICH=${case}
+      -DCSV=${session_csv} -DWRONG_CRC=${session_wrong} -DMISSING_ROW=${session_missing}
+      -DMALFORMED=${session_malformed} -DDUPLICATE_BLOCK=${session_duplicate}
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
+endforeach()
+
+# Fault prevented: --mailbox-check refusing the shipped template's photographed
+# CRC-16 or its record layout, so a correct transcription reports a fault.
+# Timeout: 10 s floor; pure text parsing, no emulation.
+cogmaster_add_test(NAME runner.mailbox_check.template
+  COMMAND ${runner_check} -DCASE=mailbox_check
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 10)
 
 # Fault prevented: a run that stops early on --trace or --mailbox and exits 0
 # with a requested --png silently missing, so a script reads a stale file.

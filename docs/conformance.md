@@ -328,6 +328,27 @@ judges the records against the `legacy_sprites` rows of `tests/diag/expected.csv
 eleven R3 and R4 pairs of the Graphics II masks, the sprite rules and hostile video memory. These tests prove
 fidelity to the selected models of the [video notes](hardware/video.md), not to silicon.
 
+### The SG-1000 status fixture
+
+`status_bits.asm` is the owned, headerless SG-1000 source, built as `status_bits.sg`: Graphics I, display
+on, a sprite attribute table at `$1400`, and a scan loop that polls `$BF` at known positions. It waits a
+frame with a counted delay because the TMS9918A has no readable V counter, and reports five records through
+the mailbox:
+
+| Record | Table | Case | Expected |
+|---|---|---|---|
+| `01` | three at Y 39, `$D0` at entry 3 | last visited entry 3 | `0083` |
+| `02` | six at Y 9-59, `$D0` at entry 6 | last visited entry 6 | `0086` |
+| `03` | five at Y 39, `$D0` at entry 5 | the fifth met while the frame flag is set, bit 6 gated | `0085` |
+| `04` | the same list, the frame flag clear | the flagged fifth, low bits the fifth index 4 | `00C4` |
+| `05` | the same list, display off | sprites disabled, low bits 31 | `009F` |
+
+The model is MAME 0.289's `tms9928a.cpp` at pin `1d7a454ed79e` (preparation SMS-VDP section 7). The
+`status_closed_form` oracle in `tests/fixtures/tests.cmake` recomputes all five bytes from the sprite lists
+and the documented rule before the judge reads `tests/diag/expected.csv`; the two negative controls force
+the old constant and the ungated bit and each fails the judge with `outside its row`. The fixture proves
+fidelity to the pinned model, not to silicon, so a hardware capture would reopen it.
+
 ## Video geometry and timing fixture
 
 `vdp_lines` is assembled three times from the same owned source, as
@@ -462,6 +483,34 @@ serializes, so the hosted replay steps load it directly; the in-process host run
 sequence against that same module. Two-pad, region,
 reset and lag cases run through the public core/runner and in-process frontend tests;
 native GG Start and crop also have the hosted proof described below.
+
+## The one-sitting hardware hand-off
+
+`tests/hw/2026-12-19/` carries the sitting; it does not take it. The directory holds `README.md` and a
+four-block `session.csv` template, text only, and references the four profile images by name from the
+build tree, never copying one: `vdp_timing_sms1.sms`, `vdp_timing_sms2.sms`, `vdp_timing_jp.sms` and
+`vdp_timing_gg.gg`. The consoles are the Master System 1, the Master System 2, the Japanese SMS /
+Mark III and the Game Gear, one image per console. The image flips between page 1 and page 2 on its own
+counter, so the sitting takes one photograph per page and reads each record off the two photographs.
+
+`session.csv` has twelve columns: console, rom, record, value, model, region, tv, vdp, cartridge,
+firmware, video and crc, where tv is the TV standard, vdp the VDP type and video the video path. Each
+console block holds the sixteen records `00`-`0F`; a record the console cannot measure is drawn as
+`NN ----` and typed as `----`, so a zero never reads as a value. The inventory fields are typed once per
+block, and the CRC-16 the image draws below the rows is typed into every row's `crc` field.
+
+```sh
+cogmaster-run --mailbox-check session.csv
+```
+
+`--mailbox-check` runs no emulation. It parses the typed rows, rebuilds each block's 240 record bytes and
+recomputes the mailbox CRC-16 (CCITT, polynomial `$1021`, initial `$FFFF`), then refuses a block whose
+typed `crc` differs and names the console, the rom and both values. Its controls are a changed-value copy
+that exits 3 naming the block and a missing-row copy that exits 3 naming the record; a malformed value
+exits 2 naming the row.
+
+The sitting is carried, never taken, and it never gates a release; a later sitting is a new session
+rather than a reopened phase, so copy the dated directory to a new date and fill that copy in.
 
 ## Fuzzing
 

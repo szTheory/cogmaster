@@ -39,6 +39,8 @@
  *
  * --mailbox peeks the RAM mailbox after each frame, stops at the first
  * frame whose status reads $00, and prints the mailbox (mailbox.h).
+ * --mailbox-check FILE recomputes a typed hardware session's CRC-16 over its
+ * records and refuses a differing row set; it runs no emulation (mailbox_check.h).
  * --diagnose runs 1800 frames of the file and prints one line of facts about its boot (diag.h).
  * docs/runner.md describes all of this for users.
  *
@@ -63,6 +65,7 @@
 #include "expect.h"
 #include "input.h"
 #include "mailbox.h"
+#include "mailbox_check.h"
 #include "palette.h"
 #include "path.h"
 #include "png.h"
@@ -697,6 +700,9 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
    status. */
 static int start(const cogmaster__run_options *opt)
 {
+    if (opt->mailbox_check) {
+        return cogmaster__mailbox_check(opt->file);
+    }
     if (opt->file == NULL) {
         return run(opt, NULL, 0u, NULL);
     }

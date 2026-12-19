@@ -17,6 +17,7 @@ static const char synopsis[] =
     "       cogmaster-run [--machine NAME] [--region NAME] --bench N [OPTION]... [FILE]\n"
     "       cogmaster-run --diagnose [--machine NAME] [--region NAME] [OPTION]... FILE\n"
     "       cogmaster-run --probe FILE\n"
+    "       cogmaster-run --mailbox-check FILE\n"
     "       cogmaster-run --help | --version\n"
     "  FILE, --rom FILE     the cartridge image to run; without one, the test card\n"
     "  --machine NAME       auto (default), sms, sms1, gg or sg1000\n"
@@ -43,6 +44,7 @@ static const char synopsis[] =
     "  --cheat CODE         a Game Genie, Pro Action Replay or X-Terminator (xt:) code after\n"
     "                       load; not with --expect, --probe or --diagnose\n"
     "  --probe              print the file's header fields and digests; run nothing\n"
+    "  --mailbox-check      check a typed session's CRC-16 and refuse a differing set\n"
     "  --help               print this text and the exit statuses\n"
     "  --version            print the version\n";
 
@@ -218,6 +220,21 @@ static int set_file(cogmaster__run_options *o, const char *path)
 /* Checks the combination once every argument is read. */
 static int check_combination(const cogmaster__run_options *o)
 {
+    /* The session check reads a text file and runs nothing, so a run option
+       beside it is a usage error rather than a silently ignored one. */
+    if (o->mailbox_check) {
+        if (o->file == NULL) {
+            return usage("--mailbox-check needs a file");
+        }
+        if (o->frames != 0u || o->bench || o->hash || o->hash_audio || o->png_count != 0u ||
+            o->trace || o->mailbox || o->eyes || o->input != NULL || o->save_dir != NULL ||
+            o->save_interval != 0u || o->expect != NULL || o->cheat_given || o->diagnose ||
+            o->probe || o->boot_given || o->bios != NULL || o->fm_given || o->machine_given ||
+            o->region_given || o->video_mode_given || o->port1_given || o->port2_given) {
+            return usage("--mailbox-check runs nothing, so it takes no run option");
+        }
+        return COGMASTER__EXIT_OK;
+    }
     /* Cheat evidence is its own invocation: never a ledger, probe or diagnose run. */
     if (o->cheat_given && (o->expect != NULL || o->probe || o->diagnose)) {
         return usage("--cheat does not take --expect, --probe or --diagnose");
@@ -343,6 +360,7 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             if (!parse_machine(value, &o->machine)) {
                 return usage("--machine needs auto, sms, sms1, gg or sg1000");
             }
+            o->machine_given = 1;
             i++;
         } else if (strcmp(arg, "--video-mode") == 0) {
             if (!is(value, "auto") && !is(value, "sms") && !is(value, "gg"))
@@ -350,6 +368,7 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             o->video_mode = is(value, "gg")    ? COGMASTER_VIDEO_GG
                             : is(value, "sms") ? COGMASTER_VIDEO_SMS
                                                : COGMASTER_VIDEO_AUTO;
+            o->video_mode_given = 1;
             i++;
         } else if (strcmp(arg, "--boot") == 0) {
             if (o->boot_given || (!is(value, "fast") && !is(value, "bios")))
@@ -366,6 +385,7 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             if (!parse_region(value, &o->region, &o->tv)) {
                 return usage("--region needs auto, ntsc-u, ntsc-j or pal");
             }
+            o->region_given = 1;
             i++;
         } else if (strcmp(arg, "--fm") == 0) {
             if (o->fm_given || (!is(value, "auto") && !is(value, "on") && !is(value, "off")))
@@ -404,6 +424,8 @@ int cogmaster__parse_options(int argc, char **argv, cogmaster__run_options *o)
             o->diagnose = 1;
         } else if (strcmp(arg, "--probe") == 0) {
             o->probe = 1;
+        } else if (strcmp(arg, "--mailbox-check") == 0) {
+            o->mailbox_check = 1;
         } else if (strcmp(arg, "--rom") == 0) {
             status = set_file(o, value);
             i++;

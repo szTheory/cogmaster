@@ -153,6 +153,7 @@ if(COGMASTER_BUILD_RUNNER)
     runner/crc32.c
     runner/diag.c
     runner/mailbox.c
+    runner/mailbox_check.c
     runner/md5.c
     runner/png.c
     runner/probe.c

@@ -153,6 +153,22 @@ if(MODE STREQUAL "write")
       if(name MATCHES "^sg_modes_(g1|g2|text|multi)$")
         hashes_playing(${filename} "${image}" sg sg1000 sms ntsc-u legacy 20)
       endif()
+      # Fault prevented: the SG-1000 status fixture's picture or its printed records differing
+      # between lanes, or a lane that drops the only fixture measuring the status bits. The frame
+      # row runs 20 frames on the export NTSC console; the mailbox row is judged against
+      # tests/diag/expected.csv on the sg profile, so the lanes agree with each other and the table.
+      if(name STREQUAL "status_bits")
+        hashes_playing(${filename} "${image}" sg sg1000 sms ntsc-u status 20)
+        execute_process(COMMAND ${EMULATOR} "${RUN}" "${image}" --machine sg1000
+          --video-mode sms --region ntsc-u --frames 30 --mailbox
+          OUTPUT_VARIABLE status_records ERROR_VARIABLE err RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0")
+          message(FATAL_ERROR "mailbox ${filename}/sg: exit ${rc}: ${status_records}${err}")
+        endif()
+        hashes_judge("${OUT}/mailbox.${name}.sg.txt" "${status_records}" status_bits sg)
+        string(SHA256 status_digest "${status_records}")
+        string(APPEND lines "mailbox ${filename} sg ntsc-u sha256 ${status_digest}\n")
+      endif()
       # Fault prevented: a device frame that differs between lanes. A row is <file>|<script>|<arguments>;
       # the frames are the script's lines, since the runner takes one record per frame.
       # A row may end in |<region> (default ntsc-j).

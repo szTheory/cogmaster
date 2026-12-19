@@ -59,6 +59,7 @@ cogmaster-run [--machine NAME] [--region NAME] --frames N [OPTION]... [FILE]
 cogmaster-run [--machine NAME] [--region NAME] --bench N [OPTION]... [FILE]
 cogmaster-run --diagnose [--machine NAME] [--region NAME] [OPTION]... FILE
 cogmaster-run --probe FILE
+cogmaster-run --mailbox-check FILE
 cogmaster-run --help | --version
 ```
 
@@ -88,6 +89,7 @@ cogmaster-run --help | --version
 | `--cheat CODE` | Apply one Game Gear Game Genie code, one eight-digit Pro Action Replay code or one `xt:` X-Terminator code after the content loads. The accepted forms are six digits (`008-A6E`), nine (`008-A6E-E6E`), eight (`00C82606`) and eight after the prefix (`xt:004200C3`); a code is a usage error with `--expect`, `--probe` or `--diagnose`, so no ledger, probe or diagnose run is ever cheat-assisted. |
 | `--diagnose` | Run 1800 frames and print one line of boot facts, described under [Diagnose](#diagnose). Give it only with a file and the profile options `--machine`, `--region`, `--fm`, `--video-mode`, `--port1` and `--port2`. |
 | `--probe` | Print the file's header fields and digests, described under [Probe](#probe), and run nothing. Give it only with a file. |
+| `--mailbox-check` | Recompute the CRC-16 over a typed hardware session's records and refuse a row set whose CRC differs from the photographed one, naming the row. FILE is the session CSV. It runs no emulation and takes no run option; the record layout and the protocol are in [the conformance guide](conformance.md#the-mailbox-protocol). |
 | `--expect FILE` | Judge accepted bounded frame, RAM, mailbox and boot observations. |
 | `--help` | Print the usage text and the exit statuses. Give it alone. |
 | `--version` | Print `cogmaster-run` and the version, for example `cogmaster-run 1.2.3`. Give it alone. |

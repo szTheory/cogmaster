@@ -410,25 +410,30 @@ pause_nmi_240,03:nmi_after_first_edge,pal,0001,derived,SMS-SYSTEM section 7 clos
 pause_nmi_240,04:nmi_final,pal,0002,derived,SMS-SYSTEM section 7 closed form from the listing cycle counts
 handoff_irq,01:irq_seen,*,0001,derived,BIOS 1.3 hand-off R1 $A0 IE0 and IM 1 from SMS-VDP section 2.4
 spiderman_shape,01:irq_seen,*,0001,derived,BIOS 1.3 hand-off R1 $A0 IE0 and IM 1. The fixture waits with EI then HALT
-legacy_sprites,01:single_8x8,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a lone sprite sets only the frame flag
-legacy_sprites,02:size_16x16,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a lone 16 by 16 sprite sets only the frame flag
-legacy_sprites,03:magnified_8x8,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: magnification sets no flag
-legacy_sprites,04:magnified_16x16,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a magnified 16 by 16 sprite sets no flag
-legacy_sprites,05:early_clock,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: the early clock bit moves dots and sets no flag (model: R0 bit 3 is ignored)
-legacy_sprites,06:end_of_list,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: Y D0 ends the list so the sprite after it does not exist
-legacy_sprites,07:y_ff,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: Y FF starts on line 0 and sets no flag (model: negative from E0)
-legacy_sprites,08:y_e8_magnified_16x16,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a 32 line sprite at Y E8 sets no flag (model: negative from E0)
-legacy_sprites,09:y_e0_magnified_16x16,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a 32 line sprite at Y E0 sets no flag (model: negative from E0)
+legacy_sprites,01:single_8x8,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: a lone sprite stops the line-191 scan at the $D0 terminator, entry 1
+legacy_sprites,02:size_16x16,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: a lone 16 by 16 sprite stops the line-191 scan at the $D0 terminator, entry 1
+legacy_sprites,03:magnified_8x8,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: magnification sets no flag and the scan stops at the $D0 terminator, entry 1
+legacy_sprites,04:magnified_16x16,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: a magnified 16 by 16 sprite sets no flag and the scan stops at the $D0 terminator, entry 1
+legacy_sprites,05:early_clock,*,0083,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: the early clock bit moves dots and the three sprites stop the scan at the $D0 terminator, entry 3 (model: R0 bit 3 is ignored)
+legacy_sprites,06:end_of_list,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: Y D0 at entry 1 ends the list, so the sprite after it does not exist and the scan stops there
+legacy_sprites,07:y_ff,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: Y FF starts on line 0, sets no flag, and the scan stops at the $D0 terminator, entry 1 (model: negative from E0)
+legacy_sprites,08:y_e8_magnified_16x16,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: a 32 line sprite at Y E8 sets no flag and the scan stops at the $D0 terminator, entry 1 (model: negative from E0)
+legacy_sprites,09:y_e0_magnified_16x16,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: a 32 line sprite at Y E0 sets no flag and the scan stops at the $D0 terminator, entry 1 (model: negative from E0)
 legacy_sprites,0A:five_on_a_line,*,00C4,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: the fifth sprite on a line sets bit 6 and its index (model: index in bits 4 to 0)
 legacy_sprites,0B:overflow_two_lines,*,00C9,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: the first line in raster order latches the fifth index (model: first wins until a read)
-legacy_sprites,0C:overlap_opaque,*,00BF,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: overlapping pattern bits set bit 5
-legacy_sprites,0D:overlap_colour0,*,00BF,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: colour 0 sprites still collide (model: pattern bits decide)
-legacy_sprites,0E:touching,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: touching edges share no dot so bit 5 stays clear
-legacy_sprites,0F:overlap_off_left_edge,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: an overlap only left of dot 0 sets nothing (model: dots 0 to 255 only)
-legacy_sprites,10:after_terminator,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: sprites after the end of list never collide
+legacy_sprites,0C:overlap_opaque,*,00A2,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: overlapping pattern bits set bit 5 and the scan stops at the $D0 terminator, entry 2
+legacy_sprites,0D:overlap_colour0,*,00A2,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: colour 0 sprites still collide and the scan stops at the $D0 terminator, entry 2 (model: pattern bits decide)
+legacy_sprites,0E:touching,*,0082,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: touching edges share no dot so bit 5 stays clear and the scan stops at the $D0 terminator, entry 2
+legacy_sprites,0F:overlap_off_left_edge,*,0083,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: an overlap only left of dot 0 sets nothing and the scan stops at the $D0 terminator, entry 3 (model: dots 0 to 255 only)
+legacy_sprites,10:after_terminator,*,0081,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: Y D0 at entry 1 ends the list, so sprites after it never collide and the scan stops there
 legacy_sprites,11:fifth_overlaps,*,00C4,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: a fifth sprite is not drawn so it cannot collide (model)
-legacy_sprites,12:four_on_a_line,*,009F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: four on a line is no overflow
-legacy_sprites,13:magnified_overlap,*,00BF,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: doubled sprites overlap (model: plain doubling)
-legacy_sprites,14:tail_status,*,001F,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: no sprite flag is set before dot 0 of the next line
+legacy_sprites,12:four_on_a_line,*,0084,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: four on a line is no overflow and the scan stops at the $D0 terminator, entry 4
+legacy_sprites,13:magnified_overlap,*,00A2,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: doubled sprites overlap and the scan stops at the $D0 terminator, entry 2 (model: plain doubling)
+legacy_sprites,14:tail_status,*,0004,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3 and SMS-VDP section 7: no fifth flag is set before dot 0 of line 81, so bits 4-0 are the last entry the line-81 scan visited, its fifth match index 4
 legacy_sprites,15:tail_hcount,*,0000-0013,derived,TAIL_HCOUNT_LO and TAIL_HCOUNT_HI in tests/fixtures/legacy.c from the H counter table in docs/hardware/video.md (model: timing)
 legacy_sprites,16:tail_frame_status,*,00C4,derived,legacy_status in tests/fixtures/legacy.c from TI TMS9918A manual 2.3.3: the fifth index survives a status read in the tail of the line before (model)
+status_bits,01:last_visited_3,*,0083,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a frame-end read reports the last sprite attribute entry the scan visited, the $D0 terminator at entry 3
+status_bits,02:last_visited_6,*,0086,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a six-entry list with no fifth match stops at the $D0 terminator at entry 6
+status_bits,03:fifth_gated,*,0085,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a fifth match met while the frame flag is set leaves bit 6 clear, so bits 4-0 report the last entry visited, 5
+status_bits,04:fifth_asserted,*,00C4,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: the same fifth match once a read clears the frame flag asserts bit 6 and latches its index, 4
+status_bits,05:sprites_disabled,*,009F,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: with the display off sprites are disabled, so bits 4-0 read 31

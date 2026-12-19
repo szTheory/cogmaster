@@ -327,6 +327,11 @@ fixtures.sports_pad.mailbox.export	fixtures,portable
 fixtures.sports_pad.mailbox.japan	fixtures,portable
 fixtures.sports_pad.replay	fixtures,portable
 fixtures.sports_pad.replay_control	fixtures,portable
+fixtures.status_bits.image	fixtures,portable
+fixtures.status_bits.judge.constant	fixtures,portable
+fixtures.status_bits.judge.forced	fixtures,portable
+fixtures.status_bits.mailbox	fixtures,portable
+fixtures.status_bits.oracle	fixtures,portable
 fixtures.vdp_lines.judge.hang	fixtures,portable
 fixtures.vdp_lines.judge.missing_row	fixtures,portable
 fixtures.vdp_lines.judge.wrong_value	fixtures,portable
@@ -623,6 +628,9 @@ policy.quality.valid_floor	policy
 policy.register_presence	policy
 policy.register_presence.appended	policy
 policy.register_presence.removed	policy
+policy.session_csv	policy
+policy.session_csv.missing_row	policy
+policy.session_csv.wrong_crc	policy
 policy.wla_fetch.hash	policy
 policy.wla_fetch.permanent	policy
 policy.wla_fetch.transient	policy
@@ -763,6 +771,12 @@ runner.load.sg1000	portable,runner
 runner.load.video_override	portable,runner
 runner.mailbox.crc	portable,runner
 runner.mailbox.stop	portable,runner
+runner.mailbox_check.duplicate_block	portable,runner
+runner.mailbox_check.malformed	portable,runner
+runner.mailbox_check.missing_row	portable,runner
+runner.mailbox_check.template	portable,runner
+runner.mailbox_check.usage	portable,runner
+runner.mailbox_check.wrong_crc	portable,runner
 runner.png	portable,runner
 runner.png_file	portable,runner
 runner.png_unreached	portable,runner
@@ -860,6 +874,7 @@ vdp.legacy.sprites.early_clock	portable,vdp
 vdp.legacy.sprites.fifth	portable,vdp
 vdp.legacy.sprites.fifth_carry	portable,vdp
 vdp.legacy.sprites.sizes	portable,vdp
+vdp.legacy.sprites.status_class_switch	portable,vdp
 vdp.legacy.sprites.status_low	portable,vdp
 vdp.legacy.sprites.terminator	portable,vdp
 vdp.legacy.sprites.y_wrap	portable,vdp
