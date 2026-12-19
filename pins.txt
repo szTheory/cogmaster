@@ -23,6 +23,16 @@ wasmtime-aarch64-macos 48.0.7 https://github.com/bytecodealliance/wasmtime/relea
 # retroarch job runs the built core in it.
 retroarch-dmg 1.22.2 https://buildbot.libretro.com/stable/1.22.2/apple/osx/universal/RetroArch_Metal.dmg 81b79121ba26d539064ae13b4d0419a120c3d165afbe656cf5f5412b15fdb434
 
+# Genesis Plus GX v1.7.4, a released libretro core inside the RetroArch 1.22.2
+# cores archive. Non-commercial licence ("may not be sold, nor used in a
+# commercial product"; PROVENANCE §3): never opened, never built, run only as a
+# released binary oracle. Member
+# RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/cores/genesis_plus_gx_libretro.so,
+# 12,618,472 bytes, SHA-256 07c104765dcfe1f588d637c0fda1ab3987f86b94835d43b6506b0236948310b1.
+# The versioned archive is the immutable pin: the nightly cores zip moves daily
+# and the binary has no release tag or commit.
+gpgx-cores 1.22.2 https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch_cores.7z 4b7ed8dc97d4bf035fce182c64b5658c7662e2e9e5d42129538afbd4b6096307
+
 # SingleStepTests z80 v1 (MIT data): the per-cycle CPU vectors. The committed
 # sample tests/vectors/z80/sst-sample.bin is generated from this archive.
 sst-z80 ebe1875d48f3 https://github.com/SingleStepTests/z80/archive/ebe1875d48f374bcfd4b505d8eb8ee751568b5f7.tar.gz f44683f0edf1c1c37f98861ccd1bfda3b9bce65b5b258d4817a0f1d2012076a7

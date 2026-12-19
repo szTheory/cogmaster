@@ -70,11 +70,23 @@ only to read its licence header and discarded unused; it is recorded because tha
   cross-check must use MAME's `src/frontend/mame/cheat.cpp` at `1d7a454ed79e` (its file header records BSD-3 at
   that pin), never a file under `plugins/cheat/`.
 - **Non-commercial:** Genesis Plus GX (`LICENSE.txt`: "may not be sold, nor used in a commercial product") [PV.13];
-  PicoDrive. Never opened; run only as released libretro cores, used as oracles.
+  PicoDrive. Never opened; run only as released libretro cores, used as oracles. Genesis Plus GX is pinned as the
+  RetroArch 1.22.2 cores archive `https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch_cores.7z`
+  (SHA-256 `4b7ed8dc97d4bf035fce182c64b5658c7662e2e9e5d42129538afbd4b6096307`); its member
+  `RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/cores/genesis_plus_gx_libretro.so`
+  is 12,618,472 bytes with SHA-256 `07c104765dcfe1f588d637c0fda1ab3987f86b94835d43b6506b0236948310b1`. The
+  versioned archive is the immutable pin because the nightly cores zip moves daily and the binary has no release
+  tag or commit; it is never committed and both digests are verified before use.
 - **Closed:** Emulicious, Kega Fusion, MasterGear. Their changelogs and documentation are T4 facts; the
   binaries are oracles.
 - **Unknown:** MiSTer SMS `rtl/*` files without headers, SMS Power! downloads with no licence statement, VGM
   music rips (the VGM format spec is open; the recorded music is not), Trebor-style palette files with no notice.
+  The FluBBa SMS VDP Test 1.31 is fetched under this rule: `SMSVDPTest-SMS-1.31.zip` from
+  `https://www.smspower.org/uploads/Homebrew/SMSVDPTest-SMS-1.31.zip` (SHA-256
+  `6b8f113e54c084d542ae2f87951451724b4dfa85eae95f3b9a5121e6b1bd1179`) at access date 2026-12-19; its member
+  `VDPTEST.sms` is 32,768 bytes with SHA-256 `2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0`.
+  ASSET_POLICY §3 keeps it in the build tree only, local or nightly lanes only, never committed; a CTest proves
+  no tracked file matches either digest.
 
 ## 4. Strangler-fig seeds
 A seed is the only route by which another project's expression reaches `src/`. Retiring a seed needs a
