@@ -84,7 +84,9 @@ size is 293,576 bytes.
 ## The oracle lanes
 
 The nightly workflow runs three report-only reference lanes against the core. None is a required check, and none
-gates a release: a lane's own tooling failure is a written report line, never a red queue.
+gates a release. A runtime fault in a lane — a missing binary, a failed download, a Wine or MAME error — is a written
+report line, never a red queue. A broken lane script or comparator is a different thing: its self-test fails and
+deliberately reds the job, so the break cannot merge unseen.
 
 **The MAME lane.** `scripts/mame-report.sh` runs the released MAME 0.289 Windows executable `mame0289b_x64.exe`
 under Wine, fetched with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
