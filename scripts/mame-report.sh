@@ -559,6 +559,59 @@ self_test() {
         return 1
     }
 
+    # The SMS row must crop MAME's 268x224 snapshot at 256x192+2+16 and hand
+    # the comparator --palette sms --width 256. The stubs refuse a wrong crop
+    # or a dropped flag, so a regression is a written error, not a match.
+    sms_mame=$SCRATCH/mame-sms-stub
+    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$sms_mame"
+    sms_convert=$SCRATCH/convert-sms-stub
+    printf '#!/bin/sh\nout=\ncrop=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -crop) crop=$2; shift 2 ;;\n  RGB:*) out=${1#RGB:}; shift ;;\n  *) shift ;;\n  esac\ndone\nif [ -n "$crop" ] && [ "$crop" != 256x192+2+16 ]; then\n  echo "wrong crop $crop" >&2\n  exit 1\nfi\ndd if=/dev/zero of="$out" bs=147456 count=1 2>/dev/null\n' >"$sms_convert"
+    sms_runner=$SCRATCH/runner-sms-stub
+    printf '#!/bin/sh\nfor a in "$@"; do\n  case $a in\n  60:*) printf x > "${a#60:}" ;;\n  esac\ndone\nexit 0\n' >"$sms_runner"
+    sms_compare=$SCRATCH/compare-sms-stub
+    printf '#!/bin/sh\np=\nw=\nprev=\nfor a in "$@"; do\n  case $a in\n  sms) [ "$prev" = --palette ] && p=$a ;;\n  256) [ "$prev" = --width ] && w=$a ;;\n  esac\n  prev=$a\ndone\n[ "$p" = sms ] && [ "$w" = 256 ] || exit 3\nexit 0\n' >"$sms_compare"
+    chmod +x "$sms_mame" "$sms_convert" "$sms_runner" "$sms_compare"
+    MAME=$sms_mame CONVERT=$sms_convert RUNNER=$sms_runner MAME_COMPARE=$sms_compare
+    : >"$REPORT/report.txt"
+    run_one plain.sms sms sms export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the SMS row did not crop at 256x192+2+16 or pass --palette sms --width 256" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
+
+    # The Game Gear row still hands the comparator --palette rgb444 --width 160.
+    gg_mame=$SCRATCH/mame-gg-stub
+    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$gg_mame"
+    gg_convert=$SCRATCH/convert-gg-stub
+    printf '#!/bin/sh\nout=\nfor a in "$@"; do\n  case $a in\n  RGB:*) out=${a#RGB:} ;;\n  esac\ndone\ndd if=/dev/zero of="$out" bs=69120 count=1 2>/dev/null\n' >"$gg_convert"
+    gg_runner=$SCRATCH/runner-gg-stub
+    printf '#!/bin/sh\nfor a in "$@"; do\n  case $a in\n  60:*) printf x > "${a#60:}" ;;\n  esac\ndone\nexit 0\n' >"$gg_runner"
+    gg_compare=$SCRATCH/compare-gg-stub
+    printf '#!/bin/sh\np=\nw=\nprev=\nfor a in "$@"; do\n  case $a in\n  rgb444) [ "$prev" = --palette ] && p=$a ;;\n  160) [ "$prev" = --width ] && w=$a ;;\n  esac\n  prev=$a\ndone\n[ "$p" = rgb444 ] && [ "$w" = 160 ] || exit 3\nexit 0\n' >"$gg_compare"
+    chmod +x "$gg_mame" "$gg_convert" "$gg_runner" "$gg_compare"
+    MAME=$gg_mame CONVERT=$gg_convert RUNNER=$gg_runner MAME_COMPARE=$gg_compare
+    : >"$REPORT/report.txt"
+    run_one boot_to_play.gg gg gg export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=boot_to_play machine=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the Game Gear row did not pass --palette rgb444 --width 160" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
+
+    # A geometry mismatch is a written soft line, not a divergence.
+    geom_convert=$SCRATCH/convert-geom-stub
+    printf '#!/bin/sh\nout=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  RGB:*) out=${1#RGB:}; shift ;;\n  *) shift ;;\n  esac\ndone\ndd if=/dev/zero of="$out" bs=10 count=1 2>/dev/null\n' >"$geom_convert"
+    chmod +x "$geom_convert"
+    MAME=$sms_mame CONVERT=$geom_convert RUNNER=$sms_runner MAME_COMPARE=$sms_compare
+    : >"$REPORT/report.txt"
+    run_one plain.sms sms sms export ntsc 192 none picture
+    grep -q 'result=soft reason=geometry' "$REPORT/report.txt" || {
+        echo "mame-report self-test: a geometry mismatch was not a soft line" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
+
     # The tie line follows the runner's exit status: a stub runner covers the
     # refusal (77), the regression that loads the tie (0) and any other failure.
     tie_case() {
@@ -587,7 +640,7 @@ self_test() {
         return 1
     }
 
-    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the full grammar, the missing converter and fixture soft lines, and the tie exits pass"
+    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the SMS palette and 256x192+2+16 crop wiring, the Game Gear rgb444 wiring, the geometry guard, the full grammar and the tie exits pass"
     return 0
 }
 
