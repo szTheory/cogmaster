@@ -29,8 +29,11 @@
 #
 # Board fixtures mount the real board slot device, mirrored from the pinned
 # hash/sg1000.xml (slot feature: castle, othello, dahjee_typea, dahjee_typeb)
-# through a generated local software list installed as hash/sg1000.xml. This
-# script reads no emulator source.
+# through a generated local software list installed as hash/sg1000.xml. The
+# five mapper fixtures mount their cartridge mapper the same way, through a
+# generated hash/sms.xml (slot feature: rom, codemasters, 4pak, korean,
+# zemina), because MAME selects an SMS mapper only from a software list
+# feature, never from the -cart argument. This script reads no emulator source.
 #
 # Environment:
 #   MAME_COMPARE          comparator binary (default build/mame_compare)
@@ -75,9 +78,10 @@ crc32_of() {
     python3 -I -c 'import sys, zlib; print("%08x" % (zlib.crc32(open(sys.argv[1], "rb").read()) & 0xffffffff))' "$1"
 }
 
-# The five compared board fixtures, with the slot device the pinned softlist
-# names and the RAM dataarea size it declares. The tie image is not here: the
-# core refuses it, so there is no core frame to compare.
+# The five compared board fixtures and the five mapper fixtures, with the slot
+# device the pinned softlists name and the RAM dataarea size the board list
+# declares. The tie image is not here: the core refuses it, so there is no core
+# frame to compare.
 write_softlist() {
     hashdir=$SCRATCH/hash
     romdir=$SCRATCH/roms
@@ -86,6 +90,10 @@ write_softlist() {
     (cd "$FIXTURES" && "$ZIP" -q -X -j "$romdir/sg1000.zip" \
         sg_board_castle.sg sg_board_othello.sg sg_board_dahjee_a.sg \
         sg_board_dahjee_b.sg sg_board_scan.sg) || return 1
+    # shellcheck disable=SC2086 # the five owned mapper images, fixed names
+    (cd "$FIXTURES" && "$ZIP" -q -X -j "$romdir/sms.zip" \
+        mapper_sega.sms mapper_codemasters.sms mapper_hes_4pak.sms \
+        mapper_korean.sms mapper_zemina.sms) || return 1
     {
         echo '<?xml version="1.0" encoding="UTF-8"?>'
         echo '<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">'
@@ -116,6 +124,35 @@ write_softlist() {
         done
         echo '</softwarelist>'
     } >"$hashdir/sg1000.xml"
+    {
+        echo '<?xml version="1.0" encoding="UTF-8"?>'
+        echo '<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">'
+        echo '<softwarelist name="sms" description="cogmaster owned mapper fixtures">'
+        for spec in \
+            'mapper_sega rom' \
+            'mapper_codemasters codemasters' \
+            'mapper_hes_4pak 4pak' \
+            'mapper_korean korean' \
+            'mapper_zemina zemina'; do
+            set -- $spec
+            name=$1 mapper=$2
+            size=$(wc -c <"$FIXTURES/$name.sms" | tr -d ' ')
+            crc=$(crc32_of "$FIXTURES/$name.sms") || return 1
+            sha1=$(sha1_of "$FIXTURES/$name.sms") || return 1
+            echo "  <software name=\"$name\">"
+            echo "    <description>$name</description>"
+            echo '    <year>1986</year>'
+            echo '    <publisher>cogmaster fixture</publisher>'
+            echo '    <part name="cart" interface="sms_cart">'
+            echo "      <feature name=\"slot\" value=\"$mapper\"/>"
+            echo "      <dataarea name=\"rom\" size=\"$size\">"
+            echo "        <rom name=\"$name.sms\" size=\"$size\" crc=\"$crc\" sha1=\"$sha1\" offset=\"0\"/>"
+            echo '      </dataarea>'
+            echo '    </part>'
+            echo '  </software>'
+        done
+        echo '</softwarelist>'
+    } >"$hashdir/sms.xml"
 }
 
 # MAME 0.289 takes no -snapshot option, but the released man page says that
@@ -280,11 +317,15 @@ run_one() {
             snapsize=268x240
         fi
         cartarg=$stem.bin
+        listargs=
         if [ "$slot" != none ]; then
-            cartarg="$slot,$stem.bin"
+            # MAME selects an SMS mapper only from a software list feature, so
+            # the mapper rows load through the generated hash/sms.xml.
+            cartarg="sms:$stem"
+            listargs="-hashpath hash -rompath roms"
         fi
-        # shellcheck disable=SC2086 # fixed option words
-        (cd "$SCRATCH" && $TO "$MAME" sg1000m3 -cart "$cartarg" -video none -sound none \
+        # shellcheck disable=SC2086 # fixed option words, or nothing
+        (cd "$SCRATCH" && $TO "$MAME" sg1000m3 -cart "$cartarg" $listargs -video none -sound none \
             -seconds_to_run 1 -snapsize "$snapsize" -snapshot_directory "$snapname") \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
             emit "$prefix result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
@@ -446,7 +487,7 @@ run_lane() {
         machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
         if [ "$class" = refused ]; then
             run_tie "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class"
-        elif [ "$machine" = sg ] && [ "$slot" != none ] && [ "$softlist" != yes ]; then
+        elif [ "$slot" != none ] && [ "$softlist" != yes ]; then
             prefix=$(line_prefix "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class")
             emit "$prefix result=soft reason=no-softlist"
         else
@@ -473,6 +514,10 @@ self_test() {
     dd if=/dev/zero of="$FIXTURES/boot_to_play.gg" bs=32768 count=1 2>/dev/null || return 1
     dd if=/dev/zero of="$FIXTURES/sg_board_tie.sg" bs=32768 count=1 2>/dev/null || return 1
     dd if=/dev/zero of="$FIXTURES/probe.sms" bs=32768 count=1 2>/dev/null || return 1
+    for name in mapper_sega mapper_codemasters mapper_hes_4pak mapper_korean \
+        mapper_zemina; do
+        dd if=/dev/zero of="$FIXTURES/$name.sms" bs=32768 count=1 2>/dev/null || return 1
+    done
     # The self-test's own matrix: one override row and one refused row.
     printf 'probe.sms\t\tsms1\t\tjapan\t\t224\nsg_board_tie.sg\trefused\n' >"$MATRIX"
 
@@ -527,6 +572,15 @@ self_test() {
         echo "mame-report self-test: the softlist has the wrong slot or digest lines" >&2
         return 1
     fi
+    # The mapper list carries the five cartridge mapper features MAME accepts.
+    mlist=$SCRATCH/hash/sms.xml
+    mlines=$(grep -c 'feature name="slot"' "$mlist")
+    mslots=$(sed -n 's/.*<feature name="slot" value="\([a-z0-9_]*\)".*/\1/p' "$mlist" | sort -u | wc -l | tr -d ' ')
+    if [ "$mlines" -ne 5 ] || [ "$mslots" -ne 5 ] ||
+        ! grep -q 'value="codemasters"' "$mlist" || ! grep -q 'value="4pak"' "$mlist"; then
+        echo "mame-report self-test: the mapper softlist has the wrong slot lines" >&2
+        return 1
+    fi
 
     # A missing MAME names every grammar field, including the Mark III
     # reference on an SMS row and the sg1000 reference on an SG row.
@@ -576,6 +630,21 @@ self_test() {
     run_one plain.sms sms sms export ntsc 192 none picture
     grep -qxF 'lane=mame fixture=plain machine=sms video=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "mame-report self-test: the SMS row did not crop at 256x192+2+16 or pass --palette sms --width 256" >&2
+        cat "$REPORT/report.txt" >&2
+        return 1
+    }
+
+    # A mapper row loads through the generated sms software list: the stub
+    # refuses the old comma form and a missing -hashpath/-rompath, so a
+    # regression is a written mame-error line and this control fails.
+    mapper_mame=$SCRATCH/mame-mapper-stub
+    printf '#!/bin/sh\ndir=\ncart=\nhash=\nrom=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -cart) cart=$2; shift 2 ;;\n  -hashpath) hash=$2; shift 2 ;;\n  -rompath) rom=$2; shift 2 ;;\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\ncase $cart in\n  sms:*) ;;\n  *) echo "mapper cart form $cart" >&2; exit 1 ;;\nesac\n[ "$hash" = hash ] && [ "$rom" = roms ] || { echo "mapper list path $hash $rom" >&2; exit 1; }\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$mapper_mame"
+    chmod +x "$mapper_mame"
+    MAME=$mapper_mame CONVERT=$sms_convert RUNNER=$sms_runner MAME_COMPARE=$sms_compare
+    : >"$REPORT/report.txt"
+    run_one mapper_codemasters.sms sms sms export ntsc 192 codemasters picture
+    grep -qxF 'lane=mame fixture=mapper_codemasters machine=sms video=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=slot-codemasters class=picture result=match' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the mapper row did not load through the sms software list" >&2
         cat "$REPORT/report.txt" >&2
         return 1
     }
@@ -640,7 +709,7 @@ self_test() {
         return 1
     }
 
-    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the SMS palette and 256x192+2+16 crop wiring, the Game Gear rgb444 wiring, the geometry guard, the full grammar and the tie exits pass"
+    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the SMS palette and 256x192+2+16 crop wiring, the mapper software-list slot form, the Game Gear rgb444 wiring, the geometry guard, the full grammar and the tie exits pass"
     return 0
 }
 
