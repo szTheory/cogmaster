@@ -86,15 +86,24 @@ static int rgb444_value(uint8_t r, uint8_t g, uint8_t b, uint16_t *value)
 static int sms_level(uint8_t c, int blue)
 {
     switch (c) {
-    case 0: return 0;
-    case 85: return 1;
-    case 170: return 2;
-    case 255: return 3;
-    case 78: return blue ? -1 : 1;
-    case 98: return blue ? 1 : -1;
-    case 160: return 2;
-    case 238: return 3;
-    default: return -1;
+    case 0:
+        return 0;
+    case 85:
+        return 1;
+    case 170:
+        return 2;
+    case 255:
+        return 3;
+    case 78:
+        return blue ? -1 : 1;
+    case 98:
+        return blue ? 1 : -1;
+    case 160:
+        return 2;
+    case 238:
+        return 3;
+    default:
+        return -1;
     }
 }
 

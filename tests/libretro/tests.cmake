@@ -314,14 +314,18 @@ foreach(var RUN HOST MODULE IMAGE RAW)
     message(FATAL_ERROR "oracle: -D${var} is required")
   endif()
 endforeach()
-execute_process(COMMAND ${RUN} ${IMAGE} --machine sms --region ntsc-u --video-mode sms
+# Both binaries are cross-compiled targets on an emulated lane, so each runs
+# through the cross-compiling emulator (qemu-user on be32). Running the PowerPC
+# ELF directly makes the shell try to execute it and the test fails with
+# "ELF: not found", which is what the be32 lane caught.
+execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine sms --region ntsc-u --video-mode sms
     --frames 60 --hash
   RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)frame 60 sha256 ([0-9a-f]+)\n")
   message(FATAL_ERROR "libretro.host.oracle: the runner's hash: exit ${rc}\n${out}${err}")
 endif()
 set(digest ${CMAKE_MATCH_2})
-execute_process(COMMAND ${HOST} ${MODULE} oracle ${IMAGE} 60 ${RAW} sms export ${digest}
+execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} oracle ${IMAGE} 60 ${RAW} sms export ${digest}
   RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc STREQUAL "0")
   message(FATAL_ERROR "libretro.host.oracle: the oracle mode: exit ${rc}\n${out}${err}")
@@ -334,6 +338,7 @@ endif()
     cogmaster_add_test(NAME libretro.host.oracle
       COMMAND ${CMAKE_COMMAND} -DRUN=$<TARGET_FILE:cogmaster-run>
         -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host> -DMODULE=$<TARGET_FILE:cogmaster_libretro>
+        "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
         -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/boot_to_play.sms
         -DRAW=${PROJECT_BINARY_DIR}/tests/oracle.rgb -P ${oracle_script}
       LABELS libretro portable TIMEOUT 20)
