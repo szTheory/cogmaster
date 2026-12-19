@@ -145,6 +145,13 @@ expect_one(gg "${out}" "oracle=")
 expect_match(gg "${out}" "\"fixture/boot_to_play\",\"boot_to_play\",\"gg\",\"export\",\"ntsc\",\"none\",\"[^\"]*frame@14=[0-9a-f]+\",\"pass\",\"core=[0-9a-f]+ oracle=mame:agree@60\"")
 expect_no_match(gg "${out}" "\"sms\",\"export\",\"ntsc\",\"none\",\"[^\"]*frame@14=[0-9a-f]+\",\"pass\",\"core=[0-9a-f]+ oracle=")
 
+# Two lanes for one row append in a fixed lane order (mame, then gpgx), so the
+# candidate ledger is reproducible across awk builds whatever the report order.
+file(WRITE "${report}" "lane=gpgx fixture=boot_to_play machine=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=diff first=3,4\nlane=mame fixture=boot_to_play machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\n")
+classify_run("" "${report}" out err)
+expect_ok(order "${rc}")
+expect_match(order "${out}" "oracle=mame:agree@60 oracle=gpgx:diverge@60")
+
 # An audio row and a fixture with no row change nothing and are named on stderr.
 file(WRITE "${report}" "lane=mame fixture=psg_sweep machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\nlane=mame fixture=legacy_modes machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\n")
 classify_run("" "${report}" out err)
