@@ -87,7 +87,8 @@ foreach(case IN ITEMS oracle
     # clock, terminator, Y wrap, fifth-sprite index or coincidence rule, a fifth-sprite index lost to
     # a status read before its flag asserts, or a class change that keeps the old sprite list.
     sprites.basic sprites.sizes sprites.zoom sprites.early_clock sprites.terminator sprites.y_wrap
-    sprites.fifth sprites.fifth_carry sprites.collision sprites.class_switch sprites.status_low)
+    sprites.fifth sprites.fifth_carry sprites.collision sprites.class_switch sprites.status_low
+    sprites.status_class_switch)
   cogmaster_add_test(NAME vdp.legacy.${case} COMMAND cogmaster-test-legacy ${case}
     LABELS portable vdp TIMEOUT 10)
 endforeach()

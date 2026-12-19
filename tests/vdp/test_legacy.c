@@ -1894,6 +1894,31 @@ static void sprites_class_switch(void)
     }
 }
 
+/* The status low bits follow the class in force at the read, not the class the last scan ran
+   under. A legacy-to-mode-4 switch made in vertical blank, where no line is scanned again before
+   the read, leaves sprite_legacy set from the last legacy line; a mode-4 read must still return
+   $1F, its own contract, rather than the legacy scan's last entry (SMS-VDP section 7). */
+static void sprites_status_class_switch(void)
+{
+    for (enum profile p = PROFILE_SMS1; p < PROFILE_SMS_COUNT; p++) {
+        cogmaster *m = sprite_frame(p, &lone, BG_BLANK, 0x00u, 0);
+        run(m);
+        CHECK_EQ_U64(cogmaster__vdp_class(m), COGMASTER__VDP_LEGACY);
+        CHECK_EQ_U64(m->vdp.sprite_legacy, 1u);
+        CHECK(m->vdp.sprite_scanned != 0u);
+        /* R0 $04 selects mode 4 while the beam is in vertical blank: the last scan was the legacy
+           line 191, and the read below runs before any line is scanned under mode 4. */
+        m->bus.line = 200u;
+        m->bus.t = 0u;
+        m->bus.at = m->ticks;
+        m->vdp.reg[0] = 0x04u;
+        CHECK_EQ_U64(cogmaster__vdp_class(m), COGMASTER__VDP_MODE4);
+        CHECK_EQ_U64(m->vdp.sprite_legacy, 1u);
+        CHECK_EQ_HEX(status_at(m, 200u, 0u), 0x9Fu);
+        cogmaster_destroy(m);
+    }
+}
+
 /* A status read returns the flags with the low bits the last entry the line-191 scan visited while
    the fifth sprite flag is clear, or the latched index while it is set; it then clears the flags
    and the index, so a second read returns the scan's low bits alone (the fifth match's entry 4
@@ -2548,6 +2573,8 @@ int main(int argc, char **argv)
         sprites_class_switch();
     else if (strcmp(argv[1], "sprites.status_low") == 0)
         sprites_status_low();
+    else if (strcmp(argv[1], "sprites.status_class_switch") == 0)
+        sprites_status_class_switch();
     else if (strcmp(argv[1], "text") == 0)
         unsupported_text();
     else if (strcmp(argv[1], "multicolour") == 0)

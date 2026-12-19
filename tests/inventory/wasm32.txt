@@ -806,6 +806,7 @@ vdp.legacy.sprites.early_clock	portable,vdp
 vdp.legacy.sprites.fifth	portable,vdp
 vdp.legacy.sprites.fifth_carry	portable,vdp
 vdp.legacy.sprites.sizes	portable,vdp
+vdp.legacy.sprites.status_class_switch	portable,vdp
 vdp.legacy.sprites.status_low	portable,vdp
 vdp.legacy.sprites.terminator	portable,vdp
 vdp.legacy.sprites.y_wrap	portable,vdp

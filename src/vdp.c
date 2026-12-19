@@ -322,9 +322,12 @@ void cogmaster__vdp_latch_h(cogmaster *m)
 }
 
 /* A status read returns the flags with the low bits set: the latched fifth sprite's index while
-   bit 6 is set; otherwise the last sprite attribute entry the last scan visited in a legacy mode
-   with sprites enabled, or 31. It then clears the flags, the latched index and the control latch
-   and releases /INT (SMS-VDP section 2.6 and section 7). */
+   bit 6 is set; otherwise the last sprite attribute entry the last scan visited, but only while
+   the class in force at the read is still a legacy mode with sprites enabled; otherwise 31. The
+   low bits are the reading mode's own contract (mode 4 reads 1s), so a scan made before a class
+   change cannot supply them: a switch in vertical blank does not scan again before the read
+   (SMS-VDP section 7). It then clears the flags, the latched index and the control latch and
+   releases /INT (SMS-VDP section 2.6 and section 7). */
 static uint8_t vdp_status_read(cogmaster *m)
 {
     /* Events at this tick precede the read: include its current active dot,
@@ -337,7 +340,9 @@ static uint8_t vdp_status_read(cogmaster *m)
     uint8_t low;
     if ((v->status & VDP_STATUS_OVERFLOW) != 0u) {
         low = v->fifth_index;
-    } else if (v->sprite_legacy != 0u && v->display != 0u && (v->reg[1] & 0x10u) == 0u) {
+    } else if (v->sprite_legacy != 0u &&
+               cogmaster__vdp_class(m) == COGMASTER__VDP_LEGACY && v->display != 0u &&
+               (v->reg[1] & 0x10u) == 0u) {
         /* The scan counts the entries it visits; the status reports the last one, one less. */
         low = v->sprite_scanned != 0u ? (uint8_t)(v->sprite_scanned - 1u) : VDP_STATUS_LOW;
     } else {
