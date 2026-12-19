@@ -9,6 +9,8 @@ compat.exit	compat,hygiene
 compat.exit.self_test	compat,hygiene
 compat.hardening	compat,hygiene
 compat.migration	compat,hygiene
+compat.oracle	compat,hygiene
+compat.oracle.control	compat,hygiene
 compat.page_bound	compat,hygiene
 compat.page_bound.self_test	compat,hygiene
 compat.public_update	compat,hygiene

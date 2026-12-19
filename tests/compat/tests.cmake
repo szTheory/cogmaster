@@ -775,6 +775,19 @@ cogmaster_add_test(NAME compat.trusted_judge
 cogmaster_add_test(NAME compat.migration
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DOUT=${PROJECT_BINARY_DIR}/tests/compat-migration
     -P ${CMAKE_CURRENT_LIST_DIR}/migration.cmake LABELS ${compat_labels} TIMEOUT 60)
+# Fault prevented: a classifier that writes a Game Gear line into a Master System row, an audio or RAM row that receives
+# picture evidence, a divergence that reaches no section or the wrong one, and an unreadable report that turns the queue red.
+# Timeout: 30 s floor; the stand-in ledger is five rows and the report is a literal.
+cogmaster_add_test(NAME compat.oracle
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=oracle
+    -DOUT=${PROJECT_BINARY_DIR}/tests/compat-oracle -P ${CMAKE_CURRENT_LIST_DIR}/oracle.cmake
+  LABELS ${compat_labels} TIMEOUT 30)
+set(compat_oracle_wrong ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=oracle -DWRONG=ON
+  -DOUT=${PROJECT_BINARY_DIR}/tests/compat-oracle-wrong -P ${CMAKE_CURRENT_LIST_DIR}/oracle.cmake)
+string(REPLACE ";" "$<SEMICOLON>" compat_oracle_wrong "${compat_oracle_wrong}")
+cogmaster_add_test(NAME compat.oracle.control
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${compat_oracle_wrong}" -DCODE=1 "-DREGEX=machine match is load-bearing"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake LABELS ${compat_labels} TIMEOUT 30)
 # Timeout: 45 s; 2 x 22.21 s (windows-arm64), slowest of 2 runs, run 43153144670.
 cogmaster_add_test(NAME compat.csv
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DOUT=${PROJECT_BINARY_DIR}/tests/compat

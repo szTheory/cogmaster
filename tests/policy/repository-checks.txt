@@ -5,6 +5,7 @@ check|tests/cmake/ci_required.cmake|Workflow required-job policy and its negativ
 check|tests/cmake/expect_fail.cmake|Shared exact exit status and tolerant diagnostic negative-control helper
 check|scripts/firmware-window.sh|Local firmware window scan: 32-byte windows of the owner dump against the tree, build outputs and release zips
 check|tests/cmake/firmware_scan.cmake|Release firmware scan: digests of firmware and ROMs and copier-headered firmware-class members, with vacuous guards
+check|tests/cmake/flubba_scan.cmake|Tracked-tree scan: every file's SHA-256 against the FluBBa archive and ROM member, with a vacuous guard
 check|tests/cmake/flag.awk|The one reader of the is_experimental flag shared by the exit command and the wording check
 behavior|tests/cmake/floor.cmake|Examines packaged deliverables for loader compatibility on supported operating systems
 check|tests/cmake/quality.cmake|Quality ceilings and floors read from quality.json with string(JSON)
@@ -34,6 +35,9 @@ operation|scripts/publish.sh|Assembles, publishes and verifies remote release as
 behavior|tests/cmake/check_hash.cmake|Runs executable and compares emulated video output
 behavior|tests/cmake/hashes.cmake|Runs executable fixture behavior and emits machine comparison hashes
 behavior|scripts/mame-report.sh|Runs the released MAME binary under Wine and compares its emulated picture dot by dot with the core's into a report artifact; never asserts repository content and never fails
+behavior|scripts/gpgx-report.sh|Runs the released Genesis Plus GX libretro core through the host's oracle mode and compares its picture dot by dot with the core's over the shared fixture matrix into a report artifact; never asserts repository content and never fails
+behavior|scripts/flubba-report.sh|Runs the unlicensed FluBBa VDP test ROM through MAME and the core at its settled frame and prints one binary-oracle cross-check line; never asserts repository content and never fails
+behavior|scripts/oracle-classify.sh|Turns the oracle lanes' report into a candidate ledger and one rolling issue body from parsed fields only; never asserts repository content and never fails
 behavior|tests/cmake/mailbox.cmake|Runs fixture and compares emulated RAM output
 behavior|tests/cmake/perf_compare.cmake|Compares measured executable performance observations
 check|tests/cmake/pin_subset.cmake|Compares the base and head hash files and fails on a missing or changed shipped frame or audio pin
@@ -51,6 +55,7 @@ behavior|tests/compat/tests.cmake|Executes quoted parser and runner predicate in
 check|scripts/compat-common.sh|Shared bounded quoted ledger normalization and deterministic public documentation generation
 behavior|tests/compat/exit.cmake|Computes the exit verdict from the ledger, catalog, pin counts and quality floors and ties the libretro flag to it; it judges no compatibility itself
 behavior|tests/compat/migration.cmake|Executes the ledger migration on embedded literals and a synthetic legacy file and asserts byte-for-byte output and exit statuses
+behavior|tests/compat/oracle.cmake|Constructs a stand-in ledger and report and asserts the classifier's agree, diverge, unreadable, collision, audio-row and idempotence decisions; implements no policy
 behavior|tests/compat/ratchet.cmake|Constructs independent ledger mutations and asserts observable protected-judge decisions
 behavior|tests/compat/update.cmake|Executes explicit public updates against synthetic private records and compares filtered output
 behavior|tests/compat/whole_list.cmake|Reads the ledger, catalog, pin counts and the compiled table and compares them, and runs seeded profiles; asserts the whole list without implementing policy

@@ -220,6 +220,18 @@ elseif(CASE STREQUAL "sg")
   file(WRITE "${OUT}/s/judged.csv" "${judged}")
   wl_sg(error info "${OUT}/s/judged.csv" "${OUT}/s/catalog.tsv" "${slots}" "${OUT}/s")
   must_pass("SG-1000 judged row" "${error}")
+  # The optional oracle suffix is accepted on a judged row, appended after the core revision.
+  string(REPLACE "\"unknown\",\"no owner dump\"" "\"pass\",\"core=0a oracle=mame:agree@60\"" row_oracle "${sgrow}")
+  string(REPLACE "${sgrow}" "${row_oracle}" judged_oracle "${text}")
+  file(WRITE "${OUT}/s/judged_oracle.csv" "${judged_oracle}")
+  wl_sg(error info "${OUT}/s/judged_oracle.csv" "${OUT}/s/catalog.tsv" "${slots}" "${OUT}/s/judged_oracle")
+  must_pass("SG-1000 judged row with an oracle suffix" "${error}")
+  # The lane token is lower case: an upper-case token is a malformed suffix and is refused.
+  string(REPLACE "\"unknown\",\"no owner dump\"" "\"pass\",\"core=0a oracle=MAME:agree@60\"" row_oracle_bad "${sgrow}")
+  string(REPLACE "${sgrow}" "${row_oracle_bad}" judged_oracle_bad "${text}")
+  file(WRITE "${OUT}/s/judged_oracle_bad.csv" "${judged_oracle_bad}")
+  wl_sg(error info "${OUT}/s/judged_oracle_bad.csv" "${OUT}/s/catalog.tsv" "${slots}" "${OUT}/s/judged_oracle_bad")
+  must_refuse("SG-1000 judged row with an upper-case oracle lane" "${error}" "judged evidence is not core=")
   # A verdict on one of the four runnable board slots is accepted: the acceptance branch must not be reachable only
   # through "-", or a typo in the slot list would silently refuse every legitimate verdict on that board.
   edited("${OUT}/s/catalog.tsv" "${OUT}/s/castle.tsv" "${id6}\tsg\tsega\t-" "${id6}\tsg\tsega\tcastle")
@@ -286,7 +298,7 @@ elseif(CASE STREQUAL "sg")
   wl_sg(error info "${OUT}/s/judged.csv" "${OUT}/s/catalog.tsv" "${slots}" "${OUT}/s/slots-comments")
   must_refuse("comment-only slots file" "${error}" "slots file .* is empty")
   set(slots "${ROOT}/tests/compat/slots.txt")
-  message(STATUS "compat.whole_list.sg: 9 controls refused, 2 judged rows accepted")
+  message(STATUS "compat.whole_list.sg: 10 controls refused, 3 judged rows accepted")
   return()
 elseif(CASE STREQUAL "runnable")
   # The distinct default profiles of the ledger's cartridge rows, read through the shared parser once. Each runs an owned fixture

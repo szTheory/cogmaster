@@ -48,6 +48,60 @@ cogmaster_add_test(NAME release.single_version_source.self_test
     "-DREGEX=notes.md holds 1.2.3" -P ${policy_scripts}/expect_fail.cmake
   LABELS policy TIMEOUT 30)
 
+# Fault prevented: a copy of the unlicensed FluBBa archive or its ROM member
+# entering the tracked tree, and a scan that saw nothing. The control is a
+# throwaway repository holding one file whose own digest is passed as the
+# archive digest, so the scan must name that file and fail.
+cogmaster_add_test(NAME policy.flubba_absent
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+    -DZIP_DIGEST=6b8f113e54c084d542ae2f87951451724b4dfa85eae95f3b9a5121e6b1bd1179
+    -DROM_DIGEST=2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0
+    -P ${policy_scripts}/flubba_scan.cmake
+  LABELS policy TIMEOUT 30)
+set(flubba_repo ${PROJECT_BINARY_DIR}/policy/flubba_fixture)
+file(REMOVE_RECURSE ${flubba_repo})
+file(MAKE_DIRECTORY ${flubba_repo})
+file(WRITE ${flubba_repo}/copy.bin "owned control bytes for the FluBBa scan\n")
+execute_process(COMMAND ${GIT_EXECUTABLE} init -q WORKING_DIRECTORY ${flubba_repo}
+  COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${GIT_EXECUTABLE} add copy.bin WORKING_DIRECTORY ${flubba_repo}
+  COMMAND_ERROR_IS_FATAL ANY)
+file(SHA256 ${flubba_repo}/copy.bin flubba_copy_digest)
+set(flubba_cmd ${CMAKE_COMMAND} -DROOT=${flubba_repo} -DZIP_DIGEST=${flubba_copy_digest}
+  -DROM_DIGEST=2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0
+  -P ${policy_scripts}/flubba_scan.cmake)
+string(REPLACE ";" "$<SEMICOLON>" flubba_cmd "${flubba_cmd}")
+cogmaster_add_test(NAME policy.flubba_absent.self_test
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${flubba_cmd}" -DCODE=1
+    "-DREGEX=copy\\.bin: digest of the FluBBa archive or ROM"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 30)
+
+# The scan reads the NUL-delimited list, so a tracked name holding ';' cannot
+# hide: 400 filler files let the vulnerable scan pass its vacuous guard, and
+# the planted copy named evil;name.bin must still be named and refused.
+set(flubba_semi_repo ${PROJECT_BINARY_DIR}/policy/flubba_semicolon_fixture)
+file(REMOVE_RECURSE ${flubba_semi_repo})
+file(MAKE_DIRECTORY ${flubba_semi_repo})
+foreach(filler RANGE 1 400)
+  file(WRITE ${flubba_semi_repo}/filler_${filler}.txt "filler\n")
+endforeach()
+file(WRITE "${flubba_semi_repo}/evil;name.bin" "owned control bytes for the FluBBa scan\n")
+execute_process(COMMAND ${GIT_EXECUTABLE} init -q WORKING_DIRECTORY ${flubba_semi_repo}
+  COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${GIT_EXECUTABLE} add . WORKING_DIRECTORY ${flubba_semi_repo}
+  COMMAND_ERROR_IS_FATAL ANY)
+file(SHA256 "${flubba_semi_repo}/evil;name.bin" flubba_semi_digest)
+set(flubba_semi_cmd ${CMAKE_COMMAND} -DROOT=${flubba_semi_repo} -DZIP_DIGEST=${flubba_semi_digest}
+  -DROM_DIGEST=2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0
+  -P ${policy_scripts}/flubba_scan.cmake)
+string(REPLACE ";" "$<SEMICOLON>" flubba_semi_cmd "${flubba_semi_cmd}")
+cogmaster_add_test(NAME policy.flubba_absent.semicolon
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${flubba_semi_cmd}" -DCODE=1
+    "-DREGEX=name\\.bin: digest of the FluBBa archive or ROM"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 30)
+
 cogmaster_add_test(NAME docs.budgets
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${policy_scripts}/budgets.cmake
   LABELS policy TIMEOUT 10)

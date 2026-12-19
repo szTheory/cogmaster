@@ -81,35 +81,49 @@ On every path the log held `cogmaster: unserialize len=293510 size=293510`, the 
 cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-19
 size is 293,576 bytes.
 
-## The MAME comparison lane
+## The oracle lanes
 
-The nightly workflow's `mame-compare` job is a report-only cross-check of the SG-1000 and Game Gear pictures. It
-is not a required check and never gates a release. It downloads the released MAME 0.289 Windows executable
-`mame0289b_x64.exe` with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
-`a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d`, extracts the 64-bit `mame.exe` from the
-self-extracting archive with `bsdtar`, and runs it under Wine on the Linux runner. MAME ships no Linux
-executable in that release, so the Windows build under Wine is the pinned released binary.
+The nightly workflow runs three report-only reference lanes against the core. None is a required check, and none
+gates a release. A runtime fault in a lane — a missing binary, a failed download, a Wine or MAME error — is a written
+report line, never a red queue. A broken lane script or comparator is a different thing: its self-test fails and
+deliberately reds the job, so the break cannot merge unseen.
 
-`scripts/mame-report.sh` runs `mame sg1000` on every owned SG-1000 fixture: the four plain `sg_modes` images
-through the raw `-cart` path, and the board images through the board slot device the pinned `hash/sg1000.xml`
-names for them (`castle` for The Castle and the scan-only image, then `othello`, `dahjee_typea` and
-`dahjee_typeb`). The slot devices are mounted through a local software list generated in the report directory
-from the owned images, whose `sg1000_cart` interface, 32 KiB ROM dataarea and board RAM size mirror the pinned
-list. It also runs `mame gamegear` on the owned `boot_to_play.gg` through the raw `-cart` path, snapping the
-Game Gear's native 160x144 LCD after the same one-second run and writing the runner's frame-60 picture with
-`--machine gg --video-mode gg`. The Game Gear crop is 160x144, so the comparator is given `--width 160`
-explicitly rather than inferring a row width, and it is given `--palette rgb444` because the Game Gear's own
-palette is not the TMS9918A's. The tie control is not run: the core refuses it by design
-(`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`), and the report records that refusal with the command and its exit
-status instead of a comparison.
+**The MAME lane.** `scripts/mame-report.sh` runs the released MAME 0.289 Windows executable `mame0289b_x64.exe`
+under Wine, fetched with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
+`a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d`. The release ships no Linux executable, so
+the Windows build under Wine is the pinned binary. Every owned SG-1000, Master System and Game Gear image in
+the fixture directory is enumerated, with `tests/oracle/fixtures.txt` overriding a fixture's defaults, and each
+is compared dot by dot with the runner's frame 60. The board tie the core deliberately refuses is a named
+`refused` line, and a tool fault is a named soft line, so a line that is not a comparison says why.
 
-The SG-1000 pictures are converted to raw RGB with ImageMagick and every dot is mapped to one of the sixteen
-TMS9918A palette entries. The Game Gear picture is compared as a 12-bit RGB444 value per dot instead: both
-writers expand each four-bit channel by `0x11`, so a direct comparison is exact, and the Game Gear palette is
-not the TMS9918A's sixteen. Each comparison requires every dot equal, naming the first differing dot on a
-mismatch. A missing binary or converter, a MAME command-line change, a missing fixture and a comparator read,
-width or palette error each become a report line and never a red queue: the job uploads the report as the
-`mame-compare-report` artifact and a comparison result never changes its exit status.
+The SMS half is a **Mark III comparison**, and every SMS line says so. Every MAME SMS machine (`sms`, `smsj`,
+`sms1`, `smspal`) loads a required Sega BIOS, and `ASSET_POLICY.md` §1 forbids shipping or fetching those bytes.
+The only no-BIOS 315-5124 machine is the Mark III (`sg1000m3`), so the owned SMS fixtures are compared against
+it, cropped from its 268x224 screen to the core's 256x192 active area under the six-bit `sms` palette. Every SMS
+line carries `reference=sg1000m3-mark3 reference_region=japan`, while the core still runs the row's own region
+and profile: a region-driven difference is disclosed on the line and triaged as a substitution artefact, never as
+a core fault. The SMS2 picture is not compared.
+
+**The GPGX lane.** `scripts/gpgx-report.sh` runs the released Genesis Plus GX v1.7.4 core (inside the pinned
+RetroArch 1.22.2 cores archive) through the in-process host's oracle mode, over the same fixture matrix. It is
+**corroboration only**: GPGX renders every non-blank picture in the left half only, so a GPGX-only difference is
+an oracle limitation, not a divergence. The classifier puts it in its own corroboration section, and it is never
+chased and never becomes a hypothesis or a source change.
+
+**The FluBBa cross-check.** `scripts/flubba-report.sh` runs FluBBa's self-checking SMS VDP test at frame 300,
+where its result screen is settled, in MAME's Mark III driver and in the core. The ROM states no licence, so
+`ASSET_POLICY.md` §3 keeps it in the build tree only, fetched at its access date with a recorded digest and never
+committed; a digest scan proves no byte of it is in the tracked tree. A difference is a visible binary-oracle
+line, never a divergence in the picture list.
+
+**The classifier and the rolling issue.** `scripts/oracle-classify.sh` reads the report's parsed fields only
+(never a raw `detail=` or `command=` text) and asks the shared ledger parser's `oracle` mode to append
+` oracle=<lane>:<agree|diverge>@<frame>` to a matching `frame@` or `boots@` row. An audio, RAM or other-machine
+row is never touched, and an unreadable report leaves the ledger unchanged. The nightly's `report` job downloads
+both report artifacts and upserts one issue titled `Oracle lanes`, found by the `<!-- oracle-lanes -->` marker in
+its body (or by that exact title after a night whose body was empty). The issue carries no `nightly` label, is
+never closed by the lane, and is rewritten every night: a quiet night still rewrites it, so an empty body means
+exactly that the lane did not run.
 
 ## Content rendering and input
 

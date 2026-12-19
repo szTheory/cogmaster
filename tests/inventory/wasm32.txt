@@ -110,6 +110,8 @@ compat.exit.self_test	compat
 compat.fixtures	compat,portable
 compat.hardening	compat
 compat.migration	compat
+compat.oracle	compat
+compat.oracle.control	compat
 compat.page_bound	compat
 compat.page_bound.self_test	compat
 compat.public_update	compat
@@ -502,6 +504,9 @@ policy.firmware_scan.text	policy
 policy.firmware_scan.vacuous_dir	policy
 policy.firmware_scan.vacuous_table	policy
 policy.firmware_scan.whole	policy
+policy.flubba_absent	policy
+policy.flubba_absent.self_test	policy
+policy.flubba_absent.semicolon	policy
 policy.lessons_unique	policy
 policy.lessons_unique.empty	policy
 policy.lessons_unique.self_test	policy

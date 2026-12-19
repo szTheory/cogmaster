@@ -59,7 +59,9 @@ FNR>1 {
   m=q[n-9]; s=q[n-5]; e=q[n-3]; slot=cslot[id]; want=(slot ~ /^[a-z][a-z0-9_-]*$/ ? slot : "none")
   if(s !~ /^(pass|fail|unknown|unsupported|infrastructure_error|skipped)$/) bad("SG-1000 row " id " has status " s)
   if(s=="unknown" && e!="no owner dump") bad("SG-1000 row " id " evidence is not no owner dump")
-  if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
+  # A judged row's evidence may carry one or more optional oracle suffixes after the core revision,
+  # each ` oracle=<lane>:<agree|diverge>@<frame>` with a lower-case lane token and a numeric frame.
+  if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+( oracle=[a-z]+:(agree|diverge)@[0-9]+)*$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
   if(m!=want) bad("SG-1000 row " id " mapper " m " differs from the catalog slot " want)
   # Fault prevented: a hand-written verdict for an identity whose catalog slot the core refuses.
   if(s ~ /^(pass|fail)$/ && slot !~ /^(-|@wl_allow@)$/)
