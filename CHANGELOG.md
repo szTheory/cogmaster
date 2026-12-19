@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.7](https://github.com/szTheory/cogmaster/compare/v0.32.6...v0.32.7) (2026-12-19)
+
+
+### Bug Fixes
+
+* **oracle:** place every owned fixture against MAME and GPGX without settling a constant ([#134](https://github.com/szTheory/cogmaster/issues/134)) ([43b2982](https://github.com/szTheory/cogmaster/commit/43b2982e90190bb22ac821d977f95fed2f5f1842))
+
 ## [0.32.6](https://github.com/szTheory/cogmaster/compare/v0.32.5...v0.32.6) (2026-12-19)
 
 
