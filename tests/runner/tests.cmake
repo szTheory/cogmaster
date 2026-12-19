@@ -129,6 +129,15 @@ if(CMAKE_SCRIPT_MODE_FILE)
         message(FATAL_ERROR "playing matrix missing ${sg_image} frame 20")
       endif()
     endforeach()
+    # The SG-1000 status fixture has its image digest, its 20-frame picture row and its judged
+    # mailbox row, so a lane that drops one fails.
+    foreach(row IN ITEMS "fixture status_bits.sg sha256"
+        "playing status_bits.sg sg ntsc-u status frame 20 sha256"
+        "mailbox status_bits.sg sg ntsc-u sha256")
+      if(NOT hashes MATCHES "(^|\n)${row} [0-9a-f]+\n")
+        message(FATAL_ERROR "status matrix missing ${row}")
+      endif()
+    endforeach()
     # The V and Pause fixtures print and judge their records on both TVs, and the Pause images also run
     # as device rows on PAL (one frame per line of the script).
     foreach(row IN ITEMS "mailbox vdp_vtable_192.sms ntsc ntsc-u" "mailbox vdp_vtable_224.sms pal pal"
