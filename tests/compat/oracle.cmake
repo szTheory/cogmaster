@@ -153,6 +153,14 @@ expect_match(audio "${err}" "not a picture row for fixture/psg_sweep")
 expect_match(audio "${err}" "no picture row for fixture/legacy_modes")
 expect_same(audio "${out}" "${ledger}")
 
+# A dead lane's fallback line follows the report grammar, so the issue still
+# names it: the per-lane counts list MAME and the soft section carries it.
+file(WRITE "${report}" "lane=mame fixture=all machine=all video=all region=all tv=all frame=60 reference=sg1000m3-mark3 reference_region=japan device=none class=matrix result=soft reason=no-mame-wrapper\nlane=gpgx fixture=all machine=all video=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-report\n")
+classify_run("--issue" "${report}" body err)
+expect_ok(deadlane "${rc}")
+expect_match(deadlane "${body}" "- mame: 0 match, 0 diff, 1 not compared")
+expect_match(deadlane "${body}" "- lane=mame fixture=all machine=all")
+
 # A GPGX-only difference is corroboration, never a divergence, whether MAME
 # agreed, was soft, errored or is absent.
 foreach(mame IN ITEMS match soft error absent)

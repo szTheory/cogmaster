@@ -223,7 +223,7 @@ jobs:
             MAME_COMPARE=build/mame_compare scripts/mame-report.sh \
               build/pins/mame/wine-mame.sh build/ci/fixtures build/ci/cogmaster-run report || true
           else
-            echo "fixture=all device=none frame=60 result=soft reason=no-mame-wrapper" > report/report.txt
+            echo "lane=mame fixture=all machine=all video=all region=all tv=all frame=60 reference=sg1000m3-mark3 reference_region=japan device=none class=matrix result=soft reason=no-mame-wrapper" > report/report.txt
           fi
           # The script prints its one line and writes no file, so this redirect
           # is the only writer and the line cannot be duplicated.
@@ -233,7 +233,7 @@ jobs:
           if [ -f build/pins/mame/wine-note.txt ]; then
             sed 's/^/wine-note: /' build/pins/mame/wine-note.txt >> report/report.txt
           fi
-          [ -s report/report.txt ] || echo "fixture=all device=none frame=60 result=soft reason=no-report" > report/report.txt
+          [ -s report/report.txt ] || echo "lane=mame fixture=all machine=all video=all region=all tv=all frame=60 reference=sg1000m3-mark3 reference_region=japan device=none class=matrix result=soft reason=no-report" > report/report.txt
           cat report/report.txt
           { echo "### MAME comparison report"; echo '```'; cat report/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
