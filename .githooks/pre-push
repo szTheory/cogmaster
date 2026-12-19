@@ -1,23 +1,10 @@
 #!/bin/sh
-# Scans the commits this push sends, read from stdin as
-# "<local ref> <local sha> <remote ref> <remote sha>".
-# Fault prevented: a push that grows without bound. Scanning every commit no
-# remote has re-scans each squash-merged phase branch forever (80 local branches
-# and 1,471 commits by phase 47), which stalls the push for minutes; the commits
-# being sent are the ones that can enter the remote.
+# Scans the commits this push sends (stdin refs); "no remote has it" grows forever after squash merges.
 set -eu
 zero=0000000000000000000000000000000000000000
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
-cat > "$tmp"
-set --
-while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$local_sha" = "$zero" ] && continue
-  if [ "$remote_sha" = "$zero" ]; then
-    set -- "$@" "$local_sha" --not --remotes
-  else
-    set -- "$@" "$remote_sha..$local_sha"
-  fi
-done < "$tmp"
-[ $# -gt 0 ] || exit 0
-exec "$(git rev-parse --show-toplevel)/scripts/hygiene.sh" --history "$@"
+t=$(mktemp); trap 'rm -f "$t"' EXIT; cat > "$t"; set --
+while read -r _ l r m; do
+  case $l in 0000*) continue;; esac
+  case $m in 0000*) set -- "$@" "$l" --not --remotes;; *) set -- "$@" "$m..$l";; esac
+done < "$t"
+[ $# -eq 0 ] || exec "$(git rev-parse --show-toplevel)/scripts/hygiene.sh" --history "$@"
