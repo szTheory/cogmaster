@@ -50,16 +50,17 @@ ERR=$SCRATCH/err.txt
 : >"$ROWS"
 
 # Normalise the report into one row per line and one delta line per picture
-# comparison. A line without fixture and lane is not ours (the workflow's
-# wine-note lines); a line that names them but no result, or that names no
-# machine, region or tv, is a named stderr line and nothing else.
+# comparison. Only a line that starts with lane= is a report line: the
+# workflow's wine-note lines never do, so an external emulator's stderr cannot
+# forge ledger evidence. A line that names no result, or no machine, region or
+# tv, is a named stderr line and nothing else.
 if [ -f "$REPORT" ] && [ -r "$REPORT" ]; then
     awk -v rows="$ROWS" -v delta="$DELTA" '
         BEGIN { OFS="\t" }
         {
             line=$0
             sub(/ command=.*/,"",line); sub(/ detail=.*/,"",line)
-            if(index(line,"fixture=")==0 || index(line,"lane=")==0) next
+            if(line !~ /^lane=/) next
             n=split(line,t,/[ \t]+/); delete v
             for(i=1;i<=n;i++) if(match(t[i],/^[a-z_]+=/)) v[substr(t[i],1,RLENGTH-1)]=substr(t[i],RLENGTH+1)
             fx=v["fixture"]; lane=v["lane"]

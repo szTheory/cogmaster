@@ -249,4 +249,15 @@ expect_match(malformed "${out}" "oracle=mame:agree@60")
 expect_no_match(malformed "${out}" "@abc")
 expect_one(malformed "${out}" "oracle=mame:")
 
+# A raw wine-note line carrying report tokens is not a report line: the parser
+# reads only a line that starts with lane=, so unsanitised stderr cannot forge
+# ledger evidence or a public divergence.
+file(WRITE "${report}" "wine-note: some stderr fixture=boot_to_play lane=mame machine=sms region=export tv=ntsc frame=60 class=picture result=diff first=1,2\n")
+classify_run("" "${report}" out err)
+expect_ok(forged "${rc}")
+expect_same(forged "${out}" "${ledger}")
+classify_run("--issue" "${report}" body err)
+expect_ok(forged_issue "${rc}")
+expect_no_match(forged_issue "${body}" "fixture=boot_to_play")
+
 message(STATUS "compat.oracle: agree, diverge, collision, audio refusal, corroboration, both-lane, diagnostic, binary-oracle, unreadable and idempotence controls passed")
