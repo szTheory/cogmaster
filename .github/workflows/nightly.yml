@@ -171,7 +171,7 @@ jobs:
   mame-compare:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 15  # 2 x 110 s, slowest of 1 run, run 48844523738
+    timeout-minutes: 6  # 2 x 153 s, slowest of 1 run, run 50462198732
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -249,7 +249,7 @@ jobs:
   gpgx-compare:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; no runs yet
+    timeout-minutes: 3  # 2 x 75 s, slowest of 1 run, run 50462198732
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -306,7 +306,7 @@ jobs:
     needs: [bench, bench-wasm32, fuzz, vectors, mame-compare, gpgx-compare]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (API); 2 x 7 s, slowest of 28 runs, run 47035723094
+    timeout-minutes: 5  # 5-minute floor (API); 2 x 6 s, slowest of 1 run, run 50462198732
     permissions:
       contents: read
       issues: write
