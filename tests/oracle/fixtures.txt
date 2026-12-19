@@ -1,0 +1,57 @@
+# The oracle lanes' fixture matrix: one tab-separated row per fixture that
+# differs from its extension default, with columns
+#   file  class  machine  video  region  tv  lines  slot
+# An empty column keeps the default; a fixture with no row keeps every default,
+# and a row may stop early (missing trailing columns are defaults). The lane
+# reads this file, so a newly built image is enumerated with its extension
+# defaults rather than silently missed.
+#
+# Defaults:
+#   .sg   picture  sg   sms  export  ntsc  192  none
+#   .sms  picture  sms  sms  export  ntsc  192  none
+#   .gg   picture  gg   gg   export  ntsc  192  none
+#
+# machine is the ledger vocabulary (sg, sms, sms1, gg). The lane runs MAME's
+# sg1000 driver for sg, sg1000m3 (the Mark III) for sms and sms1, and gamegear
+# for gg. slot names a MAME cartridge slot option, or for the SG-1000 board
+# images the board device the generated softlist declares.
+#
+# Eleven images are not picture-meaningful and carry class diagnostic, so a
+# divergence from them is never read as a core fault: bios_probe and hello
+# probe the BIOS, cheat_compare, cheat_ram and cheat_xt apply a cheat MAME
+# cannot apply, handoff_irq and spiderman_shape wait on a hand-off shape rather
+# than draw, and the four vdp_timing_hostile_* images fill VRAM with garbage to
+# jam a renderer (their timeout is a written soft line, not a result).
+sg_board_castle.sg							castle
+sg_board_othello.sg							othello
+sg_board_dahjee_a.sg							dahjee_typea
+sg_board_dahjee_b.sg							dahjee_typeb
+sg_board_scan.sg							castle
+sg_board_tie.sg	refused
+mapper_sega.sms							rom
+mapper_codemasters.sms							codemasters
+mapper_hes_4pak.sms							4pak
+mapper_korean.sms							korean
+mapper_zemina.sms							zemina
+ports_gg.sms		gg	gg
+vdp_timing_sms1.sms		sms1
+vdp_vtable_224.sms		sms1				224
+fm_sweep_jp.sms				japan
+vdp_timing_jp.sms				japan
+vdp_timing_hostile_jp.sms	diagnostic			japan
+vdp_lines_224.sms						224
+vdp_lines_240.sms						240
+vdp_vtable_240.sms						240
+pause_nmi_224.sms						224
+pause_nmi_240.sms						240
+bios_probe.sms	diagnostic
+cheat_compare.sms	diagnostic
+cheat_ram.sms	diagnostic
+cheat_xt.sms	diagnostic
+handoff_irq.sms	diagnostic
+hello.sms	diagnostic
+spiderman_shape.sms	diagnostic
+vdp_timing_hostile_sms1.sms	diagnostic
+vdp_timing_hostile_sms2.sms	diagnostic
+vdp_timing_gg.gg			sms
+vdp_timing_hostile_gg_sms.gg	diagnostic

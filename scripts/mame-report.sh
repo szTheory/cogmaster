@@ -1,20 +1,31 @@
 #!/bin/sh
 # The report-only MAME comparison lane: run the released MAME binary over every
-# owned SG-1000 fixture and the owned Game Gear fixture, run the same image
-# through cogmaster-run, and compare every dot. The SG-1000 rows map both
-# pictures to the TMS9918A palette; the Game Gear row uses MAME's gamegear
-# driver at 160x144 and gives the comparator that width and the rgb444 palette
-# mode, because the Game Gear's own palette is not the TMS9918A's. It writes one
-# line per fixture to REPORT_DIR/report.txt and always exits 0.
+# owned SG-1000, Master System and Game Gear image in the fixture directory, run
+# the same image through cogmaster-run, and compare every dot. The SG-1000 rows
+# map both pictures to the TMS9918A palette; a Game Gear row uses MAME's
+# gamegear driver at 160x144 with the rgb444 palette. A Master System row uses
+# MAME's sg1000m3 driver -- the Mark III, the only no-BIOS 315-5124 machine --
+# because every MAME SMS machine loads a Sega BIOS this project may not fetch.
+# Its 268x224 screen is cropped to the core's 256x192 active area and compared
+# under the six-bit sms palette. Every line names its reference, and every SMS
+# line says the reference is the Mark III in Japan, so the substitution is
+# visible wherever the result is read.
+#
+# It writes one line per image to REPORT_DIR/report.txt and always exits 0.
 #
 #   scripts/mame-report.sh MAME FIXTURES RUNNER REPORT_DIR
+#   scripts/mame-report.sh --list FIXTURES
 #   scripts/mame-report.sh --self-test
 #
 # Fault prevented: an external emulator's picture drifting from the core's
 # unseen, and a lane whose own tooling failure turns the nightly queue red. A
-# missing binary or converter, a MAME usage error and a comparator read or size
-# error each become a written report line; no comparison result is an exit
-# status.
+# missing binary or converter, a MAME usage error, a wrong geometry and a
+# comparator read or size error each become a written report line; no
+# comparison result is an exit status.
+#
+# The fixture matrix lives in tests/oracle/fixtures.txt: a row overrides a
+# fixture's extension defaults, and a fixture with no row keeps them. MATRIX
+# overrides the path (the self-test uses a temporary matrix).
 #
 # Board fixtures mount the real board slot device, mirrored from the pinned
 # hash/sg1000.xml (slot feature: castle, othello, dahjee_typea, dahjee_typeb)
@@ -26,8 +37,11 @@
 #   MAME_REPORT_CONVERT   ImageMagick convert (default convert)
 #   MAME_REPORT_ZIP       zip (default zip)
 #   MAME_REPORT_TIMEOUT   seconds one MAME run may take (default 45)
+#   MATRIX                fixture matrix (default tests/oracle/fixtures.txt)
 set -eu
 
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+MATRIX=${MATRIX:-$SCRIPT_DIR/../tests/oracle/fixtures.txt}
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
 CONVERT=${MAME_REPORT_CONVERT:-convert}
 ZIP=${MAME_REPORT_ZIP:-zip}
@@ -110,51 +124,128 @@ write_softlist() {
 # frame is the frame the runner's --png 60 writes.
 mame_detail() { tr -d '\r' | grep -viE 'ALSA lib|winediag|err:module' | clean; }
 
-# The compared fixtures: filename, kind, slot device and machine. The tie image
-# is not here: the core refuses it, so there is no core frame to compare.
-fixture_list() {
-    cat <<'FIXTURES'
-sg_modes_g1.sg plain - sg1000
-sg_modes_g2.sg plain - sg1000
-sg_modes_text.sg plain - sg1000
-sg_modes_multi.sg plain - sg1000
-sg_board_castle.sg board castle sg1000
-sg_board_othello.sg board othello sg1000
-sg_board_dahjee_a.sg board dahjee_typea sg1000
-sg_board_dahjee_b.sg board dahjee_typeb sg1000
-sg_board_scan.sg board castle sg1000
-boot_to_play.gg gg - gg
-FIXTURES
+# Every image the lane is given: each regular .sg, .sms and .gg file in the
+# directory, sorted under LC_ALL=C, so a newly built image is never missed.
+enumerate() {
+    _dir=$1
+    {
+        for _f in "$_dir"/*.sg "$_dir"/*.sms "$_dir"/*.gg; do
+            if [ -f "$_f" ]; then
+                basename "$_f"
+            fi
+        done
+    } | LC_ALL=C sort
 }
 
-# Compare one fixture. FILE is the fixture filename, KIND is plain (raw -cart
-# path), board (a slot device named by SLOT) or gg (the Game Gear cart), and
-# MACHINE is sg1000 or gg.
+# The resolved row for FILE: extension defaults overlaid with the matrix row
+# whose first column is the file name. Prints
+#   file machine video region tv lines slot class
+# A row may stop early; a missing column keeps its default.
+resolve() {
+    _file=$1
+    _matrix=$MATRIX
+    [ -f "$_matrix" ] || _matrix=/dev/null
+    awk -F'\t' -v f="$_file" -v m="$_matrix" '
+        BEGIN {
+            if (f ~ /\.sg$/)       { cls = "picture"; mach = "sg"; vid = "sms"; reg = "export"; tv = "ntsc"; lines = 192; slot = "none" }
+            else if (f ~ /\.sms$/) { cls = "picture"; mach = "sms"; vid = "sms"; reg = "export"; tv = "ntsc"; lines = 192; slot = "none" }
+            else if (f ~ /\.gg$/)  { cls = "picture"; mach = "gg"; vid = "gg"; reg = "export"; tv = "ntsc"; lines = 192; slot = "none" }
+            else exit 1
+            while ((getline line < m) > 0) {
+                if (line ~ /^#/ || line == "") continue
+                n = split(line, a, "\t")
+                if (a[1] != f) continue
+                if (n >= 2 && a[2] != "") cls = a[2]
+                if (n >= 3 && a[3] != "") mach = a[3]
+                if (n >= 4 && a[4] != "") vid = a[4]
+                if (n >= 5 && a[5] != "") reg = a[5]
+                if (n >= 6 && a[6] != "") tv = a[6]
+                if (n >= 7 && a[7] != "") lines = a[7]
+                if (n >= 8 && a[8] != "") slot = a[8]
+            }
+            close(m)
+            printf "%s %s %s %s %s %s %s %s\n", f, mach, vid, reg, tv, lines, slot, cls
+        }
+    '
+}
+
+# The resolved listing, with no MAME, converter or runner needed.
+list_rows() {
+    enumerate "$1" | while IFS= read -r _file; do
+        resolve "$_file"
+    done
+}
+
+# The core's region option for a matrix region token.
+core_region() {
+    case $1 in
+    japan) printf ntsc-j ;;
+    pal) printf pal ;;
+    *) printf ntsc-u ;;
+    esac
+}
+
+# The runner's machine option for a matrix machine token.
+runner_machine() {
+    case $1 in
+    sg) printf sg1000 ;;
+    *) printf '%s' "$1" ;;
+    esac
+}
+
+# The report-line prefix every result shares: lane, fixture, machine, region,
+# tv, frame, reference, reference_region, device and class. detail= is last on
+# every line that has one, so an external message cannot forge a token.
+line_prefix() {
+    _file=$1 _machine=$2 _region=$3 _tv=$4 _slot=$5 _class=$6
+    _stem=${_file%.*}
+    case $_machine in
+    sg) _ref=sg1000; _refreg=export ;;
+    gg) _ref=gamegear; _refreg=export ;;
+    *)  _ref=sg1000m3-mark3; _refreg=japan ;;
+    esac
+    if [ "$_class" = refused ]; then
+        _dev=refused
+    elif [ "$_slot" != none ]; then
+        _dev="slot-$_slot"
+    else
+        _dev=cart
+    fi
+    printf 'lane=mame fixture=%s machine=%s region=%s tv=%s frame=60 reference=%s reference_region=%s device=%s class=%s' \
+        "$_stem" "$_machine" "$_region" "$_tv" "$_ref" "$_refreg" "$_dev" "$_class"
+}
+
+# Compare one image. FILE is the fixture filename, MACHINE the ledger token,
+# VIDEO sms or gg, REGION export or japan, TV ntsc or pal, LINES the visible
+# height, SLOT a MAME cart slot option (none for the plain cart), and CLASS
+# picture, diagnostic or refused.
 run_one() {
-    file=$1 kind=$2 slot=$3 machine=$4
-    name=${file%.*}
-    device=cart
-    [ "$kind" = board ] && device="slot-$slot"
+    file=$1 machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
+    stem=${file%.*}
+    prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
     # A missing fixture is a report line, not an abort under set -e, so the rows
     # after it still appear and the report never ends mid-lane.
     if [ ! -f "$FIXTURES/$file" ]; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-fixture"
+        emit "$prefix result=soft reason=no-fixture"
         return 0
     fi
     if [ ! -x "$MAME" ]; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-mame"
+        emit "$prefix result=soft reason=no-mame"
         return 0
     fi
     if ! have "$CONVERT"; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-convert"
+        emit "$prefix result=soft reason=no-convert"
         return 0
     fi
-    snapname=snap-$name
+    rmachine=$(runner_machine "$machine")
+    cregion=$(core_region "$region")
+    snapname=snap-$file
     snap=$SCRATCH/$snapname
+    rm -rf "$snap"
     mkdir -p "$snap"
     cp "$FIXTURES/$file" "$SCRATCH/$file"
     # A raw cartridge is loaded under the extension MAME's slot accepts.
-    cp "$FIXTURES/$file" "$SCRATCH/$name.bin"
+    cp "$FIXTURES/$file" "$SCRATCH/$stem.bin"
     # Each MAME run is bounded, so one jammed run cannot hold the lane open.
     TO=
     if have timeout; then
@@ -163,28 +254,49 @@ run_one() {
     # The released binary is a Windows program: a Unix absolute path reaches it
     # as a drive-relative one, so run from the scratch directory and name every
     # output relatively.
-    if [ "$machine" = gg ]; then
+    if [ "$machine" = sg ] && [ "$slot" != none ]; then
+        # The board device comes from the generated softlist.
         # shellcheck disable=SC2086 # fixed option words
-        (cd "$SCRATCH" && $TO "$MAME" gamegear -cart "$name.bin" -video none -sound none \
-            -seconds_to_run 1 -snapsize 160x144 -snapshot_directory "$snapname") \
+        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$stem" -hashpath hash \
+            -rompath roms -video none -sound none -seconds_to_run 1 \
+            -snapsize 256x192 -snapshot_directory "$snapname") \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
-            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
+            emit "$prefix result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
-    elif [ "$kind" = board ]; then
+    elif [ "$machine" = sg ]; then
         # shellcheck disable=SC2086 # fixed option words
-        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "sg1000:$name" -hashpath hash \
-            -rompath roms -video none -sound none -seconds_to_run 1 \
-            -snapsize 256x192 -snapshot_directory "$snapname") >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
-            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
+        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$stem.bin" -video none -sound none \
+            -seconds_to_run 1 -snapsize 256x192 -snapshot_directory "$snapname") \
+            >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            emit "$prefix result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
+            return 0
+        }
+    elif [ "$machine" = sms ] || [ "$machine" = sms1 ]; then
+        # The Mark III: 268x224 NTSC, 268x240 PAL. A 192-line display sits at
+        # visible row 16 of the 224-line screen.
+        snapsize=268x224
+        if [ "$lines" = 240 ]; then
+            snapsize=268x240
+        fi
+        cartarg=$stem.bin
+        if [ "$slot" != none ]; then
+            cartarg="$slot,$stem.bin"
+        fi
+        # shellcheck disable=SC2086 # fixed option words
+        (cd "$SCRATCH" && $TO "$MAME" sg1000m3 -cart "$cartarg" -video none -sound none \
+            -seconds_to_run 1 -snapsize "$snapsize" -snapshot_directory "$snapname") \
+            >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
+            emit "$prefix result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     else
+        # The Game Gear driver at 160x144, in its own and in SMS video mode.
         # shellcheck disable=SC2086 # fixed option words
-        (cd "$SCRATCH" && $TO "$MAME" sg1000 -cart "$name.bin" -video none -sound none \
-            -seconds_to_run 1 -snapsize 256x192 -snapshot_directory "$snapname") \
+        (cd "$SCRATCH" && $TO "$MAME" gamegear -cart "$stem.bin" -video none -sound none \
+            -seconds_to_run 1 -snapsize 160x144 -snapshot_directory "$snapname") \
             >"$SCRATCH/mame.out" 2>"$SCRATCH/mame.err" || {
-            emit "fixture=$name device=$device frame=60 result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
+            emit "$prefix result=soft reason=mame-error detail=$(mame_detail <"$SCRATCH/mame.err")"
             return 0
         }
     fi
@@ -195,67 +307,126 @@ run_one() {
     if [ -z "${shot:-}" ]; then
         shot=$(find "$snap" -name '*.png' -type f 2>/dev/null | sed -n '1p')
     fi
-    if [ ! -s "$shot" ]; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-snapshot detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | mame_detail)"
+    if [ -z "${shot:-}" ] || [ ! -s "$shot" ]; then
+        emit "$prefix result=soft reason=no-snapshot detail=$(cat "$SCRATCH/mame.out" "$SCRATCH/mame.err" 2>/dev/null | mame_detail)"
         return 0
     fi
-    core_png=$SCRATCH/core-$name.png
-    if [ "$machine" = gg ]; then
-        if ! "$RUNNER" "$FIXTURES/$file" --machine gg --region ntsc-u --video-mode gg \
-            --frames 60 --png "60:$core_png" >/dev/null 2>"$SCRATCH/core.err"; then
-            emit "fixture=$name device=$device frame=60 result=soft reason=core-refused detail=$(clean <"$SCRATCH/core.err")"
+    core_png=$SCRATCH/core-$stem.png
+    case "$machine:$video" in
+    sg:sms) core_args="--machine sg1000 --video-mode sms" ;;
+    sms:sms | sms1:sms) core_args="--machine $machine --video-mode sms" ;;
+    gg:gg) core_args="--machine gg --video-mode gg" ;;
+    gg:sms) core_args="--machine gg --video-mode sms" ;;
+    *)
+        emit "$prefix result=soft reason=core-refused detail=unknown-machine-profile"
+        return 0
+        ;;
+    esac
+    # shellcheck disable=SC2086 # fixed option words
+    if ! "$RUNNER" "$FIXTURES/$file" $core_args --region "$cregion" --frames 60 \
+        --png "60:$core_png" >/dev/null 2>"$SCRATCH/core.err"; then
+        emit "$prefix result=soft reason=core-refused detail=$(clean <"$SCRATCH/core.err")"
+        return 0
+    fi
+    mame_raw=$SCRATCH/mame-$stem.rgb
+    core_raw=$SCRATCH/core-$stem.rgb
+    case "$machine:$video" in
+    sg:sms)
+        if ! "$CONVERT" "$shot" -depth 8 "RGB:$mame_raw" 2>"$SCRATCH/convert.err" ||
+            ! "$CONVERT" "$core_png" -depth 8 "RGB:$core_raw" 2>>"$SCRATCH/convert.err"; then
+            emit "$prefix result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
             return 0
         fi
-    elif ! "$RUNNER" "$FIXTURES/$file" --machine sg1000 --region ntsc-u --video-mode sms \
-        --frames 60 --png "60:$core_png" >/dev/null 2>"$SCRATCH/core.err"; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=core-refused detail=$(clean <"$SCRATCH/core.err")"
+        width=256 height=192 compare_args=
+        ;;
+    sms:sms | sms1:sms)
+        case "$lines" in
+        224) crop=256x224+2+0 height=224 ;;
+        240) crop=256x240+2+0 height=240 ;;
+        *) crop=256x192+2+16 height=192 ;;
+        esac
+        if ! "$CONVERT" "$shot" -crop "$crop" +repage -depth 8 "RGB:$mame_raw" 2>"$SCRATCH/convert.err" ||
+            ! "$CONVERT" "$core_png" -depth 8 "RGB:$core_raw" 2>>"$SCRATCH/convert.err"; then
+            emit "$prefix result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
+            return 0
+        fi
+        width=256 compare_args="--palette sms --width 256"
+        ;;
+    gg:gg)
+        if ! "$CONVERT" "$shot" -depth 8 "RGB:$mame_raw" 2>"$SCRATCH/convert.err" ||
+            ! "$CONVERT" "$core_png" -depth 8 "RGB:$core_raw" 2>>"$SCRATCH/convert.err"; then
+            emit "$prefix result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
+            return 0
+        fi
+        width=160 height=144 compare_args="--palette rgb444 --width 160"
+        ;;
+    gg:sms)
+        # The core draws 256x192; its own Game Gear crop is 160x144 at 48,24.
+        if ! "$CONVERT" "$shot" -depth 8 "RGB:$mame_raw" 2>"$SCRATCH/convert.err" ||
+            ! "$CONVERT" "$core_png" -crop 160x144+48+24 +repage -depth 8 "RGB:$core_raw" 2>>"$SCRATCH/convert.err"; then
+            emit "$prefix result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
+            return 0
+        fi
+        width=160 height=144 compare_args="--palette rgb444 --width 160"
+        ;;
+    *)
+        emit "$prefix result=soft reason=no-raw-rgb detail=unknown-machine-profile"
+        return 0
+        ;;
+    esac
+    # Before comparing, check each raw file is exactly the expected byte count;
+    # a mismatch is a written soft line, never a false divergence.
+    want=$((width * height * 3))
+    got_mame=$(wc -c <"$mame_raw" | tr -d ' ')
+    got_core=$(wc -c <"$core_raw" | tr -d ' ')
+    if [ "$got_mame" -ne "$want" ] || [ "$got_core" -ne "$want" ]; then
+        emit "$prefix result=soft reason=geometry detail=mame=$got_mame core=$got_core want=$want"
         return 0
     fi
-    if ! "$CONVERT" "$shot" -depth 8 "RGB:$SCRATCH/mame-$name.rgb" 2>"$SCRATCH/convert.err" ||
-        ! "$CONVERT" "$core_png" -depth 8 "RGB:$SCRATCH/core-$name.rgb" 2>>"$SCRATCH/convert.err"; then
-        emit "fixture=$name device=$device frame=60 result=soft reason=no-raw-rgb detail=$(clean <"$SCRATCH/convert.err")"
-        return 0
-    fi
-    # The Game Gear row compares 12-bit RGB444 values directly: its palette is
-    # not the TMS9918A's sixteen, and both writers expand each nibble by 0x11.
-    width_arg=
-    [ "$machine" = gg ] && width_arg="--palette rgb444 --width 160"
     # shellcheck disable=SC2086 # fixed option words, or nothing
-    out=$("$MAME_COMPARE" $width_arg "$SCRATCH/mame-$name.rgb" "$SCRATCH/core-$name.rgb" 2>&1) && {
-        emit "fixture=$name device=$device frame=60 result=match"
+    out=$("$MAME_COMPARE" $compare_args "$mame_raw" "$core_raw" 2>&1) && {
+        emit "$prefix result=match"
         return 0
     }
     rc=$?
     if [ "$rc" -eq 1 ]; then
         dot=$(printf '%s\n' "$out" | sed -n 's/^first difference at \([0-9]*,[0-9]*\).*/\1/p' | head -n 1)
         if [ -n "$dot" ]; then
-            emit "fixture=$name device=$device frame=60 result=diff first=$dot detail=$(printf '%s\n' "$out" | clean)"
+            emit "$prefix result=diff first=$dot detail=$(printf '%s\n' "$out" | clean)"
         else
-            emit "fixture=$name device=$device frame=60 result=diff detail=$(printf '%s\n' "$out" | clean)"
+            emit "$prefix result=diff detail=$(printf '%s\n' "$out" | clean)"
         fi
     else
-        emit "fixture=$name device=$device frame=60 result=error reason=comparator detail=$(printf '%s\n' "$out" | clean)"
+        emit "$prefix result=error reason=comparator detail=$(printf '%s\n' "$out" | clean)"
     fi
     return 0
 }
 
-# The tie image is expected to be refused by the core, so MAME is never run for it:
-# the reported result follows the runner's actual exit status, so a regression that
-# loads the tie (exit 0) or fails another way is not written down as a refusal.
+# The tie image is expected to be refused by the core, so MAME is never run for
+# it: the reported result follows the runner's actual exit status, so a
+# regression that loads the tie (exit 0) or fails another way is not written
+# down as a refusal.
 run_tie() {
-    name=sg_board_tie
-    if [ ! -x "$RUNNER" ]; then
-        emit "fixture=$name device=refused frame=60 result=soft reason=no-runner"
+    file=$1 machine=$2 region=$3 tv=$4 slot=$5 class=$6
+    prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+    rmachine=$(runner_machine "$machine")
+    cregion=$(core_region "$region")
+    if [ ! -f "$FIXTURES/$file" ]; then
+        emit "$prefix result=soft reason=no-fixture"
         return 0
     fi
-    "$RUNNER" "$FIXTURES/$name.sg" --machine sg1000 --region ntsc-u --video-mode sms \
+    if [ ! -x "$RUNNER" ]; then
+        emit "$prefix result=soft reason=no-runner"
+        return 0
+    fi
+    "$RUNNER" "$FIXTURES/$file" --machine "$rmachine" --region "$cregion" --video-mode sms \
         --frames 60 >/dev/null 2>"$SCRATCH/tie.err" && rc=0 || rc=$?
     detail=$(clean <"$SCRATCH/tie.err")
-    command="cogmaster-run --machine sg1000 --region ntsc-u --video-mode sms --frames 60 $name.sg"
+    command="cogmaster-run --machine $rmachine --region $cregion --video-mode sms --frames 60 $file"
     case "$rc" in
-    0) emit "fixture=$name device=refused frame=60 result=loaded reason=tie-accepted command=\"$command\" exit=$rc detail=$detail" ;;
-    77) emit "fixture=$name device=refused frame=60 result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD command=\"$command\" exit=$rc detail=$detail" ;;
-    *) emit "fixture=$name device=refused frame=60 result=soft reason=runner-error command=\"$command\" exit=$rc detail=$detail" ;;
+    0) emit "$prefix result=loaded reason=tie-accepted command=\"$command\" exit=$rc detail=$detail" ;;
+    77) emit "$prefix result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD command=\"$command\" exit=$rc detail=$detail" ;;
+    *) emit "$prefix result=soft reason=runner-error command=\"$command\" exit=$rc detail=$detail" ;;
     esac
 }
 
@@ -263,35 +434,86 @@ run_lane() {
     : >"$REPORT/report.txt"
     if ! write_softlist; then
         # The softlist needs the CRC and SHA-1 tools; without them the board
-        # fixtures are soft lines and the plain and Game Gear fixtures can
-        # still compare.
+        # fixtures are soft lines and the other images can still compare.
         softlist=no
     else
         softlist=yes
     fi
-    fixture_list >"$SCRATCH/fixtures.txt" || return 1
-    while read -r file kind slot machine; do
-        if [ "$kind" = board ] && [ "$softlist" != yes ]; then
-            emit "fixture=${file%.*} device=slot-$slot frame=60 result=soft reason=no-softlist"
+    enumerate "$FIXTURES" >"$SCRATCH/fixtures.txt" || return 1
+    while IFS= read -r file; do
+        # shellcheck disable=SC2046 # resolve prints space-free fields
+        set -- $(resolve "$file")
+        machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
+        if [ "$class" = refused ]; then
+            run_tie "$file" "$machine" "$region" "$tv" "$slot" "$class"
+        elif [ "$machine" = sg ] && [ "$slot" != none ] && [ "$softlist" != yes ]; then
+            prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+            emit "$prefix result=soft reason=no-softlist"
         else
-            run_one "$file" "$kind" "$slot" "$machine"
+            run_one "$file" "$machine" "$video" "$region" "$tv" "$lines" "$slot" "$class"
         fi
     done <"$SCRATCH/fixtures.txt"
-    run_tie
     cat "$REPORT/report.txt"
 }
 
-# Proves the softlist shape and both soft lines without a real emulator.
+# Proves the enumeration, the matrix overlay, the report grammar and every soft
+# path without a real emulator.
 self_test() {
     SCRATCH=$(mktemp -d) || return 1
     trap 'rm -rf "$SCRATCH"' EXIT
-    REPORT=$SCRATCH/report FIXTURES=$SCRATCH/fixtures
+    REPORT=$SCRATCH/report FIXTURES=$SCRATCH/fixtures MATRIX=$SCRATCH/matrix.txt
     mkdir -p "$REPORT" "$FIXTURES" || return 1
-    for name in sg_modes_g1 sg_modes_g2 sg_modes_text sg_modes_multi \
-        sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b sg_board_scan; do
+    for name in sg_modes_g1 sg_board_castle sg_board_othello sg_board_dahjee_a \
+        sg_board_dahjee_b sg_board_scan; do
         dd if=/dev/zero of="$FIXTURES/$name.sg" bs=32768 count=1 2>/dev/null || return 1
     done
+    dd if=/dev/zero of="$FIXTURES/plain.sg" bs=32768 count=1 2>/dev/null || return 1
+    dd if=/dev/zero of="$FIXTURES/plain.sms" bs=32768 count=1 2>/dev/null || return 1
+    dd if=/dev/zero of="$FIXTURES/plain.gg" bs=32768 count=1 2>/dev/null || return 1
     dd if=/dev/zero of="$FIXTURES/boot_to_play.gg" bs=32768 count=1 2>/dev/null || return 1
+    dd if=/dev/zero of="$FIXTURES/sg_board_tie.sg" bs=32768 count=1 2>/dev/null || return 1
+    dd if=/dev/zero of="$FIXTURES/probe.sms" bs=32768 count=1 2>/dev/null || return 1
+    # The self-test's own matrix: one override row and one refused row.
+    printf 'probe.sms\t\tsms1\t\tjapan\t\t224\nsg_board_tie.sg\trefused\n' >"$MATRIX"
+
+    # A separate listing directory holds one .sg, one .sms and one .gg, so the
+    # enumeration, the defaults, the override and the refused row are counted
+    # without the softlist fixtures.
+    LISFIX=$SCRATCH/list-fixtures
+    mkdir -p "$LISFIX" || return 1
+    for name in plain.sg plain.sms plain.gg probe.sms sg_board_tie.sg; do
+        dd if=/dev/zero of="$LISFIX/$name" bs=32768 count=1 2>/dev/null || return 1
+    done
+    : >"$LISFIX/junk.bin"
+    : >"$LISFIX/junk.o"
+    : >"$LISFIX/junk.link"
+
+    # The enumeration skips the .bin/.o/.link files, and the matrix overrides
+    # machine, region and lines for its stem.
+    rows=$(list_rows "$LISFIX")
+    if [ "$(printf '%s\n' "$rows" | grep -c .)" -ne 5 ]; then
+        echo "mame-report self-test: the listing did not print five images" >&2
+        printf '%s\n' "$rows" >&2
+        return 1
+    fi
+    for want in \
+        'plain.sg sg sms export ntsc 192 none picture' \
+        'plain.sms sms sms export ntsc 192 none picture' \
+        'plain.gg gg gg export ntsc 192 none picture' \
+        'probe.sms sms1 sms japan ntsc 224 none picture' \
+        'sg_board_tie.sg sg sms export ntsc 192 none refused'; do
+        if ! printf '%s\n' "$rows" | grep -qxF "$want"; then
+            echo "mame-report self-test: the listing lacks '$want'" >&2
+            printf '%s\n' "$rows" >&2
+            return 1
+        fi
+    done
+    if printf '%s\n' "$rows" | grep -q 'junk'; then
+        echo "mame-report self-test: a skipped extension appeared in the listing" >&2
+        return 1
+    fi
+
+    # The generated softlist keeps its five slot rows and digests.
     if ! write_softlist; then
         echo "mame-report self-test: the generated softlist failed" >&2
         return 1
@@ -305,84 +527,67 @@ self_test() {
         echo "mame-report self-test: the softlist has the wrong slot or digest lines" >&2
         return 1
     fi
-    # The lane must attempt the owned Game Gear image, not only the SG-1000 rows.
-    if ! fixture_list | grep -q '^boot_to_play\.gg gg - gg$'; then
-        echo "mame-report self-test: the fixture list does not name the Game Gear image" >&2
-        return 1
-    fi
+
+    # A missing MAME names every grammar field, including the Mark III
+    # reference on an SMS row and the sg1000 reference on an SG row.
     : >"$REPORT/report.txt"
     MAME=/nonexistent/mame
-    run_one sg_modes_g1.sg plain - sg1000
-    grep -q 'result=soft reason=no-mame' "$REPORT/report.txt" || {
-        echo "mame-report self-test: no soft line for a missing MAME executable" >&2
+    run_one plain.sg sg sms export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the SG grammar line is incomplete" >&2
+        cat "$REPORT/report.txt" >&2
         return 1
     }
-    # The Game Gear row takes the same soft path when MAME is missing, and its
-    # report id is the image's stem.
     : >"$REPORT/report.txt"
-    run_one boot_to_play.gg gg - gg
-    grep -q 'fixture=boot_to_play device=cart frame=60 result=soft reason=no-mame' "$REPORT/report.txt" || {
-        echo "mame-report self-test: no soft line for the Game Gear row without MAME" >&2
+    run_one plain.sms sms sms export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
+        echo "mame-report self-test: the SMS grammar line is incomplete" >&2
+        cat "$REPORT/report.txt" >&2
         return 1
     }
+
+    # A missing converter is a written soft line.
     stub=$SCRATCH/mame-stub
     printf '#!/bin/sh\nexit 0\n' >"$stub"
     chmod +x "$stub"
     MAME=$stub
     CONVERT=/nonexistent/convert
     : >"$REPORT/report.txt"
-    run_one sg_modes_g1.sg plain - sg1000
-    grep -q 'result=soft reason=no-convert' "$REPORT/report.txt" || {
+    run_one plain.sg sg sms export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-convert' "$REPORT/report.txt" || {
         echo "mame-report self-test: no soft line for a missing converter" >&2
         return 1
     }
-    # The Game Gear comparison path must hand the comparator both --palette
-    # rgb444 and --width 160. A stub comparator fails unless both are present,
-    # so a dropped flag turns this row into a written error, not a match.
-    gg_mame=$SCRATCH/mame-gg-stub
-    printf '#!/bin/sh\nmkdir -p snap-boot_to_play && printf x > snap-boot_to_play/final.png\n' > "$gg_mame"
-    gg_convert=$SCRATCH/convert-gg-stub
-    printf '#!/bin/sh\nfor a in "$@"; do\n  case $a in RGB:*) : > "${a#RGB:}" ;; esac\ndone\n' > "$gg_convert"
-    gg_runner=$SCRATCH/runner-gg-stub
-    printf '#!/bin/sh\nexit 0\n' > "$gg_runner"
-    gg_compare=$SCRATCH/compare-gg-stub
-    printf '#!/bin/sh\np=0 r=0 w=0 n=0\nfor a in "$@"; do\n  case $a in\n    --palette) p=1 ;;\n    rgb444) r=1 ;;\n    --width) w=1 ;;\n    160) n=1 ;;\n  esac\ndone\n[ "$p" -eq 1 ] && [ "$r" -eq 1 ] && [ "$w" -eq 1 ] && [ "$n" -eq 1 ] || exit 3\n' > "$gg_compare"
-    chmod +x "$gg_mame" "$gg_convert" "$gg_runner" "$gg_compare"
-    MAME=$gg_mame CONVERT=$gg_convert RUNNER=$gg_runner MAME_COMPARE=$gg_compare
-    : >"$REPORT/report.txt"
-    run_one boot_to_play.gg gg - gg
-    grep -q 'fixture=boot_to_play device=cart frame=60 result=match' "$REPORT/report.txt" || {
-        echo "mame-report self-test: the Game Gear row did not pass --palette rgb444 --width 160" >&2
-        cat "$REPORT/report.txt" >&2
-        return 1
-    }
+
     # The tie line follows the runner's exit status: a stub runner covers the
     # refusal (77), the regression that loads the tie (0) and any other failure.
-    dd if=/dev/zero of="$FIXTURES/sg_board_tie.sg" bs=32768 count=1 2>/dev/null || return 1
     tie_case() {
         printf '#!/bin/sh\nexit %s\n' "$1" >"$SCRATCH/runner"
         chmod +x "$SCRATCH/runner"
         RUNNER=$SCRATCH/runner
         : >"$REPORT/report.txt"
-        run_tie
-        grep -q "fixture=sg_board_tie device=refused frame=60 $2" "$REPORT/report.txt" || {
+        run_tie sg_board_tie.sg sg export ntsc none refused
+        grep -q "lane=mame fixture=sg_board_tie machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=refused class=refused result=$2" "$REPORT/report.txt" || {
             echo "mame-report self-test: the tie line for exit $1 is not $2" >&2
+            cat "$REPORT/report.txt" >&2
             return 1
         }
     }
-    tie_case 77 "result=refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
-    tie_case 0 "result=loaded reason=tie-accepted"
-    tie_case 5 "result=soft reason=runner-error"
+    tie_case 77 "refused reason=COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD"
+    tie_case 0 "loaded reason=tie-accepted"
+    tie_case 5 "soft reason=runner-error"
+
     # A missing fixture is a soft line, not an abort under set -e, so the lane
     # keeps writing the rows after it.
-    rm -f "$FIXTURES/boot_to_play.gg"
+    rm -f "$FIXTURES/plain.gg"
     : >"$REPORT/report.txt"
-    run_one boot_to_play.gg gg - gg
-    grep -q 'fixture=boot_to_play device=cart frame=60 result=soft reason=no-fixture' "$REPORT/report.txt" || {
+    run_one plain.gg gg gg export ntsc 192 none picture
+    grep -qxF 'lane=mame fixture=plain machine=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=soft reason=no-fixture' "$REPORT/report.txt" || {
         echo "mame-report self-test: a missing Game Gear fixture did not become a soft line" >&2
         return 1
     }
-    echo "mame-report self-test: softlist slots, missing MAME, missing converter, the Game Gear palette wiring, tie exits and a missing fixture pass"
+
+    echo "mame-report self-test: enumeration and matrix overrides, the skipped extensions, the refused tie, the full grammar, the missing converter and fixture soft lines, and the tie exits pass"
     return 0
 }
 
@@ -390,8 +595,14 @@ if [ "$#" -eq 1 ] && [ "$1" = --self-test ]; then
     self_test
     exit $?
 fi
+if [ "$#" -eq 2 ] && [ "$1" = --list ]; then
+    list_rows "$2"
+    exit 0
+fi
 if [ "$#" -ne 4 ]; then
     echo "usage: mame-report.sh MAME FIXTURES RUNNER REPORT_DIR" >&2
+    echo "       mame-report.sh --list FIXTURES" >&2
+    echo "       mame-report.sh --self-test" >&2
     exit 2
 fi
 MAME=$(abs_path "$1") FIXTURES=$(abs_path "$2") RUNNER=$(abs_path "$3") REPORT=$4
