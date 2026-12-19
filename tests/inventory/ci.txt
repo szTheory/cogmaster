@@ -328,7 +328,10 @@ fixtures.sports_pad.mailbox.japan	fixtures,portable
 fixtures.sports_pad.replay	fixtures,portable
 fixtures.sports_pad.replay_control	fixtures,portable
 fixtures.status_bits.image	fixtures,portable
+fixtures.status_bits.judge.constant	fixtures,portable
+fixtures.status_bits.judge.forced	fixtures,portable
 fixtures.status_bits.mailbox	fixtures,portable
+fixtures.status_bits.oracle	fixtures,portable
 fixtures.vdp_lines.judge.hang	fixtures,portable
 fixtures.vdp_lines.judge.missing_row	fixtures,portable
 fixtures.vdp_lines.judge.wrong_value	fixtures,portable

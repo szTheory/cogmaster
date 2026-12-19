@@ -332,6 +332,112 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
   message(STATUS "vdp timing closed form: ${vt_checked} rows recomputed, ${vt_skipped} invalid rows checked")
   return()
 endif()
+if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "status_closed_form")
+  # The five SG-1000 status records recomputed from the documented model and the sprite lists,
+  # never from a run (SMS-VDP section 7; MAME 0.289 src/devices/video/tms9928a.cpp at pin
+  # 1d7a454ed79e). A line's scan walks the attribute table and stops at the first Y $D0 entry or
+  # the fifth Y match; bits 4-0 report one less than the number of entries visited, which is that
+  # stop index, while bit 6 is clear. The fifth flag asserts only while the frame flag is clear,
+  # and bits 4-0 report its index while bit 6 is set. A frame-end read sees the scan for line 191.
+  function(status_scan_stop out ylist line)
+    set(matches 0)
+    set(index 0)
+    foreach(y IN LISTS ylist)
+      if("${y}" EQUAL 208)
+        set(${out} ${index} PARENT_SCOPE)
+        return()
+      endif()
+      math(EXPR top "${y} + 1")
+      math(EXPR bottom "${top} + 8")
+      if(line GREATER_EQUAL top AND line LESS bottom)
+        math(EXPR matches "${matches} + 1")
+        if(matches EQUAL 5)
+          set(${out} ${index} PARENT_SCOPE)
+          return()
+        endif()
+      endif()
+      math(EXPR index "${index} + 1")
+    endforeach()
+    set(${out} 31 PARENT_SCOPE)
+  endfunction()
+  function(status_fifth out ylist line)
+    set(matches 0)
+    set(index 0)
+    foreach(y IN LISTS ylist)
+      if("${y}" EQUAL 208)
+        break()
+      endif()
+      math(EXPR top "${y} + 1")
+      math(EXPR bottom "${top} + 8")
+      if(line GREATER_EQUAL top AND line LESS bottom)
+        math(EXPR matches "${matches} + 1")
+        if(matches EQUAL 5)
+          set(${out} ${index} PARENT_SCOPE)
+          return()
+        endif()
+      endif()
+      math(EXPR index "${index} + 1")
+    endforeach()
+    set(${out} -1 PARENT_SCOPE)
+  endfunction()
+  function(status_hex out value)
+    math(EXPR value "${value}" OUTPUT_FORMAT HEXADECIMAL)
+    string(REGEX REPLACE "^0x" "" value "${value}")
+    string(TOUPPER "${value}" value)
+    string(LENGTH "${value}" digits)
+    math(EXPR pad "4 - ${digits}")
+    string(REPEAT 0 ${pad} zeros)
+    set(${out} "${zeros}${value}" PARENT_SCOPE)
+  endfunction()
+  # Table A: three sprites on line 40, the end of list at entry 3.
+  set(status_a 39 39 39 208)
+  # Table B: six sprites on six lines, the end of list at entry 6.
+  set(status_b 9 19 29 39 49 59 208)
+  # Table D: five sprites on line 40, the end of list at entry 5.
+  set(status_d 39 39 39 39 39 208)
+  status_scan_stop(a_stop "${status_a}" 191)
+  status_scan_stop(b_stop "${status_b}" 191)
+  status_scan_stop(d_stop "${status_d}" 191)
+  status_fifth(d_fifth "${status_d}" 40)
+  # Record 03's fifth match met the frame flag set and was gated, so its low bits are the last
+  # entry visited, not the fifth index; record 04's met it clear and latched the index. Record 05
+  # runs with the display off, where sprites are disabled and bits 4-0 read 31.
+  math(EXPR want_01 "0x80 | ${a_stop}")
+  math(EXPR want_02 "0x80 | ${b_stop}")
+  math(EXPR want_03 "0x80 | ${d_stop}")
+  math(EXPR want_04 "0x80 | 0x40 | ${d_fifth}")
+  math(EXPR want_05 "0x80 | 0x1F")
+  if(want_03 GREATER_EQUAL 0xC0)
+    message(FATAL_ERROR "status closed form: the gated row ${want_03} sets bit 6")
+  endif()
+  if(NOT want_04 EQUAL 0xC4)
+    message(FATAL_ERROR "status closed form: the positive row ${want_04} is not C4")
+  endif()
+  foreach(id IN ITEMS 01 02 03 04 05)
+    status_hex(want_${id} ${want_${id}})
+  endforeach()
+  file(STRINGS "${CSV}" status_rows REGEX "^status_bits,")
+  list(LENGTH status_rows status_count)
+  if(NOT status_count EQUAL 5)
+    message(FATAL_ERROR "status closed form: ${CSV} has ${status_count} status_bits rows, expected 5")
+  endif()
+  set(status_checked 0)
+  foreach(row IN LISTS status_rows)
+    string(REPLACE "," ";" f "${row}")
+    list(GET f 1 test)
+    list(GET f 3 expected)
+    string(SUBSTRING "${test}" 0 2 id)
+    if(NOT DEFINED want_${id})
+      message(FATAL_ERROR "status closed form: row ${test} has no recomputation")
+    endif()
+    if(NOT "${expected}" STREQUAL "${want_${id}}")
+      message(FATAL_ERROR "status closed form: ${test} csv ${expected} computed ${want_${id}}")
+    endif()
+    math(EXPR status_checked "${status_checked} + 1")
+  endforeach()
+  message(STATUS "status closed form: ${status_checked} rows recomputed")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
   # Every owned SG-1000 board image's SHA-256 equals its line in tests/built/expected.txt.
   foreach(name IN ITEMS sg_board_castle sg_board_othello sg_board_dahjee_a sg_board_dahjee_b
@@ -2004,6 +2110,36 @@ cogmaster_add_test(NAME fixtures.status_bits.mailbox
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/status_bits.sg.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: an expectation fitted to a run instead of the model. The oracle recomputes all five
+# status_bits rows from the documented model and the sprite lists before the mailbox judge runs.
+cogmaster_add_test(NAME fixtures.status_bits.oracle
+  COMMAND ${CMAKE_COMMAND} -DCASE=status_closed_form
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+# Fault prevented: a judge that accepts the old constant or the ungated fifth bit. Two CSV copies in
+# the build tree change one row each: record 01 expects the constant $9F, and record 03 expects the
+# ungated $C4. The fixture reports $83 and $85, so each judge must exit 1 with "outside its row".
+set_property(DIRECTORY ${PROJECT_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv)
+file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv status_csv)
+string(REGEX REPLACE "(\nstatus_bits,01:[^,]*,[^,]*,)0083," "\\1009F," status_constant "${status_csv}")
+string(REGEX REPLACE "(\nstatus_bits,03:[^,]*,[^,]*,)0085," "\\100C4," status_forced "${status_csv}")
+file(WRITE ${fixtures_out}/status_constant.csv "${status_constant}")
+file(WRITE ${fixtures_out}/status_forced.csv "${status_forced}")
+foreach(control IN ITEMS constant forced)
+  set(cmd ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=status_bits -DMACHINE=sg1000
+    -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=sg
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/status_bits.sg -DFRAMES=30
+    -DCSV=${fixtures_out}/status_${control}.csv
+    -DOUT=${fixtures_out}/status_bits.${control}.txt -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
+  cogmaster_add_test(NAME fixtures.status_bits.judge.${control}
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=1 "-DREGEX=outside its row"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
 
 # Fault prevented: V counter records that are measured but never judged, an expectation table with a
 # transcription error that passes because the same error is in the fixture, and a PAL image that

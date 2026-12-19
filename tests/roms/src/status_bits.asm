@@ -118,6 +118,52 @@ clear_vram:
     ld a,1
     call mb_record
 
+    ; Phase A2: table B (six sprites at Y 9, 19, 29, 39, 49, 59, then $D0 at entry 6). No line has
+    ; five matches, so bits 4-0 report the terminator's index, 6.
+    ld hl,table_b
+    call write_sat
+    call wait_flag
+    ld l,a
+    ld h,0
+    ld a,2
+    call mb_record
+
+    ; Phase B: table C ($D0 at entry 0, no sprites) and one frame without a read; then table D
+    ; (five sprites on line 40, then $D0 at entry 5) and one more frame without a read. The frame
+    ; flag set at the end of the first frame is never cleared, so the fifth match on line 40 of the
+    ; second frame is gated: bit 6 stays clear and bits 4-0 report the last entry visited, 5.
+    ld hl,table_c
+    call write_sat
+    call delay_frame
+    ld hl,table_d
+    call write_sat
+    call delay_frame
+    in a,($BF)
+    ld l,a
+    ld h,0
+    ld a,3
+    call mb_record
+
+    ; Phase C: one more frame without a read. The frame flag was cleared by record 03, so the fifth
+    ; match on line 40 now asserts bit 6 and latches its index, 4.
+    call delay_frame
+    in a,($BF)
+    ld l,a
+    ld h,0
+    ld a,4
+    call mb_record
+
+    ; Phase D: the display off disables sprites, so bits 4-0 read 31 at the next frame end.
+    xor a
+    out ($BF),a
+    ld a,$81
+    out ($BF),a
+    call wait_flag
+    ld l,a
+    ld h,0
+    ld a,5
+    call mb_record
+
     call mb_done
 done:
     jr done
