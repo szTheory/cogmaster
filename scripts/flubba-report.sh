@@ -34,7 +34,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
 CONVERT=${FLUBBA_REPORT_CONVERT:-convert}
 
-PREFIX='lane=flubba fixture=flubba_vdptest machine=sms region=export tv=ntsc frame=300 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture'
+PREFIX='lane=flubba fixture=flubba_vdptest machine=sms video=sms region=export tv=ntsc frame=300 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture'
 
 have() { command -v "$1" >/dev/null 2>&1; }
 

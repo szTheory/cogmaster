@@ -300,7 +300,7 @@ jobs:
           MAME_COMPARE=build/mame_compare sh scripts/gpgx-report.sh \
             build/pins/gpgx/genesis_plus_gx_libretro.so build/ci/fixtures build/ci/cogmaster-run \
             build/ci/tests/cogmaster-test-libretro-host report || true
-          [ -s report/report.txt ] || echo "lane=gpgx fixture=all machine=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-report" > report/report.txt
+          [ -s report/report.txt ] || echo "lane=gpgx fixture=all machine=all video=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-report" > report/report.txt
           cat report/report.txt
           { echo "### GPGX comparison report"; echo '```'; cat report/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

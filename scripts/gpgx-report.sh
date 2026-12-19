@@ -65,7 +65,7 @@ runner_machine() {
 # region because the oracle is set to the same region as the core; detail= is
 # last on every line that has one, so an external message cannot forge a token.
 line_prefix() {
-    _file=$1 _machine=$2 _region=$3 _tv=$4 _slot=$5 _class=$6
+    _file=$1 _video=$2 _machine=$3 _region=$4 _tv=$5 _slot=$6 _class=$7
     _stem=${_file%.*}
     if [ "$_class" = refused ]; then
         _dev=refused
@@ -74,8 +74,8 @@ line_prefix() {
     else
         _dev=cart
     fi
-    printf 'lane=gpgx fixture=%s machine=%s region=%s tv=%s frame=60 reference=gpgx reference_region=%s device=%s class=%s' \
-        "$_stem" "$_machine" "$_region" "$_tv" "$_region" "$_dev" "$_class"
+    printf 'lane=gpgx fixture=%s machine=%s video=%s region=%s tv=%s frame=60 reference=gpgx reference_region=%s device=%s class=%s' \
+        "$_stem" "$_machine" "$_video" "$_region" "$_tv" "$_region" "$_dev" "$_class"
 }
 
 # Compare one image. FILE is the fixture filename, MACHINE the ledger token,
@@ -86,7 +86,7 @@ line_prefix() {
 run_one() {
     file=$1 machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
     stem=${file%.*}
-    prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+    prefix=$(line_prefix "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class")
     case $machine in
     gg) want_w=160 want_h=144 ;;
     *) want_w=256 want_h=$lines ;;
@@ -188,7 +188,7 @@ run_lane() {
     : >"$REPORT/report.txt"
     rows=
     if ! rows=$("$LIST" --list "$FIXTURES" 2>/dev/null) || [ -z "$rows" ]; then
-        emit "lane=gpgx fixture=all machine=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-matrix"
+        emit "lane=gpgx fixture=all machine=all video=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-matrix"
         cat "$REPORT/report.txt"
         return 0
     fi
@@ -234,7 +234,7 @@ self_test() {
     # region, and hands the comparator rgb444 at the 256-dot width.
     : >"$REPORT/report.txt"
     run_one plain.sms sms sms export ntsc 192 none picture
-    grep -qxF 'lane=gpgx fixture=plain machine=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
+    grep -qxF 'lane=gpgx fixture=plain machine=sms video=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "gpgx-report self-test: the SMS grammar line is incomplete" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -249,7 +249,7 @@ self_test() {
     export EXPECT_WIDTH CONVERT_BYTES
     : >"$REPORT/report.txt"
     run_one boot.gg gg gg export ntsc 192 none picture
-    grep -qxF 'lane=gpgx fixture=boot machine=gg region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
+    grep -qxF 'lane=gpgx fixture=boot machine=gg video=gg region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "gpgx-report self-test: the Game Gear row did not pass --palette rgb444 --width 160" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -261,7 +261,7 @@ self_test() {
     export EXPECT_CROP
     : >"$REPORT/report.txt"
     run_one ports.sms gg sms export ntsc 192 none picture
-    grep -qxF 'lane=gpgx fixture=ports machine=gg region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
+    grep -qxF 'lane=gpgx fixture=ports machine=gg video=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "gpgx-report self-test: the Game Gear SMS-video row did not crop at 160x144+48+24" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -274,7 +274,7 @@ self_test() {
     : >"$REPORT/report.txt"
     GPGX_CORE=/nonexistent/core.so
     run_one plain.sms sms sms export ntsc 192 none picture
-    grep -qxF 'lane=gpgx fixture=plain machine=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=soft reason=no-core' "$REPORT/report.txt" || {
+    grep -qxF 'lane=gpgx fixture=plain machine=sms video=sms region=export tv=ntsc frame=60 reference=gpgx reference_region=export device=cart class=picture result=soft reason=no-core' "$REPORT/report.txt" || {
         echo "gpgx-report self-test: a missing core did not become a soft line" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -307,7 +307,7 @@ self_test() {
     LIST=$list_stub
     : >"$REPORT/report.txt"
     run_lane
-    grep -qxF 'lane=gpgx fixture=all machine=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-matrix' "$REPORT/report.txt" || {
+    grep -qxF 'lane=gpgx fixture=all machine=all video=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-matrix' "$REPORT/report.txt" || {
         echo "gpgx-report self-test: a missing matrix was not a no-matrix soft line" >&2
         cat "$REPORT/report.txt" >&2
         return 1

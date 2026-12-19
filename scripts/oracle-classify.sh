@@ -1,9 +1,9 @@
 #!/bin/sh
 # The oracle classifier: turn the lanes' report into ledger evidence and one
 # rolling issue body. It reads the report grammar the MAME, GPGX and FluBBa
-# lanes emit, keeps only parsed fields (lane, fixture, machine, region, tv,
-# frame, class, result, first dot and reason) and never a raw detail or command
-# text, so an external emulator's message cannot reach a public issue.
+# lanes emit, keeps only parsed fields (lane, fixture, machine, video, region,
+# tv, frame, class, result, first dot and reason) and never a raw detail or
+# command text, so an external emulator's message cannot reach a public issue.
 #
 #   scripts/oracle-classify.sh LEDGER REPORT          print the candidate ledger
 #   scripts/oracle-classify.sh --issue LEDGER REPORT  print the issue body
@@ -68,7 +68,7 @@ if [ -f "$REPORT" ] && [ -r "$REPORT" ]; then
             if(v["machine"]=="" || v["region"]=="" || v["tv"]=="") { print "oracle-classify: unmapped report line for fixture=" fx > "/dev/stderr"; next }
             res=v["result"]; cls=v["class"]
             if(res=="") { print "oracle-classify: a report line names no result for fixture=" fx > "/dev/stderr"; next }
-            print fx, v["machine"], v["region"], v["tv"], lane, cls, res, v["frame"], v["first"], v["reason"] >> rows
+            print fx, v["machine"], v["region"], v["tv"], lane, cls, res, v["frame"], v["first"], v["reason"], v["video"] >> rows
             if(cls=="picture" && (res=="match" || res=="diff")) print "fixture/" fx, v["machine"], v["region"], v["tv"], lane, (res=="match"?"agree":"diverge"), v["frame"] >> delta
         }' "$REPORT"
 else
@@ -94,9 +94,9 @@ issue_body() {
     awk -v url="${ORACLE_RUN_URL:-unknown}" -v sha="${ORACLE_SHA:-unknown}" -v event="${ORACLE_EVENT:-unknown}" '
         BEGIN { FS="\t" }
         {
-            fx=$1; mach=$2; reg=$3; tv=$4; lane=$5; cls=$6; res=$7; frame=$8; first=$9; reason=$10
+            fx=$1; mach=$2; reg=$3; tv=$4; lane=$5; cls=$6; res=$7; frame=$8; first=$9; reason=$10; vid=$11
             k=fx SUBSEP mach SUBSEP reg SUBSEP tv
-            if(!(k in seen)) { seen[k]=1; ord[++nk]=k; fxof[k]=fx; machof[k]=mach; regof[k]=reg; tvof[k]=tv }
+            if(!(k in seen)) { seen[k]=1; ord[++nk]=k; fxof[k]=fx; machof[k]=mach; regof[k]=reg; tvof[k]=tv; vidof[k]=vid }
             lr[k,lane]=res; lc[k,lane]=cls; lf[k,lane]=frame; ld[k,lane]=first; lx[k,lane]=reason
             if(!(lane in lseen)) { lseen[lane]=1; lorder[++nl]=lane }
             if(res=="match") mc[lane]++
@@ -105,13 +105,13 @@ issue_body() {
         }
         function entry(k, which,   s,l) {
             l=which; sub(/,.*/,"",l)
-            s="- lanes=" which " fixture=" fxof[k] " machine=" machof[k] " profile=" regof[k] "/" tvof[k]
+            s="- lanes=" which " fixture=" fxof[k] " machine=" machof[k] (vidof[k]!=""?" video=" vidof[k]:"") " profile=" regof[k] "/" tvof[k]
             s=s " frame=" lf[k,l] " class=" lc[k,l]
             if(ld[k,l]!="") s=s " first=" ld[k,l]
             return s
         }
         function soft(k, lane) {
-            return "- lane=" lane " fixture=" fxof[k] " machine=" machof[k] " profile=" regof[k] "/" tvof[k] " reason=" (lx[k,lane]==""?"none":lx[k,lane])
+            return "- lane=" lane " fixture=" fxof[k] " machine=" machof[k] (vidof[k]!=""?" video=" vidof[k]:"") " profile=" regof[k] "/" tvof[k] " reason=" (lx[k,lane]==""?"none":lx[k,lane])
         }
         END {
             printf "Oracle lanes, %s run %s at commit %s.\n\n", event, url, sha

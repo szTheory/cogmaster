@@ -152,6 +152,14 @@ classify_run("" "${report}" out err)
 expect_ok(order "${rc}")
 expect_match(order "${out}" "oracle=mame:agree@60 oracle=gpgx:diverge@60")
 
+# The video mode distinguishes a Game Gear row in SMS video from a native GG
+# row, so a divergence cannot be mis-attributed to the wrong profile.
+file(WRITE "${report}" "lane=mame fixture=boot_to_play machine=gg video=sms region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=diff first=1,2\n")
+classify_run("--issue" "${report}" body err)
+expect_ok(video "${rc}")
+string(REGEX MATCH "## Divergences([^#]*)" div "${body}")
+expect_match(video "${div}" "machine=gg video=sms")
+
 # An audio row and a fixture with no row change nothing and are named on stderr.
 file(WRITE "${report}" "lane=mame fixture=psg_sweep machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\nlane=mame fixture=legacy_modes machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match\n")
 classify_run("" "${report}" out err)

@@ -197,7 +197,7 @@ runner_machine() {
 # tv, frame, reference, reference_region, device and class. detail= is last on
 # every line that has one, so an external message cannot forge a token.
 line_prefix() {
-    _file=$1 _machine=$2 _region=$3 _tv=$4 _slot=$5 _class=$6
+    _file=$1 _video=$2 _machine=$3 _region=$4 _tv=$5 _slot=$6 _class=$7
     _stem=${_file%.*}
     case $_machine in
     sg) _ref=sg1000; _refreg=export ;;
@@ -211,8 +211,8 @@ line_prefix() {
     else
         _dev=cart
     fi
-    printf 'lane=mame fixture=%s machine=%s region=%s tv=%s frame=60 reference=%s reference_region=%s device=%s class=%s' \
-        "$_stem" "$_machine" "$_region" "$_tv" "$_ref" "$_refreg" "$_dev" "$_class"
+    printf 'lane=mame fixture=%s machine=%s video=%s region=%s tv=%s frame=60 reference=%s reference_region=%s device=%s class=%s' \
+        "$_stem" "$_machine" "$_video" "$_region" "$_tv" "$_ref" "$_refreg" "$_dev" "$_class"
 }
 
 # Compare one image. FILE is the fixture filename, MACHINE the ledger token,
@@ -222,7 +222,7 @@ line_prefix() {
 run_one() {
     file=$1 machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
     stem=${file%.*}
-    prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+    prefix=$(line_prefix "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class")
     # A missing fixture is a report line, not an abort under set -e, so the rows
     # after it still appear and the report never ends mid-lane.
     if [ ! -f "$FIXTURES/$file" ]; then
@@ -407,8 +407,8 @@ run_one() {
 # regression that loads the tie (exit 0) or fails another way is not written
 # down as a refusal.
 run_tie() {
-    file=$1 machine=$2 region=$3 tv=$4 slot=$5 class=$6
-    prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+    file=$1 video=$2 machine=$3 region=$4 tv=$5 slot=$6 class=$7
+    prefix=$(line_prefix "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class")
     rmachine=$(runner_machine "$machine")
     cregion=$(core_region "$region")
     if [ ! -f "$FIXTURES/$file" ]; then
@@ -445,9 +445,9 @@ run_lane() {
         set -- $(resolve "$file")
         machine=$2 video=$3 region=$4 tv=$5 lines=$6 slot=$7 class=$8
         if [ "$class" = refused ]; then
-            run_tie "$file" "$machine" "$region" "$tv" "$slot" "$class"
+            run_tie "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class"
         elif [ "$machine" = sg ] && [ "$slot" != none ] && [ "$softlist" != yes ]; then
-            prefix=$(line_prefix "$file" "$machine" "$region" "$tv" "$slot" "$class")
+            prefix=$(line_prefix "$file" "$video" "$machine" "$region" "$tv" "$slot" "$class")
             emit "$prefix result=soft reason=no-softlist"
         else
             run_one "$file" "$machine" "$video" "$region" "$tv" "$lines" "$slot" "$class"
@@ -533,14 +533,14 @@ self_test() {
     : >"$REPORT/report.txt"
     MAME=/nonexistent/mame
     run_one plain.sg sg sms export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=plain machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=plain machine=sg video=sms region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
         echo "mame-report self-test: the SG grammar line is incomplete" >&2
         cat "$REPORT/report.txt" >&2
         return 1
     }
     : >"$REPORT/report.txt"
     run_one plain.sms sms sms export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=plain machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=plain machine=sms video=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=soft reason=no-mame' "$REPORT/report.txt" || {
         echo "mame-report self-test: the SMS grammar line is incomplete" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -554,7 +554,7 @@ self_test() {
     CONVERT=/nonexistent/convert
     : >"$REPORT/report.txt"
     run_one plain.sg sg sms export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=plain machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-convert' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=plain machine=sg video=sms region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=cart class=picture result=soft reason=no-convert' "$REPORT/report.txt" || {
         echo "mame-report self-test: no soft line for a missing converter" >&2
         return 1
     }
@@ -574,7 +574,7 @@ self_test() {
     MAME=$sms_mame CONVERT=$sms_convert RUNNER=$sms_runner MAME_COMPARE=$sms_compare
     : >"$REPORT/report.txt"
     run_one plain.sms sms sms export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=plain machine=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=plain machine=sms video=sms region=export tv=ntsc frame=60 reference=sg1000m3-mark3 reference_region=japan device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "mame-report self-test: the SMS row did not crop at 256x192+2+16 or pass --palette sms --width 256" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -593,7 +593,7 @@ self_test() {
     MAME=$gg_mame CONVERT=$gg_convert RUNNER=$gg_runner MAME_COMPARE=$gg_compare
     : >"$REPORT/report.txt"
     run_one boot_to_play.gg gg gg export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=boot_to_play machine=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=boot_to_play machine=gg video=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=match' "$REPORT/report.txt" || {
         echo "mame-report self-test: the Game Gear row did not pass --palette rgb444 --width 160" >&2
         cat "$REPORT/report.txt" >&2
         return 1
@@ -619,8 +619,8 @@ self_test() {
         chmod +x "$SCRATCH/runner"
         RUNNER=$SCRATCH/runner
         : >"$REPORT/report.txt"
-        run_tie sg_board_tie.sg sg export ntsc none refused
-        grep -q "lane=mame fixture=sg_board_tie machine=sg region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=refused class=refused result=$2" "$REPORT/report.txt" || {
+        run_tie sg_board_tie.sg sms sg export ntsc none refused
+        grep -q "lane=mame fixture=sg_board_tie machine=sg video=sms region=export tv=ntsc frame=60 reference=sg1000 reference_region=export device=refused class=refused result=$2" "$REPORT/report.txt" || {
             echo "mame-report self-test: the tie line for exit $1 is not $2" >&2
             cat "$REPORT/report.txt" >&2
             return 1
@@ -635,7 +635,7 @@ self_test() {
     rm -f "$FIXTURES/plain.gg"
     : >"$REPORT/report.txt"
     run_one plain.gg gg gg export ntsc 192 none picture
-    grep -qxF 'lane=mame fixture=plain machine=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=soft reason=no-fixture' "$REPORT/report.txt" || {
+    grep -qxF 'lane=mame fixture=plain machine=gg video=gg region=export tv=ntsc frame=60 reference=gamegear reference_region=export device=cart class=picture result=soft reason=no-fixture' "$REPORT/report.txt" || {
         echo "mame-report self-test: a missing Game Gear fixture did not become a soft line" >&2
         return 1
     }
