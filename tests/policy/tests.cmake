@@ -106,6 +106,43 @@ cogmaster_add_test(NAME docs.budgets
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${policy_scripts}/budgets.cmake
   LABELS policy TIMEOUT 10)
 
+# Fault prevented: a session template whose CRC-16 was copied from a run or never
+# checked, so a transcription error passes as a hardware capture. The controls
+# change one value and remove one row; each must fail naming its block.
+cogmaster_add_test(NAME policy.session_csv
+  COMMAND ${CMAKE_COMMAND} -DCSV=${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv
+    -P ${policy_scripts}/session_csv.cmake
+  LABELS policy TIMEOUT 10)
+set(session_dir ${PROJECT_BINARY_DIR}/policy/session_csv)
+file(REMOVE_RECURSE ${session_dir})
+file(READ ${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv session_rows)
+string(REGEX REPLACE "(\nsms2,[^,]*,00,)[0-9A-F]+," "\\1FFFF," session_wrong "${session_rows}")
+if(session_wrong STREQUAL session_rows)
+  message(FATAL_ERROR "policy.session_csv.wrong_crc: the value change did not apply")
+endif()
+file(WRITE ${session_dir}/wrong_crc.csv "${session_wrong}")
+string(REGEX REPLACE "\ngg,[^,]*,0A,[^\n]*\n" "\n" session_missing "${session_rows}")
+if(session_missing STREQUAL session_rows)
+  message(FATAL_ERROR "policy.session_csv.missing_row: the row removal did not apply")
+endif()
+file(WRITE ${session_dir}/missing_row.csv "${session_missing}")
+set(session_wrong_cmd ${CMAKE_COMMAND} -DCSV=${session_dir}/wrong_crc.csv
+  -P ${policy_scripts}/session_csv.cmake)
+string(REPLACE ";" "$<SEMICOLON>" session_wrong_cmd "${session_wrong_cmd}")
+cogmaster_add_test(NAME policy.session_csv.wrong_crc
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${session_wrong_cmd}" -DCODE=1
+    "-DREGEX=sms2 vdp_timing_sms2\\.sms: crc [0-9A-F]+ is not the computed"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 10)
+set(session_missing_cmd ${CMAKE_COMMAND} -DCSV=${session_dir}/missing_row.csv
+  -P ${policy_scripts}/session_csv.cmake)
+string(REPLACE ";" "$<SEMICOLON>" session_missing_cmd "${session_missing_cmd}")
+cogmaster_add_test(NAME policy.session_csv.missing_row
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${session_missing_cmd}" -DCODE=1
+    "-DREGEX=gg vdp_timing_gg\\.gg: missing record 0A"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 10)
+
 include(${CMAKE_CURRENT_LIST_DIR}/budget_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cheat_strings_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/firmware_release_cases.cmake)

@@ -1,65 +1,65 @@
 console,rom,record,value,model,region,tv,vdp,cartridge,firmware,video,crc
-sms1,vdp_timing_sms1.sms,00,003E,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,01,0042,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,02,0040,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,03,0018,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,04,0018,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,05,00C0,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,06,0001,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,07,0000,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,08,003E,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,09,0026,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0A,00FF,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0B,00FF,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0C,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0D,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0E,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms1,vdp_timing_sms1.sms,0F,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,00,003E,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,01,0042,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,02,0040,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,03,0018,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,04,0018,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,05,00C0,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,06,0001,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,07,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,08,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,09,0026,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0A,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0B,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0C,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0D,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0E,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-sms2,vdp_timing_sms2.sms,0F,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,00,003F,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,01,0043,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,02,0040,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,03,001A,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,04,001A,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,05,00C0,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,06,0001,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,07,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,08,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,09,0026,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0A,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0B,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0C,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0D,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0E,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-jp,vdp_timing_jp.sms,0F,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,0000
-gg,vdp_timing_gg.gg,00,003F,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,01,0042,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,02,0040,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,03,0019,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,04,0019,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,05,00C0,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,06,0001,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,07,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,08,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,09,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0A,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0B,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0C,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0D,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0E,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
-gg,vdp_timing_gg.gg,0F,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,0000
+sms1,vdp_timing_sms1.sms,00,003E,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,01,0042,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,02,0040,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,03,0018,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,04,0018,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,05,00C0,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,06,0001,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,07,0000,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,08,003E,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,09,0026,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0A,00FF,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0B,00FF,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0C,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0D,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0E,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms1,vdp_timing_sms1.sms,0F,----,Master System 1,export NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,F83C
+sms2,vdp_timing_sms2.sms,00,003E,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,01,0042,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,02,0040,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,03,0018,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,04,0018,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,05,00C0,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,06,0001,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,07,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,08,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,09,0026,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0A,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0B,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0C,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0D,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0E,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+sms2,vdp_timing_sms2.sms,0F,----,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F
+jp,vdp_timing_jp.sms,00,003F,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,01,0043,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,02,0040,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,03,001A,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,04,001A,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,05,00C0,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,06,0001,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,07,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,08,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,09,0026,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0A,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0B,00FF,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0C,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0D,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0E,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+jp,vdp_timing_jp.sms,0F,----,Japanese SMS / Mark III,Japanese NTSC,NTSC,315-5124,flash cartridge,console BIOS,RGB capture,9766
+gg,vdp_timing_gg.gg,00,003F,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,01,0042,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,02,0040,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,03,0019,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,04,0019,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,05,00C0,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,06,0001,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,07,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,08,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,09,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0A,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0B,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0C,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0D,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0E,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9
+gg,vdp_timing_gg.gg,0F,----,Game Gear,export NTSC,NTSC,GG VDP,flash cartridge,console BIOS,LCD capture,EDE9

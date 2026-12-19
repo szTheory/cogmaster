@@ -66,3 +66,4 @@ operation|scripts/compat-seed.sh|Writes the ledger from the catalog through the 
 operation|scripts/library.sh|Enumerates private local files and orchestrates bounded executable observations without asserting repository content, and refuses a run against the tracked ledger from a tree with tracked changes
 operation|scripts/library.cmake|Probes and executes each local image against accepted expectations and writes private local results
 operation|scripts/digest.sh|Formats remote run data for the weekly digest and reads workflow timeouts; never fails on repository content
+behavior|tests/cmake/session_csv.cmake|Recomputes a session template's CRC-16 from its typed rows and compares it with the photographed value, so a transcription error fails; implements no repository policy

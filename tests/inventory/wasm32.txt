@@ -562,6 +562,9 @@ policy.quality.valid_floor	policy
 policy.register_presence	policy
 policy.register_presence.appended	policy
 policy.register_presence.removed	policy
+policy.session_csv	policy
+policy.session_csv.missing_row	policy
+policy.session_csv.wrong_crc	policy
 policy.wla_fetch.hash	policy
 policy.wla_fetch.permanent	policy
 policy.wla_fetch.transient	policy
