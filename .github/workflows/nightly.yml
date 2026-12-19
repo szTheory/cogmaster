@@ -268,6 +268,9 @@ jobs:
             imagemagick libarchive-tools || true
       - name: Restore the pinned GPGX core
         id: gpgx-core
+        # A cache-service outage must not red the job: a miss falls through to
+        # the pinned fetch below, which is itself continue-on-error.
+        continue-on-error: true
         uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v6.1.0
         with:
           path: build/pins/gpgx/genesis_plus_gx_libretro.so
