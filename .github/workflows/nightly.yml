@@ -354,12 +354,14 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly failed" --label nightly --body "$body"
           fi
       - name: Download the MAME report
+        if: always()
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mame-compare-report
           path: report/mame
       - name: Download the GPGX report
+        if: always()
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -368,7 +370,10 @@ jobs:
       # The oracle issue is found by the marker in its body, or by its exact
       # title after a night whose body was empty. It carries no nightly label,
       # so a good night's close never touches it, and the lane never closes it.
+      # always() keeps it independent of a GitHub API failure in the rolling
+      # nightly-issue step above.
       - name: The rolling oracle issue
+        if: always()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
