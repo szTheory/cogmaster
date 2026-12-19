@@ -377,7 +377,7 @@ only the header, the seal frame and the records a profile cannot measure differ.
 judges.
 
 The record set is fixed at `00`-`0F`: H at frame-handler entry, H at line-handler entry, V at its boundary, the
-frame and line interrupt acceptance positions, the line-interrupt reload edge, the vertical-scroll write marker,
+frame and line interrupt acceptance positions, the line-interrupt reload edge, the vertical-scroll latch,
 the SMS1 zoom slot rule, the open-bus byte, the H-counter latch edge, V at the Pause NMI, V at `$0066` entry,
 and `0C`-`0F` reserved. `00`-`0B` are measured where the profile supplies the stimulus; the Game Gear writes
 `07`-`0B` invalid because it has no SMS1 zoom slot rule, no TH, no full decode in SMS mode and no Pause NMI.
@@ -387,9 +387,22 @@ zero never reads as a value.
 Both pages sit in the Game Gear window's cell range, columns 6-25 and rows 3-16, so one photograph per page
 reads on all four consoles. The title and the profile line are drawn at rows 3-4, columns 14-23, inside that
 window, and the profile line names the build (`SMS1`, `SMS2`, `SMS-JP` or `GG`), so a photograph from any
-console identifies the rows it must be judged against. The record-06 marker writes R9 at line 100 and restores
-it at once, so the field latch keeps the page at those rows rather than scrolling it one tile row up and out of
-the window. Page 1 holds the ten rows `00`-`09`; page 2 holds six record rows `0A`-`0F` and
+console identifies the rows it must be judged against. The record-06 measurement is the vertical-scroll latch.
+The image writes R9=8 at line 100 of frame 60 and restores R9=0 at line 0 of frame 61; the field latch at tick
+600 of line 261 sits between them (SMS-VDP 3.3 and 4.7). Under the per-field latch frame 60 is the frame-59
+picture, frame 61 is the page scrolled one tile row and frame 62 is the frame-59 picture again. The baseline and
+scrolled frame digests are pinned in `tests/testcard_pins.cmake`, and `fixtures.vdp_timing.latch.sms2` asserts
+that relationship and derives the CSV row's one-field delay from the observed frames. The control build writes
+R9 in the vblank before the field latch, so the same scroll reaches frame 60; `fixtures.vdp_timing.latch.control`
+requires that, so the frame-60 equality is not frozen. On the primary path the control's frame-60 pin is the main
+image's scrolled frame-61 digest, so both images render the same latched `vscroll` from the same VRAM and
+register state and the same-picture claim holds; on the fallback path the control's frame-60 pin is the control's
+own recorded digest, a regression lock and not a same-picture proof. Record 06's value is a marker because the
+VDP has no guest-readable framebuffer: the frame relationship carries the latch claim, not the page digest. The
+latch frames sit before the frame-100 pins, and the restore leaves the page unscrolled there; the page and
+native-crop digests were re-measured with the source change because removing the boot-time write shifted the
+handler's H samples within their derived bands. Page 1 holds the ten rows `00`-`09`; page 2 holds six record
+rows `0A`-`0F` and
 blanks the remaining four. Each page prints its number and record range, and the mailbox CRC-16 is drawn in
 double-height digits below the rows, so a transcription can be checked from the photograph. The page flips
 every 300 frames, at frames 330 and 630.
@@ -397,9 +410,9 @@ every 300 frames, at frames 330 and 630.
 The image includes `mailbox.inc` unchanged and seals every record, valid or not, before its CRC, as the other
 fixtures do. `tests/cmake/mailbox.cmake` judges the runner's `--mailbox` output against one derived row per
 record in `tests/diag/expected.csv`; a row's trailing `!` marks an invalid record and requires flags bit 0
-clear. `fixtures.vdp_timing.closed_form` recomputes the H bands, the boundary and reload literals, the marker
-and every profile's `07`/`08` literals from the documented event ticks and the handler listing, and requires
-every invalid row to read `0000!`.
+clear. `fixtures.vdp_timing.closed_form` recomputes the H bands, the boundary and reload literals, the latch's
+one-field delay and every profile's `07`/`08` literals from the documented event ticks and the handler listing,
+and requires every invalid row to read `0000!`.
 
 Both pages are pinned per profile in the lane hash file, at frames 100 and 400, and the runner and the
 in-process libretro host must print the same 256x192 digest. `fixtures.vdp_timing.page_control.<profile>`
