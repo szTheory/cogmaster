@@ -169,6 +169,7 @@ jobs:
   # binary, a Wine or MAME command-line change is a report line, never a failed
   # job; the report is an artifact and this job is not a required check.
   mame-compare:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 15  # 2 x 110 s, slowest of 1 run, run 48844523738
     steps:
@@ -181,6 +182,10 @@ jobs:
           cmake --build --preset ci --target cogmaster-run cogmaster-fixtures
           cc -std=c17 -O2 -Wall -Wextra -Werror -o build/mame_compare tests/mame/mame_compare.c
           build/mame_compare --self-test
+      # A failing self-test is a broken script and may be red; every runtime
+      # fault (a missing binary, a download, a MAME error) is a written line.
+      - name: Lane self-test
+        run: sh scripts/mame-report.sh --self-test
       # continue-on-error, so a Wine or download fault leaves a report line
       # instead of a red queue. A missing loader package is named in the note.
       - name: The pinned MAME executable under Wine
@@ -200,6 +205,16 @@ jobs:
           if ! WINEDEBUG=-all timeout -k 5 60 xvfb-run -a wine "$PWD/mame.exe" -version > note.out 2> note.err; then
             { echo "MAME under Wine did not start:"; cat note.err; } > wine-note.txt
           fi
+      # The ROM states no licence, so ASSET_POLICY section 3 keeps it in the
+      # build tree only; the window scan names a byte of it reaching the tree.
+      - name: The pinned FluBBa VDP test
+        continue-on-error: true
+        run: |
+          scripts/fetch-pin.sh flubba-vdptest build/pins/flubba
+          bsdtar -xf build/pins/flubba/SMSVDPTest-SMS-1.31.zip -C build/pins/flubba VDPTEST.sms
+          sh scripts/firmware-window.sh build/pins/flubba
+      - name: FluBBa cross-check self-test
+        run: sh scripts/flubba-report.sh --self-test
       - name: Compare every owned SG-1000 and Game Gear fixture
         if: always()
         run: |
@@ -210,6 +225,11 @@ jobs:
           else
             echo "fixture=all device=none frame=60 result=soft reason=no-mame-wrapper" > report/report.txt
           fi
+          # The script prints its one line and writes no file, so this redirect
+          # is the only writer and the line cannot be duplicated.
+          MAME_COMPARE=build/mame_compare sh scripts/flubba-report.sh \
+            build/pins/mame/wine-mame.sh build/ci/cogmaster-run build/pins/flubba/VDPTEST.sms \
+            >> report/report.txt || true
           if [ -f build/pins/mame/wine-note.txt ]; then
             sed 's/^/wine-note: /' build/pins/mame/wine-note.txt >> report/report.txt
           fi
@@ -222,16 +242,78 @@ jobs:
           path: report/report.txt
           if-no-files-found: error
 
+  # Genesis Plus GX's picture, compared report-only with the core's through the
+  # in-process host. It is corroboration, never a referee: a GPGX-only
+  # difference is its left-half rendering, not a core fault. Every network or
+  # third-party step is continue-on-error; the lane self-tests may be red.
+  gpgx-compare:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5  # 5-minute floor; no runs yet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the core, the runner, the fixtures, the host and the comparator
+        run: |
+          cmake --preset ci
+          cmake --build --preset ci --target cogmaster-test-libretro-host cogmaster-run cogmaster-fixtures
+          cc -std=c17 -O2 -Wall -Wextra -Werror -o build/mame_compare tests/mame/mame_compare.c
+          build/mame_compare --self-test
+      - name: ImageMagick and bsdtar
+        continue-on-error: true
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            imagemagick libarchive-tools || true
+      - name: Restore the pinned GPGX core
+        id: gpgx-core
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v6.1.0
+        with:
+          path: build/pins/gpgx/genesis_plus_gx_libretro.so
+          key: gpgx-cores-4b7ed8dc97d4bf035fce182c64b5658c7662e2e9e5d42129538afbd4b6096307
+      - name: Fetch and extract the pinned GPGX core
+        if: steps.gpgx-core.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          FETCH_PIN_WALL=600 scripts/fetch-pin.sh gpgx-cores build/pins/gpgx-archive
+          member='RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/cores/genesis_plus_gx_libretro.so'
+          mkdir -p build/pins/gpgx
+          bsdtar -xf build/pins/gpgx-archive/RetroArch_cores.7z -C build/pins/gpgx-archive "$member"
+          cp "build/pins/gpgx-archive/$member" build/pins/gpgx/genesis_plus_gx_libretro.so
+          echo "07c104765dcfe1f588d637c0fda1ab3987f86b94835d43b6506b0236948310b1  build/pins/gpgx/genesis_plus_gx_libretro.so" | sha256sum -c -
+      - name: Lane self-test
+        run: sh scripts/gpgx-report.sh --self-test
+      - name: Compare every owned fixture with Genesis Plus GX
+        if: always()
+        run: |
+          mkdir -p report
+          MAME_COMPARE=build/mame_compare sh scripts/gpgx-report.sh \
+            build/pins/gpgx/genesis_plus_gx_libretro.so build/ci/fixtures build/ci/cogmaster-run \
+            build/ci/tests/cogmaster-test-libretro-host report || true
+          [ -s report/report.txt ] || echo "lane=gpgx fixture=all machine=all region=all tv=all frame=60 reference=gpgx reference_region=all device=none class=matrix result=soft reason=no-report" > report/report.txt
+          cat report/report.txt
+          { echo "### GPGX comparison report"; echo '```'; cat report/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gpgx-compare-report
+          path: report/report.txt
+          if-no-files-found: error
+
   # Decides from the jobs' results (needs.*.result), not from a command's
   # exit status.
   report:
-    needs: [bench, bench-wasm32, fuzz, vectors, mame-compare]
+    needs: [bench, bench-wasm32, fuzz, vectors, mame-compare, gpgx-compare]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor (API); 2 x 7 s, slowest of 28 runs, run 47035723094
     permissions:
+      contents: read
       issues: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Rolling nightly issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -258,4 +340,49 @@ jobs:
             gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "Nightly failed" --label nightly --body "$body"
+          fi
+      - name: Download the MAME report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mame-compare-report
+          path: report/mame
+      - name: Download the GPGX report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gpgx-compare-report
+          path: report/gpgx
+      # The oracle issue is found by the marker in its body, or by its exact
+      # title after a night whose body was empty. It carries no nightly label,
+      # so a good night's close never touches it, and the lane never closes it.
+      - name: The rolling oracle issue
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORACLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ORACLE_SHA: ${{ github.sha }}
+          ORACLE_EVENT: ${{ github.event_name }}
+        run: |
+          mkdir -p report
+          : > report/all.txt
+          for part in report/mame/report.txt report/gpgx/report.txt; do
+            [ -f "$part" ] && cat "$part" >> report/all.txt
+          done
+          body=$(mktemp)
+          sh scripts/oracle-classify.sh --issue tests/compat/ledger.csv report/all.txt > "$body" 2> report/oracle.err || true
+          cat report/oracle.err
+          scanned=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title,body)
+          count=$(printf '%s' "$scanned" | jq 'length')
+          number=$(printf '%s' "$scanned" | jq -r --arg m '<!-- oracle-lanes -->' '[.[] | select((.body // "") | contains($m)) | .number] | first // empty')
+          if [ -z "$number" ]; then
+            number=$(printf '%s' "$scanned" | jq -r '[.[] | select(.title == "Oracle lanes") | .number] | first // empty')
+          fi
+          echo "oracle issue: scanned $count open issues"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          elif [ "$count" -lt 1000 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle lanes" --body-file "$body"
+          else
+            echo "oracle issue: the 1000-issue page cap hid the marker; not creating a possible duplicate"
           fi
