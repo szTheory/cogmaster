@@ -193,9 +193,9 @@ static uint32_t legacy_sprite_dot(const cogmaster *m, uint32_t x, uint32_t *hits
    the pattern bits, so a sprite of colour 0 collides (TI and Young; MAME's 315_5124.cpp counts
    opaque dots only and ares only a dot over an earlier opaque sprite); the index of the first fifth
    sprite stays until a read (Young; MAME's tms9928a.cpp keeps the first too), and the flag is held
-   back by the frame flag: it asserts only while the frame flag is clear, so a fifth sprite met while
-   the flag is set leaves bit 6 clear and the same list asserts it in a later frame once a read
-   clears the flag (MAME's tms9928a.cpp m_FifthSprite; SMS-VDP section 7). */
+   back by the frame flag: it asserts only while the frame flag is clear, so a fifth sprite met
+   while the flag is set leaves bit 6 clear and the same list asserts it in a later frame once a
+   read clears the flag (MAME's tms9928a.cpp m_FifthSprite; SMS-VDP section 7). */
 void cogmaster__legacy_span(cogmaster *m, uint32_t line, uint32_t x0, uint32_t x1)
 {
     const struct cogmaster__vdp *v = &m->vdp;

@@ -740,9 +740,9 @@ static const struct literal literals[] = {
 /* Status bytes worked out by hand from the scenario lists (the csv is not hand typed; these check
    legacy_status itself). The frame flag is bit 7. With bit 6 clear, bits 4-0 are the last entry the
    scan of the last scanned line visited (scan_last). A frame-end read sees the scan for line 191,
-   where no scenario has a sprite, so the terminator's index shows: single_8x8 has the end of list at
-   entry 1, so 81; early_clock at entry 3, so 83; after_terminator at entry 1, so 81; four_on_a_line
-   at entry 4, so 84. five_on_a_line: the fifth, SAT index 4, sets bit 6, so C4.
+   where no scenario has a sprite, so the terminator's index shows: single_8x8 has the end of list
+   at entry 1, so 81; early_clock at entry 3, so 83; after_terminator at entry 1, so 81;
+   four_on_a_line at entry 4, so 84. five_on_a_line: the fifth, SAT index 4, sets bit 6, so C4.
    overflow_two_lines: the first line in raster order is line 40, whose fifth match is entry 9, and
    line 100's fifth match, entry 4, does not replace it: C9. overlap_opaque: two solid sprites
    overlap and set bit 5, and the terminator is entry 2: A2. overlap_colour0: colour 0 sprites still
@@ -750,20 +750,19 @@ static const struct literal literals[] = {
    at negative dots only, terminator entry 3: 83. fifth_overlaps: the fifth sprite is not drawn, so
    no bit 5, and its index 4 sets bit 6: C4. magnified_overlap: doubled, the touching pair overlaps,
    terminator entry 2: A2. tail: the read at line 80 tick 607 has no fifth flag yet (the fifth match
-   is on line 81, after the read) and bits 4-0 are the last entry the line-81 scan visited, its fifth
-   match index 4, so 04; the frame-end read has bit 6 with entry 4: C4. */
+   is on line 81, after the read) and bits 4-0 are the last entry the line-81 scan visited, its
+   fifth match index 4, so 04; the frame-end read has bit 6 with entry 4: C4. */
 struct status_literal {
     uint32_t scenario, read_line, last_line;
     uint32_t want;
 };
 static const struct status_literal status_literals[] = {
-    {0u, FIELD_H, FIELD_H - 1u, 0x81u},  {9u, FIELD_H, FIELD_H - 1u, 0xC4u},
-    {10u, FIELD_H, FIELD_H - 1u, 0xC9u}, {11u, FIELD_H, FIELD_H - 1u, 0xA2u},
-    {12u, FIELD_H, FIELD_H - 1u, 0xA2u}, {13u, FIELD_H, FIELD_H - 1u, 0x82u},
-    {14u, FIELD_H, FIELD_H - 1u, 0x83u}, {15u, FIELD_H, FIELD_H - 1u, 0x81u},
-    {16u, FIELD_H, FIELD_H - 1u, 0xC4u}, {18u, FIELD_H, FIELD_H - 1u, 0xA2u},
-    {19u, TAIL_LINE, TAIL_LINE + 1u, 0x04u},
-    {19u, FIELD_H, FIELD_H - 1u, 0xC4u},
+    {0u, FIELD_H, FIELD_H - 1u, 0x81u},      {9u, FIELD_H, FIELD_H - 1u, 0xC4u},
+    {10u, FIELD_H, FIELD_H - 1u, 0xC9u},     {11u, FIELD_H, FIELD_H - 1u, 0xA2u},
+    {12u, FIELD_H, FIELD_H - 1u, 0xA2u},     {13u, FIELD_H, FIELD_H - 1u, 0x82u},
+    {14u, FIELD_H, FIELD_H - 1u, 0x83u},     {15u, FIELD_H, FIELD_H - 1u, 0x81u},
+    {16u, FIELD_H, FIELD_H - 1u, 0xC4u},     {18u, FIELD_H, FIELD_H - 1u, 0xA2u},
+    {19u, TAIL_LINE, TAIL_LINE + 1u, 0x04u}, {19u, FIELD_H, FIELD_H - 1u, 0xC4u},
 };
 
 static void digest_of(enum variant v, enum profile p, uint32_t scenario, char *hex)

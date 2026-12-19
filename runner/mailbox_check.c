@@ -26,7 +26,7 @@
 static const char header[] =
     "console,rom,record,value,model,region,tv,vdp,cartridge,firmware,video,crc";
 
-static const char *const inventory_names[] = {"model", "region", "tv", "vdp",
+static const char *const inventory_names[] = {"model",     "region",   "tv",   "vdp",
                                               "cartridge", "firmware", "video"};
 
 /* One console block: its inventory names, the 240 record bytes and which ids
@@ -245,8 +245,9 @@ int cogmaster__mailbox_check(const char *path)
         }
         unsigned typed_crc;
         if (!hex_word(fields[11], &typed_crc)) {
-            fprintf(stderr, "cogmaster-run: %s: row %lu: record %s crc '%s' is not four hex "
-                            "digits\n",
+            fprintf(stderr,
+                    "cogmaster-run: %s: row %lu: record %s crc '%s' is not four hex "
+                    "digits\n",
                     path, line_number, fields[2], fields[11]);
             status = COGMASTER__EXIT_USAGE;
             break;

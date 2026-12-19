@@ -2128,8 +2128,16 @@ string(REGEX REPLACE "(\nstatus_bits,01:[^,]*,[^,]*,)0083," "\\1009F," status_co
 string(REGEX REPLACE "(\nstatus_bits,03:[^,]*,[^,]*,)0085," "\\100C4," status_forced "${status_csv}")
 file(WRITE ${fixtures_out}/status_constant.csv "${status_constant}")
 file(WRITE ${fixtures_out}/status_forced.csv "${status_forced}")
+# The emulator is inserted quoted at each command, not carried inside a shared list: expanding a list
+# variable here unquoted resolves the escaped semicolons that keep qemu's "-L <sysroot>" inside one
+# argument of the inner command, so on the be32 lane qemu cannot find the loader and the control fails
+# for a reason unrelated to the judge.
+set(status_mailbox -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run>
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=sg)
 foreach(control IN ITEMS constant forced)
-  set(cmd ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=status_bits -DMACHINE=sg1000
+  set(cmd ${CMAKE_COMMAND} ${status_mailbox} "-DEMULATOR=${fixtures_inner_emulator}"
+    -DNAME=status_bits -DMACHINE=sg1000
     -DVIDEO=sms -DREGION=ntsc-u -DPROFILE=sg
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/status_bits.sg -DFRAMES=30
     -DCSV=${fixtures_out}/status_${control}.csv
