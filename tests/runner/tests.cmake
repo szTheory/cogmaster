@@ -1097,15 +1097,37 @@ if(CMAKE_SCRIPT_MODE_FILE)
   elseif(CASE STREQUAL "mailbox_check")
     # The shipped template's four blocks each exit 0 with a crc=ok line, so a
     # checker that refuses the photographed value or the record layout fails.
-    execute_process(COMMAND ${EMULATOR} ${RUN} --mailbox-check ${CSV}
-      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
-    if(NOT rc STREQUAL "0")
-      message(FATAL_ERROR "mailbox_check: ${CSV}: exit ${rc}\n${out}")
+    # The controls are mutated copies: a changed value, a missing row and a
+    # non-hex value must each be refused naming the row, and the usage cases
+    # must refuse a run option and a missing file.
+    if(NOT DEFINED WHICH)
+      set(WHICH template)
     endif()
-    string(REGEX MATCHALL "console=[^ \n]+ rom=[^ \n]+ records=16 crc=ok" lines "${out}")
-    list(LENGTH lines n)
-    if(NOT n EQUAL 4 OR NOT out MATCHES "session=[0-9]+ consoles records=[0-9]+ crc=ok")
-      message(FATAL_ERROR "mailbox_check: expected four console lines and a session line, got\n${out}")
+    if(WHICH STREQUAL "template")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --mailbox-check ${CSV}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "mailbox_check: ${CSV}: exit ${rc}\n${out}")
+      endif()
+      string(REGEX MATCHALL "console=[^ \n]+ rom=[^ \n]+ records=16 crc=ok" lines "${out}")
+      list(LENGTH lines n)
+      if(NOT n EQUAL 4 OR NOT out MATCHES "session=[0-9]+ consoles records=[0-9]+ crc=ok")
+        message(FATAL_ERROR "mailbox_check: expected four console lines and a session line, got\n${out}")
+      endif()
+    elseif(WHICH STREQUAL "wrong_crc")
+      expect_exit(3 "console sms2 rom vdp_timing_sms2[.]sms crc [0-9A-F]+ typed, [0-9A-F]+ computed"
+        --mailbox-check ${WRONG_CRC})
+    elseif(WHICH STREQUAL "missing_row")
+      expect_exit(3 "console sms2 rom vdp_timing_sms2[.]sms record 0A is missing"
+        --mailbox-check ${MISSING_ROW})
+    elseif(WHICH STREQUAL "malformed")
+      expect_exit(2 "row [0-9]+: record 03 value '00GG' is not four hex digits"
+        --mailbox-check ${MALFORMED})
+    elseif(WHICH STREQUAL "usage")
+      expect_exit(2 "usage" --mailbox-check --frames 1 ${CSV})
+      expect_exit(2 "usage" --mailbox-check)
+    else()
+      message(FATAL_ERROR "unknown WHICH '${WHICH}'")
     endif()
   elseif(CASE STREQUAL "png_unreached")
     # --trace first-fault stops after frame 1 of this image, so a --png for
@@ -2438,6 +2460,45 @@ cogmaster_add_test(NAME runner.mailbox.crc
 cogmaster_add_test(NAME runner.mailbox.stop
   COMMAND ${bench_check} -DCASE=mailbox_stop -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
+
+# The session controls are mutated copies of the shipped template. Each edit is
+# guarded at configure time, so a control cannot pass because the substitution
+# or the removal silently did nothing.
+set(session_csv ${PROJECT_SOURCE_DIR}/tests/hw/2026-12-19/session.csv)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${session_csv})
+file(READ "${session_csv}" session_text)
+set(session_sms2_02 "sms2,vdp_timing_sms2.sms,02,0040,")
+set(session_sms2_03 "sms2,vdp_timing_sms2.sms,03,0018,")
+set(session_sms2_0a "sms2,vdp_timing_sms2.sms,0A,00FF,Master System 2,export NTSC,NTSC,315-5246,flash cartridge,console BIOS,RGB capture,E09F\n")
+foreach(row IN ITEMS "${session_sms2_02}" "${session_sms2_03}" "${session_sms2_0a}")
+  string(FIND "${session_text}" "\n${row}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "runner.mailbox_check: the shipped session.csv no longer holds '${row}'")
+  endif()
+endforeach()
+string(REPLACE "\n${session_sms2_02}" "\nsms2,vdp_timing_sms2.sms,02,FFFF," session_wrong_text
+  "${session_text}")
+string(REPLACE "\n${session_sms2_03}" "\nsms2,vdp_timing_sms2.sms,03,00GG," session_malformed_text
+  "${session_text}")
+string(REPLACE "\n${session_sms2_0a}" "\n" session_missing_text "${session_text}")
+set(session_wrong ${PROJECT_BINARY_DIR}/tests/session-wrong-crc.csv)
+set(session_malformed ${PROJECT_BINARY_DIR}/tests/session-malformed.csv)
+set(session_missing ${PROJECT_BINARY_DIR}/tests/session-missing-row.csv)
+file(CONFIGURE OUTPUT "${session_wrong}" CONTENT "${session_wrong_text}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT "${session_malformed}" CONTENT "${session_malformed_text}" NEWLINE_STYLE UNIX
+  @ONLY)
+file(CONFIGURE OUTPUT "${session_missing}" CONTENT "${session_missing_text}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: --mailbox-check accepting a changed value, a missing record
+# or a malformed row, so a transcription error passes as a hardware capture.
+# Timeout: 10 s floor; pure text parsing, no emulation.
+foreach(case IN ITEMS wrong_crc missing_row malformed usage)
+  cogmaster_add_test(NAME runner.mailbox_check.${case}
+    COMMAND ${runner_check} -DCASE=mailbox_check -DWHICH=${case}
+      -DCSV=${session_csv} -DWRONG_CRC=${session_wrong} -DMISSING_ROW=${session_missing}
+      -DMALFORMED=${session_malformed} -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
+endforeach()
 
 # Fault prevented: --mailbox-check refusing the shipped template's photographed
 # CRC-16 or its record layout, so a correct transcription reports a fault.

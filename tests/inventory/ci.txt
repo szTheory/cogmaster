@@ -771,7 +771,11 @@ runner.load.sg1000	portable,runner
 runner.load.video_override	portable,runner
 runner.mailbox.crc	portable,runner
 runner.mailbox.stop	portable,runner
+runner.mailbox_check.malformed	portable,runner
+runner.mailbox_check.missing_row	portable,runner
 runner.mailbox_check.template	portable,runner
+runner.mailbox_check.usage	portable,runner
+runner.mailbox_check.wrong_crc	portable,runner
 runner.png	portable,runner
 runner.png_file	portable,runner
 runner.png_unreached	portable,runner
