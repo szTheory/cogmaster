@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.6](https://github.com/szTheory/cogmaster/compare/v0.32.5...v0.32.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* **diagnostic-image:** measure the whole VDP timing set in one boot ([#131](https://github.com/szTheory/cogmaster/issues/131)) ([f35317e](https://github.com/szTheory/cogmaster/commit/f35317e7c8165b84b52c942bf8fcfc03f79b9af4))
+
 ## [0.32.5](https://github.com/szTheory/cogmaster/compare/v0.32.4...v0.32.5) (2026-12-18)
 
 
