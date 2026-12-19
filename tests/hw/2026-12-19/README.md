@@ -38,8 +38,9 @@ the photograph is the verdict.
 4. Type the console inventory once per block: the model, the region, the TV standard, the VDP type, the
    cartridge, the firmware and the video path.
 5. Type the CRC-16 the image draws in double-height digits below the rows into the `crc` column of every row
-   of that console's block. The CRC is the photograph's own check on the typed rows: a transcription error
-   makes the recomputation disagree with it.
+   of that console's block. The CRC is the photograph's own check on each record's id, `----` flag and value:
+   a transcription error in an id or a value makes the recomputation disagree with it. The inventory columns
+   and the console and rom labels are not covered by the CRC.
 6. Run the check:
 
    ```sh
