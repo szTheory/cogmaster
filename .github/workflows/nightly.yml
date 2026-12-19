@@ -171,7 +171,7 @@ jobs:
   mame-compare:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 6  # 2 x 153 s, slowest of 1 run, run 50462198732
+    timeout-minutes: 60  # covers 62 x 45 s lane + setup so a systematic hang writes soft lines; 2 x 153 s, slowest of 1 run, run 50462198732
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -249,7 +249,7 @@ jobs:
   gpgx-compare:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 3  # 2 x 75 s, slowest of 1 run, run 50462198732
+    timeout-minutes: 80  # covers 600 s fetch + 62 x 60 s lane so a slow fetch or hang is a soft line; 2 x 75 s, slowest of 1 run, run 50462198732
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
