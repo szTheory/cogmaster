@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.2](https://github.com/szTheory/cogmaster/compare/v0.33.1...v0.33.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* raise the milestone-close test timeout for the windows-arm64 lane ([#148](https://github.com/szTheory/cogmaster/issues/148)) ([e40170f](https://github.com/szTheory/cogmaster/commit/e40170f12acbca0656ce50605ea97990eab47749))
+
 ## [0.33.1](https://github.com/szTheory/cogmaster/compare/v0.33.0...v0.33.1) (2026-12-20)
 
 
