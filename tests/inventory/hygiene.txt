@@ -82,10 +82,13 @@ policy.firmware_window.w32	hygiene,policy
 policy.firmware_window.zip	hygiene,policy
 policy.firmware_window.zip_bad	hygiene,policy
 policy.gate_base_copy	hygiene,policy
+policy.gate_base_copy.self_test	hygiene,policy
 policy.lessons_unique	hygiene,policy
 policy.lessons_unique.empty	hygiene,policy
 policy.lessons_unique.self_test	hygiene,policy
 policy.permissions_union	hygiene,policy
+policy.permissions_union.comment	hygiene,policy
+policy.permissions_union.downgrade	hygiene,policy
 policy.permissions_union.self_test	hygiene,policy
 policy.pins	hygiene,policy
 policy.pins.self_test	hygiene,policy

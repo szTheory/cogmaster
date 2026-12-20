@@ -34,6 +34,72 @@ if(COMMAND cogmaster_add_test)
       "-DREGEX=permissions_union: .*actions"
       -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
     LABELS hygiene policy TIMEOUT 30)
+
+  # Faults fed to the two gates, so neither can pass on a tree that breaks its
+  # rule. The base-copy control removes the overlay's pull-request guard; the
+  # union controls feed a commented entry and a release-ci that grants less
+  # than a ci.yml job asks.
+  set(workflow_fixtures ${PROJECT_BINARY_DIR}/policy/workflow_cases)
+  file(MAKE_DIRECTORY ${workflow_fixtures})
+  file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml workflow_ci)
+  string(REPLACE "        if: github.event_name == 'pull_request'\n" "" workflow_ci "${workflow_ci}")
+  file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml workflow_ci_original)
+  if(workflow_ci STREQUAL workflow_ci_original)
+    message(FATAL_ERROR "policy.gate_base_copy.self_test: ci.yml holds no overlay guard to remove")
+  endif()
+  file(CONFIGURE OUTPUT ${workflow_fixtures}/ci-no-guard.yml CONTENT "${workflow_ci}" @ONLY NEWLINE_STYLE UNIX)
+  set(gate_self ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+    -DCI=${workflow_fixtures}/ci-no-guard.yml -DCHECK=gate_base_copy
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" gate_self "${gate_self}")
+  cogmaster_add_test(NAME policy.gate_base_copy.self_test
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${gate_self}" -DCODE=1
+      "-DREGEX=gate_base_copy: the hygiene overlay runs only on a pull request"
+      -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
+    LABELS hygiene policy TIMEOUT 30)
+
+  file(WRITE ${workflow_fixtures}/comment-ci.yml [=[jobs:
+  changes:
+    permissions:  # least privilege
+      contents: read
+      actions: write  # needed for the new step
+]=])
+  file(WRITE ${workflow_fixtures}/comment-release.yml [=[jobs:
+  release-ci:
+    permissions:
+      contents: read
+]=])
+  set(perm_comment ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+    -DCI=${workflow_fixtures}/comment-ci.yml
+    -DRELEASE=${workflow_fixtures}/comment-release.yml
+    -DCHECK=permissions_union -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" perm_comment "${perm_comment}")
+  cogmaster_add_test(NAME policy.permissions_union.comment
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${perm_comment}" -DCODE=1
+      "-DREGEX=permissions_union: actions is missing from release-ci's permissions"
+      -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
+    LABELS hygiene policy TIMEOUT 30)
+
+  file(WRITE ${workflow_fixtures}/downgrade-ci.yml [=[jobs:
+  changes:
+    permissions:
+      contents: write
+]=])
+  file(WRITE ${workflow_fixtures}/downgrade-release.yml [=[jobs:
+  release-ci:
+    permissions:
+      contents: read
+]=])
+  set(perm_downgrade ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+    -DCI=${workflow_fixtures}/downgrade-ci.yml
+    -DRELEASE=${workflow_fixtures}/downgrade-release.yml
+    -DCHECK=permissions_union -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" perm_downgrade "${perm_downgrade}")
+  cogmaster_add_test(NAME policy.permissions_union.downgrade
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${perm_downgrade}" -DCODE=1
+      "-DREGEX=permissions_union: contents is read in release-ci but write in ci.yml"
+      -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
+    LABELS hygiene policy TIMEOUT 30)
   return()
 endif()
 
@@ -65,6 +131,10 @@ if(CHECK STREQUAL "permissions_union")
     set(in_block FALSE)
     set(block_indent -1)
     foreach(line IN LISTS lines)
+      # A trailing comment is not part of the entry: strip it before matching,
+      # so `actions: write  # needed` and `permissions:  # least privilege`
+      # are read rather than silently skipped.
+      string(REGEX REPLACE "[ \t]+#.*$" "" line "${line}")
       if(line MATCHES "^( *)permissions:[ ]*$")
         set(in_block TRUE)
         string(LENGTH "${CMAKE_MATCH_1}" block_indent)
@@ -263,3 +333,9 @@ string(FIND "${hygiene_block}" "scripts/classify-changes.sh" hygiene_names_class
 assert_eq("${hygiene_names_classify}" -1 "the hygiene overlay does not name the classifier")
 string(FIND "${hygiene_block}" "scripts/check-title.sh" hygiene_names_title)
 assert_eq("${hygiene_names_title}" -1 "the hygiene overlay does not name the title check")
+
+# The hygiene lane's own tests stay head data: the overlay copies the base
+# programs but never tests/hygiene, so a pull request's new test runs against
+# the base program (a two-step land, documented in maintaining.md).
+string(FIND "${hygiene_block}" "tests/hygiene/" hygiene_names_tests)
+assert_eq("${hygiene_names_tests}" -1 "the hygiene overlay leaves the head tests in place")
