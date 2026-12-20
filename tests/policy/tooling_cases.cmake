@@ -310,9 +310,13 @@ file(CONFIGURE OUTPUT ${tooling_close}/shim/gh CONTENT "${tooling_close_gh}" @ON
 file(CHMOD ${tooling_close}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
   WORLD_READ WORLD_EXECUTE)
 file(CONFIGURE OUTPUT ${tooling_close}/run.sh CONTENT "${tooling_close_run}" @ONLY NEWLINE_STYLE UNIX)
+# Timeout: 180 s. The driver runs 13 cases and each milestone-close.sh call makes nine
+# gh calls, every one a fresh shell plus a jq start; on the emulated windows-arm64 runner
+# that exceeded 60 s in release run 50601730133 (the only failing leg), while every other
+# leg passed inside it. 3 x 60 s, the failed run's own timeout as the measured basis.
 cogmaster_add_test(NAME policy.milestone_close
   COMMAND ${tooling_sh} ${tooling_close}/run.sh ${tooling_close_repo} ${tooling_close}/shim ${tooling_jq}
-  LABELS policy TIMEOUT 60)
+  LABELS policy TIMEOUT 180)
 
 # Fault prevented: a failed pull-request file listing read as a non-release path, so a change to the release pipeline
 # skips its rehearsal and merges anyway. The driver feeds the classifier five listings: the sentinel alone, beside
