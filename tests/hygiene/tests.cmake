@@ -576,6 +576,24 @@ cogmaster_add_test(NAME policy.ci_required.self_test
     "-DREGEX=build skipped when heavy=true: want fail, got exit 0"
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
+# Fault prevented: a deleted or renamed required job turning the exact-set
+# assertion green. The control deletes one key from the literal array; the
+# all-succeeded case must then fail, so a 12-key or 14-key set is caught.
+file(READ ${hygiene_ci} hygiene_keys_yml)
+string(REPLACE "\"build\"," "" hygiene_keys_missing "${hygiene_keys_yml}")
+if(hygiene_keys_missing STREQUAL hygiene_keys_yml)
+  message(FATAL_ERROR "policy.ci_required.key_set: ci.yml's program no longer names \"build\",")
+endif()
+file(WRITE ${CMAKE_BINARY_DIR}/hygiene/ci_required_key_set/ci.yml "${hygiene_keys_missing}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${hygiene_ci})
+set(hygiene_cmd ${CMAKE_COMMAND} -DCI_YML=${CMAKE_BINARY_DIR}/hygiene/ci_required_key_set/ci.yml
+  -DJQ=${COGMASTER_JQ} -P ${hygiene_scripts}/ci_required.cmake)
+string(REPLACE ";" "$<SEMICOLON>" hygiene_cmd "${hygiene_cmd}")
+cogmaster_add_test(NAME policy.ci_required.key_set
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_cmd}" -DCODE=1
+    "-DREGEX=all succeeded: want pass, got exit 1"
+    -P ${hygiene_scripts}/expect_fail.cmake
+  LABELS hygiene policy TIMEOUT 30)
 
 # Fault prevented: a job timeout guessed rather than measured. Every
 # timeout-minutes line carries twice its slowest measured run and that run's

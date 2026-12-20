@@ -106,6 +106,19 @@ jobs:
             > "$RUNNER_TEMP/changed.txt"
           sh "$RUNNER_TEMP/gate/classify-changes.sh" "$CHANGED" < "$RUNNER_TEMP/changed.txt" |
             tee -a "$GITHUB_OUTPUT"
+      # Fault prevented: a malformed squash title, or a source-touching pull
+      # request whose title cuts no release, merging because a separate title
+      # job could be skipped or run late. It runs here, before the matrix,
+      # and reads the base copy extracted above; the listing is reused.
+      - name: Conventional Commit title, no skip token
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          title=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
+          gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
+            sh "$RUNNER_TEMP/gate/check-title.sh" "$title" "$RUNNER_TEMP/changed.txt"
 
   # The image has clang-format-21, clang-tidy-21 and jq; configure finds them.
   hygiene:
@@ -140,29 +153,6 @@ jobs:
       - run: cmake --workflow --preset hygiene
       - name: Every test ran
         run: cmake -DJUNIT=build/hygiene/junit.xml -DINVENTORY=tests/inventory/hygiene.txt -DCHECK=check_junit -P tests/cmake/repository.cmake
-
-  # The squash commit takes the pull request's title and body, so the check
-  # reads them live: an edit reruns it (the edited trigger) without a commit.
-  title:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor; 2 x 17 s, slowest of 25 runs, run 43671060373
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
-      - name: Conventional Commit title, no skip token
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          title=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
-          gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
-            sh scripts/check-title.sh "$title"
 
   # Linux only on every event. A job-level `if` cannot read `matrix`, so the
   # platform legs are a second job rather than two more matrix entries. Owner
@@ -982,16 +972,18 @@ jobs:
   # The one required check. GitHub reports a skipped job as success and skips
   # a job whose dependency failed, so this always runs and requires every
   # result to be success, except: a heavy job skipped when changes said
-  # heavy=false; title, perf, rehearsal and cleanup skipped outside pull
-  # requests; perf skipped in a nested call that passes ref (release.yml's);
+  # heavy=false; perf, rehearsal and cleanup skipped outside pull requests;
+  # perf skipped in a nested call that passes ref (release.yml's);
   # build-platform and retroarch skipped on a pull request, where the platform
   # legs do not run (owner decision 2026-12-17); and rehearsal and cleanup
   # skipped on a pull request or in that nested call. A platform job skipped
-  # in a nested call is never allowed: that is the release path.
+  # in a nested call is never allowed: that is the release path. The literal
+  # key set is asserted too, so a deleted or renamed job fails this check
+  # instead of disappearing from it.
   ci-required:
     name: CI required
     if: always()
-    needs: [changes, hygiene, title, build, build-platform, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
+    needs: [changes, hygiene, build, build-platform, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 7 s, slowest of 40 runs, run 48586270502
     steps:
@@ -1002,12 +994,11 @@ jobs:
           HEAVY: ${{ needs.changes.outputs.heavy }}
           CALLED: ${{ inputs.ref && 'true' || 'false' }}
         run: |
-          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" 'to_entries | all(
+          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" '(keys == ["asan","be32","build","build-platform","changes","cleanup","hash-equality","hygiene","nofp","perf","rehearsal","retroarch","wasm32"]) and (to_entries | all(
             .value.result == "success"
-            or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
             or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true"))
             or (.key == "build-platform" and .value.result == "skipped" and $event == "pull_request")
             or (.key == "retroarch" and .value.result == "skipped" and $event == "pull_request")
             or ((.key | IN("rehearsal", "cleanup")) and .value.result == "skipped"
               and ($event == "pull_request" or $called == "true"))
-            or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene", "title") | not)))'
+            or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene") | not))))'

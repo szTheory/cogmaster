@@ -3,8 +3,6 @@ light pull request|pull_request|false|false|false|octocat|@LIGHT@|pass
 build skipped when heavy=true|pull_request|true|false|true|octocat|build=skipped|fail
 build skipped when changes failed|pull_request||false||octocat|changes=failure,@LIGHT@|fail
 hygiene skipped when heavy=false|pull_request|false|false|false|octocat|hygiene=skipped|fail
-title skipped on push|push|true|false|true|octocat|title=skipped|pass
-title skipped on a pull request|pull_request|true|false|true|octocat|title=skipped|fail
 perf skipped on push|push|true|false|true|octocat|perf=skipped|pass
 perf skipped in a nested call|pull_request|true|true|true|octocat|perf=skipped|pass
 perf skipped on a pull request|pull_request|true|false|true|octocat|perf=skipped|fail
@@ -12,7 +10,7 @@ asan failed|pull_request|true|false|true|octocat|asan=failure|fail
 build cancelled|push|true|false|true|octocat|build=cancelled|fail
 compatibility ratchet failed in build lane|pull_request|true|false|true|octocat|build=failure|fail
 rehearsal skipped on a pull request|pull_request|true|false|true|octocat|rehearsal=skipped,cleanup=skipped|pass
-rehearsal skipped on a push|push|true|false|true|octocat|rehearsal=skipped,cleanup=skipped,title=skipped,perf=skipped|fail
+rehearsal skipped on a push|push|true|false|true|octocat|rehearsal=skipped,cleanup=skipped,perf=skipped|fail
 rehearsal skipped in the release call|workflow_call|true|true|true|octocat|rehearsal=skipped,cleanup=skipped|pass
 rehearsal failed|push|true|false|true|octocat|rehearsal=failure|fail
 cleanup failed|push|true|false|true|octocat|cleanup=failure|fail
