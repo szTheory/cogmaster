@@ -1654,11 +1654,18 @@ if(CMAKE_SCRIPT_MODE_FILE)
         # A path below a regular file is not a path that exists.
         expect_exit(77 "${why}" --frames 1 --boot bios --bios ${bios}/below ${cart})
       endif()
-      foreach(size 0 1 8191 8193 16384)
+      foreach(size 0 1 8191 8193 16384 131071 131073 262143 262145)
         owned_file("${OUT}/size${size}.bin" ${size})
         expect_exit(77 "${why} file of (over )?[0-9]+ bytes" --frames 1 --boot bios --bios ${OUT}/size${size}.bin ${cart})
       endforeach()
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin ${cart})
+      expect_exit(77 "BIOS file of over 262144 bytes" --frames 1 --boot bios --bios ${OUT}/size262145.bin ${cart})
+      # The three sizes the library boots from run and are labelled; each one is read through the
+      # same path as the 8 KiB control, so a size that reached the load as 8192 would be refused.
+      foreach(size 8192 131072 262144)
+        owned_file("${OUT}/good${size}.bin" ${size})
+        expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${OUT}/good${size}.bin ${cart})
+      endforeach()
       # The same refusals with no cartridge: the BIOS is what is read and refused.
       expect_exit(77 "${why}" --frames 1 --boot bios)
       expect_exit(77 "${why}" --frames 1 --boot bios --bios ${OUT}/absent.bin)

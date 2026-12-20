@@ -44,9 +44,10 @@
  * --diagnose runs 1800 frames of the file and prints one line of facts about its boot (diag.h).
  * docs/runner.md describes all of this for users.
  *
- * --boot bios --bios FILE starts from that 8192-byte Master System BIOS
- * instead of the fast hand-off; bios_load reads and labels it, and prints
- * neither its path nor a byte.
+ * --boot bios --bios FILE starts from that 8192, 131072 or 262144-byte
+ * Master System BIOS instead of the fast hand-off; bios_load reads and labels
+ * it, and prints neither its path nor a byte. The buffer is on the heap: two
+ * 256 KiB frames do not fit a small stack such as wasm32's.
  *
  * Exit statuses are listed in exit_status.h and printed by --help.
  */
@@ -307,7 +308,7 @@ static int set_devices(cogmaster *m, uint32_t port1, uint32_t port2)
    a field is too large for a small stack such as wasm32's, and the samples
    take 4 bytes per frame. Returns the exit status. */
 static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t image_size,
-               const uint8_t *bios)
+               const uint8_t *bios, size_t bios_size)
 {
     cogmaster__expect expectations;
     if (opt->expect != NULL) {
@@ -364,7 +365,7 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
     media.fm = opt->fm;
     media.video_mode = opt->video_mode;
     media.bios = bios;
-    media.bios_size = bios != NULL ? (size_t)COGMASTER_BIOS_SIZE : 0u;
+    media.bios_size = bios != NULL ? bios_size : 0u;
     int status = load_status(cogmaster_load(m, &media), image, image_size);
     /* The code is added once, after a successful load and before the first frame. A refused
        code is a bad command line: nothing ran, so the status is usage 2. The fixed sentence
@@ -639,13 +640,14 @@ static void sha1_text(const uint8_t d[20], char out[41])
     out[40] = '\0';
 }
 
-/* Reads the BIOS for --boot bios into buf (room for the read cap) and prints its label line. Faults
-   prevented: a missing firmware request that exits 1 like a crash, a Game Gear cartridge that
-   starts a Master System BIOS, and a message that echoes the path or a byte of a dump. Every
+/* Reads the BIOS for --boot bios into buf (room for the read cap), prints its label line and stores
+   the size read in *bios_size. Faults prevented: a missing firmware request that exits 1 like a
+   crash, a Game Gear cartridge that starts a Master System BIOS, a size the library would refuse
+   passed on as if it could boot, and a message that echoes the path or a byte of a dump. Every
    refusal text is fixed. Recognition is a label only: a dump of the right size that is not in the
    table still boots. Returns the exit status. */
 static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, size_t image_size,
-                     uint8_t *buf)
+                     uint8_t *buf, size_t *bios_size)
 {
     size_t n = 0;
     size_t rows = 0;
@@ -677,12 +679,12 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
     name = n < COGMASTER_BIOS_READ_CAP
                ? cogmaster__bios_identify(cogmaster__bios_rows(&rows), rows, buf, n, digest)
                : NULL;
-    if (n != COGMASTER_BIOS_SIZE) {
+    if (!cogmaster__host_bios_size_ok(n)) {
         fprintf(stderr,
                 "cogmaster-run: unsupported: a BIOS file of %s%lu bytes%s%s%s; this release "
-                "runs 8192-byte Master System BIOS images\n",
+                "runs 8192, 131072 or 262144-byte Master System BIOS images\n",
                 n < COGMASTER_BIOS_READ_CAP ? "" : "over ",
-                (unsigned long)(n < COGMASTER_BIOS_READ_CAP ? n : COGMASTER_BIOS_SIZE),
+                (unsigned long)(n < COGMASTER_BIOS_READ_CAP ? n : COGMASTER_BIOS_MAX),
                 name != NULL ? " (" : "", name != NULL ? name : "", name != NULL ? ")" : "");
         return COGMASTER__EXIT_REFUSED;
     }
@@ -693,6 +695,7 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
         fprintf(stderr, "cogmaster-run: BIOS not recognised (sha1 %s); running it as given\n",
                 text);
     }
+    *bios_size = n;
     return COGMASTER__EXIT_OK;
 }
 
@@ -705,13 +708,22 @@ static int start(const cogmaster__run_options *opt)
     }
     if (opt->file == NULL) {
         if (!opt->boot_bios) {
-            return run(opt, NULL, 0u, NULL);
+            return run(opt, NULL, 0u, NULL, 0u);
         }
         /* A BIOS with no cartridge: read and label it before running, so the test-card path is
-           only for neither. The buffer's lifetime covers run(). */
-        uint8_t bios[COGMASTER_BIOS_READ_CAP];
-        int status = bios_load(opt, NULL, 0u, bios);
-        return status == COGMASTER__EXIT_OK ? run(opt, NULL, 0u, bios) : status;
+           only for neither. The buffer is on the heap and its lifetime covers run(). */
+        uint8_t *bios = (uint8_t *)malloc(COGMASTER_BIOS_READ_CAP);
+        if (bios == NULL) {
+            fprintf(stderr, "cogmaster-run: out of memory\n");
+            return COGMASTER__EXIT_FAILURE;
+        }
+        size_t bios_size = 0u;
+        int status = bios_load(opt, NULL, 0u, bios, &bios_size);
+        if (status == COGMASTER__EXIT_OK) {
+            status = run(opt, NULL, 0u, bios, bios_size);
+        }
+        free(bios);
+        return status;
     }
     uint8_t *image = NULL;
     size_t n = 0;
@@ -722,13 +734,20 @@ static int start(const cogmaster__run_options *opt)
     if (opt->probe) {
         status = cogmaster__probe_print(opt->file, image, n);
     } else if (opt->boot_bios) {
-        uint8_t bios[COGMASTER_BIOS_READ_CAP];
-        status = bios_load(opt, image, n, bios);
-        if (status == COGMASTER__EXIT_OK) {
-            status = run(opt, image, n, bios);
+        uint8_t *bios = (uint8_t *)malloc(COGMASTER_BIOS_READ_CAP);
+        if (bios == NULL) {
+            fprintf(stderr, "cogmaster-run: out of memory\n");
+            status = COGMASTER__EXIT_FAILURE;
+        } else {
+            size_t bios_size = 0u;
+            status = bios_load(opt, image, n, bios, &bios_size);
+            if (status == COGMASTER__EXIT_OK) {
+                status = run(opt, image, n, bios, bios_size);
+            }
+            free(bios);
         }
     } else {
-        status = run(opt, image, n, NULL);
+        status = run(opt, image, n, NULL, 0u);
     }
     free(image);
     return status;
