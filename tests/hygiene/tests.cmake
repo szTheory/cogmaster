@@ -429,6 +429,24 @@ cogmaster_add_test(NAME policy.publish_set.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
 
+# Fault prevented: a release published from a stale version.txt or manifest. prepare compares
+# version.txt, .release-please-manifest.json and ${TAG#v} before any upload; a rehearsal tag skips.
+set(hygiene_version [=[
+script=$1
+dir=$2
+root=$3
+version=$(tr -d '\n' < "$root/version.txt")
+EXPECTED_SHA=fixture TAG=v$version sh "$script" prepare "$dir" > /dev/null || exit 1
+out=$(EXPECTED_SHA=fixture TAG=v0.0.0 sh "$script" prepare "$dir" 2>&1) && { echo "policy.publish.version: a stale tag was accepted"; exit 1; }
+printf '%s\n' "$out" | grep -Fq 'version.txt is' || { echo "policy.publish.version: the stale tag did not name version.txt"; printf '%s\n' "$out"; exit 1; }
+EXPECTED_SHA=fixture TAG=rehearsal-1-1 sh "$script" prepare "$dir" > /dev/null || exit 1
+echo "policy.publish.version: the matching tag passes, v0.0.0 fails naming version.txt, a rehearsal skips"
+]=])
+cogmaster_add_test(NAME policy.publish.version
+  COMMAND ${COGMASTER_SH} -c "${hygiene_version}" sh ${CMAKE_SOURCE_DIR}/scripts/publish.sh
+    ${hygiene_publish}/full ${CMAKE_SOURCE_DIR}
+  LABELS hygiene policy TIMEOUT 30)
+
 # Fault prevented: a release that verifies against a pull request's
 # attestation. verify on a release tag with a pull request's ref must refuse
 # before any network call.
@@ -466,6 +484,9 @@ case "$*" in
   "attestation verify "*--source-ref*) exit 0 ;;
   "attestation verify "*) exit 1 ;;
   *isDraft*) echo false ;;
+  *isImmutable*) echo true ;;
+  *isPrerelease*) echo true ;;
+  *commits/*) echo fixture ;;
   *assets*) cd "$STUB_DIR" && ls cogmaster-*.zip SHA256SUMS ;;
 esac
 ]=])
