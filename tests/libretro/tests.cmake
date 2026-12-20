@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # A file that is not 8192 bytes: three bytes, and one over the read cap.
   string(REPEAT "b" 8192 over)
   file(REMOVE_RECURSE "${OUT}")
-  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U)
+  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
   endforeach()
   foreach(owner IN ITEMS U E J)
@@ -73,9 +73,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
   if(NOT size EQUAL 8193 OR NOT tiny EQUAL 3 OR NOT good EQUAL 8192)
     message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny} and ${good} bytes, not 8193, 3 and 8192")
   endif()
-  # The no-cartridge folder holds the synthetic BIOS under the export name, so a no-content boot
-  # reads it exactly as a real user's system folder would.
+  # The no-cartridge folders hold the synthetic BIOS under the export and PAL names, so a
+  # no-content boot reads them exactly as a real user's system folder would.
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_U/${file_U}")
+  file(COPY_FILE "${NOCART}" "${OUT}/nocart_E/${file_E}")
   # What the runner shows: the BIOS frame and the fast frame at K for each region. The two must differ, or
   # a leg that fell back to the fast boot would pass as a BIOS boot.
   set(flag_U ntsc-u)
@@ -96,6 +97,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   endif()
   # What the runner shows for the synthetic BIOS with no cartridge at all.
   runner_digest_nocart(bios_nocart_auto)
+  runner_digest_nocart(bios_nocart_pal --region pal)
   # The right file gives the runner's BIOS frame with no log line; with the option at its default, or with
   # any other file wrong-sized, the folder is not read, or the file the region names is the one refused.
   leg("${CART}" ${bios_auto} bios auto "${OUT}/only_U" 1 0 -)
@@ -120,6 +122,16 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # No content with the boot option at BIOS: the adapter applies the machine, region and TV
   # options and shows the runner's no-cartridge BIOS frame.
   leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
+  # The PAL region option reaches lr_bios on a no-content boot, so a PAL user gets the E file.
+  leg(@nocontent ${bios_nocart_pal} bios pal "${OUT}/nocart_E" 1 0 -)
+  # Fast boot with no content never reads the folder and still draws the SMS test card.
+  leg(@nocontent ${TESTCARD_SMS} fast auto @null 0 0 -)
+  # The GG machine option reaches lr_bios, which refuses before reading the folder and falls
+  # back to the GG test card with one line.
+  leg(@nocontent-gg ${TESTCARD_GG} bios auto @null 0 1 "Game Gear")
+  # An absent BIOS keeps the warn-and-fast-boot path with no content too: one folder call, one
+  # line naming the U file, and the SMS test card.
+  leg(@nocontent ${TESTCARD_SMS} bios auto @null 1 1 "${file_U}")
   return()
 endif()
 
@@ -502,6 +514,8 @@ endif()
         -DCART=${COGMASTER_FIXTURES_DIR}/bios_probe.sms -DGG_CART=${COGMASTER_FIXTURES_DIR}/boot_to_play.gg
         -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_shape.bin -DOUT=${PROJECT_BINARY_DIR}/tests/libretro-bios
         -DNOCART=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+        -DTESTCARD_SMS=${COGMASTER_TESTCARD_SHA256_SMS}
+        -DTESTCARD_GG=${COGMASTER_TESTCARD_SHA256_GG}
         -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
         -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${bios_emulator}"
         -P ${CMAKE_CURRENT_LIST_FILE}
