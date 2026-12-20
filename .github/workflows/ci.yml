@@ -61,7 +61,9 @@ jobs:
   # request never runs it. The classifier keeps reporting it for ci.classify.
   changes:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (API); 2 x 27 s, slowest of 40 runs, run 48490193011
+    # The full-history checkout and the title step added in this phase are
+    # re-measured by plan 48-02's control run; until then keep the floor.
+    timeout-minutes: 5  # 5-minute floor (API); the full-history checkout and title step are re-measured by this phase; 2 x 27 s, slowest of 40 runs, run 48490193011
     permissions:
       contents: read
       pull-requests: read
@@ -73,23 +75,37 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
+          # The base sha must be reachable for the gate's git show below.
+          fetch-depth: 0
       # A failed listing prints the (listing failed) sentinel, which the
       # classifier turns into heavy=true and release_inputs=unknown: the
       # rehearsal still runs. CHANGED catches a listing cut short at the
       # API's 3000 files.
+      # Fault prevented: a pull request that edits scripts/classify-changes.sh
+      # or scripts/check-title.sh is judged by the base copy; the head copy is
+      # never run in this job.
       - id: classify
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
           CHANGED: ${{ github.event.pull_request.changed_files }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ -z "$NUMBER" ]; then
             printf 'heavy=true\nrelease_inputs=true\n' | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
+          [ -n "$BASE_SHA" ] || { echo "gate: no base sha on a pull request" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/gate"
+          git show "$BASE_SHA:scripts/classify-changes.sh" > "$RUNNER_TEMP/gate/classify-changes.sh" ||
+            { echo "gate: cannot read the classifier from $BASE_SHA" >&2; exit 1; }
+          git show "$BASE_SHA:scripts/check-title.sh" > "$RUNNER_TEMP/gate/check-title.sh" ||
+            { echo "gate: cannot read the title check from $BASE_SHA" >&2; exit 1; }
           { gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" \
-              --jq '.[] | .filename, (.previous_filename // empty)' || echo '(listing failed)'; } |
-            sh scripts/classify-changes.sh "$CHANGED" | tee -a "$GITHUB_OUTPUT"
+              --jq '.[] | .filename, (.previous_filename // empty)' || echo '(listing failed)'; } \
+            > "$RUNNER_TEMP/changed.txt"
+          sh "$RUNNER_TEMP/gate/classify-changes.sh" "$CHANGED" < "$RUNNER_TEMP/changed.txt" |
+            tee -a "$GITHUB_OUTPUT"
 
   # The image has clang-format-21, clang-tidy-21 and jq; configure finds them.
   hygiene:
@@ -100,6 +116,27 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
+          # The base sha must be reachable for the gate's git show below.
+          fetch-depth: 0
+      # Fault prevented: a pull request that edits the hygiene preset or a
+      # check program it loads is judged by the base copy; the head copy of
+      # each program is overwritten before the preset runs. The head test
+      # registration and inventories stay head data, so a pull request that
+      # adds a test still configures.
+      - name: Judge by the base hygiene gate
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE_SHA" ] || { echo "gate: no base sha on a pull request" >&2; exit 1; }
+          git show "$BASE_SHA:CMakePresets.json" > CMakePresets.json ||
+            { echo "gate: cannot read CMakePresets.json from $BASE_SHA" >&2; exit 1; }
+          git show "$BASE_SHA:scripts/hygiene.sh" > scripts/hygiene.sh ||
+            { echo "gate: cannot read scripts/hygiene.sh from $BASE_SHA" >&2; exit 1; }
+          git ls-tree -r --name-only "$BASE_SHA" -- tests/cmake | while IFS= read -r f; do
+            git show "$BASE_SHA:$f" > "$f" ||
+              { echo "gate: cannot read $f from $BASE_SHA" >&2; exit 1; }
+          done
       - run: cmake --workflow --preset hygiene
       - name: Every test ran
         run: cmake -DJUNIT=build/hygiene/junit.xml -DINVENTORY=tests/inventory/hygiene.txt -DCHECK=check_junit -P tests/cmake/repository.cmake
