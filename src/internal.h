@@ -504,6 +504,15 @@ struct cogmaster {
     struct cogmaster__bios bios;
 };
 
+/* The fault each prevents: an instance that carries the image would be 128 or
+   256 KiB larger, blow the host's stack on a create and copy every BIOS byte
+   into the state. The pointer assertion fails first, naming the cause; the
+   size gate then bounds the whole struct. The bound holds the measured 339,248
+   bytes on 64-bit and the smaller 32-bit layout. */
+_Static_assert(sizeof(((struct cogmaster *)0)->bios.rom) == sizeof(uint8_t *),
+               "the instance carries a BIOS pointer, not the image");
+_Static_assert(sizeof(struct cogmaster) < 340000u, "the instance never carries a BIOS image");
+
 static inline int cogmaster__native_gg(const cogmaster *m)
 {
     return m->video_mode == COGMASTER_VIDEO_GG;
