@@ -53,8 +53,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   list(GET names 1 file_E)
   list(GET names 2 file_J)
   set(K 1)
-  # A file that is not 8192 bytes: three bytes, and one over the read cap.
-  string(REPEAT "b" 8192 over)
+  # A file that is not one of the three sizes the library boots from: three bytes, and one over
+  # the read cap.
+  string(REPEAT "b" 262144 over)
   file(REMOVE_RECURSE "${OUT}")
   foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
@@ -75,8 +76,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
   file(SIZE "${OUT}/over/${file_U}" size)
   file(SIZE "${OUT}/only_E/${file_J}" tiny)
   file(SIZE "${OUT}/only_J/${file_J}" good)
-  if(NOT size EQUAL 8193 OR NOT tiny EQUAL 3 OR NOT good EQUAL 8192)
-    message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny} and ${good} bytes, not 8193, 3 and 8192")
+  if(NOT size EQUAL 262145 OR NOT tiny EQUAL 3 OR NOT good EQUAL 8192)
+    message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny} and ${good} bytes, not 262145, 3 and 8192")
   endif()
   # The no-cartridge folders hold the synthetic BIOS under the export and PAL names, so a
   # no-content boot reads them exactly as a real user's system folder would.

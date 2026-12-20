@@ -859,10 +859,10 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
 
 /* Boots from a BIOS when the player asked for it. The system folder is the only place read, the
    name is chosen by the resolved region and TV and nothing else (Japan, then PAL, then the export
-   file), and no name falls back to another. Any refusal logs one line that names the file, never
-   the folder, and leaves the load on the fast boot: a frontend user cannot read an exit code. The
-   image is only handed to the library, which copies it at once; nothing here recognises or prints a
-   digest. */
+   file), and no name falls back to another. A file of one of the three sizes the library boots
+   from is used; any other refusal logs one line that names the file, never the folder, and leaves
+   the load on the fast boot: a frontend user cannot read an exit code. The image is only handed to
+   the library, which copies it at once; nothing here recognises or prints a digest. */
 static uint8_t lr_bios_image[COGMASTER_BIOS_READ_CAP];
 
 static void lr_bios(cogmaster_media *media)
@@ -872,7 +872,7 @@ static void lr_bios(cogmaster_media *media)
                                                                : "bios_U.sms";
     const char *dir = NULL;
     char path[512];
-    char line[96];
+    char line[128];
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
@@ -884,14 +884,15 @@ static void lr_bios(cogmaster_media *media)
         dir[0] != '\0' && (size_t)snprintf(path, sizeof path, "%s/%s", dir, name) < sizeof path) {
         rc = cogmaster__bios_read(path, lr_bios_image, &n);
     }
-    if (rc == COGMASTER_BIOS_READ_OK && n == COGMASTER_BIOS_SIZE) {
+    if (rc == COGMASTER_BIOS_READ_OK && cogmaster__host_bios_size_ok(n)) {
         media->bios = lr_bios_image;
         media->bios_size = n;
         return;
     }
     (void)snprintf(line, sizeof line,
-                   "no usable %s of %u bytes in the system folder; using fast boot", name,
-                   (unsigned)COGMASTER_BIOS_SIZE);
+                   "no usable %s (8192, 131072 or 262144 bytes) in the system folder; using "
+                   "fast boot",
+                   name);
     lr_log(line);
 }
 
