@@ -437,3 +437,7 @@ status_bits,02:last_visited_6,*,0086,derived,MAME 0.289 tms9928a.cpp at pin 1d7a
 status_bits,03:fifth_gated,*,0085,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a fifth match met while the frame flag is set leaves bit 6 clear, so bits 4-0 report the last entry visited, 5
 status_bits,04:fifth_asserted,*,00C4,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: the same fifth match once a read clears the frame flag asserts bit 6 and latches its index, 4
 status_bits,05:sprites_disabled,*,009F,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: with the display off sprites are disabled, so bits 4-0 read 31
+bios_nocart,01:cart_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty cartridge slot returns $FF with no fault through board NONE
+bios_nocart,02:card_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty card slot returns $FF on every model
+bios_nocart,03:expansion_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty expansion slot returns $FF on every model
+bios_nocart,04:pad,*,FF,doc,SMS-SYSTEM section 4: port $DC with a released pad reads $FF on the export console
