@@ -2,8 +2,10 @@
 # pull request, which the release App's token sets to merge itself; that merge
 # creates a draft release, CI runs on its commit, and publish attests, publishes
 # the draft as a prerelease, verifies it, then promotes it to latest. Every
-# publish step here is rehearsed on the pull request that changes it, by ci.yml's
-# rehearsal job. docs/maintaining.md describes the release path.
+# publish step here is rehearsed by ci.yml's rehearsal job on each push to
+# `main`, the weekly schedule and a manual dispatch; a release-input change is
+# first rehearsed after it merges, or by dispatching ci.yml on the branch.
+# docs/maintaining.md describes the release path.
 name: Release
 
 on:
