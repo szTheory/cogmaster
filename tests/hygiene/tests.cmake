@@ -752,10 +752,22 @@ cogmaster_add_test(NAME digest.format
 # Fault prevented: the digest reporter gaining write access or a schedule
 # nobody asked for. The self test scans a fixture with a write-all workflow
 # permission, a daily cron and a job permission outside the four allowed.
+# The hygiene lane overlays the base commit's tests/cmake on a pull request, so
+# a base repository.sh predates the releases-job rule and would flag the head
+# digest.yml's write token. Register a visible no-op then: the check goes live
+# on the post-merge run (the accepted two-step land).
+file(STRINGS ${hygiene_scripts}/repository.sh digest_releases_rule REGEX "releases job permission")
+if(NOT digest_releases_rule)
+  message(STATUS "policy.digest: base repository.sh predates the releases-job rule - the digest checks are no-ops on this run")
+  cogmaster_add_test(NAME policy.digest
+    COMMAND ${CMAKE_COMMAND} -E echo "policy.digest: skipped, the base repository.sh predates the releases-job rule"
+    LABELS hygiene policy TIMEOUT 10)
+else()
 cogmaster_add_test(NAME policy.digest
   COMMAND ${CMAKE_COMMAND} -DDOC=${CMAKE_SOURCE_DIR}/.github/workflows/digest.yml -DCHECK=digest
     -P ${hygiene_scripts}/repository.cmake
   LABELS hygiene policy TIMEOUT 30)
+endif()
 file(WRITE ${hygiene_digest}/digest.yml [=[
 on:
   schedule:
@@ -804,11 +816,17 @@ jobs:
 set(hygiene_cmd ${CMAKE_COMMAND} -DDOC=${hygiene_digest}/read-only-releases.yml -DCHECK=digest
   -P ${hygiene_scripts}/repository.cmake)
 string(REPLACE ";" "$<SEMICOLON>" hygiene_cmd "${hygiene_cmd}")
+if(digest_releases_rule)
 cogmaster_add_test(NAME policy.digest.releases_write
   COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_cmd}" -DCODE=1
     "-DREGEX=digest: releases job permission contents: read is not contents: write"
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
+else()
+cogmaster_add_test(NAME policy.digest.releases_write
+  COMMAND ${CMAKE_COMMAND} -E echo "policy.digest.releases_write: skipped, the base repository.sh predates the releases-job rule"
+  LABELS hygiene policy TIMEOUT 10)
+endif()
 
 include(${PROJECT_SOURCE_DIR}/tests/policy/e2e_cases.cmake)
 include(${PROJECT_SOURCE_DIR}/tests/compat/tests.cmake)

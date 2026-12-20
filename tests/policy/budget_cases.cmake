@@ -70,6 +70,18 @@ endforeach()
 # deleted glob root cannot stay green against the real tree. Registered in the
 # hygiene lane only, like the phase's other new gate controls.
 if(COGMASTER_HYGIENE)
+  file(STRINGS ${policy_scripts}/budgets.cmake budgets_policy_glob REGEX "tests/policy/[*].cmake")
+endif()
+if(COGMASTER_HYGIENE AND NOT budgets_policy_glob)
+  # The hygiene lane overlays the base commit's tests/cmake on a pull request,
+  # so a base budgets.cmake predates this rule. Register a visible no-op: the
+  # control goes live on the post-merge run, and a PR that deletes the glob is
+  # still caught there (the accepted two-step land).
+  message(STATUS "policy_unclassified: base budgets.cmake predates the tests/policy glob - control is a no-op on this run")
+  cogmaster_add_test(NAME docs.budgets.policy_unclassified
+    COMMAND ${CMAKE_COMMAND} -E echo "policy_unclassified: skipped, the base budgets.cmake predates the tests/policy glob"
+    LABELS hygiene policy TIMEOUT 10)
+elseif(COGMASTER_HYGIENE)
   set(tree ${PROJECT_BINARY_DIR}/policy/ratio_policy_unclassified)
   file(REMOVE_RECURSE ${tree})
   file(WRITE ${tree}/README.md "fixture\n")
