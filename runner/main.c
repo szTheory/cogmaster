@@ -704,7 +704,14 @@ static int start(const cogmaster__run_options *opt)
         return cogmaster__mailbox_check(opt->file);
     }
     if (opt->file == NULL) {
-        return run(opt, NULL, 0u, NULL);
+        if (!opt->boot_bios) {
+            return run(opt, NULL, 0u, NULL);
+        }
+        /* A BIOS with no cartridge: read and label it before running, so the test-card path is
+           only for neither. The buffer's lifetime covers run(). */
+        uint8_t bios[COGMASTER_BIOS_READ_CAP];
+        int status = bios_load(opt, NULL, 0u, bios);
+        return status == COGMASTER__EXIT_OK ? run(opt, NULL, 0u, bios) : status;
     }
     uint8_t *image = NULL;
     size_t n = 0;

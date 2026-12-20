@@ -1615,7 +1615,20 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(2 "${first}" --frames 1 ${cart} --boot bios --bios)
       expect_exit(2 "${first}" --frames 1 ${cart} --bios ${bios})
       expect_exit(2 "${first}" --frames 1 ${cart} --boot fast --bios ${bios})
-      expect_exit(2 "${first}" --frames 1 --boot bios --bios ${bios})
+      # A BIOS with no cartridge is the phase's feature, not a misuse: it reads and labels the BIOS,
+      # runs it and prints a frame hash that cannot be the test card's. Fault prevented: a no-content
+      # BIOS run still refused as a usage error, or short-circuited to the test-card picture.
+      if(NOT DEFINED EXPECTED)
+        message(FATAL_ERROR "bios_grammar: -DEXPECTED is required")
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --boot bios --bios ${bios} --hash
+        RESULT_VARIABLE no_content_rc OUTPUT_VARIABLE no_content_out ERROR_VARIABLE no_content_out)
+      if(NOT no_content_rc STREQUAL "0" OR NOT no_content_out MATCHES "frame 1 sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "--frames 1 --boot bios --bios ${bios} --hash with no file: exit ${no_content_rc}\n${no_content_out}")
+      endif()
+      if(CMAKE_MATCH_1 STREQUAL EXPECTED)
+        message(FATAL_ERROR "the no-content BIOS run printed the test-card hash ${EXPECTED}\n${no_content_out}")
+      endif()
       expect_exit(2 "${first}" --probe ${cart} --boot bios --bios ${bios})
       expect_exit(2 "${first}" --probe ${cart} --boot fast)
       expect_exit(2 "${first}" --probe ${cart} --bios ${bios})
@@ -2590,7 +2603,7 @@ endforeach()
 # Timeout: 20 s floor; 2 x 0.61 s (be32), slowest of 9 runs, run 43074158512.
 foreach(bios_case IN ITEMS grammar refusals no_path_echo)
   cogmaster_add_test(NAME runner.bios.${bios_case}
-    COMMAND ${runner_check} -DCASE=bios_${bios_case}
+    COMMAND ${runner_check} -DCASE=bios_${bios_case} -DEXPECTED=${COGMASTER_TESTCARD_SHA256_SMS}
       -DOUT=${PROJECT_BINARY_DIR}/tests/bios-${bios_case} -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 20)
 endforeach()
