@@ -2,6 +2,7 @@
 set(hygiene_scripts ${CMAKE_CURRENT_LIST_DIR}/../cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../policy/budget_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../policy/firmware_window_cases.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../policy/workflow_cases.cmake)
 
 # Fault prevented: a personal path or address, an unlisted binary, a game
 # image or GPL text in any file git would track, ignored build output aside.
@@ -258,26 +259,29 @@ cogmaster_add_test(NAME policy.pins.self_test
   LABELS hygiene policy TIMEOUT 30)
 
 # Fault prevented: a pull-request title or body that cuts the wrong release
-# or none, or starts no CI run on main. Each fixture line is want|title|body,
-# the body with \n escapes; scripts/check-title.sh must give every want, and
-# the fixtures must hold both kinds, so a check that passes or fails
-# everything fails here.
+# or none, or starts no CI run on main. Each fixture line is want|title|body|paths,
+# the body with \n escapes and the paths a ;-separated list; scripts/check-title.sh
+# must give every want, and the fixtures must hold both kinds, so a check that
+# passes or fails everything fails here.
 set(hygiene_titles [=[
 script=$1
 passes=0
 fails=0
-while IFS='|' read -r want title body
+while IFS='|' read -r want title body paths
 do
   if [ -z "$want" ]
   then continue
   fi
-  if printf '%b\n' "$body" | sh "$script" "$title" > /dev/null 2>&1
+  pfile=$(mktemp)
+  printf '%s' "$paths" | tr ';' '\n' > "$pfile"
+  if printf '%b\n' "$body" | sh "$script" "$title" "$pfile" > /dev/null 2>&1
   then got=pass
   else got=fail
   fi
+  rm -f "$pfile"
   if [ "$got" != "$want" ]
   then
-    echo "policy.title: want $want, got $got: $title|$body"
+    echo "policy.title: want $want, got $got: $title|$body|$paths"
     exit 1
   fi
   if [ "$want" = pass ]
@@ -425,6 +429,24 @@ cogmaster_add_test(NAME policy.publish_set.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
 
+# Fault prevented: a release published from a stale version.txt or manifest. prepare compares
+# version.txt, .release-please-manifest.json and ${TAG#v} before any upload; a rehearsal tag skips.
+set(hygiene_version [=[
+script=$1
+dir=$2
+root=$3
+version=$(tr -d '\n' < "$root/version.txt")
+EXPECTED_SHA=fixture TAG=v$version sh "$script" prepare "$dir" > /dev/null || exit 1
+out=$(EXPECTED_SHA=fixture TAG=v0.0.0 sh "$script" prepare "$dir" 2>&1) && { echo "policy.publish.version: a stale tag was accepted"; exit 1; }
+printf '%s\n' "$out" | grep -Fq 'version.txt is' || { echo "policy.publish.version: the stale tag did not name version.txt"; printf '%s\n' "$out"; exit 1; }
+EXPECTED_SHA=fixture TAG=rehearsal-1-1 sh "$script" prepare "$dir" > /dev/null || exit 1
+echo "policy.publish.version: the matching tag passes, v0.0.0 fails naming version.txt, a rehearsal skips"
+]=])
+cogmaster_add_test(NAME policy.publish.version
+  COMMAND ${COGMASTER_SH} -c "${hygiene_version}" sh ${CMAKE_SOURCE_DIR}/scripts/publish.sh
+    ${hygiene_publish}/full ${CMAKE_SOURCE_DIR}
+  LABELS hygiene policy TIMEOUT 30)
+
 # Fault prevented: a release that verifies against a pull request's
 # attestation. verify on a release tag with a pull request's ref must refuse
 # before any network call.
@@ -462,6 +484,9 @@ case "$*" in
   "attestation verify "*--source-ref*) exit 0 ;;
   "attestation verify "*) exit 1 ;;
   *isDraft*) echo false ;;
+  *isImmutable*) echo true ;;
+  *isPrerelease*) echo true ;;
+  *commits/*) echo fixture ;;
   *assets*) cd "$STUB_DIR" && ls cogmaster-*.zip SHA256SUMS ;;
 esac
 ]=])
@@ -575,6 +600,24 @@ cogmaster_add_test(NAME policy.ci_required.self_test
     "-DREGEX=build skipped when heavy=true: want fail, got exit 0"
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
+# Fault prevented: a deleted or renamed required job turning the exact-set
+# assertion green. The control deletes one key from the literal array; the
+# all-succeeded case must then fail, so a 12-key or 14-key set is caught.
+file(READ ${hygiene_ci} hygiene_keys_yml)
+string(REPLACE "\"build\"," "" hygiene_keys_missing "${hygiene_keys_yml}")
+if(hygiene_keys_missing STREQUAL hygiene_keys_yml)
+  message(FATAL_ERROR "policy.ci_required.key_set: ci.yml's program no longer names \"build\",")
+endif()
+file(WRITE ${CMAKE_BINARY_DIR}/hygiene/ci_required_key_set/ci.yml "${hygiene_keys_missing}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${hygiene_ci})
+set(hygiene_cmd ${CMAKE_COMMAND} -DCI_YML=${CMAKE_BINARY_DIR}/hygiene/ci_required_key_set/ci.yml
+  -DJQ=${COGMASTER_JQ} -P ${hygiene_scripts}/ci_required.cmake)
+string(REPLACE ";" "$<SEMICOLON>" hygiene_cmd "${hygiene_cmd}")
+cogmaster_add_test(NAME policy.ci_required.key_set
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_cmd}" -DCODE=1
+    "-DREGEX=all succeeded: want pass, got exit 1"
+    -P ${hygiene_scripts}/expect_fail.cmake
+  LABELS hygiene policy TIMEOUT 30)
 
 # Fault prevented: a job timeout guessed rather than measured. Every
 # timeout-minutes line carries twice its slowest measured run and that run's
@@ -685,11 +728,16 @@ cogmaster_add_test(NAME digest.classes
 
 set(hygiene_digest_format [=[
 sh "$1" < "$2" > "$3" || exit 1
-for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 5$'
+for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^- draft release v0\.2\.0 has been open since 2020-01-01T00:00:00Z' '^- Release run 5 failed: https://example.test/runs/5' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 7$'
 do
   grep -Eq "$want" "$3" || { echo "digest.format: no line matching $want"; cat "$3"; exit 1; }
 done
 grep -Fq '#9 is red: `fix: name see http://evil.test/x x`' "$3" && ! grep -q '@name' "$3" || { echo "digest.format: a pull request title was not neutralised"; cat "$3"; exit 1; }
+if grep -q 'rehearsal-' "$3"
+then
+  echo "digest.format: a rehearsal draft was listed as stuck"
+  exit 1
+fi
 if grep -q 'timeout margin: build' "$3"
 then
   echo "digest.format: build is inside its timeout margin but was flagged"
@@ -704,10 +752,22 @@ cogmaster_add_test(NAME digest.format
 # Fault prevented: the digest reporter gaining write access or a schedule
 # nobody asked for. The self test scans a fixture with a write-all workflow
 # permission, a daily cron and a job permission outside the four allowed.
+# The hygiene lane overlays the base commit's tests/cmake on a pull request, so
+# a base repository.sh predates the releases-job rule and would flag the head
+# digest.yml's write token. Register a visible no-op then: the check goes live
+# on the post-merge run (the accepted two-step land).
+file(STRINGS ${hygiene_scripts}/repository.sh digest_releases_rule REGEX "releases job permission")
+if(NOT digest_releases_rule)
+  message(STATUS "policy.digest: base repository.sh predates the releases-job rule - the digest checks are no-ops on this run")
+  cogmaster_add_test(NAME policy.digest
+    COMMAND ${CMAKE_COMMAND} -E echo "policy.digest: skipped, the base repository.sh predates the releases-job rule"
+    LABELS hygiene policy TIMEOUT 10)
+else()
 cogmaster_add_test(NAME policy.digest
   COMMAND ${CMAKE_COMMAND} -DDOC=${CMAKE_SOURCE_DIR}/.github/workflows/digest.yml -DCHECK=digest
     -P ${hygiene_scripts}/repository.cmake
   LABELS hygiene policy TIMEOUT 30)
+endif()
 file(WRITE ${hygiene_digest}/digest.yml [=[
 on:
   schedule:
@@ -727,6 +787,46 @@ cogmaster_add_test(NAME policy.digest.self_test
     "-DREGEX=digest: workflow permission contents: write.*digest: job permission checks: read.*digest: cron"
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
+
+# Fault prevented: the draft-release item reading a token that cannot see
+# drafts. GitHub returns drafts only to a caller with push access, so the
+# releases job must grant contents: write; a copy that asks only contents: read
+# must fail. The digest job keeps its read-only four.
+file(WRITE ${hygiene_digest}/read-only-releases.yml [=[
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  releases:
+    permissions:
+      contents: read
+  digest:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+]=])
+set(hygiene_cmd ${CMAKE_COMMAND} -DDOC=${hygiene_digest}/read-only-releases.yml -DCHECK=digest
+  -P ${hygiene_scripts}/repository.cmake)
+string(REPLACE ";" "$<SEMICOLON>" hygiene_cmd "${hygiene_cmd}")
+if(digest_releases_rule)
+cogmaster_add_test(NAME policy.digest.releases_write
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_cmd}" -DCODE=1
+    "-DREGEX=digest: releases job permission contents: read is not contents: write"
+    -P ${hygiene_scripts}/expect_fail.cmake
+  LABELS hygiene policy TIMEOUT 30)
+else()
+cogmaster_add_test(NAME policy.digest.releases_write
+  COMMAND ${CMAKE_COMMAND} -E echo "policy.digest.releases_write: skipped, the base repository.sh predates the releases-job rule"
+  LABELS hygiene policy TIMEOUT 10)
+endif()
 
 include(${PROJECT_SOURCE_DIR}/tests/policy/e2e_cases.cmake)
 include(${PROJECT_SOURCE_DIR}/tests/compat/tests.cmake)

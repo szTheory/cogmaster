@@ -2,11 +2,12 @@
 # Checks that the repository is a clean copy of main before a milestone-close pull request.
 #   sh scripts/milestone-close.sh     from a checkout of main, with gh signed in
 # It prints one row per check, "name  ok|off|unknown  reason", then one summary line: open-prs (any open pull
-# request), main-ci (CI required on the head of main), release (latest release against the manifest, no draft,
-# CI required on its tag), release-pr (a merged release pull request still pending), tree (on main, clean,
-# at the remote head) and unreleased (feat, fix or perf commits since the latest tag). The reasons hold counts
-# and 7-character shas only. Exit status: 0 when every row is ok, 1 when any row is off, 2 when no row is off
-# but one could not be read (a failed gh call, a rate limit, a CI run still in progress).
+# request), main-ci (CI required on the head of main), release (latest release against the manifest, no draft
+# outside a rehearsal, the release workflow's own CI required on its tag), release-pr (a merged release pull
+# request still pending), tree (on main, clean, at the remote head) and unreleased (feat, fix or perf commits
+# since the latest tag). The reasons hold counts and 7-character shas only. Exit status: 0 when every row is ok,
+# 1 when any row is off, 2 when no row is off but one could not be read (a failed gh call, a rate limit, a CI run
+# still in progress).
 # A final report-only share line names added lines by path set over the latest release tag (or BASE): source
 # (src include runner host libretro), verification (tests) and docs (docs, README.md, AGENTS.md, PROVENANCE.md,
 # ASSET_POLICY.md), with verification divided by source. Added lines under cmake/, scripts/ and tools/ fall in
@@ -14,8 +15,10 @@
 # range prints unknown range and never changes the exit status, with no threshold, quota or ceiling. No fourth
 # bucket is added for those paths because the row is report-only and rule 7 keeps a report-only line report-only.
 # Fault prevented: a milestone closed while a pull request is open, CI or a release is red or stuck, a
-# releasable commit is unreleased, or the work tree is not a clean copy of main. It only reads: no write
-# request, no retry. Every gh answer is taken as v=$(gh ...) || v=unknown and never goes through a pipe,
+# releasable commit is unreleased, or the work tree is not a clean copy of main. The release row reads the
+# release workflow's own check run, `release-ci / CI required`, so a same-commit push run's failure is not
+# read as the release's, and a rehearsal-* draft in flight is not read as a stuck release. It only reads: no
+# write request, no retry. Every gh answer is taken as v=$(gh ...) || v=unknown and never goes through a pipe,
 # so a failed call is an unknown row and cannot be a green one.
 set -eu
 LC_ALL=C
@@ -68,7 +71,7 @@ count open-prs "$n" "0 open" "open"
 if [ "$main" = unknown ]; then
   row main-ci unknown "remote main unknown"
 else
-  w=$(gh api "repos/$repo/commits/$main/check-runs?check_name=CI%20required" --jq '.check_runs[0] | .conclusion // .status') || w=unknown
+  w=$(gh api "repos/$repo/commits/$main/check-runs?check_name=CI%20required" --jq '[.check_runs[] | .conclusion // .status] | first // "unknown"') || w=unknown
   row main-ci "$(verdict "$w")" "CI required $w at $(short "$main")"
 fi
 
@@ -79,9 +82,9 @@ ver=
 want=unknown
 [ -z "$ver" ] || want=v$ver
 latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name) || latest=unknown
-drafts=$(gh api --paginate "repos/$repo/releases" --jq '.[] | select(.draft) | .id') || drafts=unknown
+drafts=$(gh api --paginate "repos/$repo/releases" --jq '.[] | select(.draft) | select(.tag_name | startswith("rehearsal-") | not) | .id') || drafts=unknown
 tagci=unknown
-[ "$latest" = unknown ] || tagci=$(gh api "repos/$repo/commits/$latest/check-runs?check_name=CI%20required" --jq '.check_runs[0] | .conclusion // .status') || tagci=unknown
+[ "$latest" = unknown ] || tagci=$(gh api "repos/$repo/commits/$latest/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "release-ci / CI required") | .conclusion // .status] | first // "missing"') || tagci=unknown
 if [ "$latest" != unknown ] && [ "$want" != unknown ] && [ "$latest" != "$want" ]; then
   row release off "latest $latest, manifest $want"
 elif [ "$drafts" != unknown ] && [ -n "$drafts" ]; then

@@ -48,7 +48,7 @@ foreach(row IN LISTS classifications)
   endif()
 endforeach()
 file(GLOB_RECURSE implementations LIST_DIRECTORIES false RELATIVE "${ROOT}"
-  "${ROOT}/tests/cmake/*" "${ROOT}/scripts/*" "${ROOT}/cmake/*" "${ROOT}/.githooks/*"
+  "${ROOT}/tests/cmake/*" "${ROOT}/scripts/*" "${ROOT}/cmake/*" "${ROOT}/.githooks/*" "${ROOT}/tests/policy/*.cmake"
   "${ROOT}/tests/compat/*.cmake" "${ROOT}/tests/compat/*.sh" "${ROOT}/tests/compat/*.awk" "${ROOT}/tests/compat/*.py" "${ROOT}/tests/compat/*.c" "${ROOT}/tests/compat/*.h")
 foreach(path IN LISTS implementations)
   if(NOT path IN_LIST classified)

@@ -7,13 +7,17 @@
 #   publish.sh rehearsal-create TAG        a draft prerelease at EXPECTED_SHA; prints its ID
 #   publish.sh rehearsal-delete TAG [ID]   delete a rehearsal release and its tag
 # Fault prevented: a release with a missing, extra, unverifiable or tampered
-# asset, or with archives built from another commit, or a release that
-# accepts a pull request's attestation. prepare reads EXPECTED_SHA; the rest
-# call gh with GH_TOKEN and GITHUB_REPOSITORY, and attested and verify accept
-# only attestations made on SOURCE_REF, which for a release is refs/heads/main.
-# verify also requires the downloads to be signed by release.yml; only a
-# rehearsal-* tag may name another workflow file in SIGNER_WORKFLOW (ci.yml,
-# where the rehearsal runs), so a release never accepts a rehearsal's signer.
+# asset, or with archives built from another commit, or with a stale version,
+# or a release that accepts a pull request's attestation. prepare reads
+# EXPECTED_SHA and, when TAG names a release, asserts version.txt, the manifest
+# and ${TAG#v} agree before any upload; the rest call gh with GH_TOKEN and
+# GITHUB_REPOSITORY, and attested and verify accept only attestations made on
+# SOURCE_REF, which for a release is refs/heads/main. verify asserts published,
+# immutable and the tag's sha equal to EXPECTED_SHA, and reads EXPECT_PRERELEASE
+# (default true) so a re-run after promotion passes. It also requires the
+# downloads to be signed by release.yml; only a rehearsal-* tag may name another
+# workflow file in SIGNER_WORKFLOW (ci.yml, where the rehearsal runs), so a
+# release never accepts a rehearsal's signer.
 set -eu
 
 fail() {
@@ -36,6 +40,20 @@ sha256() {
 # DIR holds the zips at its top and each build leg's commit.txt below it.
 prepare() {
   [ -n "${EXPECTED_SHA:-}" ] || fail "EXPECTED_SHA is not set"
+  # A release publishes assets built from one commit under the version its tag names;
+  # a stale version.txt or manifest would publish the wrong version irreversibly. A
+  # rehearsal tag and the tests that call prepare without a tag skip the assertion.
+  case ${TAG:-} in
+    '' | rehearsal-*) : ;;
+    *)
+      root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+      want=${TAG#v}
+      got=$(cat "$root/version.txt")
+      [ "$got" = "$want" ] || fail "version.txt is $got, not $want"
+      got=$(jq -r '."."' "$root/.release-please-manifest.json") || fail "cannot read the release manifest"
+      [ "$got" = "$want" ] || fail "the manifest is $got, not $want"
+      ;;
+  esac
   bad=0
   for n in $(names); do
     [ -f "$1/$n" ] || { echo "publish: missing $n" >&2; bad=1; }
@@ -108,6 +126,17 @@ verify() {
   attested "$2"
   draft=$(gh release view "$1" --repo "$REPO" --json isDraft --jq .isDraft)
   [ "$draft" = false ] || fail "$1 is not published"
+  immutable=$(gh release view "$1" --repo "$REPO" --json isImmutable --jq .isImmutable)
+  [ "$immutable" = true ] || fail "$1 is not immutable"
+  [ "$(gh api "repos/$REPO/commits/$1" --jq .sha)" = "$EXPECTED_SHA" ] || fail "$1 is not at $EXPECTED_SHA"
+  # A release publishes as a prerelease, verifies, then promotes; a re-run after
+  # promotion sees isPrerelease=false and must not fail on it.
+  prerelease=$(gh release view "$1" --repo "$REPO" --json isPrerelease --jq .isPrerelease)
+  if [ "${EXPECT_PRERELEASE:-true}" = false ]; then
+    [ "$prerelease" = false ] || fail "$1 is still a prerelease"
+  else
+    [ "$prerelease" = true ] || fail "$1 is not a prerelease"
+  fi
   gh release verify "$1" --repo "$REPO"
   want=$({ names; echo SHA256SUMS; } | LC_ALL=C sort)
   i=0

@@ -23,6 +23,11 @@ bin/cogmaster-run --boot bios --bios FILE --frames 600 --hash game.sms
 each option once, in any order, with every other option except `--probe` and `--expect`. Frame N of a BIOS run is not
 frame N of a fast run, because the BIOS runs first, so an `--input` script written for fast boot misaligns.
 
+| Option | Meaning |
+|---|---|
+| `--boot NAME` | `fast` (the default) starts the cartridge as the BIOS would have left the console, with no BIOS. `bios` starts from the Master System BIOS named by `--bios`, runs it, and lets it start the cartridge. Give it once. It needs a cartridge file and is a usage error with `--probe` or `--expect`. A BIOS run starts with the BIOS's own time, so frame N of a BIOS run is not frame N of a fast run, and an `--input` script written for fast boot misaligns. Most real BIOS images check the cartridge's header, so a cartridge that runs under `fast` can lock up under `bios`. |
+| `--bios FILE` | The BIOS dump to start from: exactly 8,192 bytes, from a Master System. Give it once, only with `--boot bios` (with `--boot fast` or alone it is a usage error, so adding a path never changes a hash). The runner reads at most 8,193 bytes of it. It prints one line on standard error: `BIOS recognised: NAME` when the file's SHA-1 and size are a known dump, else `BIOS not recognised (sha1 DIGEST); running it as given`. A dump of the right size that is not recognised still runs, so a patched dump works. Recognition names the file; it selects no machine, region or FM sound. The path and the bytes are never printed. |
+
 | Exit | Meaning here |
 |---|---|
 | 2 | The command line is wrong: a repeated, empty or unknown value, `--bios` without `--boot bios`, no cartridge. Nothing is read. |

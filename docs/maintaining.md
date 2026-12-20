@@ -14,7 +14,7 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
 1. A pull request is squash-merged into `main`. Its title becomes the commit subject, and release-please reads
    that Conventional Commit to decide the next version: before 1.0, `feat` and a breaking change bump the minor
    version, `fix` and `perf` bump the patch, and `docs`, `chore`, `ci`, `test`, `build`, `refactor` and `style`
-   cut no release. Write `ci:`, not `fix(ci):`, for pipeline work; the `title` check refuses the latter.
+   cut no release. Write `ci:`, not `fix(ci):`, for pipeline work; the title step in `changes` refuses the latter.
 2. The `release-please` job mints a token for the release App, then opens or updates the release pull request,
    which edits only `version.txt`, `.release-please-manifest.json` and `CHANGELOG.md`. When it creates that pull
    request, the same job turns on squash auto-merge for it with the App's token.
@@ -25,13 +25,16 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
 5. `release-ci` runs the whole of `ci.yml` on the release's commit, the `sha` release-please reports, never the
    commit that started the run.
 6. `publish` runs `scripts/publish.sh` on the draft, found by its release ID:
-   - `prepare`: exactly the 18 zips, every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
-   - `upload`, then `actions/attest` over `SHA256SUMS`;
+   - `prepare`: `version.txt`, `.release-please-manifest.json` and the tag agree, then exactly the 18 zips,
+     every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
+   - `upload`, then `actions/attest` over `SHA256SUMS`, three attempts with 15 s and 30 s backoff;
    - `attested`: each zip's attestation verifies from `refs/heads/main`, and a copy with one byte flipped does not;
-   - publish the draft as the latest release;
-   - `verify`: `attested` again, `gh release verify`, 19 non-empty assets, and every zip downloaded from the
-     release's `releases/download/<tag>/` URL matches `SHA256SUMS` and verifies as signed by `release.yml` from
-     `refs/heads/main`.
+   - the assembled core loads against its own info;
+   - publish the draft as a prerelease that is never latest;
+   - `verify`: `attested` again, `gh release verify`, immutable, the tag's sha equal to the release commit, 19
+     non-empty assets, and every zip downloaded from the release's `releases/download/<tag>/` URL matches
+     `SHA256SUMS` and verifies as signed by `release.yml` from `refs/heads/main`;
+   - promote to latest, then confirm neither `draft` nor `prerelease` remains.
 7. `install-line-latest` runs the README's install line verbatim on `macos-15` against
    `releases/latest/download/`.
 
@@ -53,7 +56,8 @@ A push to `main`, the weekly schedule or a manual dispatch runs every publish st
 - `rehearsal` checks that the App is configured (it fails naming `COGMASTER_APP_CLIENT_ID` and
   `COGMASTER_APP_PRIVATE_KEY` otherwise), mints the App token, gathers the six build legs' archives (two Linux,
   four platform) from the run's commit, and runs `prepare`, `rehearsal-create rehearsal-<run id>-<attempt>`,
-  `upload`, `actions/attest`, `attested`, a publish as a prerelease that is never latest, and `verify`;
+  `upload`, `actions/attest` with the same three-attempt retry, `attested`, a publish as a prerelease that is
+  never latest, and `verify`;
 - `cleanup` runs whatever the rehearsal did, once it started, and deletes the release and its tag.
 
 It never runs on a pull request: the Linux-only pull-request build has no platform archives, and `prepare`
@@ -69,12 +73,26 @@ immutable release can never be reused.
 After any rehearsal, `gh release list` shows no `rehearsal-*` release and
 `git ls-remote --tags origin 'rehearsal-*'` prints nothing.
 
+## Base-commit gates
+
+A pull request that edits a gate is judged by the base commit's copy, not its own. The `changes` job runs
+`git show <base sha>:scripts/classify-changes.sh` and `:scripts/check-title.sh`, and the `hygiene` job overwrites
+`CMakePresets.json`, `scripts/hygiene.sh` and every `tests/cmake/*` file with the base commit's copy before the
+preset runs; the head test registration and inventories stay head, so the base programs are judged by the head
+tests. A rule added to `scripts/hygiene.sh` (or a change to a `tests/cmake` program) therefore lands in two steps:
+the base program with the head test cannot pass until a follow-up pull request carries the test past the base. A
+missing base sha or an unreadable base file fails the job with a named `gate:` message rather than falling back to
+the head copy. The `tests/policy/workflow_cases.cmake` gates (`policy.gate_base_copy` and
+`policy.permissions_union`) are head data, so a pull request can weaken them in the same change that widens a
+`ci.yml` job's permissions; like the compatibility ratchet they guard accidental or unreviewed flips, not an author
+who can edit the check.
+
 ## Re-running a failed release
 
 - **A real release:** open the failed run and choose "Re-run failed jobs". `publish` is safe to re-run: uploads
-  replace the draft's assets, and on a release already published it only runs `verify`, which exits 0 when the
-  release has its 19 verified assets. Do not choose "Re-run all jobs": release-please then finds the release
-  already tagged and skips `publish`.
+  replace the draft's assets, and on a release already published it only runs `verify` with `EXPECT_PRERELEASE`
+  false, which asserts the promoted state and exits 0 when the release has its 19 verified assets. Do not choose
+  "Re-run all jobs": release-please then finds the release already tagged and skips `publish`.
 - **A failed rehearsal:** choose "Re-run all jobs", which takes a fresh `rehearsal-<run id>-<attempt>` tag, or
   push a new commit. If `cleanup` itself failed, delete the leftover by hand:
   `gh release delete rehearsal-<run id>-<attempt> --cleanup-tag --yes`. `publish.sh` deletes only `rehearsal-*`
@@ -121,6 +139,18 @@ exits 0 when every row is ok, 1 when one is off and 2 when none is off but one c
 run, not a release gate, and it does not run in CI. An off or unknown row is something to look at and re-run, for
 instance while a release pull request is still in flight. The two checks above still apply: the script reads open
 pull requests and a merged one still pending, but it does not count release assets.
+
+## Formatting
+
+The tree is formatted with clang-format 21, the version the hygiene lane pins, and a local toolchain may carry
+another. A local `clang-format --dry-run --Werror` therefore proves nothing about CI; run the pinned version in
+its container instead:
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w silkeh/clang:21 clang-format -i FILES
+```
+
+Replace `FILES` with the paths to format.
 
 ## Verification digests
 
@@ -196,11 +226,12 @@ privileged trigger or a checkout.
 ## Weekly digest
 
 `.github/workflows/digest.yml` runs on Monday and reports on CI without anyone asking. It reads the week's
-workflow runs, each run's jobs and the earlier attempts of runs that later passed, and `scripts/digest.sh` turns
-them into the digest: run count and job minutes per workflow, the slowest job, flaky jobs (a job that failed an
-earlier attempt of a run that then passed), open `nightly` issues, and the attention items. An attention item is
-an open nightly issue, a red or seven-day-idle pull request, or a job whose slowest run of the week is more than
-half its `timeout-minutes`, which means the 2x margin is spent. The timeout join uses the display name
+workflow runs, each run's jobs, the earlier attempts of runs that later passed and the repository's releases, and
+`scripts/digest.sh` turns them into the digest: run count and job minutes per workflow, the slowest job, flaky jobs
+(a job that failed an earlier attempt of a run that then passed), open `nightly` issues, and the attention items. An
+attention item is an open nightly issue, a red or seven-day-idle pull request, a job whose slowest run of the week is
+more than half its `timeout-minutes` (the 2x margin is spent), a draft release open for more than an hour, or a failed
+`Release` run. A `rehearsal-*` draft is never counted as stuck. The timeout join uses the display name
 `scripts/ci-durations.sh` prints (a matrix suffix removed), so `CI required` is matched, not its key
 `ci-required`.
 

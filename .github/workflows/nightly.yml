@@ -389,6 +389,14 @@ jobs:
           body=$(mktemp)
           sh scripts/oracle-classify.sh --issue tests/compat/ledger.csv report/all.txt > "$body" 2> report/oracle.err || true
           cat report/oracle.err
+          # Drift between the committed oracle rows and this night's reading is
+          # a report line, never a red job: the step is continue-on-error and the
+          # --check form always exits 0. A missing report or an unreadable ledger
+          # prints nothing, so the section is absent rather than empty.
+          drift=$(sh scripts/oracle-classify.sh --check tests/compat/ledger.csv report/all.txt 2> /dev/null | head -n 40 || true)
+          if [ -n "$drift" ]; then
+            { echo ""; echo "## Ledger drift"; echo ""; echo '```'; printf '%s\n' "$drift"; echo '```'; } >> "$body"
+          fi
           scanned=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title,body)
           count=$(printf '%s' "$scanned" | jq 'length')
           number=$(printf '%s' "$scanned" | jq -r --arg m '<!-- oracle-lanes -->' '[.[] | select((.body // "") | contains($m)) | .number] | first // empty')

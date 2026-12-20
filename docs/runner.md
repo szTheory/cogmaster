@@ -72,8 +72,6 @@ cogmaster-run --help | --version
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
 | `--video-mode NAME` | `auto`, `sms` or `gg`; video selection is independent of the machine profile. |
-| `--boot NAME` | `fast` (the default) starts the cartridge as the BIOS would have left the console, with no BIOS. `bios` starts from the Master System BIOS named by `--bios`, runs it, and lets it start the cartridge. Give it once. It needs a cartridge file and is a usage error with `--probe` or `--expect`. A BIOS run starts with the BIOS's own time, so frame N of a BIOS run is not frame N of a fast run, and an `--input` script written for fast boot misaligns. Most real BIOS images check the cartridge's header, so a cartridge that runs under `fast` can lock up under `bios`. |
-| `--bios FILE` | The BIOS dump to start from: exactly 8,192 bytes, from a Master System. Give it once, only with `--boot bios` (with `--boot fast` or alone it is a usage error, so adding a path never changes a hash). The runner reads at most 8,193 bytes of it. It prints one line on standard error: `BIOS recognised: NAME` when the file's SHA-1 and size are a known dump, else `BIOS not recognised (sha1 DIGEST); running it as given`. A dump of the right size that is not recognised still runs, so a patched dump works. Recognition names the file; it selects no machine, region or FM sound. The path and the bytes are never printed. |
 | `--input FILE` | Exactly one absolute input record per requested frame, applied before that frame. |
 | `--port1 NAME`, `--port2 NAME` | `auto` (the default), `pad`, `none`, `paddle`, `sports` or `lphaser`. `auto` takes the controller the loaded cartridge was made for, a pad for any other content. A `paddle` needs `--region ntsc-j` on a Master System, and `sports` needs a Master System. |
 | `--frames N` | Run N frames, N from 1 to 4294967295. Give either `--frames` or `--bench`, once. |
@@ -96,6 +94,8 @@ cogmaster-run --help | --version
 
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
+
+`--boot` and `--bios` are described in [bios.md](bios.md).
 
 The accepted forms, the decode and the limits are in [the cheats guide](cheats.md).
 

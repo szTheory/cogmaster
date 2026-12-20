@@ -6,7 +6,9 @@
 # console,rom,record,value,model,region,tv,vdp,cartridge,firmware,video,crc.
 # Rows are grouped by console and rom; each block needs the ids 00-0F once
 # each, a non-empty inventory, a value of four hex digits or ----, and a crc
-# field of four hex digits identical across the block. The CRC-16 is CCITT over
+# field of four hex digits identical across the block. A block's rows must be
+# contiguous: a key that reappears after another block is interleaved and
+# refused, as the runner refuses it. The CRC-16 is CCITT over
 # the 240-byte record area: polynomial 0x1021, initial 0xFFFF, no reflection, no
 # final XOR, record n at 4n as its id, its flags (bit 0 clear for ----), its
 # value low byte first, and zeros past 0F. The runner's mailbox CRC is computed
@@ -88,6 +90,12 @@ foreach(row IN LISTS rows)
     string(APPEND problems "\n  ${console} ${rom}: record ${id} crc '${crc}' is not four hex digits")
   endif()
   set(key "${console}:${rom}")
+  # The runner refuses a repeated key as a second block, so the policy check
+  # does too: a key already seen and not the previous row's is interleaved.
+  if(DEFINED last_key AND NOT key STREQUAL last_key AND key IN_LIST keys)
+    string(APPEND problems "\n  ${console} ${rom}: block is interleaved; rows must be contiguous")
+  endif()
+  set(last_key "${key}")
   list(FIND keys "${key}" index)
   if(index EQUAL -1)
     list(APPEND keys "${key}")
