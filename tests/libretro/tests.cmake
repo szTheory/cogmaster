@@ -4,6 +4,13 @@
 # Run as a script (cmake -DCASE=bios ... -P tests.cmake), this file is the BIOS boot check; include()d by
 # tests/tests.cmake, it registers the libretro tests.
 if(CMAKE_SCRIPT_MODE_FILE)
+  # The two paged BIOS images the no-content legs boot. Required, so a registration that forgets one
+  # cannot silently drop a leg.
+  foreach(var PAGED128 PAGED256)
+    if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+      message(FATAL_ERROR "bios: -D${var} is required")
+    endif()
+  endforeach()
   # The runner's frame digest of the cartridge at frame K with the given runner options.
   function(runner_digest var cart)
     execute_process(COMMAND ${EMULATOR} ${RUN} ${cart} --frames ${K} --hash ${ARGN}
@@ -13,15 +20,20 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
   endfunction()
-  # The runner's frame digest of the synthetic no-cartridge BIOS at frame K, with no content.
-  function(runner_digest_nocart var)
-    execute_process(COMMAND ${EMULATOR} ${RUN} --boot bios --bios ${NOCART} --frames ${K} --hash
+  # The runner's frame digest of the BIOS at frame K with no content, and any extra runner options.
+  function(runner_digest_bios var bios)
+    execute_process(COMMAND ${EMULATOR} ${RUN} --boot bios --bios ${bios} --frames ${K} --hash
         ${ARGN}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "^frame ${K} sha256 ([0-9a-f]+)\n$")
-      message(FATAL_ERROR "cogmaster-run --boot bios --bios <nocart> ${ARGN}: exit ${rc}\n${out}${err}")
+      message(FATAL_ERROR "cogmaster-run --boot bios --bios <image> ${ARGN}: exit ${rc}\n${out}${err}")
     endif()
     set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
+  endfunction()
+  # The runner's frame digest of the synthetic no-cartridge BIOS at frame K, with no content.
+  function(runner_digest_nocart var)
+    runner_digest_bios(${var} ${NOCART} ${ARGN})
+    set(${var} ${${var}} PARENT_SCOPE)
   endfunction()
   # One leg: the module under the host with a boot option, a region option and a system folder must
   # deliver digest, ask for the folder calls times and log lines lines holding word. An optional
@@ -57,7 +69,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # the read cap.
   string(REPEAT "b" 262144 over)
   file(REMOVE_RECURSE "${OUT}")
-  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J)
+  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J
+      paged_U paged_U256)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
   endforeach()
   foreach(owner IN ITEMS U E J)
@@ -84,6 +97,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_U/${file_U}")
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_E/${file_E}")
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_J/${file_J}")
+  # The paged folders hold the 128 KiB and 256 KiB images under the export name, so a no-content
+  # BIOS boot reads them exactly as a real user's system folder would.
+  file(COPY_FILE "${PAGED128}" "${OUT}/paged_U/${file_U}")
+  file(COPY_FILE "${PAGED256}" "${OUT}/paged_U256/${file_U}")
   # What the runner shows: the BIOS frame and the fast frame at K for each region. The two must differ, or
   # a leg that fell back to the fast boot would pass as a BIOS boot.
   set(flag_U ntsc-u)
@@ -105,6 +122,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # What the runner shows for the synthetic BIOS with no cartridge at all.
   runner_digest_nocart(bios_nocart_auto)
   runner_digest_nocart(bios_nocart_pal --region pal)
+  # What the runner shows for the 128 KiB and 256 KiB paged images with no cartridge at all.
+  runner_digest_bios(bios_paged_128 "${PAGED128}")
+  runner_digest_bios(bios_paged_256 "${PAGED256}")
   # The right file gives the runner's BIOS frame with no log line; with the option at its default, or with
   # any other file wrong-sized, the folder is not read, or the file the region names is the one refused.
   leg("${CART}" ${bios_auto} bios auto "${OUT}/only_U" 1 0 -)
@@ -131,6 +151,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
   leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
   # The PAL region option reaches lr_bios on a no-content boot, so a PAL user gets the E file.
   leg(@nocontent ${bios_nocart_pal} bios pal "${OUT}/nocart_E" 1 0 -)
+  # The paged images under bios_U.sms: the adapter accepts the 128 KiB and 256 KiB sizes and shows
+  # the runner's no-content frame for each.
+  leg(@nocontent ${bios_paged_128} bios auto "${OUT}/paged_U" 1 0 -)
+  leg(@nocontent ${bios_paged_256} bios auto "${OUT}/paged_U256" 1 0 -)
   # The FM option reaches a no-content BIOS boot exactly as it does a content load: Automatic
   # attaches the YM2413 on a Japanese console and Off detaches it, and On attaches it on an
   # export console. The state that carries the chip's block is the witness.
@@ -536,6 +560,8 @@ endif()
         -DCART=${COGMASTER_FIXTURES_DIR}/bios_probe.sms -DGG_CART=${COGMASTER_FIXTURES_DIR}/boot_to_play.gg
         -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_shape.bin -DOUT=${PROJECT_BINARY_DIR}/tests/libretro-bios
         -DNOCART=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+        -DPAGED128=${COGMASTER_FIXTURES_DIR}/bios_paged_128.bin
+        -DPAGED256=${COGMASTER_FIXTURES_DIR}/bios_paged_256.bin
         -DTESTCARD_SMS=${COGMASTER_TESTCARD_SHA256_SMS}
         -DTESTCARD_GG=${COGMASTER_TESTCARD_SHA256_GG}
         -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
