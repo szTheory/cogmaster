@@ -137,10 +137,11 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
     struct state_time time;
     time.frame = cogmaster__sio_u64(io, "frame", &m->frame, 0u, STATE_FRAME_MAX);
     time.ticks = cogmaster__sio_u64(io, "ticks", &m->ticks, 0u, STATE_TICKS_MAX);
-    /* Every test-card frame is exactly one frame of ticks; an image's frame
-       starts at most one step late, its overshoot. */
+    /* Every test-card frame is exactly one frame of ticks; a frame of a
+       cartridge or a BIOS-only boot starts at most one step late, its
+       overshoot. */
     uint64_t start = time.frame * cogmaster__frame_ticks(m);
-    if (m->cart.rom == NULL) {
+    if (m->cart.rom == NULL && m->bios.size == 0u) {
         cogmaster__sio_check(io, time.ticks == start);
     } else {
         cogmaster__sio_check(io, time.ticks >= start);

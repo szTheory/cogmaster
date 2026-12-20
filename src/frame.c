@@ -61,7 +61,7 @@ cogmaster_status cogmaster_run_frame(cogmaster *m, cogmaster_run_result *out)
        BUS_ORIGIN_LINE 192 and BUS_ORIGIN_TICK 607, so a Pro Action Replay write here lands on
        the tick the console's VBlank would and needs no VDP event. */
     cogmaster__cheat_write_ram(m);
-    if (m->cart.rom != NULL) {
+    if (m->cart.rom != NULL || m->bios.size != 0u) {
         /* Beam events and stamped writes advance the production renderer. */
         overshoot = cogmaster__bus_run_frame(m);
         if (cogmaster__gun_attached(m)) {

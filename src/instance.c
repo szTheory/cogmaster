@@ -156,7 +156,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
         return st;
     }
     /* A BIOS is both fields or neither, and exactly 8 KiB, so a hostile size is one compare with no
-       allocation. The test card runs no CPU, so it has nothing to boot a BIOS on. */
+       allocation. */
     const void *bios;
     size_t bios_size;
     tagged_bios(media, &bios, &bios_size);
@@ -167,11 +167,9 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     if (has_bios && bios_size != COGMASTER__BIOS_SIZE) {
         return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
     }
-    /* No image (NULL, 0) is the built-in test card. */
+    /* A NULL image with no bios is the built-in test card; a NULL image with a valid bios is a
+       BIOS-only boot. */
     int has_image = media->image != NULL || media->image_size != 0u;
-    if (has_bios && !has_image) {
-        return COGMASTER_STATUS_ERR_NO_CONTENT;
-    }
     cogmaster_cart_info probe;
     memset(&probe, 0, sizeof probe);
     if (has_image) {

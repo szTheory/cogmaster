@@ -445,9 +445,12 @@ static void test_load_refusals(void)
     refused(m, &media, COGMASTER_STATUS_ERR_ARGUMENT, "pointer without size");
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, NULL, COGMASTER__BIOS_SIZE);
     refused(m, &media, COGMASTER_STATUS_ERR_ARGUMENT, "size without pointer");
-    /* The test card runs no CPU: a BIOS on it is no content, a wrong size still reports itself. */
+    /* A BIOS with no image is a BIOS-only boot; a wrong size still reports itself first. */
+    cogmaster *only = blank();
     media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
-    refused(m, &media, COGMASTER_STATUS_ERR_NO_CONTENT, "test card");
+    CHECK_EQ_U64(cogmaster_load(only, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(only->bios.size, COGMASTER__BIOS_SIZE);
+    cogmaster_destroy(only);
     media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, big, 8191u);
     refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "test card, wrong size");
     /* A Game Gear is refused after the cartridge probe resolved it. */
@@ -601,6 +604,31 @@ static void test_load_power_on(void)
     power_on_leg(COGMASTER_MACHINE_SMS2);
 }
 
+/* A BIOS-only media pair: a NULL image with a valid 8 KiB bios loads, runs the CPU instead of
+   drawing the test card, and its frame differs from the card's. */
+static void test_nocart(void)
+{
+    cogmaster *m = blank();
+    cogmaster_media media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->loaded, 1u);
+    CHECK_EQ_U64(m->bios.size, COGMASTER__BIOS_SIZE);
+    CHECK(m->cart.rom == NULL);
+    /* bios_fill is di; jr -2, so a CPU that never ran stays at PC 0. */
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK(m->z80.pc != 0u);
+
+    cogmaster *card = blank();
+    cogmaster_media card_media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, NULL, 0u);
+    CHECK_EQ_U64(cogmaster_load(card, &card_media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(card, NULL), COGMASTER_STATUS_OK);
+    size_t bytes = (size_t)m->completed.height * 256u * sizeof(uint16_t);
+    CHECK(memcmp(m->completed.pixels, card->completed.pixels, bytes) != 0);
+    cogmaster_destroy(m);
+    cogmaster_destroy(card);
+}
+
 /* Fault prevented: a BIOS load that accepts a hostile size or pointer pair, holds a pointer into
    caller memory, or changes the instance before it can still refuse; and a BIOS boot that leaks
    the fast-boot constants into the power-on state. */
@@ -611,6 +639,7 @@ static void test_load(void)
     test_load_refusals();
     test_load_ownership();
     test_load_power_on();
+    test_nocart();
 }
 
 /* ---- the state: binding to the boot mode, the BIOS window detector, the flag after a load ---- */
@@ -743,6 +772,30 @@ static void state_binding_leg(uint32_t machine)
    image that never copies itself to work RAM leaves no 32-byte window of itself in the state after
    three frames, and a control image that copies 64 of its own bytes MUST show the window, so the
    detector is proven before its silence means anything. */
+/* A state saved during a BIOS-only boot loads into a fresh instance and continues to the same
+   frame: the library-level proof for a save the runner cannot make without content. */
+static void nocart_state_leg(void)
+{
+    cogmaster_media media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    cogmaster *a = blank();
+    CHECK_EQ_U64(cogmaster_load(a, &media), COGMASTER_STATUS_OK);
+    run_frames(a, 3u);
+    size_t n = save_to(a, state_a);
+    cogmaster *b = blank();
+    CHECK_EQ_U64(cogmaster_load(b, &media), COGMASTER_STATUS_OK);
+    run_frames(b, 1u);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_a, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(save_to(b, state_b), n);
+    CHECK(memcmp(state_a, state_b, n) == 0);
+    run_frames(a, 3u);
+    run_frames(b, 3u);
+    size_t bytes = (size_t)a->completed.height * 256u * sizeof(uint16_t);
+    CHECK(memcmp(a->completed.pixels, b->completed.pixels, bytes) == 0);
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 static void test_state(void)
 {
     static uint8_t clean[COGMASTER__BIOS_SIZE];
@@ -751,6 +804,7 @@ static void test_state(void)
     bios_copier(copier, 12u);
     bios_fill(bios_img, 0x9E3779B9u);
     cart_fill();
+    nocart_state_leg();
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
         cogmaster *m = boot_with(machine_id[mach], clean);
         run_frames(m, 3u);
