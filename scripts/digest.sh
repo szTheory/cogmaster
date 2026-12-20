@@ -7,7 +7,8 @@
 # the display name (CI required). Both sides use the display name: the
 # job-level name with a trailing " (...)" matrix suffix removed, else the key.
 # Input keys: runs, jobs, failed_attempts (earlier attempts of runs that later
-# succeeded), timeouts (from the timeouts mode), nightly_issues and pulls.
+# succeeded), timeouts (from the timeouts mode), nightly_issues, pulls and
+# releases (the repository's releases; a draft older than an hour is stuck).
 # It only formats what it is given; it never reads the remote.
 set -eu
 LC_ALL=C
@@ -51,6 +52,7 @@ jq -r --rawfile slowest "$work/slowest.tsv" '
   ($slowest | split("\n") | .[1:] | map(select(. != "") | split("\t"))) as $rows
   | (.runs // []) as $runs | (.jobs // []) as $jobs | (.failed_attempts // []) as $earlier
   | (.timeouts // {}) as $limits | (.nightly_issues // []) as $issues | (.pulls // []) as $pulls
+  | (.releases // []) as $releases
   | [ $issues[] | "- nightly issue #\(.number): \(.title)" ] as $open
   | [ $pulls[] | select(.red == true or (now - (.updated_at | fromdateiso8601)) > 604800)
       | "- pull request #\(.number) is \(if .red == true then "red" else "idle for seven days" end): \(.title | plain)" ] as $stuck
@@ -59,6 +61,14 @@ jq -r --rawfile slowest "$work/slowest.tsv" '
   | [ $runs[] | select(.run_attempt > 1 and .conclusion == "success") as $r
       | $earlier[] | select(.run_id == $r.id and .conclusion == "failure")
       | "Flaky: \(.name) failed an earlier attempt of run \($r.id) (\($r.html_url))" ] as $flaky
+  # A draft open longer than an hour is stuck: a publish run takes minutes, and
+  # a rehearsal deletes its own draft. A rehearsal-* draft is never stuck.
+  | [ $releases[] | select(.draft == true)
+      | select((now - (.created_at | fromdateiso8601)) > 3600)
+      | select(.tag_name | startswith("rehearsal-") | not)
+      | "- draft release \(.tag_name) has been open since \(.created_at)" ] as $drafts
+  | [ $runs[] | select(.workflow == "Release" and .conclusion == "failure")
+      | "- Release run \(.id) failed: \(.html_url)" ] as $releasefails
   | "## CI digest", "",
     "### CI duration",
     ($runs | group_by(.workflow)[] | map(.id) as $ids
@@ -75,7 +85,8 @@ jq -r --rawfile slowest "$work/slowest.tsv" '
     (if ($open | length) > 0 then $open[] else "- none" end),
     "",
     "### Attention",
-    (($open + $stuck + $spent) as $items | if ($items | length) > 0 then $items[] else "- none" end),
+    (($open + $stuck + $spent + $drafts + $releasefails) as $items
+      | if ($items | length) > 0 then $items[] else "- none" end),
     "",
-    "attention: \(($open + $stuck + $spent) | length)"
+    "attention: \(($open + $stuck + $spent + $drafts + $releasefails) | length)"
 ' "$work/in.json"

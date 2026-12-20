@@ -728,11 +728,16 @@ cogmaster_add_test(NAME digest.classes
 
 set(hygiene_digest_format [=[
 sh "$1" < "$2" > "$3" || exit 1
-for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 5$'
+for want in '^Slowest job: build, 200 s, run 2' '^Flaky: build' '^- timeout margin: CI required' '^- nightly issue #12' '^- draft release v0\.2\.0 has been open since 2020-01-01T00:00:00Z' '^- Release run 5 failed: https://example.test/runs/5' '^Jobs by class: 3 heavy .*median 150 s.*, 1 light .*median 30 s' '^attention: 7$'
 do
   grep -Eq "$want" "$3" || { echo "digest.format: no line matching $want"; cat "$3"; exit 1; }
 done
 grep -Fq '#9 is red: `fix: name see http://evil.test/x x`' "$3" && ! grep -q '@name' "$3" || { echo "digest.format: a pull request title was not neutralised"; cat "$3"; exit 1; }
+if grep -q 'rehearsal-' "$3"
+then
+  echo "digest.format: a rehearsal draft was listed as stuck"
+  exit 1
+fi
 if grep -q 'timeout margin: build' "$3"
 then
   echo "digest.format: build is inside its timeout margin but was flagged"

@@ -1,5 +1,6 @@
-# Weekly digest: CI duration, the slowest job, flaky jobs and open nightly
-# issues, written to the job summary and to the one open issue labelled digest.
+# Weekly digest: CI duration, the slowest job, flaky jobs, open nightly issues,
+# stuck draft releases and failed Release runs, written to the job summary and
+# to the one open issue labelled digest.
 # It comments only when something needs attention, so a green week is silent.
 # Dispatch with dry_run to see the digest in the job summary and write nothing.
 name: Digest
@@ -82,14 +83,21 @@ jobs:
                  red: ([$head[0].workflow_runs[] | select(.name == "CI")] | sort_by(.created_at) | last | .conclusion == "failure")}' >> digest/pulls.ndjson
           done < digest/heads.txt
           jq -s . digest/pulls.ndjson > digest/pulls.json
+      # Every page of releases as one flat array: --jq '.[]' emits each release,
+      # and jq -s collects them, so the input is a single array and not one
+      # array per page. A stuck draft and a failed Release become attention items.
+      - name: Read releases
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[]' | jq -s . > digest/releases.json
       - name: Format the digest
         run: |
           sh scripts/digest.sh timeouts .github/workflows/*.yml > digest/timeouts.json
           jq -n --slurpfile runs digest/runs.json --slurpfile jobs digest/jobs.json \
             --slurpfile failed digest/earlier.json --slurpfile timeouts digest/timeouts.json \
             --slurpfile issues digest/nightly.json --slurpfile pulls digest/pulls.json \
+            --slurpfile releases digest/releases.json \
             '{runs: $runs[0], jobs: $jobs[0], failed_attempts: $failed[0], timeouts: $timeouts[0],
-              nightly_issues: $issues[0], pulls: $pulls[0]}' > digest/input.json
+              nightly_issues: $issues[0], pulls: $pulls[0], releases: $releases[0]}' > digest/input.json
           sh scripts/digest.sh < digest/input.json > digest/digest.md
           cat digest/digest.md >> "$GITHUB_STEP_SUMMARY"
       # Rewrite the one open digest issue, creating it when none is open.

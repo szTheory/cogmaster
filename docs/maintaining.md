@@ -212,11 +212,12 @@ privileged trigger or a checkout.
 ## Weekly digest
 
 `.github/workflows/digest.yml` runs on Monday and reports on CI without anyone asking. It reads the week's
-workflow runs, each run's jobs and the earlier attempts of runs that later passed, and `scripts/digest.sh` turns
-them into the digest: run count and job minutes per workflow, the slowest job, flaky jobs (a job that failed an
-earlier attempt of a run that then passed), open `nightly` issues, and the attention items. An attention item is
-an open nightly issue, a red or seven-day-idle pull request, or a job whose slowest run of the week is more than
-half its `timeout-minutes`, which means the 2x margin is spent. The timeout join uses the display name
+workflow runs, each run's jobs, the earlier attempts of runs that later passed and the repository's releases, and
+`scripts/digest.sh` turns them into the digest: run count and job minutes per workflow, the slowest job, flaky jobs
+(a job that failed an earlier attempt of a run that then passed), open `nightly` issues, and the attention items. An
+attention item is an open nightly issue, a red or seven-day-idle pull request, a job whose slowest run of the week is
+more than half its `timeout-minutes` (the 2x margin is spent), a draft release open for more than an hour, or a failed
+`Release` run. A `rehearsal-*` draft is never counted as stuck. The timeout join uses the display name
 `scripts/ci-durations.sh` prints (a matrix suffix removed), so `CI required` is matched, not its key
 `ci-required`.
 
