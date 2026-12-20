@@ -790,6 +790,69 @@ static void test_allocator(void)
     CHECK_EQ_U64(c.size_mismatches, 0);
     CHECK_EQ_U64(c.live_bytes, 0);
 
+    /* The BIOS is one owned allocation, kept across both resets and replaced or
+       cleared by a later load. Reset the counters first: from here every create
+       is paired with a destroy, so a clean leg ends with frees == allocs. */
+    memset(&c, 0, sizeof c);
+    static uint8_t bios_image[131072];
+    bios_image[0] = 0xF3u; /* DI; JR $, a fixed idle loop */
+    bios_image[1] = 0x18u;
+    bios_image[2] = 0xFEu;
+    for (size_t i = 3u; i < sizeof bios_image; i++) {
+        bios_image[i] = (uint8_t)(i * 31u + 7u);
+    }
+    m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    uint32_t after_create_allocs = c.allocs;
+    uint64_t after_create_bytes = c.live_bytes;
+    cogmaster_media bios_only = make_media(COGMASTER_MACHINE_SMS2);
+    bios_only.bios = bios_image;
+    bios_only.bios_size = 131072u;
+    CHECK_EQ_U64(cogmaster_load(m, &bios_only), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, after_create_allocs + 1u);
+    CHECK_EQ_U64(c.live_bytes, after_create_bytes + 131072u);
+    CHECK_EQ_U64(m->bios.size, 131072u);
+    CHECK(m->bios.rom != NULL);
+    CHECK(m->bios.rom != bios_image);
+    CHECK(memcmp(m->bios.rom, bios_image, sizeof bios_image) == 0);
+    uint8_t *image_rom = m->bios.rom;
+    uint32_t loaded_allocs = c.allocs;
+    uint32_t loaded_frees = c.frees;
+    run_frames(m, 60);
+    size_t state_size = cogmaster_state_size(m);
+    CHECK(state_size > 0u);
+    uint8_t *state = (uint8_t *)malloc(state_size);
+    CHECK(state != NULL);
+    if (state != NULL) {
+        CHECK_EQ_U64(cogmaster_state_save(m, state, state_size), COGMASTER_STATUS_OK);
+        free(state);
+    }
+    CHECK_EQ_U64(c.allocs, loaded_allocs);
+    CHECK_EQ_U64(c.frees, loaded_frees);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, loaded_allocs);
+    CHECK_EQ_U64(c.frees, loaded_frees);
+    CHECK(m->bios.rom == image_rom);
+    CHECK_EQ_U64(m->bios.size, 131072u);
+    /* A reload replaces the image: exactly one free and one alloc. */
+    CHECK_EQ_U64(cogmaster_load(m, &bios_only), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, loaded_allocs + 1u);
+    CHECK_EQ_U64(c.frees, loaded_frees + 1u);
+    CHECK_EQ_U64(m->bios.size, 131072u);
+    CHECK(m->bios.rom != image_rom);
+    /* A load with no BIOS frees it and clears the pair. */
+    cogmaster_media no_bios = make_media(COGMASTER_MACHINE_SMS2);
+    CHECK_EQ_U64(cogmaster_load(m, &no_bios), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(c.allocs, loaded_allocs + 1u);
+    CHECK_EQ_U64(c.frees, loaded_frees + 2u);
+    CHECK(m->bios.rom == NULL);
+    CHECK_EQ_U64(m->bios.size, 0u);
+    cogmaster_destroy(m);
+    CHECK_EQ_U64(c.frees, c.allocs);
+    CHECK_EQ_U64(c.size_mismatches, 0);
+    CHECK_EQ_U64(c.live_bytes, 0);
+
     cogmaster_destroy(NULL);
 }
 
