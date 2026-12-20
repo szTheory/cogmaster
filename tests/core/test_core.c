@@ -364,6 +364,7 @@ static void test_info(void)
     CHECK_EQ_U64(info.par_den, 7);
     CHECK_EQ_U64(info.audio_channels, 1);
     CHECK_EQ_U64(info.fm, COGMASTER_FM_OFF);
+    CHECK_EQ_U64(info.bios_size, 0u);
     cogmaster_destroy(m);
 
     m = make(COGMASTER_MACHINE_GG);
@@ -960,6 +961,8 @@ static void test_first_released_sizes(void)
     CHECK(sizeof(cogmaster_info) >= 68u);
     CHECK_EQ_U64(offsetof(cogmaster_info, audio_channels), 60u);
     CHECK_EQ_U64(offsetof(cogmaster_info, fm), 64u);
+    CHECK_EQ_U64(offsetof(cogmaster_info, bios_size), 76u);
+    CHECK_EQ_U64(sizeof(cogmaster_info), 80u);
     shared = make(COGMASTER_MACHINE_SMS2);
     run_frames(shared, 1);
     cogmaster_config cfg = make_config();
