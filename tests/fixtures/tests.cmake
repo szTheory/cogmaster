@@ -456,6 +456,12 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
   return()
 endif()
 if(CMAKE_SCRIPT_MODE_FILE)
+  # A control nested through expect_fail.cmake receives the emulator list joined
+  # with '|' by fixtures_inner_emulator, so the semicolons survive one more list
+  # expansion; split it back here. The outer fixtures_emulator is already a list.
+  if(DEFINED EMULATOR AND EMULATOR MATCHES "\\|")
+    string(REPLACE "|" ";" EMULATOR "${EMULATOR}")
+  endif()
   # The image's SHA-256 equals its line in tests/built/expected.txt.
   file(STRINGS "${EXPECTED}" want REGEX "^${NAME} ")
   if(NOT want MATCHES "^${NAME} ([0-9a-f]+)$")
@@ -1759,7 +1765,7 @@ cogmaster_add_test(NAME fixtures.boot_to_play.input
     "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
 
-string(REPLACE ";" "\\;" fixtures_inner_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+string(REPLACE ";" "|" fixtures_inner_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
 set(cmd ${CMAKE_COMMAND} -DCASE=play -DNAME=boot_to_play -DWRONG=1
   -DIMAGE=${COGMASTER_FIXTURES_DIR}/boot_to_play.sms
   -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
