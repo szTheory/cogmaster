@@ -209,6 +209,8 @@ fault.rom_write	bus,portable
 fault.unmapped_read	bus,portable
 fault.unmapped_write	bus,portable
 fixtures.bios_nocart.audio	fixtures,portable
+fixtures.bios_nocart.control.absent	fixtures,portable
+fixtures.bios_nocart.control.testcard	fixtures,portable
 fixtures.bios_nocart.hash	fixtures,portable
 fixtures.bios_nocart.mailbox	fixtures,portable
 fixtures.bios_nocart.pin	fixtures,portable

@@ -1190,6 +1190,50 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "audio_pin: no audio-pcm line\n${first}")
     endif()
     message(STATUS "audio_pin: ${line}")
+  elseif(CASE STREQUAL "nocart_control")
+    # MODE absent: the fast-boot no-content picture must differ from the BIOS-only picture;
+    # FORCE=absent substitutes the BIOS-only hash for the fast-boot one, so the comparison is
+    # equal and the script must fail with its named message. MODE testcard: the BIOS-only picture
+    # must differ from the test-card pin; FORCE=testcard substitutes the pin, so it equals.
+    foreach(var BIOS MODE)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "nocart_control: -D${var} is required")
+      endif()
+    endforeach()
+    function(nocart_hash60 out err)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN} --frames 60 --hash
+        RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE e)
+      if(NOT rc STREQUAL "0" OR NOT text MATCHES "frame 60 sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "nocart_control: cogmaster-run ${ARGN}: exit ${rc}\n${text}${e}")
+      endif()
+      set(${out} ${CMAKE_MATCH_1} PARENT_SCOPE)
+      set(${err} "${e}" PARENT_SCOPE)
+    endfunction()
+    if(MODE STREQUAL "absent")
+      nocart_hash60(fast fast_err --boot fast)
+      nocart_hash60(bios bios_err --boot bios --bios ${BIOS} --machine sms)
+      if(FORCE STREQUAL "absent")
+        set(fast ${bios})
+      endif()
+      if(fast STREQUAL bios)
+        message(FATAL_ERROR "the fast-boot no-content picture equals the BIOS-only picture")
+      endif()
+      message(STATUS "nocart_control: the fast-boot picture ${fast} differs from the BIOS-only ${bios}")
+    elseif(MODE STREQUAL "testcard")
+      if(NOT DEFINED TESTCARD OR "${TESTCARD}" STREQUAL "")
+        message(FATAL_ERROR "nocart_control: -DTESTCARD is required for MODE testcard")
+      endif()
+      nocart_hash60(bios bios_err --boot bios --bios ${BIOS} --machine sms)
+      if(FORCE STREQUAL "testcard")
+        set(bios ${TESTCARD})
+      endif()
+      if(bios STREQUAL TESTCARD)
+        message(FATAL_ERROR "the picture equals the test-card pin")
+      endif()
+      message(STATUS "nocart_control: the BIOS-only picture ${bios} differs from the test-card pin")
+    else()
+      message(FATAL_ERROR "nocart_control: unknown MODE '${MODE}'")
+    endif()
   elseif(CASE STREQUAL "pin")
     # The digest check above is the whole case: the image is not a cartridge, so nothing runs it.
   else()
@@ -2002,6 +2046,35 @@ cogmaster_add_test(NAME fixtures.bios_nocart.audio
     "-DPIN=audio-transitions 60 count 1745 sha256 9f45d456b7d171334ebbedeff86a49667fd6d7234be5395560cf0d3e2d695f82"
     -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
     -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the no-cartridge path being absent while the picture comparison still passes.
+# The fast-boot no-content picture equals the BIOS-only picture exactly when the BIOS never ran, so
+# the control must fail with its named message; the testcard control proves the other inequality can
+# fail too. The test-card pin is passed in because a script-mode run does not include
+# tests/testcard_pins.cmake; EXPECTED stays the built-image digest file the script prelude reads.
+set(nocart_control_base ${CMAKE_COMMAND} -DCASE=nocart_control -DNAME=bios_nocart
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+  -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}")
+set(nocart_control_absent ${nocart_control_base} -DMODE=absent -DFORCE=absent
+  -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" nocart_control_absent "${nocart_control_absent}")
+# Timeout: 20 s floor; 2 x 0.06 s, two 60-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.bios_nocart.control.absent
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${nocart_control_absent}" -DCODE=1
+    "-DREGEX=the fast-boot no-content picture equals the BIOS-only picture"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 20)
+set(nocart_control_testcard ${nocart_control_base} -DMODE=testcard -DFORCE=testcard
+  -DTESTCARD=${COGMASTER_TESTCARD_SHA256_SMS} -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" nocart_control_testcard "${nocart_control_testcard}")
+# Timeout: 20 s floor; 2 x 0.06 s, one 60-frame run, provisional.
+cogmaster_add_test(NAME fixtures.bios_nocart.control.testcard
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${nocart_control_testcard}" -DCODE=1
+    "-DREGEX=the picture equals the test-card pin"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 20)
 foreach(variant IN ITEMS baseline start)
   set(input "")
