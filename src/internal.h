@@ -304,8 +304,17 @@ _Static_assert(sizeof(uint64_t) + 2u * sizeof(int16_t) + 2u * sizeof(int8_t) +
 /* The Master System's work RAM, mirrored over $C000-$FFFF. */
 #define COGMASTER__RAM_SIZE 8192u
 
-/* The one boot ROM the core can hold: 8 KiB, answering at $0000-$1FFF. */
+/* The small boot ROM: 8 KiB, answering at $0000-$1FFF. The built-in-game
+   images are 128 KiB and 256 KiB, answering $0000-$BFFF and paging themselves
+   through $FFFD-$FFFF (SMS-SYSTEM section 6). */
 #define COGMASTER__BIOS_SIZE 8192u
+#define COGMASTER__BIOS_MAX 262144u
+
+/* The three image sizes the load accepts, and no other. */
+static inline int cogmaster__bios_size_ok(size_t n)
+{
+    return n == COGMASTER__BIOS_SIZE || n == 131072u || n == COGMASTER__BIOS_MAX;
+}
 
 /* Audio leaves the core at 48 kHz. Per bus tick a frame's sample count grows
    by inc / mod of a sample: the per-Z80-cycle rates 176 / 13,125 (NTSC) and
@@ -417,6 +426,17 @@ struct cogmaster__cheats {
     struct cogmaster__cheat_code code[COGMASTER_CHEAT_MAX];
 };
 
+/* The boot ROM image, owned by one load-time allocation through the instance
+   allocator: rom is NULL when none, size is 0, 8192, 131072 or 262144, and
+   page holds the three $FFFD-$FFFF page registers. Last in the instance, so no
+   hot offset shifts. */
+struct cogmaster__bios {
+    uint8_t *rom;
+    uint32_t size;
+    uint32_t crc32;
+    uint8_t page[3];
+};
+
 struct cogmaster {
     cogmaster_allocator allocator; /* the caller's, copied at create */
     uint64_t frame;                /* frames run since load */
@@ -479,12 +499,9 @@ struct cogmaster {
     /* The read-substitution table: host configuration, outside the state visitor. Placed
        immediately before the BIOS so no hot offset shifts. */
     struct cogmaster__cheats cheats;
-    /* The boot ROM image; size is 0 when none is attached. Last, so no hot offset shifts. */
-    struct cogmaster__bios {
-        uint8_t rom[COGMASTER__BIOS_SIZE];
-        uint32_t size;
-        uint32_t crc32;
-    } bios;
+    /* The boot ROM image: a pointer into one allocator-owned buffer, never the
+       image itself. Last, so no hot offset shifts. */
+    struct cogmaster__bios bios;
 };
 
 static inline int cogmaster__native_gg(const cogmaster *m)
@@ -897,6 +914,14 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
 
 /* Frees the instance's image, if any, and installs c (which may be empty). */
 void cogmaster__cart_install(cogmaster *m, const struct cogmaster__cart *c);
+
+/* Copies a BIOS image into a new allocator buffer described by out, which the
+   caller installs with cogmaster__bios_install. ERR_NO_MEMORY changes nothing. */
+cogmaster_status cogmaster__bios_copy(cogmaster *m, const uint8_t *image, size_t n,
+                                      struct cogmaster__bios *out);
+
+/* Frees the instance's BIOS image, if any, and installs b (which may be empty). */
+void cogmaster__bios_install(cogmaster *m, const struct cogmaster__bios *b);
 uint32_t cogmaster__battery_length(const cogmaster *m);
 void cogmaster__battery_write(cogmaster *m, uint32_t offset, uint8_t value);
 

@@ -42,7 +42,9 @@ static void test_free(void *user, void *ptr, size_t size)
 }
 
 /* A new instance of the machine running a 16 KiB image of ROM_BYTE, with the BIOS attached when
-   asked: every byte BIOS_BYTE and the size 8192, the way the load will set it. */
+   asked: an allocator-owned 8 KiB image of BIOS_BYTE, the way the load sets it. The test allocates
+   it through the same hooks the instance frees it with, so destroy frees exactly what the test
+   allocated. */
 static cogmaster *make(uint32_t machine, int with_bios)
 {
     static uint8_t image[IMAGE_SIZE];
@@ -64,9 +66,15 @@ static cogmaster *make(uint32_t machine, int with_bios)
     media.image_size = sizeof image;
     media.machine = machine;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    memset(&m->bios, 0, sizeof m->bios);
     if (with_bios) {
-        memset(m->bios.rom, (int)BIOS_BYTE, sizeof m->bios.rom);
+        m->bios.rom = (uint8_t *)test_alloc(NULL, COGMASTER__BIOS_SIZE);
+        if (m->bios.rom == NULL) {
+            exit(1);
+        }
+        memset(m->bios.rom, (int)BIOS_BYTE, COGMASTER__BIOS_SIZE);
         m->bios.size = COGMASTER__BIOS_SIZE;
+        m->bios.crc32 = cogmaster__crc32(0u, m->bios.rom, COGMASTER__BIOS_SIZE);
     }
     m->ram[0] = (uint8_t)RAM_BYTE;
     cogmaster__bus_decode(m);
@@ -492,7 +500,7 @@ static void test_load_refusals(void)
         media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
     CHECK_EQ_U64(cogmaster_load(m, &good), COGMASTER_STATUS_OK);
     run_frames(m, 2u);
-    static const size_t bad_sizes[] = {1u, 1023u, 1024u, 8191u, 8193u, 16384u, 131072u, BIG_SIZE};
+    static const size_t bad_sizes[] = {1u, 1023u, 1024u, 8191u, 8193u, 16384u, 131071u, 262143u};
     for (size_t i = 0; i < sizeof bad_sizes / sizeof bad_sizes[0]; i++) {
         cogmaster_media media =
             media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, big, bad_sizes[i]);
@@ -567,10 +575,9 @@ static void test_load_ownership(void)
     /* No BIOS in the next load: fast boot, the BIOS gone. */
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS1, NULL, 0u);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
-    static uint8_t zero[COGMASTER__BIOS_SIZE];
     CHECK_EQ_U64(m->bios.size, 0);
     CHECK_EQ_U64(m->bios.crc32, 0);
-    CHECK(memcmp(m->bios.rom, zero, sizeof zero) == 0);
+    CHECK(m->bios.rom == NULL);
     CHECK(flag_matches(m));
     CHECK_EQ_U64(m->z80.sp, 0xDFF0);
     CHECK_EQ_U64(m->ram[0], 0xAB);
@@ -701,6 +708,59 @@ static void test_nocart(void)
     }
 }
 
+/* The 128 KiB and 256 KiB deterministic image the large and paging tests share: each 16 KiB bank
+   differs, so a page write is observable, and the first three bytes let the CPU run (di; jr -2). */
+static uint8_t bios_large[BIG_SIZE];
+
+static void bios_large_fill(uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        bios_large[i] = (uint8_t)(i * 7u + 3u + (i >> 14));
+    }
+    bios_large[0] = 0xF3u;
+    bios_large[1] = 0x18u;
+    bios_large[2] = 0xFEu;
+}
+
+/* A full-size image loads through one owned allocation, answers its $0000-$BFFF window with the
+   first 1 KiB fixed at bank 0, leaves $C000 and above work RAM, and runs a frame. */
+static void large_window_leg(size_t image_size)
+{
+    bios_large_fill((uint32_t)image_size);
+    cogmaster *m = blank();
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, image_size);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->bios.size, image_size);
+    CHECK_EQ_U64(m->bios.crc32, cogmaster__crc32(0u, bios_large, image_size));
+    static const uint16_t probes[] = {0x0000u, 0x0400u, 0x4000u, 0x8000u, 0xBFFFu};
+    for (size_t i = 0; i < sizeof probes / sizeof probes[0]; i++) {
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, probes[i]), bios_large[probes[i]]);
+    }
+    /* $C000 and above stays work RAM. */
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), m->ram[0]);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK(m->z80.pc != 0u);
+    cogmaster_destroy(m);
+}
+
+static void test_load_large(void)
+{
+    large_window_leg(131072u);
+    large_window_leg(BIG_SIZE);
+    /* 8193, 131071 and 262145 are refused with a valid pointer, and the loaded instance keeps its
+       image. */
+    cogmaster *m = blank();
+    cogmaster_media good = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, 131072u);
+    CHECK_EQ_U64(cogmaster_load(m, &good), COGMASTER_STATUS_OK);
+    static const size_t refused_sizes[] = {8193u, 131071u, 262145u};
+    for (size_t i = 0; i < sizeof refused_sizes / sizeof refused_sizes[0]; i++) {
+        cogmaster_media media =
+            media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, refused_sizes[i]);
+        refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "large size");
+    }
+    cogmaster_destroy(m);
+}
+
 /* Fault prevented: a BIOS load that accepts a hostile size or pointer pair, holds a pointer into
    caller memory, or changes the instance before it can still refuse; and a BIOS boot that leaks
    the fast-boot constants into the power-on state. */
@@ -712,6 +772,7 @@ static void test_load(void)
     test_load_ownership();
     test_load_power_on();
     test_nocart();
+    test_load_large();
 }
 
 /* ---- the state: binding to the boot mode, the BIOS window detector, the flag after a load ---- */

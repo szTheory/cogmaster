@@ -31,6 +31,9 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
        the values it wrote to the RAM mirror are not documented, so the
        mirror is left alone (SMS-SYSTEM C7). */
     cogmaster__mapper_reset(m);
+    /* A no-BIOS hand-off leaves no BIOS page state behind, so a later load
+       cannot inherit stale values. */
+    memset(m->bios.page, 0, sizeof m->bios.page);
     /* $3E as the BIOS leaves it ($AB, or $A8 on the Game Gear), $3F $FF and
        the Game Gear's own ports at their power-on values (C7). */
     cogmaster__io_reset(m);
@@ -83,5 +86,15 @@ void cogmaster__boot_power_on(cogmaster *m, int power)
     cogmaster__mapper_reset(m);
     cogmaster__io_reset(m);
     m->io.mem_ctrl = 0xE0u;
+    /* A full-size image pages $0400-$BFFF at power-on 0, 1 and 2, masked to the
+       image's 8 or 16 pages; an 8 KiB image has no pages (SMS-SYSTEM section 6). */
+    if (m->bios.size > COGMASTER__BIOS_SIZE) {
+        uint32_t mask = m->bios.size / 0x4000u - 1u;
+        m->bios.page[0] = 0u;
+        m->bios.page[1] = (uint8_t)(1u & mask);
+        m->bios.page[2] = (uint8_t)(2u & mask);
+    } else {
+        memset(m->bios.page, 0, sizeof m->bios.page);
+    }
     cogmaster__bus_decode(m);
 }
