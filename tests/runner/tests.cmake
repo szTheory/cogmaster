@@ -1636,6 +1636,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(2 "${first}" --frames 2 ${cart} --boot bios --bios ${bios} --expect ${OUT}/run.expect)
       # Control: the same expectation with fast boot is accepted and prints the execution line.
       expect_exit(0 "execution machine=" --frames 2 ${cart} --boot fast --expect ${OUT}/run.expect)
+      # The same combinations with no file are still usage errors: a BIOS alone, with fast boot, or
+      # with --expect.
+      expect_exit(2 "${first}" --frames 1 --bios ${bios})
+      expect_exit(2 "${first}" --frames 1 --boot fast --bios ${bios})
+      expect_exit(2 "${first}" --frames 2 --boot bios --bios ${bios} --expect ${OUT}/run.expect)
       # Nothing is read before a usage error: a missing BIOS and a missing cartridge are still exit 2.
       expect_exit(2 "${first}" --frames 1 --boot fast --bios ${OUT}/absent.bin ${SEEDS}/missing.sms)
     elseif(CASE STREQUAL "bios_refusals")
@@ -1654,6 +1659,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
         expect_exit(77 "${why} file of (over )?[0-9]+ bytes" --frames 1 --boot bios --bios ${OUT}/size${size}.bin ${cart})
       endforeach()
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin ${cart})
+      # The same refusals with no cartridge: the BIOS is what is read and refused.
+      expect_exit(77 "${why}" --frames 1 --boot bios)
+      expect_exit(77 "${why}" --frames 1 --boot bios --bios ${OUT}/absent.bin)
+      expect_exit(1 "cannot read the BIOS file" --frames 1 --boot bios --bios ${OUT})
+      expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin)
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
@@ -1677,6 +1687,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/short.bin ${here})
       expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/bios.bin --machine gg ${here})
       expect_no_echo(77 "BIOS" --frames 1 --boot bios ${here})
+      expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/absent.bin)
       expect_no_echo(1 "BIOS" --frames 1 --boot bios --bios ${marker} ${here})
       expect_no_echo(0 "BIOS not recognised" --frames 1 --boot bios --bios ${marker}/bios.bin ${here})
       # Control: a cartridge path is echoed by its own error, so the marker check can fail.
