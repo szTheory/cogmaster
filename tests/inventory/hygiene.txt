@@ -31,6 +31,7 @@ docs.budgets.hardware_over	hygiene,policy
 docs.budgets.helper	hygiene,policy
 docs.budgets.helper_unclassified	hygiene,policy
 docs.budgets.no_quality	hygiene,policy
+docs.budgets.policy_unclassified	hygiene,policy
 docs.budgets.ratio_below	hygiene,policy
 docs.budgets.ratio_equal	hygiene,policy
 docs.budgets.unclassified	hygiene,policy

@@ -64,6 +64,29 @@ foreach(case below equal unclassified helper helper_unclassified doc_over hardwa
   endif()
 endforeach()
 
+# Fault prevented: an unclassified helper under tests/policy escaping the
+# numerator because the glob lost its tests/policy root. The fixture classifies
+# its one tests/cmake check and leaves tests/policy/foo.cmake unclassified, so a
+# deleted glob root cannot stay green against the real tree. Registered in the
+# hygiene lane only, like the phase's other new gate controls.
+if(COGMASTER_HYGIENE)
+  set(tree ${PROJECT_BINARY_DIR}/policy/ratio_policy_unclassified)
+  file(REMOVE_RECURSE ${tree})
+  file(WRITE ${tree}/README.md "fixture\n")
+  file(WRITE ${tree}/include/cogmaster.h "fixture\n")
+  file(WRITE ${tree}/quality.json "{\"ceilings\": {\"docs.max_bytes\": 100}}\n")
+  file(WRITE ${tree}/src/core.c "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n")
+  file(WRITE ${tree}/tests/cmake/check.cmake "# counted")
+  file(WRITE ${tree}/tests/policy/foo.cmake "# unclassified policy helper\n")
+  file(WRITE ${tree}/tests/policy/repository-checks.txt "check|tests/cmake/check.cmake|fixture check\n")
+  set(command ${CMAKE_COMMAND} -DROOT=${tree} -P ${policy_scripts}/budgets.cmake)
+  string(REPLACE ";" "$<SEMICOLON>" command "${command}")
+  cogmaster_add_test(NAME docs.budgets.policy_unclassified
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${command}" -DCODE=1
+      "-DREGEX=unclassified applicable code" -P ${policy_scripts}/expect_fail.cmake
+    LABELS hygiene policy TIMEOUT 10)
+endif()
+
 # The lessons ledger holds unique IDs. This file is shared with the hygiene
 # lane, so a pull request that only touches .planning runs the check too.
 set(lessons_dir ${PROJECT_BINARY_DIR}/policy/lessons)
