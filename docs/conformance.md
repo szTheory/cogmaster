@@ -413,8 +413,9 @@ The image writes R9=8 at line 100 of frame 60 and restores R9=0 at line 0 of fra
 600 of line 261 sits between them (SMS-VDP 3.3 and 4.7). Under the per-field latch frame 60 is the frame-59
 picture, frame 61 is the page scrolled one tile row and frame 62 is the frame-59 picture again. The baseline and
 scrolled frame digests are pinned in `tests/testcard_pins.cmake`, and `fixtures.vdp_timing.latch.sms2` asserts
-that relationship and derives the CSV row's one-field delay from the observed frames. The control build writes
-R9 in the vblank before the field latch, so the same scroll reaches frame 60; `fixtures.vdp_timing.latch.control`
+that relationship through the four frame equalities; the CSV row's one-field delay is
+one comparison those equalities pin. The control build writes R9 in the vblank before the field latch, so the
+same scroll reaches frame 60; `fixtures.vdp_timing.latch.control`
 requires that, so the frame-60 equality is not frozen. On the primary path the control's frame-60 pin is the main
 image's scrolled frame-61 digest, so both images render the same latched `vscroll` from the same VRAM and
 register state and the same-picture claim holds; on the fallback path the control's frame-60 pin is the control's

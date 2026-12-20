@@ -122,6 +122,18 @@ run, not a release gate, and it does not run in CI. An off or unknown row is som
 instance while a release pull request is still in flight. The two checks above still apply: the script reads open
 pull requests and a merged one still pending, but it does not count release assets.
 
+## Formatting
+
+The tree is formatted with clang-format 21, the version the hygiene lane pins, and a local toolchain may carry
+another. A local `clang-format --dry-run --Werror` therefore proves nothing about CI; run the pinned version in
+its container instead:
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w silkeh/clang:21 clang-format -i FILES
+```
+
+Replace `FILES` with the paths to format.
+
 ## Verification digests
 
 A phase's verification digest covers only the files its must-haves' evidence reads, compiles or executes,

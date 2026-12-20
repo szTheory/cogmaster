@@ -96,6 +96,9 @@ tree sits under the source tree, so one preopen covers both at the same paths. F
 `scripts/fetch-pin.sh wasmtime-<arch>-linux build/pins/wasmtime`. The wasm32 lane takes clang-21, lld-21,
 `wasi-libc` and `libclang-rt-21-dev-wasm32` from the distribution rather than a separate WASI SDK.
 
+When a registration carries the emulator inside a `-DCMD` string, insert it quoted at each command; a shared list
+variable expanded unquoted resolves the escapes and splits the emulator, which only an emulated lane sees.
+
 `COGMASTER_FIXTURES` (on by default; on in `ci`, `ci-msvc`, `asan`, `be32` and `wasm32`) builds WLA-DX and the
 fixtures, described in [conformance.md](conformance.md#assembled-fixtures).
 
