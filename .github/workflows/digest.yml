@@ -23,7 +23,35 @@ defaults:
     shell: bash
 
 jobs:
+  # Draft releases are returned only to a caller with push access, and the
+  # repository's default token is read-only, so the digest job cannot see them.
+  # This job holds the contents write permission the list needs and runs no
+  # repository code: it asks the API for every release, drafts included, and
+  # hands the answer to the digest job as an artifact, so the write token never
+  # reaches the step that formats remote data. policy.digest fails when this
+  # job's permission drops below contents: write.
+  releases:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5  # 5-minute floor; no runs yet
+    permissions:
+      contents: write
+    steps:
+      # Every page as one flat array: --jq '.[]' emits each release, and
+      # jq -s collects them, so the input is a single array and not one array
+      # per page.
+      - name: List every release, drafts included
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[]' | jq -s . > releases.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: releases
+          path: releases.json
+
   digest:
+    needs: releases
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 55 s, slowest of 4 runs, run 42769805382
     # A job's permissions replace the workflow's, so contents is named again.
@@ -39,6 +67,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The releases job listed every release, drafts included, with the push
+      # access this job does not hold.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: releases
+          path: digest
       # Every answer goes to a file before jq reads it. The week's runs, each
       # run's jobs, and the earlier attempts of runs that later succeeded.
       - name: Read the week's runs and jobs
@@ -83,12 +117,6 @@ jobs:
                  red: ([$head[0].workflow_runs[] | select(.name == "CI")] | sort_by(.created_at) | last | .conclusion == "failure")}' >> digest/pulls.ndjson
           done < digest/heads.txt
           jq -s . digest/pulls.ndjson > digest/pulls.json
-      # Every page of releases as one flat array: --jq '.[]' emits each release,
-      # and jq -s collects them, so the input is a single array and not one
-      # array per page. A stuck draft and a failed Release become attention items.
-      - name: Read releases
-        run: |
-          gh api --paginate "repos/$GH_REPO/releases" --jq '.[]' | jq -s . > digest/releases.json
       - name: Format the digest
         run: |
           sh scripts/digest.sh timeouts .github/workflows/*.yml > digest/timeouts.json

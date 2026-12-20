@@ -776,5 +776,39 @@ cogmaster_add_test(NAME policy.digest.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
 
+# Fault prevented: the draft-release item reading a token that cannot see
+# drafts. GitHub returns drafts only to a caller with push access, so the
+# releases job must grant contents: write; a copy that asks only contents: read
+# must fail. The digest job keeps its read-only four.
+file(WRITE ${hygiene_digest}/read-only-releases.yml [=[
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  releases:
+    permissions:
+      contents: read
+  digest:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+]=])
+set(hygiene_cmd ${CMAKE_COMMAND} -DDOC=${hygiene_digest}/read-only-releases.yml -DCHECK=digest
+  -P ${hygiene_scripts}/repository.cmake)
+string(REPLACE ";" "$<SEMICOLON>" hygiene_cmd "${hygiene_cmd}")
+cogmaster_add_test(NAME policy.digest.releases_write
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_cmd}" -DCODE=1
+    "-DREGEX=digest: releases job permission contents: read is not contents: write"
+    -P ${hygiene_scripts}/expect_fail.cmake
+  LABELS hygiene policy TIMEOUT 30)
+
 include(${PROJECT_SOURCE_DIR}/tests/policy/e2e_cases.cmake)
 include(${PROJECT_SOURCE_DIR}/tests/compat/tests.cmake)
