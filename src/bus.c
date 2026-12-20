@@ -236,9 +236,9 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 
 /* The cold half of a read, taken when mem_slow is set. An undriven read records the first fault and
    counts as open bus, except that with a BIOS attached a slot-area read with the card slot or the
-   expansion slot enabled (b5 or b7 clear) and nothing answering returns the same open-bus value
-   with no fault and no count: the BIOS probes those slots in turn and finds them empty, and the
-   first fault is kept for the whole run (SMS-SYSTEM section 3). A model row, not a measurement. */
+   expansion slot enabled (b5 or b7 clear) and nothing answering returns $FF with no fault and no
+   count on every model: the BIOS probes those slots in turn and finds them empty, and the first
+   fault is kept for the whole run (SMS-SYSTEM section 3). A model row, not a measurement. */
 static uint8_t mem_read_slow(cogmaster *m, uint16_t addr)
 {
     uint8_t v;
@@ -246,7 +246,7 @@ static uint8_t mem_read_slow(cogmaster *m, uint16_t addr)
         return v;
     }
     if (addr < 0xC000u && m->bios.size != 0u && (m->io.mem_ctrl & BUS_SLOTS_OFF) != BUS_SLOTS_OFF) {
-        return (uint8_t)(m->bus.data | cogmaster__profile(m).bus_pullup);
+        return 0xFFu;
     }
     cogmaster__bus_fault(m, addr, addr >= 0xC000u ? COGMASTER__DEVICE_RAM : COGMASTER__DEVICE_CART,
                          COGMASTER__FAULT_UNMAPPED_READ);
@@ -262,8 +262,10 @@ static uint8_t mem_read(cogmaster *m, uint16_t addr)
 }
 
 /* What the CPU would read at addr, without the read: no beam sync, no
-   fault and no open-bus count. An undriven address observes the retained
-   SMS1 byte or the SMS2/GG pull-ups (SMS-SYSTEM C5). */
+   fault and no open-bus count. An enabled but empty card or expansion slot
+   reads $FF on every model, as the read path does; otherwise an undriven
+   address observes the retained SMS1 byte or the SMS2/GG pull-ups
+   (SMS-SYSTEM C5). */
 #define BUS_PEEK_NONE 0x100u
 
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr)
@@ -274,6 +276,9 @@ uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr)
     uint8_t v;
     if (mem_slow_driven(m, (uint16_t)addr, &v)) {
         return v;
+    }
+    if (addr < 0xC000u && m->bios.size != 0u && (m->io.mem_ctrl & BUS_SLOTS_OFF) != BUS_SLOTS_OFF) {
+        return 0xFFu;
     }
     return (uint8_t)(m->bus.data | cogmaster__profile(m).bus_pullup);
 }
