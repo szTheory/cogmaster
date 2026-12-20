@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/szTheory/cogmaster/compare/v0.33.2...v0.34.0) (2026-12-20)
+
+
+### Features
+
+* boot the BIOS with no cartridge ([#150](https://github.com/szTheory/cogmaster/issues/150)) ([3ed868e](https://github.com/szTheory/cogmaster/commit/3ed868e8c0bf35d8fc2df088e48af7470f5c335e))
+
 ## [0.33.2](https://github.com/szTheory/cogmaster/compare/v0.33.1...v0.33.2) (2026-12-20)
 
 
