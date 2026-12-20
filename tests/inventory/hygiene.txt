@@ -79,6 +79,7 @@ policy.firmware_window.w31	hygiene,policy
 policy.firmware_window.w32	hygiene,policy
 policy.firmware_window.zip	hygiene,policy
 policy.firmware_window.zip_bad	hygiene,policy
+policy.gate_base_copy	hygiene,policy
 policy.lessons_unique	hygiene,policy
 policy.lessons_unique.empty	hygiene,policy
 policy.lessons_unique.self_test	hygiene,policy
