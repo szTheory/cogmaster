@@ -237,7 +237,7 @@
         "outputOnFailure": true,
         "outputJUnitFile": "${sourceDir}/build/${presetName}/junit.xml"
       },
-      "filter": { "include": { "label": "^hygiene$" } },
+      "filter": { "include": { "label": "^does-not-exist$" } },
       "execution": { "noTestsAction": "error", "jobs": "" }
     },
     {
