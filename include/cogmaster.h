@@ -156,7 +156,8 @@ typedef struct cogmaster_versions {
 
 typedef struct cogmaster_media {
     uint32_t size;
-    const void *image; /* NULL with image_size 0: the built-in test card, or a BIOS-only boot when bios is set */
+    const void *image; /* NULL with image_size 0: the built-in test card, or a BIOS-only boot when
+                          bios is set */
     size_t image_size;
     uint32_t machine; /* COGMASTER_MACHINE_* */
     uint32_t region;  /* COGMASTER_REGION_* */
