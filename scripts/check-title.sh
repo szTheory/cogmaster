@@ -19,4 +19,8 @@ printf '%s\n' "$title" | grep -Eq '^(feat|fix|perf)\((ci|release|build|test|docs
 skip='\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks: ?true'
 printf '%s\n' "$title" | grep -Eiq "$skip" && fail "the title holds a CI skip token"
 printf '%s\n' "$body" | grep -Eiq "$skip" && fail "the body holds a CI skip token"
+paths=${2-}
+if [ -n "$paths" ] && [ -r "$paths" ] && { grep -Eq '^(src|include|runner|host|libretro|cmake)/' "$paths" || grep -Fxq '(listing failed)' "$paths"; }; then
+  printf '%s\n' "$title" | grep -Eq '^(feat|fix|perf)(\([a-z][a-z0-9._-]*\))?!?: ' || fail "a source change needs a feat, fix or perf title: $title"
+fi
 exit "$status"

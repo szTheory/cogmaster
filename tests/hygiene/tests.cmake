@@ -259,26 +259,29 @@ cogmaster_add_test(NAME policy.pins.self_test
   LABELS hygiene policy TIMEOUT 30)
 
 # Fault prevented: a pull-request title or body that cuts the wrong release
-# or none, or starts no CI run on main. Each fixture line is want|title|body,
-# the body with \n escapes; scripts/check-title.sh must give every want, and
-# the fixtures must hold both kinds, so a check that passes or fails
-# everything fails here.
+# or none, or starts no CI run on main. Each fixture line is want|title|body|paths,
+# the body with \n escapes and the paths a ;-separated list; scripts/check-title.sh
+# must give every want, and the fixtures must hold both kinds, so a check that
+# passes or fails everything fails here.
 set(hygiene_titles [=[
 script=$1
 passes=0
 fails=0
-while IFS='|' read -r want title body
+while IFS='|' read -r want title body paths
 do
   if [ -z "$want" ]
   then continue
   fi
-  if printf '%b\n' "$body" | sh "$script" "$title" > /dev/null 2>&1
+  pfile=$(mktemp)
+  printf '%s' "$paths" | tr ';' '\n' > "$pfile"
+  if printf '%b\n' "$body" | sh "$script" "$title" "$pfile" > /dev/null 2>&1
   then got=pass
   else got=fail
   fi
+  rm -f "$pfile"
   if [ "$got" != "$want" ]
   then
-    echo "policy.title: want $want, got $got: $title|$body"
+    echo "policy.title: want $want, got $got: $title|$body|$paths"
     exit 1
   fi
   if [ "$want" = pass ]
