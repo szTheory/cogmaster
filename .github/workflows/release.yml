@@ -1,9 +1,9 @@
 # Releases. On a push to main, release-please opens or updates the release
 # pull request, which the release App's token sets to merge itself; that merge
-# creates a draft release, CI runs on its commit, and publish attests,
-# verifies and publishes it as latest. Every publish step here is rehearsed on
-# the pull request that changes it, by ci.yml's rehearsal job.
-# docs/maintaining.md describes the release path.
+# creates a draft release, CI runs on its commit, and publish attests, publishes
+# the draft as a prerelease, verifies it, then promotes it to latest. Every
+# publish step here is rehearsed on the pull request that changes it, by ci.yml's
+# rehearsal job. docs/maintaining.md describes the release path.
 name: Release
 
 on:
@@ -131,12 +131,32 @@ jobs:
       - id: state
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: echo "draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .draft)" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq '"draft=\(.draft)\nprerelease=\(.prerelease)"')
+          printf '%s\n' "$state" | tee -a "$GITHUB_OUTPUT"
       - if: steps.state.outputs.draft == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: sh scripts/publish.sh upload "$TAG" "$ID" dist
-      - if: steps.state.outputs.draft == 'true'
+      # actions/attest has no retry input; three attempts with 15 s and 30 s backoff
+      # survive a transient transparency-log 5xx that would otherwise strand the release.
+      - id: attest1
+        if: steps.state.outputs.draft == 'true'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - if: steps.state.outputs.draft == 'true' && steps.attest1.outcome == 'failure'
+        run: sleep 15
+      - id: attest2
+        if: steps.state.outputs.draft == 'true' && steps.attest1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - if: steps.state.outputs.draft == 'true' && steps.attest2.outcome == 'failure'
+        run: sleep 30
+      - if: steps.state.outputs.draft == 'true' && steps.attest2.outcome == 'failure'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
@@ -146,21 +166,45 @@ jobs:
         run: sh scripts/publish.sh attested dist
       # Fault prevented: publishing a release whose core does not load or whose
       # self-description disagrees with the info inside its own zip. Runs on the
-      # assembled dist zip before "Publish as latest", so a bad core stops the
+      # assembled dist zip before the release is published, so a bad core stops the
       # release instead of reaching users and being reported afterwards.
       - name: The assembled core loads against its info
+        if: steps.state.outputs.draft == 'true'
         run: >-
           cmake -DZIP="dist/cogmaster-libretro-linux-x64.zip"
           -DHEADER=libretro/libretro.h -DWORK="$RUNNER_TEMP/installed-load"
           -P tests/cmake/installed_load.cmake
-      # By ID, as gh release edit --draft=false --latest would.
-      - name: Publish as latest
+      # Publish as a prerelease that is never latest, verify it, then promote. The
+      # promotion is the irreversible step, so it follows detection; a re-run after
+      # promotion verifies the promoted release and skips the publish and promote.
+      - name: Publish as a prerelease that is never latest
         if: steps.state.outputs.draft == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true
-      - env:
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -F prerelease=true -f make_latest=false
+      - name: Verify the prerelease
+        if: steps.state.outputs.draft == 'true' || steps.state.outputs.prerelease == 'true'
+        env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          EXPECT_PRERELEASE: 'true'
+        run: sh scripts/publish.sh verify "$TAG" dist
+      - name: Promote to latest
+        if: steps.state.outputs.draft == 'true' || steps.state.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F prerelease=false -f make_latest=true
+      - name: Confirm published and latest
+        if: steps.state.outputs.draft == 'true' || steps.state.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .draft)" = false ] || { echo "release: still a draft"; exit 1; }
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .prerelease)" = false ] || { echo "release: still a prerelease"; exit 1; }
+      - name: Verify the promoted release
+        if: steps.state.outputs.draft != 'true' && steps.state.outputs.prerelease != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          EXPECT_PRERELEASE: 'false'
         run: sh scripts/publish.sh verify "$TAG" dist
 
   # The README's install line, verbatim, against the latest release.

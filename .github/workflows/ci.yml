@@ -928,7 +928,25 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           ID: ${{ steps.draft.outputs.id }}
         run: sh scripts/publish.sh upload "$REHEARSAL_TAG" "$ID" dist
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      # actions/attest has no retry input; three attempts with 15 s and 30 s backoff
+      # survive a transient transparency-log 5xx, the same ladder release.yml uses.
+      - id: attest1
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - if: steps.attest1.outcome == 'failure'
+        run: sleep 15
+      - id: attest2
+        if: steps.attest1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - if: steps.attest2.outcome == 'failure'
+        run: sleep 30
+      - if: steps.attest2.outcome == 'failure'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
       - env:

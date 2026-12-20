@@ -25,13 +25,16 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
 5. `release-ci` runs the whole of `ci.yml` on the release's commit, the `sha` release-please reports, never the
    commit that started the run.
 6. `publish` runs `scripts/publish.sh` on the draft, found by its release ID:
-   - `prepare`: exactly the 18 zips, every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
-   - `upload`, then `actions/attest` over `SHA256SUMS`;
+   - `prepare`: `version.txt`, `.release-please-manifest.json` and the tag agree, then exactly the 18 zips,
+     every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
+   - `upload`, then `actions/attest` over `SHA256SUMS`, three attempts with 15 s and 30 s backoff;
    - `attested`: each zip's attestation verifies from `refs/heads/main`, and a copy with one byte flipped does not;
-   - publish the draft as the latest release;
-   - `verify`: `attested` again, `gh release verify`, 19 non-empty assets, and every zip downloaded from the
-     release's `releases/download/<tag>/` URL matches `SHA256SUMS` and verifies as signed by `release.yml` from
-     `refs/heads/main`.
+   - the assembled core loads against its own info;
+   - publish the draft as a prerelease that is never latest;
+   - `verify`: `attested` again, `gh release verify`, immutable, the tag's sha equal to the release commit, 19
+     non-empty assets, and every zip downloaded from the release's `releases/download/<tag>/` URL matches
+     `SHA256SUMS` and verifies as signed by `release.yml` from `refs/heads/main`;
+   - promote to latest, then confirm neither `draft` nor `prerelease` remains.
 7. `install-line-latest` runs the README's install line verbatim on `macos-15` against
    `releases/latest/download/`.
 
@@ -53,7 +56,8 @@ A push to `main`, the weekly schedule or a manual dispatch runs every publish st
 - `rehearsal` checks that the App is configured (it fails naming `COGMASTER_APP_CLIENT_ID` and
   `COGMASTER_APP_PRIVATE_KEY` otherwise), mints the App token, gathers the six build legs' archives (two Linux,
   four platform) from the run's commit, and runs `prepare`, `rehearsal-create rehearsal-<run id>-<attempt>`,
-  `upload`, `actions/attest`, `attested`, a publish as a prerelease that is never latest, and `verify`;
+  `upload`, `actions/attest` with the same three-attempt retry, `attested`, a publish as a prerelease that is
+  never latest, and `verify`;
 - `cleanup` runs whatever the rehearsal did, once it started, and deletes the release and its tag.
 
 It never runs on a pull request: the Linux-only pull-request build has no platform archives, and `prepare`
@@ -72,9 +76,9 @@ After any rehearsal, `gh release list` shows no `rehearsal-*` release and
 ## Re-running a failed release
 
 - **A real release:** open the failed run and choose "Re-run failed jobs". `publish` is safe to re-run: uploads
-  replace the draft's assets, and on a release already published it only runs `verify`, which exits 0 when the
-  release has its 19 verified assets. Do not choose "Re-run all jobs": release-please then finds the release
-  already tagged and skips `publish`.
+  replace the draft's assets, and on a release already published it only runs `verify` with `EXPECT_PRERELEASE`
+  false, which asserts the promoted state and exits 0 when the release has its 19 verified assets. Do not choose
+  "Re-run all jobs": release-please then finds the release already tagged and skips `publish`.
 - **A failed rehearsal:** choose "Re-run all jobs", which takes a fresh `rehearsal-<run id>-<attempt>` tag, or
   push a new commit. If `cleanup` itself failed, delete the leftover by hand:
   `gh release delete rehearsal-<run id>-<attempt> --cleanup-tag --yes`. `publish.sh` deletes only `rehearsal-*`
