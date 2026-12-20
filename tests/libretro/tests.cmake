@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # A file that is not 8192 bytes: three bytes, and one over the read cap.
   string(REPEAT "b" 8192 over)
   file(REMOVE_RECURSE "${OUT}")
-  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E)
+  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
   endforeach()
   foreach(owner IN ITEMS U E J)
@@ -77,6 +77,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # no-content boot reads them exactly as a real user's system folder would.
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_U/${file_U}")
   file(COPY_FILE "${NOCART}" "${OUT}/nocart_E/${file_E}")
+  file(COPY_FILE "${NOCART}" "${OUT}/nocart_J/${file_J}")
   # What the runner shows: the BIOS frame and the fast frame at K for each region. The two must differ, or
   # a leg that fell back to the fast boot would pass as a BIOS boot.
   set(flag_U ntsc-u)
@@ -124,6 +125,14 @@ if(CMAKE_SCRIPT_MODE_FILE)
   leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
   # The PAL region option reaches lr_bios on a no-content boot, so a PAL user gets the E file.
   leg(@nocontent ${bios_nocart_pal} bios pal "${OUT}/nocart_E" 1 0 -)
+  # The FM option reaches a no-content BIOS boot exactly as it does a content load: Automatic
+  # attaches the YM2413 on a Japanese console and Off detaches it, and On attaches it on an
+  # export console. The state that carries the chip's block is the witness.
+  execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios_fm "${OUT}/nocart_J" "${OUT}/nocart_U"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0")
+    message(FATAL_ERROR "no-content BIOS FM options: exit ${rc}\n${out}${err}")
+  endif()
   # Fast boot with no content never reads the folder and still draws the SMS test card.
   leg(@nocontent ${TESTCARD_SMS} fast auto @null 0 0 -)
   # The GG machine option reaches lr_bios, which refuses before reading the folder and falls

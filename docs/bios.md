@@ -56,7 +56,9 @@ content)** to **BIOS from the system folder**; it takes effect when the content 
 The name is chosen by the resolved region and TV and by nothing else: no other name, no subfolder, no search of the
 current folder and no fallback from one file to another. The path is never built from the game's file name or from
 an option string. A European user who has only `bios_E.sms` and leaves the TV at the default NTSC gets the fast
-boot and one warning; set the region to PAL. A Game Gear game is never started through a BIOS.
+boot and one warning; set the region to PAL. A Game Gear game is never started through a BIOS. With no content,
+the machine, region, video mode and FM options resolve the profile the BIOS runs on exactly as they do for a
+cartridge.
 
 Every refusal, an absent folder or file, a file that is not 8,192 bytes or a Game Gear game, gives the ordinary fast
 boot and one warning in RetroArch's log that names the file and never the folder; a load never fails because of a

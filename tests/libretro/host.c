@@ -1771,6 +1771,15 @@ int main(int argc, char **argv)
         return rc;
     }
 
+    if (argc == 5 && strcmp(argv[2], "bios_fm") == 0) {
+        if (!module_open(argv[1]))
+            return 1;
+        resolve_all();
+        int rc = missing != NULL ? 1 : bios_fm_test(argv[3], argv[4]);
+        module_close();
+        return rc;
+    }
+
     if (argc == 8 && strcmp(argv[2], "fm_option") == 0) {
         if (!module_open(argv[1]))
             return 1;

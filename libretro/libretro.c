@@ -895,6 +895,45 @@ static void lr_bios(cogmaster_media *media)
     lr_log(line);
 }
 
+/* Applies the machine, Game Gear mode, region/TV and FM options to media. Both a content load
+   and a no-content BIOS boot call it, so the two cannot disagree on an option. The machine
+   option is applied after the content probe, so a positive guess never overrides it. */
+static void lr_apply_profile(cogmaster_media *media)
+{
+    if (lr_option("cogmaster_machine", "sms2"))
+        media->machine = COGMASTER_MACHINE_SMS2;
+    if (lr_option("cogmaster_machine", "sms1"))
+        media->machine = COGMASTER_MACHINE_SMS1;
+    if (lr_option("cogmaster_machine", "gg"))
+        media->machine = COGMASTER_MACHINE_GG;
+    if (lr_option("cogmaster_machine", "sg1000"))
+        media->machine = COGMASTER_MACHINE_SG1000;
+    if (lr_option("cogmaster_gg_mode", "sms"))
+        media->video_mode = COGMASTER_VIDEO_SMS;
+    if (lr_option("cogmaster_gg_mode", "gg"))
+        media->video_mode = COGMASTER_VIDEO_GG;
+    if (lr_option("cogmaster_region", "pal")) {
+        media->tv = COGMASTER_TV_PAL;
+        media->region = COGMASTER_REGION_EXPORT;
+    }
+    if (lr_option("cogmaster_region", "ntsc-u")) {
+        media->tv = COGMASTER_TV_NTSC;
+        media->region = COGMASTER_REGION_EXPORT;
+    }
+    if (lr_option("cogmaster_region", "ntsc-j")) {
+        media->tv = COGMASTER_TV_NTSC;
+        media->region = COGMASTER_REGION_JAPAN;
+    }
+    /* Automatic attaches the FM unit on Japanese content only; Off never does. On forces it
+       on a Master System, and on a Game Gear, which has none, stays automatic so the content
+       still loads. */
+    if (lr_option("cogmaster_fm", "off"))
+        media->fm = COGMASTER_FM_OFF;
+    if (lr_option("cogmaster_fm", "on") && media->machine != COGMASTER_MACHINE_GG &&
+        media->machine != COGMASTER_MACHINE_SG1000)
+        media->fm = COGMASTER_FM_ON;
+}
+
 /* L7761. A NULL game loads the test card; content uses game.data and size.
    XRGB8888, or RGB565 in the test build, is requested here (L865);
    the default 0RGB1555 is deprecated. The frame buffers are allocated once,
@@ -941,67 +980,18 @@ bool retro_load_game(const struct retro_game_info *game)
         if (media.machine == COGMASTER_MACHINE_AUTO &&
             (lr_has_extension(game->path, ".sg") || lr_has_extension(game->path, ".sc")))
             media.machine = COGMASTER_MACHINE_SG1000;
-        if (lr_option("cogmaster_machine", "sms2"))
-            media.machine = COGMASTER_MACHINE_SMS2;
-        if (lr_option("cogmaster_machine", "sms1"))
-            media.machine = COGMASTER_MACHINE_SMS1;
-        if (lr_option("cogmaster_machine", "gg"))
-            media.machine = COGMASTER_MACHINE_GG;
-        if (lr_option("cogmaster_machine", "sg1000"))
-            media.machine = COGMASTER_MACHINE_SG1000;
-        if (lr_option("cogmaster_gg_mode", "sms"))
-            media.video_mode = COGMASTER_VIDEO_SMS;
-        if (lr_option("cogmaster_gg_mode", "gg"))
-            media.video_mode = COGMASTER_VIDEO_GG;
-        if (lr_option("cogmaster_region", "pal")) {
-            media.tv = COGMASTER_TV_PAL;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-u")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-j")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_JAPAN;
-        }
-        /* Automatic attaches the FM unit on Japanese content only; Off never does. On forces it
-           on a Master System, and on a Game Gear, which has none, stays automatic so the content
-           still loads. */
-        if (lr_option("cogmaster_fm", "off"))
-            media.fm = COGMASTER_FM_OFF;
-        if (lr_option("cogmaster_fm", "on") && media.machine != COGMASTER_MACHINE_GG &&
-            media.machine != COGMASTER_MACHINE_SG1000)
-            media.fm = COGMASTER_FM_ON;
+        lr_apply_profile(&media);
         media.image = game->data;
         media.image_size = game->size;
         if (boot_bios)
             lr_bios(&media);
     } else if (boot_bios) {
-        /* With no content the boot option chooses the BIOS alone. The machine, region and TV
-           options resolve the profile and the file name before lr_bios reads it, exactly as they
-           do for content. A refusal (a Game Gear or SG-1000, an absent or short file) logs one
-           line and leaves media.bios NULL, so the ordinary no-content load draws the test card. */
-        if (lr_option("cogmaster_machine", "sms2"))
-            media.machine = COGMASTER_MACHINE_SMS2;
-        if (lr_option("cogmaster_machine", "sms1"))
-            media.machine = COGMASTER_MACHINE_SMS1;
-        if (lr_option("cogmaster_machine", "gg"))
-            media.machine = COGMASTER_MACHINE_GG;
-        if (lr_option("cogmaster_machine", "sg1000"))
-            media.machine = COGMASTER_MACHINE_SG1000;
-        if (lr_option("cogmaster_region", "pal")) {
-            media.tv = COGMASTER_TV_PAL;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-u")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-j")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_JAPAN;
-        }
+        /* With no content the boot option chooses the BIOS alone. The machine, region, TV, video
+           mode and FM options resolve the profile and the file name before lr_bios reads it,
+           exactly as they do for content. A refusal (a Game Gear or SG-1000, an absent or short
+           file) logs one line and leaves media.bios NULL, so the ordinary no-content load draws
+           the test card. */
+        lr_apply_profile(&media);
         lr_bios(&media);
     }
     info.size = (uint32_t)sizeof info;
