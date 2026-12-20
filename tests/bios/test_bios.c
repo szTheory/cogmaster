@@ -1004,6 +1004,92 @@ static void nocart_state_leg(void)
     cogmaster_destroy(b);
 }
 
+/* A state load that must be refused with want and must change nothing: the state bytes are the
+   same before and after. */
+static void state_load_refused(cogmaster *m, const uint8_t *buf, size_t n, cogmaster_status want,
+                               const char *what)
+{
+    size_t before = save_to(m, state_c);
+    cogmaster_status got = cogmaster__state_load(m, buf, n);
+    if (got != want) {
+        fprintf(stderr, "state %s: status %d, want %d\n", what, (int)got, (int)want);
+        check_failures++;
+    }
+    CHECK_EQ_U64(save_to(m, state_d), before);
+    CHECK(memcmp(state_c, state_d, before) == 0);
+}
+
+/* A paged full-size boot saves and restores its three page registers in the reserved tail, and
+   the restored window follows them. The state size is unchanged by the phase, so a 128 KiB
+   instance's state is the same length as an 8 KiB instance's; a page the image lacks is corrupt,
+   an in-range resealed page loads, and a state one behaviour revision older is refused by design
+   (as every behaviour revision refuses older states), never accepted because format 19 stayed. */
+static void test_state_pages(void)
+{
+    bios_large_fill(131072u);
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, 131072u);
+    cogmaster *a = blank();
+    CHECK_EQ_U64(cogmaster_load(a, &media), COGMASTER_STATUS_OK);
+    /* $E0: cartridge off, work RAM on, BIOS on, card and expansion off. */
+    cogmaster__io_out(a, 0x3Eu, 0xE0u);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        cogmaster__bus_write(a, (uint16_t)(0xFFFDu + slot), (uint8_t)(3u + slot));
+    }
+    run_frames(a, 1u);
+    size_t n = save_to(a, state_a);
+
+    /* The reserved tail is the last 64 bytes: page 0, 1 and 2 then 61 zeros. */
+    size_t tail = n - 64u;
+    CHECK_EQ_U64(state_a[tail], 3u);
+    CHECK_EQ_U64(state_a[tail + 1u], 4u);
+    CHECK_EQ_U64(state_a[tail + 2u], 5u);
+    for (uint32_t i = 3u; i < 64u; i++) {
+        CHECK_EQ_U64(state_a[tail + i], 0u);
+    }
+
+    /* The phase leaves the state size alone: the same body as an 8 KiB instance. */
+    cogmaster *small = blank();
+    cogmaster_media small_media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(small, &small_media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(save_to(small, state_b), n);
+    cogmaster_destroy(small);
+
+    cogmaster *b = blank();
+    CHECK_EQ_U64(cogmaster_load(b, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_a, n), COGMASTER_STATUS_OK);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        CHECK_EQ_U64(b->bios.page[slot], 3u + slot);
+    }
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x0400u), bios_large[(3u << 14) | 0x400u]);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x4000u), bios_large[4u << 14]);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x8000u), bios_large[5u << 14]);
+
+    /* The image has 8 pages, so page 9 is corrupt; page 7 loads and is applied. */
+    memcpy(state_b, state_a, n);
+    state_b[tail] = 9u;
+    cogmaster__state_seal(state_b, n);
+    state_load_refused(b, state_b, n, COGMASTER_STATUS_ERR_STATE_CORRUPT, "page past the image");
+    memcpy(state_b, state_a, n);
+    state_b[tail] = 7u;
+    cogmaster__state_seal(state_b, n);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_b, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(b->bios.page[0], 7u);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x0400u), bios_large[(7u << 14) | 0x400u]);
+
+    /* One behaviour revision older is refused by design; format 19 did not change, so the tail
+       adds no second refusal reason. */
+    memcpy(state_b, state_a, n);
+    uint32_t older = COGMASTER_BEHAVIOUR_REVISION - 1u;
+    for (uint32_t i = 0; i < 4u; i++) {
+        state_b[16u + i] = (uint8_t)(older >> (8u * i));
+    }
+    cogmaster__state_seal(state_b, n);
+    state_load_refused(b, state_b, n, COGMASTER_STATUS_ERR_STATE_VERSION, "an older behaviour");
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 static void test_state(void)
 {
     static uint8_t clean[COGMASTER__BIOS_SIZE];
@@ -1013,6 +1099,7 @@ static void test_state(void)
     bios_fill(bios_img, 0x9E3779B9u);
     cart_fill();
     nocart_state_leg();
+    test_state_pages();
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
         cogmaster *m = boot_with(machine_id[mach], clean);
         run_frames(m, 3u);
