@@ -5,6 +5,7 @@
 # file(CONFIGURE ... NEWLINE_STYLE UNIX) or by the shell, never file(WRITE), which writes CRLF on Windows. Scripts
 # handed to a shell through -c hold no semicolon, which the command list would split.
 find_program(tooling_sh sh REQUIRED)
+find_program(tooling_jq jq REQUIRED)
 set(tooling ${PROJECT_BINARY_DIR}/policy/tooling)
 file(REMOVE_RECURSE ${tooling})
 file(MAKE_DIRECTORY ${tooling})
@@ -165,8 +166,9 @@ endforeach()
 
 # Fault prevented: a milestone-close check that reports all ok over a dirty tree or an off remote state, or that turns a
 # failed gh call into ok. One throwaway repository holds a copy of the script, a notes file and the release manifest, with
-# a remote-tracking main at its commit. A fake gh outside it answers every request already filtered, so the filters the
-# real gh applies are not run here, and refuses a request it does not know, so a request the script adds without an
+# a remote-tracking main at its commit. A fake gh outside it answers the release and main check-run queries and the
+# releases list as raw JSON and runs the script's own jq over them, so the name and rehearsal filters are exercised; it
+# answers the other requests already filtered and refuses one it does not know, so a request the script adds without an
 # answer turns the baseline into unknown. The driver resets the tree, applies one change, runs the script with the fake
 # first on PATH and asserts the exit status and the row by tolerant pattern.
 # Timeout: 60 s; 2 x 29.90 s, slowest of 7 runs, run 48475404538.
@@ -177,17 +179,37 @@ c=${CLOSE_CASE-}
 [ "$c" != offline ] || exit 1
 [ "$1" != repo ] || { echo o/r ; exit 0 ; }
 p=
+f=
+prev=
 for a
 do
+  case $prev in --jq) f=$a ;; esac
   case $a in repos/* | search/*) p=$a ;; esac
+  prev=$a
 done
+jqf() { printf '%s\n' "$1" | "$JQ" -r "$f"; }
 case $p in
   repos/o/r/commits/main) git rev-parse HEAD ;;
-  repos/o/r/commits/v*) echo success ;;
-  repos/o/r/commits/*) case $c in red_ci) echo failure ;; pending) echo in_progress ;; *) echo success ;; esac ;;
+  repos/o/r/commits/v*/check-runs?*)
+    case $c in
+      tag_ci_fail) jqf '{"check_runs":[{"name":"release-ci / CI required","conclusion":"failure"}]}' ;;
+      missing) jqf '{"check_runs":[]}' ;;
+      *) jqf '{"check_runs":[{"name":"CI required","conclusion":"failure"},{"name":"release-ci / CI required","conclusion":"success"}]}' ;;
+    esac ;;
+  repos/o/r/commits/*/check-runs?*)
+    case $c in
+      red_ci) jqf '{"check_runs":[{"name":"CI required","conclusion":"failure"}]}' ;;
+      pending) jqf '{"check_runs":[{"name":"CI required","status":"in_progress"}]}' ;;
+      *) jqf '{"check_runs":[{"name":"CI required","conclusion":"success"}]}' ;;
+    esac ;;
   repos/o/r/pulls?*) [ "$c" = open_pr ] && echo 1 || echo 0 ;;
   repos/o/r/releases/latest) case $c in release_tag|share_unknown) echo v0.0.9 ;; *) echo v0.1.0 ;; esac ;;
-  repos/o/r/releases) [ "$c" != draft ] || echo 123 ;;
+  repos/o/r/releases)
+    case $c in
+      stuck_draft) jqf '[{"id":123,"tag_name":"v0.1.0","draft":true}]' ;;
+      rehearsal_draft) jqf '[{"id":124,"tag_name":"rehearsal-1-1","draft":true}]' ;;
+      *) jqf '[]' ;;
+    esac ;;
   repos/o/r/compare/*) [ "$c" = unreleased ] && echo 2 || echo 0 ;;
   search/issues*) [ "$c" = release_pr ] && echo 1 || echo 0 ;;
   *) exit 1 ;;
@@ -198,6 +220,8 @@ set(tooling_close_run [=[
 cd "$1" && [ -d .git ] || exit 1
 PATH=$(cd "$2" && pwd):$PATH
 export PATH
+JQ=$3
+export JQ
 fail=0
 # check <case> <exit status> <pattern>...
 check() {
@@ -232,7 +256,11 @@ check untracked 1 '^tree +off'
 check open_pr 1 '^open-prs +off'
 check red_ci 1 '^main-ci +off'
 check release_tag 1 '^release +off'
-check draft 1 '^release +off'
+check stuck_draft 1 '^release +off'
+check rehearsal_draft 0 '^release +ok'
+check two_check 0 '^release +ok'
+check tag_ci_fail 1 '^release +off'
+check missing 2 '^release +unknown' 'close-check: 0 off, 1 unknown'
 check release_pr 1 '^release-pr +off'
 check unreleased 1 '^unreleased +off'
 check share_unknown 1 '^release +off' '^share +report +unknown range v0.0.9' 'close-check: 1 off, 0 unknown'
@@ -283,7 +311,7 @@ file(CHMOD ${tooling_close}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXE
   WORLD_READ WORLD_EXECUTE)
 file(CONFIGURE OUTPUT ${tooling_close}/run.sh CONTENT "${tooling_close_run}" @ONLY NEWLINE_STYLE UNIX)
 cogmaster_add_test(NAME policy.milestone_close
-  COMMAND ${tooling_sh} ${tooling_close}/run.sh ${tooling_close_repo} ${tooling_close}/shim
+  COMMAND ${tooling_sh} ${tooling_close}/run.sh ${tooling_close_repo} ${tooling_close}/shim ${tooling_jq}
   LABELS policy TIMEOUT 60)
 
 # Fault prevented: a failed pull-request file listing read as a non-release path, so a change to the release pipeline
@@ -437,7 +465,6 @@ cogmaster_add_test(NAME policy.digest.duration
 # Fault prevented: a job key carrying a trailing comment read as no key, so its timeout margin is never checked. The
 # display name must still win over the key, so a commented key with a name is asserted too.
 # Timeout: 60 s floor; new test, no runs yet.
-find_program(tooling_jq jq REQUIRED)
 file(CONFIGURE OUTPUT ${tooling_digest}/comment.yml NEWLINE_STYLE UNIX @ONLY CONTENT [=[
 name: Sample
 on: push
