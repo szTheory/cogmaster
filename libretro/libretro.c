@@ -945,7 +945,6 @@ bool retro_load_game(const struct retro_game_info *game)
     size_t dots;
     int had;
     int boot_bios;
-    int test_card;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -965,7 +964,6 @@ bool retro_load_game(const struct retro_game_info *game)
     media.size = (uint32_t)sizeof media;
     media.machine = game == NULL ? LR_NO_CONTENT_MACHINE : COGMASTER_MACHINE_AUTO;
     boot_bios = lr_option("cogmaster_boot", "bios");
-    test_card = 0;
     if (game != NULL) {
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
@@ -998,14 +996,16 @@ bool retro_load_game(const struct retro_game_info *game)
         /* A refused BIOS leaves the ordinary test card; its machine option still picks which
            test card. The retry below drops a region, TV, video mode or FM the library refuses
            on that machine, so the refusal never fails the load. */
-        test_card = media.bios == NULL;
     }
     info.size = (uint32_t)sizeof info;
     cogmaster_status st = cogmaster_load(inst, &media);
-    if (st == COGMASTER_STATUS_ERR_PROFILE_REJECTED && test_card) {
-        /* PAL is refused on a Game Gear or SG-1000, and a Game Gear video mode on a Master
-           System. The refused no-content BIOS still draws the test card, so those options
-           return to automatic and the machine option keeps its test card. */
+    if (st == COGMASTER_STATUS_ERR_PROFILE_REJECTED && game == NULL) {
+        /* A no-content load never fails on a profile the machine cannot take: PAL is refused on
+           a Game Gear or SG-1000, and a Game Gear video mode on a Master System. The region, TV,
+           video mode and FM return to automatic and the machine option keeps its test card or
+           its BIOS boot, which then runs in the machine's own video mode. The gate is "no
+           content", not "the BIOS was refused", because a loaded BIOS meets the same refusal;
+           a content load keeps the refusal. */
         media.region = COGMASTER_REGION_AUTO;
         media.tv = COGMASTER_TV_AUTO;
         media.video_mode = COGMASTER_VIDEO_AUTO;

@@ -58,7 +58,9 @@ current folder and no fallback from one file to another. The path is never built
 an option string. A European user who has only `bios_E.sms` and leaves the TV at the default NTSC gets the fast
 boot and one warning; set the region to PAL. A Game Gear game is never started through a BIOS. With no content,
 the machine, region, video mode and FM options resolve the profile the BIOS runs on exactly as they do for a
-cartridge.
+cartridge. When a loaded BIOS meets an option its machine cannot take, a Game Gear video mode on a Master System
+or PAL on a Game Gear, the region, TV, video mode and FM return to automatic and the BIOS still boots, in the
+machine's own video mode; the machine option stands and the load does not fail over an option.
 
 Every refusal, an absent folder or file, a file that is not 8,192 bytes or a Game Gear game, gives the ordinary fast
 boot and one warning in RetroArch's log that names the file and never the folder; a load never fails because of a

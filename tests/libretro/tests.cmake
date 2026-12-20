@@ -24,10 +24,15 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
   endfunction()
   # One leg: the module under the host with a boot option, a region option and a system folder must
-  # deliver digest, ask for the folder calls times and log lines lines holding word.
+  # deliver digest, ask for the folder calls times and log lines lines holding word. An optional
+  # tenth argument sets the Game Gear mode option; it is automatic when a leg names none.
   function(leg cart digest boot region dir calls lines word)
+    set(gg_mode auto)
+    if(ARGC GREATER 9)
+      set(gg_mode ${ARGV9})
+    endif()
     execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios ${cart} ${K} ${digest} ${boot} ${region}
-        "${dir}" ${calls} ${lines} "${word}"
+        "${dir}" ${calls} ${lines} "${word}" ${gg_mode}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "boot ${boot}, region ${region}, folder ${dir}: exit ${rc}\n${out}${err}")
@@ -141,6 +146,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # A PAL region with the Game Gear machine is a profile the library refuses; the refused
   # no-content BIOS must still give the GG test card and one line, not a failed load.
   leg(@nocontent-gg ${TESTCARD_GG} bios pal @null 0 1 "Game Gear")
+  # A valid BIOS with a Game Gear video mode on the SMS2 default is a profile the library refuses
+  # too, even though the BIOS loaded. The retry is gated on no content, not on a refused BIOS, so
+  # the BIOS still boots, in the machine's own SMS video, with no line.
+  leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 - gg)
   # An absent BIOS keeps the warn-and-fast-boot path with no content too: one folder call, one
   # line naming the U file, and the SMS test card.
   leg(@nocontent ${TESTCARD_SMS} bios auto @null 1 1 "${file_U}")

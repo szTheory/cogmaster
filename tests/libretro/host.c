@@ -1762,11 +1762,11 @@ int main(int argc, char **argv)
     unsigned run, aspect_w, aspect_h, bad_counts = 0;
     size_t total = 0;
 
-    if (argc == 12 && strcmp(argv[2], "bios") == 0) {
+    if ((argc == 12 || argc == 13) && strcmp(argv[2], "bios") == 0) {
         if (!module_open(argv[1]))
             return 1;
         resolve_all();
-        int rc = missing != NULL ? 1 : bios_test(argv + 3);
+        int rc = missing != NULL ? 1 : bios_test(argv + 3, argc == 13 ? argv[12] : "auto");
         module_close();
         return rc;
     }

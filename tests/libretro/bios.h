@@ -1,7 +1,8 @@
 /* The BIOS boot option through the adapter, one leg per call. The cmake script that registers the
    test builds the system folders, asks the runner for the frame digest each leg must give, and
    passes the leg's setup and what it must see: the digest at frame K, how often the adapter asked
-   for the system folder, how many lines it logged and a word that line must hold. The folder is
+   for the system folder, how many lines it logged, a word that line must hold and the Game Gear
+   mode option (auto unless a leg says otherwise). The folder is
    given as a path, or as @null (the frontend answers NULL), @empty (an empty string), @long (a path
    no 512-byte buffer holds) or @false=PATH (the frontend answers false although it fills the path
    in). The adapter must fall back to the fast boot on every refusal, so the digest of a refusal is
@@ -15,8 +16,9 @@ static int bios_ends_with(const char *s, const char *tail)
     return n >= t && strcmp(s + n - t, tail) == 0;
 }
 
-/* a: cartridge, frames, digest, boot, region, folder, calls, lines, word. */
-static int bios_test(char **a)
+/* a: cartridge, frames, digest, boot, region, folder, calls, lines, word; gg_mode: the Game Gear
+   mode option, "auto" when a leg names none. */
+static int bios_test(char **a, const char *gg_mode)
 {
     static uint8_t image[262144];
     static char long_dir[600];
@@ -35,6 +37,7 @@ static int bios_test(char **a)
     want_w = gg ? 160u : 256u;
     want_h = gg ? 144u : 192u;
     option_machine = nocontent && gg ? "gg" : NULL;
+    option_mode = gg_mode;
     option_boot = a[3];
     option_region = a[4];
     if (strcmp(a[5], "@null") == 0) {
