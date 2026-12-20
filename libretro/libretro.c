@@ -905,6 +905,7 @@ bool retro_load_game(const struct retro_game_info *game)
     cogmaster_media media;
     size_t dots;
     int had;
+    int boot_bios;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -923,6 +924,7 @@ bool retro_load_game(const struct retro_game_info *game)
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
     media.machine = game == NULL ? LR_NO_CONTENT_MACHINE : COGMASTER_MACHINE_AUTO;
+    boot_bios = lr_option("cogmaster_boot", "bios");
     if (game != NULL) {
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
@@ -973,8 +975,34 @@ bool retro_load_game(const struct retro_game_info *game)
             media.fm = COGMASTER_FM_ON;
         media.image = game->data;
         media.image_size = game->size;
-        if (lr_option("cogmaster_boot", "bios"))
+        if (boot_bios)
             lr_bios(&media);
+    } else if (boot_bios) {
+        /* With no content the boot option chooses the BIOS alone. The machine, region and TV
+           options resolve the profile and the file name before lr_bios reads it, exactly as they
+           do for content. A refusal (a Game Gear or SG-1000, an absent or short file) logs one
+           line and leaves media.bios NULL, so the ordinary no-content load draws the test card. */
+        if (lr_option("cogmaster_machine", "sms2"))
+            media.machine = COGMASTER_MACHINE_SMS2;
+        if (lr_option("cogmaster_machine", "sms1"))
+            media.machine = COGMASTER_MACHINE_SMS1;
+        if (lr_option("cogmaster_machine", "gg"))
+            media.machine = COGMASTER_MACHINE_GG;
+        if (lr_option("cogmaster_machine", "sg1000"))
+            media.machine = COGMASTER_MACHINE_SG1000;
+        if (lr_option("cogmaster_region", "pal")) {
+            media.tv = COGMASTER_TV_PAL;
+            media.region = COGMASTER_REGION_EXPORT;
+        }
+        if (lr_option("cogmaster_region", "ntsc-u")) {
+            media.tv = COGMASTER_TV_NTSC;
+            media.region = COGMASTER_REGION_EXPORT;
+        }
+        if (lr_option("cogmaster_region", "ntsc-j")) {
+            media.tv = COGMASTER_TV_NTSC;
+            media.region = COGMASTER_REGION_JAPAN;
+        }
+        lr_bios(&media);
     }
     info.size = (uint32_t)sizeof info;
     if (cogmaster_load(inst, &media) != COGMASTER_STATUS_OK ||

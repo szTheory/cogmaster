@@ -5,7 +5,9 @@
    given as a path, or as @null (the frontend answers NULL), @empty (an empty string), @long (a path
    no 512-byte buffer holds) or @false=PATH (the frontend answers false although it fills the path
    in). The adapter must fall back to the fast boot on every refusal, so the digest of a refusal is
-   the fast one. */
+   the fast one. A cartridge of @nocontent or @nocontent-gg loads with no content instead of a
+   file, so the no-cartridge BIOS path is judged against the runner's; the -gg marker also selects
+   the Game Gear machine option. */
 
 static int bios_ends_with(const char *s, const char *tail)
 {
@@ -18,16 +20,21 @@ static int bios_test(char **a)
 {
     static uint8_t image[262144];
     static char long_dir[600];
-    FILE *f = fopen(a[0], "rb");
-    if (f == NULL) {
-        return 1;
+    int nocontent = strcmp(a[0], "@nocontent") == 0 || strcmp(a[0], "@nocontent-gg") == 0;
+    int gg = nocontent ? strcmp(a[0], "@nocontent-gg") == 0 : bios_ends_with(a[0], ".gg");
+    size_t n = 0;
+    if (!nocontent) {
+        FILE *f = fopen(a[0], "rb");
+        if (f == NULL) {
+            return 1;
+        }
+        n = fread(image, 1u, sizeof image, f);
+        CHECK(n != 0u && feof(f));
+        CHECK_EQ_U64(fclose(f), 0u);
     }
-    size_t n = fread(image, 1u, sizeof image, f);
-    CHECK(n != 0u && feof(f));
-    CHECK_EQ_U64(fclose(f), 0u);
-    int gg = bios_ends_with(a[0], ".gg");
     want_w = gg ? 160u : 256u;
     want_h = gg ? 144u : 192u;
+    option_machine = nocontent && gg ? "gg" : NULL;
     option_boot = a[3];
     option_region = a[4];
     if (strcmp(a[5], "@null") == 0) {
@@ -49,7 +56,7 @@ static int bios_test(char **a)
     struct retro_game_info game = {0};
     game.data = image;
     game.size = n;
-    bool loaded = p_load_game(&game);
+    bool loaded = p_load_game(nocontent ? NULL : &game);
     CHECK(loaded);
     if (loaded) {
         char hex[65];
