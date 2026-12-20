@@ -34,10 +34,12 @@ foreach(file IN LISTS files)
   # A static library or object archive starts with the eight-byte ar magic
   # "!<arch>\n"; the copier size+NUL rule reads those NULs as a firmware header,
   # so skip it for that member only. Digest tables above already saw the file.
+  # The sizes are the copier-headered forms and the bare 128 KiB and 256 KiB
+  # built-in-game images, which start with a NUL of their own.
   file(READ "${file}" ar_head LIMIT 8 HEX)
   file(READ "${file}" head LIMIT 4096 HEX)
   if(label MATCHES "\\.zip:" AND NOT ar_head STREQUAL "213c617263683e0a"
-      AND size MATCHES "^(1536|8704|16896|131584|262656)$" AND head MATCHES "^([0-9a-f][0-9a-f])*00")
+      AND size MATCHES "^(1536|8704|16896|131072|131584|262144|262656)$" AND head MATCHES "^([0-9a-f][0-9a-f])*00")
     message(FATAL_ERROR "firmware_scan: ${label}: copier-headered firmware-class size with a NUL")
   endif()
 endforeach()
