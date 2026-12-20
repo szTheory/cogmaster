@@ -29,7 +29,9 @@ int main(void)
 {
     CHECK_EQ_U64(COGMASTER_API_VERSION, 19u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 26u);
+    /* Behaviour is a floor at 26, the revision this feature last shipped at,
+       because it predates the 27 bump; API and state stay exact. */
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 26u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
 
     CHECK_EQ_U64(COGMASTER_CHEAT_KIND_GAME_GENIE, 0u);
@@ -47,7 +49,7 @@ int main(void)
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(v.api, 19u);
-    CHECK_EQ_U64(v.behaviour, 26u);
+    CHECK(v.behaviour >= 26u);
     CHECK_EQ_U64(v.state, 19u);
 
     /* A 16 KiB ROM-only image: HALT at $0000 and a cartridge byte at $0100. */
