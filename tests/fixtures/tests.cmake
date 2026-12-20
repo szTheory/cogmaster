@@ -1371,6 +1371,18 @@ foreach(spec IN ITEMS bios_probe:sms:PROBE=1 bios_shape:bin:FULL=1 bios_shape_ba
     DEPENDS ${fixtures_src}/bios_shape.asm ${fixtures_src}/bios_shape.link VERBATIM)
   list(APPEND fixtures_images ${image})
 endforeach()
+# The synthetic no-cartridge BIOS: one MIT source, one 8 KiB bank, built only and never committed.
+# Its digest is pinned in tests/built/expected.txt and judged by fixtures.bios_nocart.pin.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/bios_nocart.link)
+set(bios_nocart_image ${COGMASTER_FIXTURES_DIR}/bios_nocart.bin)
+add_custom_command(OUTPUT ${bios_nocart_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/bios_nocart.o bios_nocart.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/bios_nocart.link ${bios_nocart_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/bios_nocart.asm ${fixtures_src}/bios_nocart.link
+    ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${bios_nocart_image})
 # One function builds every Graphics I and II image from two sources, as vdp_lines builds its three: the
 # image name, the source (legacy_modes or legacy_sprites) and the -D define that picks the variant. Each
 # image gets its own link file, because the linker names the object it reads.
@@ -1847,6 +1859,16 @@ set(fixtures_mailbox -DCASE=mailbox -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built
   -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DPROFILE=sms-export)
 set(fixtures_out ${PROJECT_BINARY_DIR}/tests/mailbox)
 file(MAKE_DIRECTORY ${fixtures_out})
+
+# Fault prevented: the synthetic no-cartridge BIOS assembled to different bytes than the ones
+# pinned (another assembler, a changed source, CRLF line endings), so the probe and picture proofs
+# would judge a different program than the one pinned.
+# Timeout: 20 s floor; 2 x 0.06 s (windows-arm64), slowest of 9 runs, run 43074158512.
+cogmaster_add_test(NAME fixtures.bios_nocart.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=bios_nocart
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 foreach(variant IN ITEMS baseline start)
   set(input "")
   if(variant STREQUAL "start")
