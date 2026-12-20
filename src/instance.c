@@ -380,6 +380,7 @@ cogmaster_status cogmaster_get_info(const cogmaster *m, cogmaster_info *out)
     /* A table default the profile cannot take reads as a pad. */
     info.default_port1 = cogmaster__device_ok(m, m->table_device[0]) ? m->table_device[0] : 0u;
     info.default_port2 = cogmaster__device_ok(m, m->table_device[1]) ? m->table_device[1] : 0u;
+    info.bios_size = m->bios.size;
     /* NTSC: a frame is 262 lines of 684 ticks, 179,208 ticks. A tick is a
        third of a Z80 cycle and the Z80 runs at 315/88 MHz, so the tick clock
        is 315/88 MHz x 3 (about 10,738,636 Hz) and the frame rate reduces to

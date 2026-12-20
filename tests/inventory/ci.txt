@@ -12,6 +12,7 @@ abi.api_v17	abi,portable
 abi.api_v18	abi,portable
 abi.api_v19	abi,portable
 abi.api_v2	abi,portable
+abi.api_v20	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable

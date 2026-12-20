@@ -651,7 +651,8 @@ _Static_assert(offsetof(cogmaster_info, audio_channels) == 60, "info.audio_chann
 _Static_assert(offsetof(cogmaster_info, fm) == 64, "info.fm");
 _Static_assert(offsetof(cogmaster_info, default_port1) == 68, "info.default_port1");
 _Static_assert(offsetof(cogmaster_info, default_port2) == 72, "info.default_port2");
-_Static_assert(sizeof(cogmaster_info) == 76, "info size");
+_Static_assert(offsetof(cogmaster_info, bios_size) == 76, "info.bios_size");
+_Static_assert(sizeof(cogmaster_info) == 80, "info size");
 
 _Static_assert(offsetof(cogmaster_frame, size) == 0, "frame.size");
 _Static_assert(offsetof(cogmaster_frame, pixels) == COGMASTER__P, "frame.pixels");
