@@ -311,9 +311,8 @@ check with its lane's inventory and labels. Every action is pinned by full commi
 
 | Job | Runner | Runs |
 |---|---|---|
-| `changes` | `ubuntu-26.04` | `scripts/classify-changes.sh` on the pull request's paths: `heavy`, and `release_inputs` (`true`, `false`, or `unknown` when the file listing could not be read), which is now advisory: it no longer gates the rehearsal, which runs on every push, schedule and dispatch. |
+| `changes` | `ubuntu-26.04` | pull requests: the base commit's `scripts/classify-changes.sh` on the paths (`heavy`; `release_inputs`, now advisory) and `scripts/check-title.sh` on the title and body. Returns early otherwise. |
 | `hygiene` | `ubuntu-26.04` | preset `hygiene` |
-| `title` | `ubuntu-26.04` | pull requests only: `scripts/check-title.sh` on the live title and body |
 | `build` ×2 | `ubuntu-26.04`, `ubuntu-26.04-arm` | preset `ci`; uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>` |
 | `build-platform` ×4 | macOS and Windows, x64 and arm64 | preset `ci` (`ci-msvc` on Windows); uploads `archives-<os>-<arch>` and `hashes-<os>-<arch>`; macOS arm64 also runs the README install line and uploads `retroarch-owned-input`. Skipped on pull requests. |
 | `asan` | `ubuntu-26.04` | preset `asan` |
@@ -340,7 +339,7 @@ required, so the platform jobs can be skipped on a PR without blocking it.**
 
 **The roll-up.** The ruleset requires one check, `CI required`. It always runs and passes only when every job it
 needs succeeded, except: the heavy jobs may be skipped when `changes` says `heavy=false`, which happens only when
-every changed path is under `.planning/`; `title` and `perf` may be skipped outside pull requests; `perf` in a
+every changed path is under `.planning/`; `perf` may be skipped outside pull requests; `perf` in a
 nested call that passes `ref`; `build-platform` and `retroarch` on a pull request; and `rehearsal` and `cleanup`
 on a pull request or in that nested call. A `build-platform`, `retroarch` or `hash-equality` skip is never allowed
 in the release call: that is the path publishing depends on.
@@ -359,10 +358,11 @@ and roll-up jobs have a 5-minute floor. A workflow with no runs yet uses `5-minu
 first run is recorded.
 
 **The title.** The squash commit on `main` takes the pull request's title and body, and release-please reads its
-type. `title` passes a Conventional Commit title with a lower-case subject, such as `fix(runner): exit 2 on a
-missing file`. It fails a scope that starts with a digit, a `Phase 1: Name` title, `feat`, `fix` or `perf` scoped
-to pipeline work, and any CI skip token in the title or body. Editing the title reruns it. Try one locally:
-`echo | sh scripts/check-title.sh 'fix: x'`.
+type. The `changes` job runs `scripts/check-title.sh`: it passes a Conventional Commit title with a lower-case
+subject, such as `fix(runner): exit 2 on a missing file`, and fails a scope that starts with a digit, a
+`Phase 1: Name` title, `feat`, `fix` or `perf` scoped to pipeline work, any CI skip token, and a source path under
+`src/`, `include/`, `runner/`, `host/`, `libretro/` or `cmake/` (or a failed listing) without a `feat`, `fix` or
+`perf` title. Editing the title reruns it. Try one locally: `echo | sh scripts/check-title.sh 'fix: x'`.
 
 **Concurrency.** A new push to a pull request cancels that pull request's run in progress. Runs on `main` are
 never cancelled, and a call from `release.yml` does not queue behind the push run on the same commit.

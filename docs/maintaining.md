@@ -14,7 +14,7 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
 1. A pull request is squash-merged into `main`. Its title becomes the commit subject, and release-please reads
    that Conventional Commit to decide the next version: before 1.0, `feat` and a breaking change bump the minor
    version, `fix` and `perf` bump the patch, and `docs`, `chore`, `ci`, `test`, `build`, `refactor` and `style`
-   cut no release. Write `ci:`, not `fix(ci):`, for pipeline work; the `title` check refuses the latter.
+   cut no release. Write `ci:`, not `fix(ci):`, for pipeline work; the title step in `changes` refuses the latter.
 2. The `release-please` job mints a token for the release App, then opens or updates the release pull request,
    which edits only `version.txt`, `.release-please-manifest.json` and `CHANGELOG.md`. When it creates that pull
    request, the same job turns on squash auto-merge for it with the App's token.
