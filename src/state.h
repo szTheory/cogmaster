@@ -7,7 +7,8 @@
    fail (ARCHITECTURE section 7).
 
    State format 19 writes a u16 ram_length before the work RAM (1 KiB on the
-   SG-1000, 8 KiB otherwise) and ends the body with a 64-byte reserved block.
+   SG-1000, 8 KiB otherwise) and ends the body with a 64-byte reserved block:
+   the three BIOS page registers, one byte each, then 61 zero bytes.
 
    Every multi-byte value is written one byte at a time, least significant
    first, so the bytes are the same on every platform. The public
