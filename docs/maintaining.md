@@ -73,6 +73,20 @@ immutable release can never be reused.
 After any rehearsal, `gh release list` shows no `rehearsal-*` release and
 `git ls-remote --tags origin 'rehearsal-*'` prints nothing.
 
+## Base-commit gates
+
+A pull request that edits a gate is judged by the base commit's copy, not its own. The `changes` job runs
+`git show <base sha>:scripts/classify-changes.sh` and `:scripts/check-title.sh`, and the `hygiene` job overwrites
+`CMakePresets.json`, `scripts/hygiene.sh` and every `tests/cmake/*` file with the base commit's copy before the
+preset runs; the head test registration and inventories stay head, so the base programs are judged by the head
+tests. A rule added to `scripts/hygiene.sh` (or a change to a `tests/cmake` program) therefore lands in two steps:
+the base program with the head test cannot pass until a follow-up pull request carries the test past the base. A
+missing base sha or an unreadable base file fails the job with a named `gate:` message rather than falling back to
+the head copy. The `tests/policy/workflow_cases.cmake` gates (`policy.gate_base_copy` and
+`policy.permissions_union`) are head data, so a pull request can weaken them in the same change that widens a
+`ci.yml` job's permissions; like the compatibility ratchet they guard accidental or unreviewed flips, not an author
+who can edit the check.
+
 ## Re-running a failed release
 
 - **A real release:** open the failed run and choose "Re-run failed jobs". `publish` is safe to re-run: uploads
