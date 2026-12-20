@@ -512,6 +512,7 @@ libretro.state.roundtrip.rgb565	libretro,portable
 libretro.state.runahead	libretro,portable
 libretro.state.system_ram	libretro,portable
 libretro.vendored	libretro
+mame.compare_self_test	portable
 mapper.codemasters.banks	mapper,portable
 mapper.codemasters.ram	mapper,portable
 mapper.codemasters.wrap	mapper,portable
