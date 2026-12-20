@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.1](https://github.com/szTheory/cogmaster/compare/v0.33.0...v0.33.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* read the gates from the base commit and close the release path's gaps ([#146](https://github.com/szTheory/cogmaster/issues/146)) ([1866616](https://github.com/szTheory/cogmaster/commit/18666169a0f8af08e4dd9e0072abcf87e096a78e))
+
 ## [0.33.0](https://github.com/szTheory/cogmaster/compare/v0.32.7...v0.33.0) (2026-12-19)
 
 
