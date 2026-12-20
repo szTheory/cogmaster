@@ -88,11 +88,14 @@ uint32_t cogmaster__auto_machine(const char *path, const uint8_t *image, size_t 
     if (info.machine_guess != COGMASTER_MACHINE_AUTO) {
         return info.machine_guess;
     }
-    if (cogmaster__has_extension(path, ".gg")) {
+    /* A no-content boot has no path: the probe above already refused the NULL image and left the
+       zeroed machine guess, so the extensions are only read when there is a path to read. */
+    if (path != NULL && cogmaster__has_extension(path, ".gg")) {
         return COGMASTER_MACHINE_GG;
     }
     /* The SG-1000 and the SC-3000 share the cartridge format; .sc runs as SG. */
-    if (cogmaster__has_extension(path, ".sg") || cogmaster__has_extension(path, ".sc")) {
+    if (path != NULL &&
+        (cogmaster__has_extension(path, ".sg") || cogmaster__has_extension(path, ".sc"))) {
         return COGMASTER_MACHINE_SG1000;
     }
     return COGMASTER_MACHINE_SMS2;

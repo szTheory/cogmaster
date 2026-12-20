@@ -13,7 +13,7 @@ extern "C" {
 
 #define COGMASTER_API_VERSION 19
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 25
+#define COGMASTER_BEHAVIOUR_REVISION 26
 #define COGMASTER_STATE_FORMAT_VERSION 19
 
 typedef uint32_t cogmaster_status;
@@ -156,7 +156,8 @@ typedef struct cogmaster_versions {
 
 typedef struct cogmaster_media {
     uint32_t size;
-    const void *image; /* NULL with image_size 0: the built-in test card */
+    const void *image; /* NULL with image_size 0: the built-in test card, or a BIOS-only boot when
+                          bios is set */
     size_t image_size;
     uint32_t machine; /* COGMASTER_MACHINE_* */
     uint32_t region;  /* COGMASTER_REGION_* */

@@ -1615,7 +1615,20 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(2 "${first}" --frames 1 ${cart} --boot bios --bios)
       expect_exit(2 "${first}" --frames 1 ${cart} --bios ${bios})
       expect_exit(2 "${first}" --frames 1 ${cart} --boot fast --bios ${bios})
-      expect_exit(2 "${first}" --frames 1 --boot bios --bios ${bios})
+      # A BIOS with no cartridge is the phase's feature, not a misuse: it reads and labels the BIOS,
+      # runs it and prints a frame hash that cannot be the test card's. Fault prevented: a no-content
+      # BIOS run still refused as a usage error, or short-circuited to the test-card picture.
+      if(NOT DEFINED EXPECTED)
+        message(FATAL_ERROR "bios_grammar: -DEXPECTED is required")
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --boot bios --bios ${bios} --hash
+        RESULT_VARIABLE no_content_rc OUTPUT_VARIABLE no_content_out ERROR_VARIABLE no_content_out)
+      if(NOT no_content_rc STREQUAL "0" OR NOT no_content_out MATCHES "frame 1 sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "--frames 1 --boot bios --bios ${bios} --hash with no file: exit ${no_content_rc}\n${no_content_out}")
+      endif()
+      if(CMAKE_MATCH_1 STREQUAL EXPECTED)
+        message(FATAL_ERROR "the no-content BIOS run printed the test-card hash ${EXPECTED}\n${no_content_out}")
+      endif()
       expect_exit(2 "${first}" --probe ${cart} --boot bios --bios ${bios})
       expect_exit(2 "${first}" --probe ${cart} --boot fast)
       expect_exit(2 "${first}" --probe ${cart} --bios ${bios})
@@ -1623,6 +1636,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(2 "${first}" --frames 2 ${cart} --boot bios --bios ${bios} --expect ${OUT}/run.expect)
       # Control: the same expectation with fast boot is accepted and prints the execution line.
       expect_exit(0 "execution machine=" --frames 2 ${cart} --boot fast --expect ${OUT}/run.expect)
+      # The same combinations with no file are still usage errors: a BIOS alone, with fast boot, or
+      # with --expect.
+      expect_exit(2 "${first}" --frames 1 --bios ${bios})
+      expect_exit(2 "${first}" --frames 1 --boot fast --bios ${bios})
+      expect_exit(2 "${first}" --frames 2 --boot bios --bios ${bios} --expect ${OUT}/run.expect)
       # Nothing is read before a usage error: a missing BIOS and a missing cartridge are still exit 2.
       expect_exit(2 "${first}" --frames 1 --boot fast --bios ${OUT}/absent.bin ${SEEDS}/missing.sms)
     elseif(CASE STREQUAL "bios_refusals")
@@ -1641,6 +1659,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
         expect_exit(77 "${why} file of (over )?[0-9]+ bytes" --frames 1 --boot bios --bios ${OUT}/size${size}.bin ${cart})
       endforeach()
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin ${cart})
+      # The same refusals with no cartridge: the BIOS is what is read and refused.
+      expect_exit(77 "${why}" --frames 1 --boot bios)
+      expect_exit(77 "${why}" --frames 1 --boot bios --bios ${OUT}/absent.bin)
+      expect_exit(1 "cannot read the BIOS file" --frames 1 --boot bios --bios ${OUT})
+      expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin)
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
@@ -1664,6 +1687,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/short.bin ${here})
       expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/bios.bin --machine gg ${here})
       expect_no_echo(77 "BIOS" --frames 1 --boot bios ${here})
+      expect_no_echo(77 "BIOS" --frames 1 --boot bios --bios ${marker}/absent.bin)
       expect_no_echo(1 "BIOS" --frames 1 --boot bios --bios ${marker} ${here})
       expect_no_echo(0 "BIOS not recognised" --frames 1 --boot bios --bios ${marker}/bios.bin ${here})
       # Control: a cartridge path is echoed by its own error, so the marker check can fail.
@@ -2590,7 +2614,7 @@ endforeach()
 # Timeout: 20 s floor; 2 x 0.61 s (be32), slowest of 9 runs, run 43074158512.
 foreach(bios_case IN ITEMS grammar refusals no_path_echo)
   cogmaster_add_test(NAME runner.bios.${bios_case}
-    COMMAND ${runner_check} -DCASE=bios_${bios_case}
+    COMMAND ${runner_check} -DCASE=bios_${bios_case} -DEXPECTED=${COGMASTER_TESTCARD_SHA256_SMS}
       -DOUT=${PROJECT_BINARY_DIR}/tests/bios-${bios_case} -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 20)
 endforeach()

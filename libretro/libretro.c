@@ -895,6 +895,45 @@ static void lr_bios(cogmaster_media *media)
     lr_log(line);
 }
 
+/* Applies the machine, Game Gear mode, region/TV and FM options to media. Both a content load
+   and a no-content BIOS boot call it, so the two cannot disagree on an option. The machine
+   option is applied after the content probe, so a positive guess never overrides it. */
+static void lr_apply_profile(cogmaster_media *media)
+{
+    if (lr_option("cogmaster_machine", "sms2"))
+        media->machine = COGMASTER_MACHINE_SMS2;
+    if (lr_option("cogmaster_machine", "sms1"))
+        media->machine = COGMASTER_MACHINE_SMS1;
+    if (lr_option("cogmaster_machine", "gg"))
+        media->machine = COGMASTER_MACHINE_GG;
+    if (lr_option("cogmaster_machine", "sg1000"))
+        media->machine = COGMASTER_MACHINE_SG1000;
+    if (lr_option("cogmaster_gg_mode", "sms"))
+        media->video_mode = COGMASTER_VIDEO_SMS;
+    if (lr_option("cogmaster_gg_mode", "gg"))
+        media->video_mode = COGMASTER_VIDEO_GG;
+    if (lr_option("cogmaster_region", "pal")) {
+        media->tv = COGMASTER_TV_PAL;
+        media->region = COGMASTER_REGION_EXPORT;
+    }
+    if (lr_option("cogmaster_region", "ntsc-u")) {
+        media->tv = COGMASTER_TV_NTSC;
+        media->region = COGMASTER_REGION_EXPORT;
+    }
+    if (lr_option("cogmaster_region", "ntsc-j")) {
+        media->tv = COGMASTER_TV_NTSC;
+        media->region = COGMASTER_REGION_JAPAN;
+    }
+    /* Automatic attaches the FM unit on Japanese content only; Off never does. On forces it
+       on a Master System, and on a Game Gear, which has none, stays automatic so the content
+       still loads. */
+    if (lr_option("cogmaster_fm", "off"))
+        media->fm = COGMASTER_FM_OFF;
+    if (lr_option("cogmaster_fm", "on") && media->machine != COGMASTER_MACHINE_GG &&
+        media->machine != COGMASTER_MACHINE_SG1000)
+        media->fm = COGMASTER_FM_ON;
+}
+
 /* L7761. A NULL game loads the test card; content uses game.data and size.
    XRGB8888, or RGB565 in the test build, is requested here (L865);
    the default 0RGB1555 is deprecated. The frame buffers are allocated once,
@@ -905,6 +944,7 @@ bool retro_load_game(const struct retro_game_info *game)
     cogmaster_media media;
     size_t dots;
     int had;
+    int boot_bios;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -923,6 +963,7 @@ bool retro_load_game(const struct retro_game_info *game)
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
     media.machine = game == NULL ? LR_NO_CONTENT_MACHINE : COGMASTER_MACHINE_AUTO;
+    boot_bios = lr_option("cogmaster_boot", "bios");
     if (game != NULL) {
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
@@ -939,46 +980,40 @@ bool retro_load_game(const struct retro_game_info *game)
         if (media.machine == COGMASTER_MACHINE_AUTO &&
             (lr_has_extension(game->path, ".sg") || lr_has_extension(game->path, ".sc")))
             media.machine = COGMASTER_MACHINE_SG1000;
-        if (lr_option("cogmaster_machine", "sms2"))
-            media.machine = COGMASTER_MACHINE_SMS2;
-        if (lr_option("cogmaster_machine", "sms1"))
-            media.machine = COGMASTER_MACHINE_SMS1;
-        if (lr_option("cogmaster_machine", "gg"))
-            media.machine = COGMASTER_MACHINE_GG;
-        if (lr_option("cogmaster_machine", "sg1000"))
-            media.machine = COGMASTER_MACHINE_SG1000;
-        if (lr_option("cogmaster_gg_mode", "sms"))
-            media.video_mode = COGMASTER_VIDEO_SMS;
-        if (lr_option("cogmaster_gg_mode", "gg"))
-            media.video_mode = COGMASTER_VIDEO_GG;
-        if (lr_option("cogmaster_region", "pal")) {
-            media.tv = COGMASTER_TV_PAL;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-u")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_EXPORT;
-        }
-        if (lr_option("cogmaster_region", "ntsc-j")) {
-            media.tv = COGMASTER_TV_NTSC;
-            media.region = COGMASTER_REGION_JAPAN;
-        }
-        /* Automatic attaches the FM unit on Japanese content only; Off never does. On forces it
-           on a Master System, and on a Game Gear, which has none, stays automatic so the content
-           still loads. */
-        if (lr_option("cogmaster_fm", "off"))
-            media.fm = COGMASTER_FM_OFF;
-        if (lr_option("cogmaster_fm", "on") && media.machine != COGMASTER_MACHINE_GG &&
-            media.machine != COGMASTER_MACHINE_SG1000)
-            media.fm = COGMASTER_FM_ON;
+        lr_apply_profile(&media);
         media.image = game->data;
         media.image_size = game->size;
-        if (lr_option("cogmaster_boot", "bios"))
+        if (boot_bios)
             lr_bios(&media);
+    } else if (boot_bios) {
+        /* With no content the boot option chooses the BIOS alone. The machine, region, TV, video
+           mode and FM options resolve the profile and the file name before lr_bios reads it,
+           exactly as they do for content. A refusal (a Game Gear or SG-1000, an absent or short
+           file) logs one line and leaves media.bios NULL, so the ordinary no-content load draws
+           the test card. */
+        lr_apply_profile(&media);
+        lr_bios(&media);
+        /* A refused BIOS leaves the ordinary test card; its machine option still picks which
+           test card. The retry below drops a region, TV, video mode or FM the library refuses
+           on that machine, so the refusal never fails the load. */
     }
     info.size = (uint32_t)sizeof info;
-    if (cogmaster_load(inst, &media) != COGMASTER_STATUS_OK ||
-        cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK || info.fps_num == 0u) {
+    cogmaster_status st = cogmaster_load(inst, &media);
+    if (st == COGMASTER_STATUS_ERR_PROFILE_REJECTED && game == NULL) {
+        /* A no-content load never fails on a profile the machine cannot take: PAL is refused on
+           a Game Gear or SG-1000, and a Game Gear video mode on a Master System. The region, TV,
+           video mode and FM return to automatic and the machine option keeps its test card or
+           its BIOS boot, which then runs in the machine's own video mode. The gate is "no
+           content", not "the BIOS was refused", because a loaded BIOS meets the same refusal;
+           a content load keeps the refusal. */
+        media.region = COGMASTER_REGION_AUTO;
+        media.tv = COGMASTER_TV_AUTO;
+        media.video_mode = COGMASTER_VIDEO_AUTO;
+        media.fm = COGMASTER_FM_AUTO;
+        st = cogmaster_load(inst, &media);
+    }
+    if (st != COGMASTER_STATUS_OK || cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK ||
+        info.fps_num == 0u) {
         lr_unload();
         if (had) {
             lr_log("cheat clear");

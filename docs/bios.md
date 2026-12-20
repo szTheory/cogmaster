@@ -7,11 +7,13 @@ public digests of known dumps live in [ASSET_POLICY.md](../ASSET_POLICY.md) and 
 
 ## What you bring
 
-A dump of exactly 8,192 bytes from a Master System, which you own. The Game Gear BIOS (1,024 bytes), the 16,384 byte
-store-display image and the larger images with a built-in game are not run in this release; when the runner
-recognises one of them it says so, and it still refuses it. The 8 KiB images of the public table are Master System 1
-class (they belong to the SMS1 and Japanese machines), so give a real dump with `--machine sms1`; the Master System II
-video chip differs, and a BIOS tuned to the first one can draw differently on it.
+A dump of exactly 8,192 bytes from a Master System, which you own. A BIOS boots with no cartridge at all: the runner
+and the libretro core accept `--boot bios --bios FILE` with no content, and the BIOS runs on its own. The Game Gear
+BIOS (1,024 bytes), the 16,384 byte store-display image and the larger images with a built-in game are not run in this
+release; when the runner recognises one of them it says so, and it still refuses it. The 8 KiB images of the public
+table are Master System 1 class (they belong to the SMS1 and Japanese machines), so give a real dump with
+`--machine sms1`; the Master System II video chip differs, and a BIOS tuned to the first one can draw differently on
+it.
 
 ## The runner
 
@@ -19,18 +21,19 @@ video chip differs, and a BIOS tuned to the first one can draw differently on it
 bin/cogmaster-run --boot bios --bios FILE --frames 600 --hash game.sms
 ```
 
-`--boot fast` is the default and equals leaving the option out. `--bios FILE` is allowed only with `--boot bios`,
+The run needs no cartridge file: give `--boot bios --bios FILE` with no game file and the BIOS runs alone. `--boot
+fast` is the default and equals leaving the option out. `--bios FILE` is allowed only with `--boot bios`,
 each option once, in any order, with every other option except `--probe` and `--expect`. Frame N of a BIOS run is not
 frame N of a fast run, because the BIOS runs first, so an `--input` script written for fast boot misaligns.
 
 | Option | Meaning |
 |---|---|
-| `--boot NAME` | `fast` (the default) starts the cartridge as the BIOS would have left the console, with no BIOS. `bios` starts from the Master System BIOS named by `--bios`, runs it, and lets it start the cartridge. Give it once. It needs a cartridge file and is a usage error with `--probe` or `--expect`. A BIOS run starts with the BIOS's own time, so frame N of a BIOS run is not frame N of a fast run, and an `--input` script written for fast boot misaligns. Most real BIOS images check the cartridge's header, so a cartridge that runs under `fast` can lock up under `bios`. |
+| `--boot NAME` | `fast` (the default) starts the cartridge as the BIOS would have left the console, with no BIOS. `bios` starts from the Master System BIOS named by `--bios`, runs it, and then starts the cartridge when there is one. Give it once. It is a usage error with `--probe` or `--expect`. A BIOS run starts with the BIOS's own time, so frame N of a BIOS run is not frame N of a fast run, and an `--input` script written for fast boot misaligns. Most real BIOS images check the cartridge's header, so a cartridge that runs under `fast` can lock up under `bios`. |
 | `--bios FILE` | The BIOS dump to start from: exactly 8,192 bytes, from a Master System. Give it once, only with `--boot bios` (with `--boot fast` or alone it is a usage error, so adding a path never changes a hash). The runner reads at most 8,193 bytes of it. It prints one line on standard error: `BIOS recognised: NAME` when the file's SHA-1 and size are a known dump, else `BIOS not recognised (sha1 DIGEST); running it as given`. A dump of the right size that is not recognised still runs, so a patched dump works. Recognition names the file; it selects no machine, region or FM sound. The path and the bytes are never printed. |
 
 | Exit | Meaning here |
 |---|---|
-| 2 | The command line is wrong: a repeated, empty or unknown value, `--bios` without `--boot bios`, no cartridge. Nothing is read. |
+| 2 | The command line is wrong: a repeated, empty or unknown value, or `--bios` without `--boot bios`. Nothing is read. |
 | 77 | The BIOS is refused: no `--bios`, no file at that path, a file that is not 8,192 bytes, or a Game Gear cartridge. |
 | 1 | A file could not be read: a `--bios` directory, an unreadable file or a missing cartridge. |
 
@@ -53,7 +56,11 @@ content)** to **BIOS from the system folder**; it takes effect when the content 
 The name is chosen by the resolved region and TV and by nothing else: no other name, no subfolder, no search of the
 current folder and no fallback from one file to another. The path is never built from the game's file name or from
 an option string. A European user who has only `bios_E.sms` and leaves the TV at the default NTSC gets the fast
-boot and one warning; set the region to PAL. A Game Gear game is never started through a BIOS.
+boot and one warning; set the region to PAL. A Game Gear game is never started through a BIOS. With no content,
+the machine, region, video mode and FM options resolve the profile the BIOS runs on exactly as they do for a
+cartridge. When a loaded BIOS meets an option its machine cannot take, a Game Gear video mode on a Master System
+or PAL on a Game Gear, the region, TV, video mode and FM return to automatic and the BIOS still boots, in the
+machine's own video mode; the machine option stands and the load does not fail over an option.
 
 Every refusal, an absent folder or file, a file that is not 8,192 bytes or a Game Gear game, gives the ordinary fast
 boot and one warning in RetroArch's log that names the file and never the folder; a load never fails because of a
@@ -87,10 +94,10 @@ hostile or test image, and the core handles it within its usual bounds. These ro
 
 - **BIOS on alone, `$2000`-`$BFFF`:** nothing drives the bus there. This is a model choice; the reference emulators
   disagree (one mirrors the 8 KiB, one reads zeros) and nothing real depends on it.
-- **An empty card or expansion slot:** with a BIOS attached, a read of a slot that is enabled and empty (bit 5 or
-  bit 7 clear) returns the same open-bus byte as before but records no fault, because a real BIOS probes the card,
-  then the cartridge, then the expansion slot and would otherwise be the first fault of every run. With both bits
-  set, or with no BIOS, it is a fault as ever. This is a model row.
+- **An empty card or expansion slot:** when it is enabled and empty (bit 5 or bit 7 clear) and a BIOS is attached, a
+  read returns `$FF` on every model, with no fault, because a real BIOS probes the card, then the cartridge, then the
+  expansion slot and would otherwise be the first fault of every run. An enabled empty cartridge slot returns `$FF` as
+  well. With both bits set, or with no BIOS, a card or expansion read is a fault as ever. This is a model row.
 - **`$E0` at power-on:** expansion, cartridge and card off, RAM, BIOS and I/O on. It is derived from "BIOS visible,
   cartridge hidden", not measured.
 - **`$DFF0` and the 0, 0, 1, 2 paging** of the fast-boot hand-off are conventions with indirect evidence: exact for
@@ -111,4 +118,6 @@ chip's attenuation or the beam's phase. Treat a game that depends on any of thos
 The checks are named `bios.*` for the core, `runner.bios.*` for the runner, `host.bios` for the file reader and
 the digest table, `libretro.host.bios` for the RetroArch option and `policy.firmware_*` for the scans that keep dumps
 out of the tree and the release archives. A BIOS run of the self-authored image is also compared across the eight
-platform lanes with the other device rows.
+platform lanes with the other device rows. A synthetic BIOS that draws a known picture, reads the pad and emits a
+PSG tone is run with no cartridge at all, in both hosts. Entering Snail Maze by holding Up+1+2 on port 1 is a
+non-gate verdict: it is an input event, not a boot fact. The Game Gear BIOS is not in this release.

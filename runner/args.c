@@ -19,7 +19,8 @@ static const char synopsis[] =
     "       cogmaster-run --probe FILE\n"
     "       cogmaster-run --mailbox-check FILE\n"
     "       cogmaster-run --help | --version\n"
-    "  FILE, --rom FILE     the cartridge image to run; without one, the test card\n"
+    "  FILE, --rom FILE     the cartridge image to run; without one, the test card, or the\n"
+    "                       BIOS with --boot bios\n"
     "  --machine NAME       auto (default), sms, sms1, gg or sg1000\n"
     "  --video-mode NAME    auto (default), sms or gg\n"
     "  --boot NAME          fast (default) or bios; bios starts from the BIOS in --bios FILE\n"
@@ -271,8 +272,6 @@ static int check_combination(const cogmaster__run_options *o)
     }
     if (o->bios != NULL && !o->boot_bios)
         return usage("--bios needs --boot bios");
-    if (o->boot_bios && o->file == NULL)
-        return usage("--boot bios needs a cartridge file");
     if (o->boot_bios && o->expect != NULL)
         return usage("--expect does not take --boot bios");
     if (o->save_dir != NULL && o->file == NULL)

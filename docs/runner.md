@@ -6,7 +6,8 @@ frame times. Scripts and CI use it
 to check that a build produces the expected picture. It can also describe a cartridge file without running it
 (see [Probe](#probe)).
 
-With no file, every run shows the built-in test card (see [Test card](#test-card)). Content uses the Mode 4
+With no file, a run shows the built-in test card (see [Test card](#test-card)) unless `--boot bios` is given, which
+boots the named BIOS instead (see [bios.md](bios.md)). Content uses the Mode 4
 background and sprite renderer, and the sound chips run and are heard through `--hash-audio` (see [Sound
 hashes](#sound-hashes)).
 
@@ -67,7 +68,7 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear or SG-1000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear or SG-1000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
 | `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
@@ -446,7 +447,7 @@ Errors and usage messages go to standard error. Standard output holds only the r
 
 ## Test card
 
-With no cartridge loaded, every frame shows the same test card. Its elements are chosen so that a host showing
+With no cartridge and no BIOS, every frame shows the same test card. Its elements are chosen so that a host showing
 the picture wrongly fails visibly. The core draws the card from a fixed rule for each pixel, never through the
 video chip model, so the card's hash stays the same as the emulation grows.
 

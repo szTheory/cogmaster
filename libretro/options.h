@@ -108,7 +108,8 @@ static struct retro_core_option_v2_definition lr_definitions[] = {
      .desc = "Boot (reload content)",
      .info = "Fast boot starts the game at once. BIOS boot reads bios_U.sms, bios_E.sms or "
              "bios_J.sms from the system folder, chosen by region and TV; a missing or unusable "
-             "file gives fast boot and one warning. Takes effect on content load.",
+             "file gives fast boot and one warning. Takes effect on content load. With no "
+             "content, BIOS boot runs the BIOS alone and fast boot shows the test card.",
      .values = {{"fast", "Fast boot (no BIOS)"},
                 {"bios", "BIOS from the system folder; PAL needs TV = PAL"},
                 {NULL, NULL}},

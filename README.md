@@ -15,7 +15,7 @@ the page lists as unsupported. Mark III software is the Japanese Master System: 
 Master System.
 
 The core option `FM sound unit` turns the YM2413 FM unit off or on. With no content, the built-in test card still
-runs.
+runs unless the Boot option is `BIOS`, which boots the named BIOS instead.
 
 ## Install in RetroArch (macOS, Apple Silicon)
 
@@ -45,12 +45,13 @@ cogmaster ships no BIOS and no game; bring a `.sms` or `.gg` file you own, no BI
 The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files. SG-1000 images run on the same core; the
 SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not emulated. A 512-byte copier prefix is stripped only
 when the file is 512 bytes past a multiple of 16 KiB, so a 24 KiB or 40 KiB SG-1000 file with one keeps it.
-To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); the real BIOS checks the cartridge header, so some games that run with the
-default lock up under it.
+To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); a dump of your own can also boot
+with no cartridge, and the real BIOS checks the cartridge header, so some games that run with the default lock up
+under it.
 
 In RetroArch: Main Menu → Load Core → **Sega - MS/GG (cogmaster)**, then Load Content and pick your file. Start
-Core with no content shows the built-in test card instead; [docs/runner.md](docs/runner.md#test-card) explains
-what each part of it checks.
+Core with no content shows the built-in test card instead, unless the Boot option is `BIOS`, which boots the named
+BIOS; [docs/runner.md](docs/runner.md#test-card) explains what each part of it checks.
 
 On a Master System, RetroPad Start is the console's Pause button and RetroPad Select is Console Reset; on a Game
 Gear, RetroPad Start is Start and Select is not wired.

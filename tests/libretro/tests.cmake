@@ -13,11 +13,26 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
   endfunction()
+  # The runner's frame digest of the synthetic no-cartridge BIOS at frame K, with no content.
+  function(runner_digest_nocart var)
+    execute_process(COMMAND ${EMULATOR} ${RUN} --boot bios --bios ${NOCART} --frames ${K} --hash
+        ${ARGN}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT out MATCHES "^frame ${K} sha256 ([0-9a-f]+)\n$")
+      message(FATAL_ERROR "cogmaster-run --boot bios --bios <nocart> ${ARGN}: exit ${rc}\n${out}${err}")
+    endif()
+    set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
+  endfunction()
   # One leg: the module under the host with a boot option, a region option and a system folder must
-  # deliver digest, ask for the folder calls times and log lines lines holding word.
+  # deliver digest, ask for the folder calls times and log lines lines holding word. An optional
+  # tenth argument sets the Game Gear mode option; it is automatic when a leg names none.
   function(leg cart digest boot region dir calls lines word)
+    set(gg_mode auto)
+    if(ARGC GREATER 9)
+      set(gg_mode ${ARGV9})
+    endif()
     execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios ${cart} ${K} ${digest} ${boot} ${region}
-        "${dir}" ${calls} ${lines} "${word}"
+        "${dir}" ${calls} ${lines} "${word}" ${gg_mode}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "boot ${boot}, region ${region}, folder ${dir}: exit ${rc}\n${out}${err}")
@@ -41,7 +56,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # A file that is not 8192 bytes: three bytes, and one over the read cap.
   string(REPEAT "b" 8192 over)
   file(REMOVE_RECURSE "${OUT}")
-  foreach(folder IN ITEMS only_U only_E only_J hostile over empty)
+  foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
   endforeach()
   foreach(owner IN ITEMS U E J)
@@ -63,6 +78,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
   if(NOT size EQUAL 8193 OR NOT tiny EQUAL 3 OR NOT good EQUAL 8192)
     message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny} and ${good} bytes, not 8193, 3 and 8192")
   endif()
+  # The no-cartridge folders hold the synthetic BIOS under the export and PAL names, so a
+  # no-content boot reads them exactly as a real user's system folder would.
+  file(COPY_FILE "${NOCART}" "${OUT}/nocart_U/${file_U}")
+  file(COPY_FILE "${NOCART}" "${OUT}/nocart_E/${file_E}")
+  file(COPY_FILE "${NOCART}" "${OUT}/nocart_J/${file_J}")
   # What the runner shows: the BIOS frame and the fast frame at K for each region. The two must differ, or
   # a leg that fell back to the fast boot would pass as a BIOS boot.
   set(flag_U ntsc-u)
@@ -81,6 +101,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   if(bios_auto STREQUAL fast_auto)
     message(FATAL_ERROR "the BIOS and fast frames hash alike at frame ${K}")
   endif()
+  # What the runner shows for the synthetic BIOS with no cartridge at all.
+  runner_digest_nocart(bios_nocart_auto)
+  runner_digest_nocart(bios_nocart_pal --region pal)
   # The right file gives the runner's BIOS frame with no log line; with the option at its default, or with
   # any other file wrong-sized, the folder is not read, or the file the region names is the one refused.
   leg("${CART}" ${bios_auto} bios auto "${OUT}/only_U" 1 0 -)
@@ -102,6 +125,34 @@ if(CMAKE_SCRIPT_MODE_FILE)
   leg("${CART}" ${fast_auto} bios auto @long 1 1 "${file_U}")
   leg("${CART}" ${fast_auto} bios auto "@false=${OUT}/only_U" 1 1 "${file_U}")
   leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/only_U" 0 1 "Game Gear")
+  # No content with the boot option at BIOS: the adapter applies the machine, region and TV
+  # options and shows the runner's no-cartridge BIOS frame.
+  leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
+  # The PAL region option reaches lr_bios on a no-content boot, so a PAL user gets the E file.
+  leg(@nocontent ${bios_nocart_pal} bios pal "${OUT}/nocart_E" 1 0 -)
+  # The FM option reaches a no-content BIOS boot exactly as it does a content load: Automatic
+  # attaches the YM2413 on a Japanese console and Off detaches it, and On attaches it on an
+  # export console. The state that carries the chip's block is the witness.
+  execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios_fm "${OUT}/nocart_J" "${OUT}/nocart_U"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0")
+    message(FATAL_ERROR "no-content BIOS FM options: exit ${rc}\n${out}${err}")
+  endif()
+  # Fast boot with no content never reads the folder and still draws the SMS test card.
+  leg(@nocontent ${TESTCARD_SMS} fast auto @null 0 0 -)
+  # The GG machine option reaches lr_bios, which refuses before reading the folder and falls
+  # back to the GG test card with one line.
+  leg(@nocontent-gg ${TESTCARD_GG} bios auto @null 0 1 "Game Gear")
+  # A PAL region with the Game Gear machine is a profile the library refuses; the refused
+  # no-content BIOS must still give the GG test card and one line, not a failed load.
+  leg(@nocontent-gg ${TESTCARD_GG} bios pal @null 0 1 "Game Gear")
+  # A valid BIOS with a Game Gear video mode on the SMS2 default is a profile the library refuses
+  # too, even though the BIOS loaded. The retry is gated on no content, not on a refused BIOS, so
+  # the BIOS still boots, in the machine's own SMS video, with no line.
+  leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 - gg)
+  # An absent BIOS keeps the warn-and-fast-boot path with no content too: one folder call, one
+  # line naming the U file, and the SMS test card.
+  leg(@nocontent ${TESTCARD_SMS} bios auto @null 1 1 "${file_U}")
   return()
 endif()
 
@@ -483,6 +534,9 @@ endif()
       COMMAND ${CMAKE_COMMAND} -DCASE=bios -DINFO=${PROJECT_BINARY_DIR}/libretro/cogmaster_libretro.info
         -DCART=${COGMASTER_FIXTURES_DIR}/bios_probe.sms -DGG_CART=${COGMASTER_FIXTURES_DIR}/boot_to_play.gg
         -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_shape.bin -DOUT=${PROJECT_BINARY_DIR}/tests/libretro-bios
+        -DNOCART=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
+        -DTESTCARD_SMS=${COGMASTER_TESTCARD_SHA256_SMS}
+        -DTESTCARD_GG=${COGMASTER_TESTCARD_SHA256_GG}
         -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
         -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${bios_emulator}"
         -P ${CMAKE_CURRENT_LIST_FILE}

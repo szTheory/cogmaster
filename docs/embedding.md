@@ -213,7 +213,8 @@ the current field independently. Both the held image and palette latch are state
 GG controller reads decode C0/C1 and DC/DD; native Start is active low at port 00.
 In explicit SMS video mode Start instead raises the edge-detected Pause NMI.
 
-`cogmaster_media.image` with `image_size` 0 and a NULL `image` loads the built-in test card. Any other image must
+`cogmaster_media.image` with `image_size` 0 and a NULL `image` loads the built-in test card, or boots the BIOS when a
+valid `bios` is set. Any other image must
 be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front; any other size, or a body above
 1 MiB whatever the image's total size, returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a NULL
 `image` with a non-zero size returns `COGMASTER_STATUS_ERR_ARGUMENT`. When the size is 512 bytes past a multiple
@@ -224,7 +225,7 @@ at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000, mir
 no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
 add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
 are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
-`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; the test card returns `COGMASTER_STATUS_ERR_NO_CONTENT` and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
+`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
 `COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
 `COGMASTER_MACHINE_SG1000` (4, the TMS9918A). SMS1 uses the console boot and

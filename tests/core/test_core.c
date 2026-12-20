@@ -432,15 +432,16 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 25 reports the last sprite attribute entry the legacy status scan
-       visited in bits 4-0 and gates the fifth-sprite flag on the frame flag;
-       revision 24 handed the cartridge the sourced BIOS 1.3 VDP register table
-       and IM 1 on fast boot, which moves the vdp_lines_192 boot picture; revision
-       23 drew TMS9918 text and multicolour on the Master System 1, the Master
-       System 2 and the Game Gear in Master System video mode. The api v16 case
-       keeps its at-least-20 floor because API 16 first appeared at revision 20,
-       so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 25u);
+    /* Revision 26 answers an enabled but empty card or expansion slot with $FF
+       on every model; revision 25 reports the last sprite attribute entry the
+       legacy status scan visited in bits 4-0 and gates the fifth-sprite flag on
+       the frame flag; revision 24 handed the cartridge the sourced BIOS 1.3 VDP
+       register table and IM 1 on fast boot, which moves the vdp_lines_192 boot
+       picture; revision 23 drew TMS9918 text and multicolour on the Master
+       System 1, the Master System 2 and the Game Gear in Master System video
+       mode. The api v16 case keeps its at-least-20 floor because API 16 first
+       appeared at revision 20, so a revert fails here. */
+    CHECK_EQ_U64(v.behaviour, 26u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 

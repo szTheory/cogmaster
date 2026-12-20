@@ -18,7 +18,6 @@
 #define PROBES 4u
 #define COMBOS 16u
 #define MACHINES 2u
-#define KINDS 4u
 #define IMAGE_SIZE 16384u
 #define STATE_BUF 393216u
 #define BIG_SIZE 262144u
@@ -74,12 +73,10 @@ static cogmaster *make(uint32_t machine, int with_bios)
     return m;
 }
 
-/* What the four probes should read, per machine, per kind of enables and per probe. The kind is
-   2 * b6 + b3 of $3E (a set bit is off): 0 both on, 1 cartridge on and BIOS off, 2 cartridge off
-   and BIOS on, 3 neither. An undriven read is the retained byte, which the probes set to $00
-   (SMS1), or the pull-up $FF (SMS2). Typed by hand from the hardware tests, never from the core. */
+/* What the four probes should read, per machine, per combination of $3E b7, b6, b5 and b3, and per
+   probe. Typed by hand from the hardware tests, never from the core. */
 struct arb_want {
-    uint16_t val[MACHINES][KINDS][PROBES];
+    uint16_t val[MACHINES][COMBOS][PROBES];
     uint8_t flt[MACHINES][COMBOS];
 };
 
@@ -88,13 +85,6 @@ struct arb_got {
     uint16_t val[MACHINES][COMBOS][PROBES];
     uint8_t flt[MACHINES][COMBOS];
 };
-
-/* Index into the kind rows of the combination i = 8 * b7 + 4 * b6 + 2 * b5 + b3: b7 and b5 change
-   no value, so a combination reads as its twin with both set. */
-static uint32_t kind_of(uint32_t i)
-{
-    return 2u * ((i >> 2) & 1u) + (i & 1u);
-}
 
 static void note(char *msg, size_t n, uint32_t mach, uint32_t i, const char *what, uint32_t probe,
                  uint32_t got, uint32_t want)
@@ -115,7 +105,7 @@ static uint32_t arb_compare(const struct arb_want *want, const struct arb_got *g
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
         for (uint32_t i = 0; i < COMBOS; i++) {
             for (uint32_t p = 0; p < PROBES; p++) {
-                uint16_t w = want->val[mach][kind_of(i)][p];
+                uint16_t w = want->val[mach][i][p];
                 if (got->val[mach][i][p] != w) {
                     bad++;
                     note(msg, n, mach, i, "value", p, got->val[mach][i][p], w);
@@ -158,18 +148,53 @@ static void probe_all(struct arb_got *got, int with_bios)
     }
 }
 
-/* With the BIOS attached: the fault count of a combination is the number of undriven probes when
-   b7 and b5 are both set and 0 otherwise (a model row for an enabled but empty card or expansion
-   slot). Only the combinations 14 and 15 have both set and an undriven probe: 1 and 3 of them. */
+/* With the BIOS attached: an enabled but empty card or expansion slot reads $FF on every model, so
+   the retained open-bus byte survives only on the faulting slots-off combinations. The fault count
+   of a combination is the number of undriven probes when b7 and b5 are both set and 0 otherwise
+   (a model row for an enabled but empty card or expansion slot). Only the combinations 14 and 15
+   have both set and an undriven probe: 1 and 3 of them. */
 static const struct arb_want with_bios = {
-    .val = {{{0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0xF3u, 0xF3u, 0x00u, 0x5Au},
-             {0x00u, 0x00u, 0x00u, 0x5Au}},
-            {{0x03u, 0x03u, 0x0Fu, 0x5Au},
-             {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0xF3u, 0xF3u, 0xFFu, 0x5Au},
-             {0xFFu, 0xFFu, 0xFFu, 0x5Au}}},
+    .val =
+        {
+            {
+                /* SMS1 */
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xF3u, 0xF3u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+            },
+            {
+                /* SMS2 */
+                {0x03u, 0x03u, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x03u, 0x03u, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0x03u, 0x03u, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x03u, 0x03u, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xF3u, 0xF3u, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+            },
+        },
     .flt = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3},
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3}},
 };
@@ -177,14 +202,47 @@ static const struct arb_want with_bios = {
 /* With no BIOS: the cartridge or nothing, and every undriven slot read is a fault whatever b7 and
    b5 say. */
 static const struct arb_want no_bios = {
-    .val = {{{0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0x00u, 0x00u, 0x00u, 0x5Au},
-             {0x00u, 0x00u, 0x00u, 0x5Au}},
-            {{0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
-             {0xFFu, 0xFFu, 0xFFu, 0x5Au},
-             {0xFFu, 0xFFu, 0xFFu, 0x5Au}}},
+    .val =
+        {
+            {
+                /* SMS1 */
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+                {0x00u, 0x00u, 0x00u, 0x5Au},
+            },
+            {
+                /* SMS2 */
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0x0Fu, 0x0Fu, 0x0Fu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+                {0xFFu, 0xFFu, 0xFFu, 0x5Au},
+            },
+        },
     .flt = {{0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3},
             {0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3}},
 };
@@ -238,13 +296,13 @@ static void test_arbitration(void)
         fprintf(stderr, "arbitration: %s\n", msg);
         check_failures++;
     }
-    /* Every one-entry flip of the 32 values and the 32 fault counts is caught. */
+    /* Every one-entry flip of the 128 values and the 32 fault counts is caught. */
     struct arb_want w;
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
-        for (uint32_t k = 0; k < KINDS; k++) {
+        for (uint32_t i = 0; i < COMBOS; i++) {
             for (uint32_t p = 0; p < PROBES; p++) {
                 w = with_bios;
-                w.val[mach][k][p] = (uint16_t)(w.val[mach][k][p] ^ 0x01u);
+                w.val[mach][i][p] = (uint16_t)(w.val[mach][i][p] ^ 0x01u);
                 must_fail(&w, &got, "value flip");
             }
         }
@@ -445,9 +503,12 @@ static void test_load_refusals(void)
     refused(m, &media, COGMASTER_STATUS_ERR_ARGUMENT, "pointer without size");
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, NULL, COGMASTER__BIOS_SIZE);
     refused(m, &media, COGMASTER_STATUS_ERR_ARGUMENT, "size without pointer");
-    /* The test card runs no CPU: a BIOS on it is no content, a wrong size still reports itself. */
+    /* A BIOS with no image is a BIOS-only boot; a wrong size still reports itself first. */
+    cogmaster *only = blank();
     media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
-    refused(m, &media, COGMASTER_STATUS_ERR_NO_CONTENT, "test card");
+    CHECK_EQ_U64(cogmaster_load(only, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(only->bios.size, COGMASTER__BIOS_SIZE);
+    cogmaster_destroy(only);
     media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, big, 8191u);
     refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "test card, wrong size");
     /* A Game Gear is refused after the cartridge probe resolved it. */
@@ -601,6 +662,45 @@ static void test_load_power_on(void)
     power_on_leg(COGMASTER_MACHINE_SMS2);
 }
 
+/* A BIOS-only media pair: a NULL image with a valid 8 KiB bios loads, runs the CPU instead of
+   drawing the test card, and its frame differs from the card's. */
+static void test_nocart(void)
+{
+    cogmaster *m = blank();
+    cogmaster_media media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->loaded, 1u);
+    CHECK_EQ_U64(m->bios.size, COGMASTER__BIOS_SIZE);
+    CHECK(m->cart.rom == NULL);
+    /* bios_fill is di; jr -2, so a CPU that never ran stays at PC 0. */
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK(m->z80.pc != 0u);
+
+    cogmaster *card = blank();
+    cogmaster_media card_media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, NULL, 0u);
+    CHECK_EQ_U64(cogmaster_load(card, &card_media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(card, NULL), COGMASTER_STATUS_OK);
+    size_t bytes = (size_t)m->completed.height * 256u * sizeof(uint16_t);
+    CHECK(memcmp(m->completed.pixels, card->completed.pixels, bytes) != 0);
+    cogmaster_destroy(m);
+    cogmaster_destroy(card);
+    /* An enabled but empty cartridge slot is $FF with no fault on both models: board NONE answers
+       it. $A0 keeps the BIOS on and the cartridge enabled, with card and expansion off. */
+    for (uint32_t mach = 0; mach < MACHINES; mach++) {
+        cogmaster *slot = blank();
+        cogmaster_media slot_media =
+            media_of(NULL, 0u, machine_id[mach], bios_img, COGMASTER__BIOS_SIZE);
+        CHECK_EQ_U64(cogmaster_load(slot, &slot_media), COGMASTER_STATUS_OK);
+        cogmaster__io_out(slot, 0x3Eu, 0xA0u);
+        cogmaster__bus_decode(slot);
+        CHECK_EQ_U64(cogmaster_peek(slot, COGMASTER_SPACE_BUS, 0x2000u), 0xFFu);
+        CHECK_EQ_U64(cogmaster__bus_read(slot, 0x2000u), 0xFFu);
+        CHECK_EQ_U64(slot->fault_present, 0u);
+        cogmaster_destroy(slot);
+    }
+}
+
 /* Fault prevented: a BIOS load that accepts a hostile size or pointer pair, holds a pointer into
    caller memory, or changes the instance before it can still refuse; and a BIOS boot that leaks
    the fast-boot constants into the power-on state. */
@@ -611,6 +711,7 @@ static void test_load(void)
     test_load_refusals();
     test_load_ownership();
     test_load_power_on();
+    test_nocart();
 }
 
 /* ---- the state: binding to the boot mode, the BIOS window detector, the flag after a load ---- */
@@ -743,6 +844,30 @@ static void state_binding_leg(uint32_t machine)
    image that never copies itself to work RAM leaves no 32-byte window of itself in the state after
    three frames, and a control image that copies 64 of its own bytes MUST show the window, so the
    detector is proven before its silence means anything. */
+/* A state saved during a BIOS-only boot loads into a fresh instance and continues to the same
+   frame: the library-level proof for a save the runner cannot make without content. */
+static void nocart_state_leg(void)
+{
+    cogmaster_media media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    cogmaster *a = blank();
+    CHECK_EQ_U64(cogmaster_load(a, &media), COGMASTER_STATUS_OK);
+    run_frames(a, 3u);
+    size_t n = save_to(a, state_a);
+    cogmaster *b = blank();
+    CHECK_EQ_U64(cogmaster_load(b, &media), COGMASTER_STATUS_OK);
+    run_frames(b, 1u);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_a, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(save_to(b, state_b), n);
+    CHECK(memcmp(state_a, state_b, n) == 0);
+    run_frames(a, 3u);
+    run_frames(b, 3u);
+    size_t bytes = (size_t)a->completed.height * 256u * sizeof(uint16_t);
+    CHECK(memcmp(a->completed.pixels, b->completed.pixels, bytes) == 0);
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 static void test_state(void)
 {
     static uint8_t clean[COGMASTER__BIOS_SIZE];
@@ -751,6 +876,7 @@ static void test_state(void)
     bios_copier(copier, 12u);
     bios_fill(bios_img, 0x9E3779B9u);
     cart_fill();
+    nocart_state_leg();
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
         cogmaster *m = boot_with(machine_id[mach], clean);
         run_frames(m, 3u);
@@ -1434,12 +1560,13 @@ static void eq_literals(const cogmaster *m, const char *which)
 
 /* What the image recorded while it walked the enables, typed from SMS-SYSTEM section 3: BIOS on
    and cartridge off reads the BIOS's own bytes (the image's second byte is $C3, the probe's is
-   $76, so the two sources differ); neither reads open bus, the retained byte $00 on an SMS and
-   the pull-up $FF on an SMS 2 (C5); cartridge on and BIOS off reads the probe's bytes; and each
-   write then read of $FFFC to $FFFF gives back $20 to $23, as work RAM answers the mirror. */
-static void eq_walk_results(const cogmaster *b, uint32_t machine, const char *name)
+   $76, so the two sources differ); the "neither" step reads the $FF empty-slot answer on both
+   models, because it enables the card slot with the BIOS off; cartridge on and BIOS off reads the
+   probe's bytes; and each write then read of $FFFC to $FFFF gives back $20 to $23, as work RAM
+   answers the mirror. */
+static void eq_walk_results(const cogmaster *b, const char *name)
 {
-    uint8_t open = machine == COGMASTER_MACHINE_SMS1 ? 0x00u : 0xFFu;
+    uint8_t open = 0xFFu;
     const uint8_t want[EQ_RESULT_BYTES] = {0xF3u, 0xC3u, 0x20u, 0x21u, 0x22u, 0x23u,
                                            open,  open,  0x20u, 0x21u, 0x22u, 0x23u,
                                            0xF3u, 0x76u, 0x20u, 0x21u, 0x22u, 0x23u};
@@ -1584,7 +1711,7 @@ static void eq_leg(uint32_t machine)
         CHECK(b->frame >= 2u);
         eq_literals(a, "fast boot");
         eq_literals(b, "BIOS");
-        eq_walk_results(b, machine, "BIOS");
+        eq_walk_results(b, "BIOS");
         size_t n = cogmaster__state_record(a, eq_fields, EQ_MAX_FIELDS);
         CHECK(n != 0u && n <= EQ_MAX_FIELDS);
         CHECK_EQ_U64(save_to(a, state_a), size);

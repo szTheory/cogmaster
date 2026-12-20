@@ -14,8 +14,8 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 949,
-    "tests.wasm32": 879
+    "tests.ci": 955,
+    "tests.wasm32": 885
   },
   "reasons": [
     {
@@ -64,11 +64,11 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-20 from the fresh inventory after Phase 48's two rows landed: tests/inventory/ci.txt holds 949 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 48 added two rows: mame.compare_self_test and policy.session_csv.interleaved."
+      "reason": "Measured 2026-12-20 from the fresh inventory after Phase 49 plan 03's control rows landed: tests/inventory/ci.txt holds 955 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 49 plan 03 added fixtures.bios_nocart.pin, .mailbox, .hash, .audio, .control.absent and .control.testcard."
     },
     {
       "key": "tests.wasm32",
-      "reason": "Measured 2026-12-20 from the fresh inventory after Phase 48's row landed: tests/inventory/wasm32.txt holds 879 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 48 added one row here: policy.session_csv.interleaved; its other row, mame.compare_self_test, is ci only."
+      "reason": "Measured 2026-12-20 from the fresh inventory after Phase 49 plan 03's control rows landed: tests/inventory/wasm32.txt holds 885 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 49 plan 03 added fixtures.bios_nocart.pin, .mailbox, .hash, .audio, .control.absent and .control.testcard."
     }
   ]
 }
