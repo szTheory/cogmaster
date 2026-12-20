@@ -1,15 +1,38 @@
 # Asserts that ci.yml's changes and hygiene jobs run base-commit copies of
-# their gate programs and fail closed when the base is unreadable. Fault
-# prevented: a pull request that edits a gate is judged by its own head copy.
+# their gate programs and fail closed when the base is unreadable, and that
+# release-ci's permissions cover the union of every ci.yml permission block.
+# Fault prevented: a pull request that edits a gate is judged by its own head
+# copy, and a new ci.yml job stops every release from starting.
 #
-# Dual mode: included at configure time it registers the test; run with
-# `cmake -DROOT=... [-DCI=...] -DCHECK=gate_base_copy -P` it performs the
-# assertions, so the same file is both the registration and the check.
+# Dual mode: included at configure time it registers the tests; run with
+# `cmake -DROOT=... [-DCI=...] [-DRELEASE=...] -DCHECK=<mode> -P` it performs
+# the assertions, so the same file is both the registration and the check.
 if(COMMAND cogmaster_add_test)
   cogmaster_add_test(NAME policy.gate_base_copy
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
       -DCI=${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml -DCHECK=gate_base_copy
       -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS hygiene policy TIMEOUT 30)
+  # Fault prevented: a new ci.yml job whose permissions release-ci does not
+  # grant, which stops every release from starting. The union of every ci.yml
+  # permission block must fit the release-ci block.
+  cogmaster_add_test(NAME policy.permissions_union
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+      -DCI=${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml
+      -DRELEASE=${PROJECT_SOURCE_DIR}/.github/workflows/release.yml
+      -DCHECK=permissions_union
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS hygiene policy TIMEOUT 30)
+  set(perm_self ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
+    -DCI=${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml
+    -DRELEASE=${PROJECT_SOURCE_DIR}/.github/workflows/release.yml
+    -DEXTRA=actions:read -DCHECK=permissions_union
+    -P ${CMAKE_CURRENT_LIST_FILE})
+  string(REPLACE ";" "$<SEMICOLON>" perm_self "${perm_self}")
+  cogmaster_add_test(NAME policy.permissions_union.self_test
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${perm_self}" -DCODE=1
+      "-DREGEX=permissions_union: .*actions"
+      -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
     LABELS hygiene policy TIMEOUT 30)
   return()
 endif()
@@ -17,11 +40,152 @@ endif()
 if(NOT DEFINED ROOT)
   message(FATAL_ERROR "workflow_cases: ROOT is not set")
 endif()
-if(NOT DEFINED CHECK OR NOT CHECK STREQUAL "gate_base_copy")
-  message(FATAL_ERROR "workflow_cases: unknown CHECK '${CHECK}'")
+if(NOT DEFINED CHECK)
+  message(FATAL_ERROR "workflow_cases: CHECK is not set")
 endif()
 if(NOT DEFINED CI)
   set(CI "${ROOT}/.github/workflows/ci.yml")
+endif()
+
+if(CHECK STREQUAL "permissions_union")
+  if(NOT DEFINED RELEASE)
+    set(RELEASE "${ROOT}/.github/workflows/release.yml")
+  endif()
+  file(READ "${CI}" perm_ci)
+  file(READ "${RELEASE}" perm_release)
+
+  # Collect key:level entries from every `permissions:` block in a text. An
+  # entry sits one indentation level below its `permissions:` line; a line at
+  # or above that level ends the block. A `permission-*:` input under `with:`
+  # is never a `permissions:` line, so it is not read.
+  function(collect_permissions text out)
+    string(REPLACE "\r" "" text "${text}")
+    string(REPLACE "\n" ";" lines "${text}")
+    set(entries "")
+    set(in_block FALSE)
+    set(block_indent -1)
+    foreach(line IN LISTS lines)
+      if(line MATCHES "^( *)permissions:[ ]*$")
+        set(in_block TRUE)
+        string(LENGTH "${CMAKE_MATCH_1}" block_indent)
+      elseif(in_block AND line MATCHES "^( *)([A-Za-z0-9_-]+):[ ]*([A-Za-z-]+)[ ]*$")
+        string(LENGTH "${CMAKE_MATCH_1}" indent)
+        if(indent GREATER block_indent)
+          list(APPEND entries "${CMAKE_MATCH_2}:${CMAKE_MATCH_3}")
+        else()
+          set(in_block FALSE)
+        endif()
+      elseif(in_block AND line MATCHES "^[ ]*$")
+        # A blank line inside the block does not end it.
+      elseif(in_block)
+        string(REGEX MATCH "^ *" leading "${line}")
+        string(LENGTH "${leading}" indent)
+        if(indent LESS_EQUAL block_indent)
+          set(in_block FALSE)
+        endif()
+      endif()
+    endforeach()
+    set(${out} "${entries}" PARENT_SCOPE)
+  endfunction()
+
+  function(level_rank level out)
+    if(level STREQUAL "write")
+      set(${out} 2 PARENT_SCOPE)
+    elseif(level STREQUAL "read")
+      set(${out} 1 PARENT_SCOPE)
+    else()
+      set(${out} 0 PARENT_SCOPE)
+    endif()
+  endfunction()
+
+  # The strongest level per key across ci.yml; write beats read.
+  collect_permissions("${perm_ci}" ci_entries)
+  set(union_keys "")
+  foreach(entry IN LISTS ci_entries)
+    string(REPLACE ":" ";" pair "${entry}")
+    list(GET pair 0 key)
+    list(GET pair 1 level)
+    string(REPLACE "-" "_" vkey "${key}")
+    level_rank("${level}" rank)
+    if(NOT DEFINED "union_${vkey}")
+      list(APPEND union_keys "${key}")
+      set("union_${vkey}" "${rank}")
+      set("union_${vkey}_level" "${level}")
+    else()
+      set(current "${union_${vkey}}")
+      if(rank GREATER current)
+        set("union_${vkey}" "${rank}")
+        set("union_${vkey}_level" "${level}")
+      endif()
+    endif()
+  endforeach()
+
+  # An extra key models a new ci.yml job asking for a permission release-ci
+  # does not grant; the negative control proves the assertion fails on it.
+  if(DEFINED EXTRA AND NOT EXTRA STREQUAL "")
+    string(REPLACE ":" ";" epair "${EXTRA}")
+    list(GET epair 0 ekey)
+    list(GET epair 1 elevel)
+    string(REPLACE "-" "_" evkey "${ekey}")
+    level_rank("${elevel}" erank)
+    if(NOT DEFINED "union_${evkey}")
+      list(APPEND union_keys "${ekey}")
+      set("union_${evkey}" "${erank}")
+      set("union_${evkey}_level" "${elevel}")
+    else()
+      set(current "${union_${evkey}}")
+      if(erank GREATER current)
+        set("union_${evkey}" "${erank}")
+        set("union_${evkey}_level" "${elevel}")
+      endif()
+    endif()
+  endif()
+
+  # Bound the release-ci job so a permission elsewhere in release.yml cannot
+  # satisfy the assertion.
+  string(REPLACE "\n" ";" release_lines "${perm_release}")
+  set(in_job FALSE)
+  set(job_text "")
+  foreach(line IN LISTS release_lines)
+    if(line STREQUAL "  release-ci:")
+      set(in_job TRUE)
+    elseif(in_job AND line MATCHES "^  [A-Za-z0-9_-]+:[ ]*$")
+      set(in_job FALSE)
+    elseif(in_job)
+      string(APPEND job_text "${line}\n")
+    endif()
+  endforeach()
+  if(job_text STREQUAL "")
+    message(FATAL_ERROR "permissions_union: release.yml has no release-ci job")
+  endif()
+  collect_permissions("${job_text}" release_entries)
+
+  foreach(key IN LISTS union_keys)
+    string(REPLACE "-" "_" vkey "${key}")
+    level_rank("${union_${vkey}_level}" urank)
+    set(found FALSE)
+    foreach(entry IN LISTS release_entries)
+      string(REPLACE ":" ";" rpair "${entry}")
+      list(GET rpair 0 rkey)
+      if(rkey STREQUAL key)
+        list(GET rpair 1 rlevel)
+        level_rank("${rlevel}" rrank)
+        set(found TRUE)
+        if(rrank LESS urank)
+          message(FATAL_ERROR "permissions_union: ${key} is ${rlevel} in release-ci but ${union_${vkey}_level} in ci.yml")
+        endif()
+      endif()
+    endforeach()
+    if(NOT found)
+      message(FATAL_ERROR "permissions_union: ${key} is missing from release-ci's permissions")
+    endif()
+    message(STATUS "permissions_union: ${key} ${union_${vkey}_level}")
+  endforeach()
+  return()
+endif()
+
+if(NOT CHECK STREQUAL "gate_base_copy")
+  message(FATAL_ERROR "workflow_cases: unknown CHECK '${CHECK}'")
 endif()
 file(READ "${CI}" ci)
 

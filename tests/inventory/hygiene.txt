@@ -84,6 +84,8 @@ policy.gate_base_copy	hygiene,policy
 policy.lessons_unique	hygiene,policy
 policy.lessons_unique.empty	hygiene,policy
 policy.lessons_unique.self_test	hygiene,policy
+policy.permissions_union	hygiene,policy
+policy.permissions_union.self_test	hygiene,policy
 policy.pins	hygiene,policy
 policy.pins.self_test	hygiene,policy
 policy.publish.version	hygiene,policy
