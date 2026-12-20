@@ -50,7 +50,8 @@ behavior|tests/policy/e2e_cases.cmake|Constructs hosted helper boundary fixtures
 behavior|tests/policy/firmware_window_cases.cmake|Builds a self-authored dump, planted windows and throwaway repositories and registers the window scan controls without implementing scan policy
 behavior|tests/policy/firmware_release_cases.cmake|Constructs owned firmware-scan fixtures and registers controls without implementing scan policy
 behavior|tests/policy/tooling_cases.cmake|Builds throwaway repositories, fake download tools and local URLs and registers the fetch-retry, dirty-tree and milestone-close controls without implementing policy
-behavior|tests/policy/workflow_cases.cmake|Asserts the base-commit gate copies in ci.yml without executing a workflow
+behavior|tests/policy/workflow_cases.cmake|Registers the base-commit gate-copy and release-ci permissions-union tests and builds their mutated ci.yml/release.yml fixtures without executing a workflow; the assertions and parser are test-case construction, not a checker implementation
+behavior|tests/policy/tests.cmake|Registers the policy tests and builds their fixtures without implementing checker policy
 check|tests/policy/register_presence.cmake|Asserts the named entries each must-have depends on are present in an append-only register, so growth is ignored and removal fails; implements no other policy
 behavior|tests/compat/tests.cmake|Executes quoted parser and runner predicate integrations and compares their observable outputs and generated documentation
 check|scripts/compat-common.sh|Shared bounded quoted ledger normalization and deterministic public documentation generation
