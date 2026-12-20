@@ -215,6 +215,8 @@ fixtures.bios_nocart.control.testcard	fixtures,portable
 fixtures.bios_nocart.hash	fixtures,portable
 fixtures.bios_nocart.mailbox	fixtures,portable
 fixtures.bios_nocart.pin	fixtures,portable
+fixtures.bios_paged.pin.128	fixtures,portable
+fixtures.bios_paged.pin.256	fixtures,portable
 fixtures.bios_shape.pin.bios_probe	fixtures,portable
 fixtures.bios_shape.pin.bios_shape	fixtures,portable
 fixtures.bios_shape.pin.bios_shape_bad_im	fixtures,portable

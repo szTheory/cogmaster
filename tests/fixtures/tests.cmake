@@ -1528,6 +1528,24 @@ add_custom_command(OUTPUT ${bios_nocart_image}
   DEPENDS ${fixtures_src}/bios_nocart.asm ${fixtures_src}/bios_nocart.link
     ${fixtures_src}/mailbox.inc VERBATIM)
 list(APPEND fixtures_images ${bios_nocart_image})
+# One MIT source builds the synthetic paged BIOS at 8 and 16 banks (128 and 256 KiB): PAGES picks the
+# bank count, so every built image is exactly PAGES x 16 KiB. Built only, never committed or packaged.
+foreach(spec IN ITEMS 8:128 16:256)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 pages)
+  list(GET spec 1 banks)
+  set(bios_paged_image ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.link
+    CONTENT "[objects]\nbios_paged_${banks}.o\n")
+  add_custom_command(OUTPUT ${bios_paged_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D PAGES=${pages}
+      -o ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.o bios_paged.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r bios_paged_${banks}.link ${bios_paged_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/bios_paged.asm ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${bios_paged_image})
+endforeach()
 # One function builds every Graphics I and II image from two sources, as vdp_lines builds its three: the
 # image name, the source (legacy_modes or legacy_sprites) and the -D define that picks the variant. Each
 # image gets its own link file, because the linker names the object it reads.
@@ -2014,6 +2032,18 @@ cogmaster_add_test(NAME fixtures.bios_nocart.pin
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
     -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the synthetic paged BIOS assembled to different bytes than the ones pinned
+# (another assembler, a changed source, CRLF line endings), so the paging, picture and sound proofs
+# would judge a different program than the one pinned.
+# Timeout: 20 s floor; two digest checks, provisional.
+foreach(banks IN ITEMS 128 256)
+  cogmaster_add_test(NAME fixtures.bios_paged.pin.${banks}
+    COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=bios_paged_${banks}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+endforeach()
 
 # Fault prevented: a no-cartridge probe that reads a driven byte where the slot is empty, or a
 # mailbox that never shows running before done, so the slot answers would be judged from a fixture
