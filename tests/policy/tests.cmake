@@ -142,6 +142,32 @@ cogmaster_add_test(NAME policy.session_csv.missing_row
     "-DREGEX=gg vdp_timing_gg\\.gg: missing record 0A"
     -P ${policy_scripts}/expect_fail.cmake
   LABELS policy TIMEOUT 10)
+# A duplicated non-adjacent block: the sms1 rows again after the last block. The
+# runner keys blocks by console and rom across the file, so the policy check must
+# refuse an interleaved key rather than accept it as a second block.
+set(session_sms1_rows "")
+string(REPLACE "\n" ";" session_lines "${session_rows}")
+foreach(line IN LISTS session_lines)
+  if(line MATCHES "^sms1,")
+    string(APPEND session_sms1_rows "${line}\n")
+  endif()
+endforeach()
+if(session_sms1_rows STREQUAL "")
+  message(FATAL_ERROR "policy.session_csv.interleaved: the shipped session.csv no longer holds an sms1 block")
+endif()
+set(session_interleaved "${session_rows}${session_sms1_rows}")
+if(session_interleaved STREQUAL session_rows)
+  message(FATAL_ERROR "policy.session_csv.interleaved: the append did not apply")
+endif()
+file(WRITE ${session_dir}/interleaved.csv "${session_interleaved}")
+set(session_interleaved_cmd ${CMAKE_COMMAND} -DCSV=${session_dir}/interleaved.csv
+  -P ${policy_scripts}/session_csv.cmake)
+string(REPLACE ";" "$<SEMICOLON>" session_interleaved_cmd "${session_interleaved_cmd}")
+cogmaster_add_test(NAME policy.session_csv.interleaved
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${session_interleaved_cmd}" -DCODE=1
+    "-DREGEX=sms1 .*: block is interleaved"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS policy TIMEOUT 10)
 
 include(${CMAKE_CURRENT_LIST_DIR}/budget_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cheat_strings_cases.cmake)

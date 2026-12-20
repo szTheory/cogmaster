@@ -16,18 +16,20 @@
 # for gg. slot names a MAME cartridge slot option, or for the SG-1000 board
 # images the board device the generated softlist declares.
 #
-# Eleven images are not picture-meaningful and carry class diagnostic, so a
+# Twelve images are not picture-meaningful and carry class diagnostic, so a
 # divergence from them is never read as a core fault: bios_probe and hello
 # probe the BIOS, cheat_compare, cheat_ram and cheat_xt apply a cheat MAME
 # cannot apply, handoff_irq and spiderman_shape wait on a hand-off shape rather
-# than draw, and the four vdp_timing_hostile_* images fill VRAM with garbage to
-# jam a renderer (their timeout is a written soft line, not a result).
+# than draw, status_bits polls the status register, and the four
+# vdp_timing_hostile_* images fill VRAM with garbage to jam a renderer (their
+# timeout is a written soft line, not a result).
 sg_board_castle.sg							castle
 sg_board_othello.sg							othello
 sg_board_dahjee_a.sg							dahjee_typea
 sg_board_dahjee_b.sg							dahjee_typeb
 sg_board_scan.sg							castle
 sg_board_tie.sg	refused
+status_bits.sg	diagnostic
 mapper_sega.sms							rom
 mapper_codemasters.sms							codemasters
 mapper_hes_4pak.sms							4pak
