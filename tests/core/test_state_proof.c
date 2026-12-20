@@ -909,7 +909,8 @@ static const struct cover_allow cover_allowlist[] = {
          (offsetof(struct cogmaster, cheats) + sizeof(struct cogmaster__cheats)),
      "padding before the BIOS pointer's alignment"},
     {offsetof(struct cogmaster, bios), sizeof(((struct cogmaster *)0)->bios),
-     "the BIOS image, size and CRC: firmware, never visited"},
+     "the BIOS image bytes, size and CRC are firmware; the three page registers are visited by "
+     "the state pass"},
     {offsetof(struct cogmaster, bios) + sizeof(((struct cogmaster *)0)->bios),
      COVER_BYTES - (offsetof(struct cogmaster, bios) + sizeof(((struct cogmaster *)0)->bios)),
      "the struct's tail padding, alignment after the last member"},

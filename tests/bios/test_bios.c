@@ -1238,7 +1238,7 @@ static void test_hostile(void)
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
 #define EQ_COMPARED_NAMES 89u
-#define EQ_EXCLUDED_NAMES 65u
+#define EQ_EXCLUDED_NAMES 68u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
 #define EQ_WINDOW_LAST 0x1FFu
@@ -1393,6 +1393,9 @@ static const struct eq_exclusion eq_excluded[] = {
     {"body_crc32", why_derived},
     {"boot", why_source},
     {"bios_crc32", why_source},
+    {"bios_page_0", why_source},
+    {"bios_page_1", why_source},
+    {"bios_page_2", why_source},
     {"lag_frames", why_count},
     {"open_bus_reads", why_count},
     {"audio_dropped", why_count},
