@@ -138,6 +138,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # The GG machine option reaches lr_bios, which refuses before reading the folder and falls
   # back to the GG test card with one line.
   leg(@nocontent-gg ${TESTCARD_GG} bios auto @null 0 1 "Game Gear")
+  # A PAL region with the Game Gear machine is a profile the library refuses; the refused
+  # no-content BIOS must still give the GG test card and one line, not a failed load.
+  leg(@nocontent-gg ${TESTCARD_GG} bios pal @null 0 1 "Game Gear")
   # An absent BIOS keeps the warn-and-fast-boot path with no content too: one folder call, one
   # line naming the U file, and the SMS test card.
   leg(@nocontent ${TESTCARD_SMS} bios auto @null 1 1 "${file_U}")

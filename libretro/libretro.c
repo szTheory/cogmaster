@@ -945,6 +945,7 @@ bool retro_load_game(const struct retro_game_info *game)
     size_t dots;
     int had;
     int boot_bios;
+    int test_card;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -964,6 +965,7 @@ bool retro_load_game(const struct retro_game_info *game)
     media.size = (uint32_t)sizeof media;
     media.machine = game == NULL ? LR_NO_CONTENT_MACHINE : COGMASTER_MACHINE_AUTO;
     boot_bios = lr_option("cogmaster_boot", "bios");
+    test_card = 0;
     if (game != NULL) {
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
@@ -993,10 +995,25 @@ bool retro_load_game(const struct retro_game_info *game)
            the test card. */
         lr_apply_profile(&media);
         lr_bios(&media);
+        /* A refused BIOS leaves the ordinary test card; its machine option still picks which
+           test card. The retry below drops a region, TV, video mode or FM the library refuses
+           on that machine, so the refusal never fails the load. */
+        test_card = media.bios == NULL;
     }
     info.size = (uint32_t)sizeof info;
-    if (cogmaster_load(inst, &media) != COGMASTER_STATUS_OK ||
-        cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK || info.fps_num == 0u) {
+    cogmaster_status st = cogmaster_load(inst, &media);
+    if (st == COGMASTER_STATUS_ERR_PROFILE_REJECTED && test_card) {
+        /* PAL is refused on a Game Gear or SG-1000, and a Game Gear video mode on a Master
+           System. The refused no-content BIOS still draws the test card, so those options
+           return to automatic and the machine option keeps its test card. */
+        media.region = COGMASTER_REGION_AUTO;
+        media.tv = COGMASTER_TV_AUTO;
+        media.video_mode = COGMASTER_VIDEO_AUTO;
+        media.fm = COGMASTER_FM_AUTO;
+        st = cogmaster_load(inst, &media);
+    }
+    if (st != COGMASTER_STATUS_OK || cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK ||
+        info.fps_num == 0u) {
         lr_unload();
         if (had) {
             lr_log("cheat clear");
