@@ -61,9 +61,9 @@ jobs:
   # request never runs it. The classifier keeps reporting it for ci.classify.
   changes:
     runs-on: ubuntu-26.04
-    # The full-history checkout and the title step added in this phase are
-    # re-measured by plan 48-02's control run; until then keep the floor.
-    timeout-minutes: 5  # 5-minute floor (API); the full-history checkout and title step are re-measured by this phase; 2 x 27 s, slowest of 40 runs, run 48490193011
+    # The full-history checkout and the title step were measured by plan
+    # 48-02's Control A run; the 5-minute floor still governs.
+    timeout-minutes: 5  # 5-minute floor (API); 2 x 6 s, slowest of 1 run, run 50588802094
     permissions:
       contents: read
       pull-requests: read
