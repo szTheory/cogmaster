@@ -335,9 +335,12 @@ uint8_t cogmaster__bus_read(cogmaster *m, uint16_t addr)
    notes do not say whether a cartridge's mapper still latches $FFFC-$FFFF
    with the cartridge off, so the disabled cartridge sees no write at all,
    the mirror of the read side; a write that reaches nothing records
-   unmapped_write as the read records unmapped_read. A write at $FFF8-$FFFF
-   goes to one rare-path helper that keeps all of that and also notes the
-   3-D glasses eye. */
+   unmapped_write as the read records unmapped_read. The BIOS pages itself at
+   $FFFD-$FFFF only while it is enabled, the image is full-size and the
+   cartridge is off (SMS-SYSTEM section 6); otherwise those addresses keep the
+   mapper or glasses/fault behaviour. A write at $FFF8-$FFFF goes to one
+   rare-path helper that keeps all of that and also notes the 3-D glasses
+   eye. */
 void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 {
     cogmaster__bus_sync(m);
@@ -358,6 +361,14 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
            3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
            section 4; MAME sg1000.cpp). */
         if (m->machine == COGMASTER_MACHINE_SG1000) {
+            return;
+        }
+        /* A full-size BIOS pages $0400-$BFFF through $FFFD-$FFFF, masked to its
+           pages, only with the cartridge off and the BIOS enabled. */
+        if (addr >= 0xFFFDu && !cart_on && m->bios.size > COGMASTER__BIOS_SIZE &&
+            (m->io.mem_ctrl & BUS_BIOS_OFF) == 0u) {
+            uint32_t pages = m->bios.size / 0x4000u;
+            m->bios.page[addr - 0xFFFDu] = (uint8_t)(v & (pages - 1u));
             return;
         }
         if (addr >= 0xFFF8u) {

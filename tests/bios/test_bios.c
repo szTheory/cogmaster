@@ -761,6 +761,80 @@ static void test_load_large(void)
     cogmaster_destroy(m);
 }
 
+/* $FFFD, $FFFE and $FFFF page $0400-$3FFF, $4000-$7FFF and $8000-$BFFF: power-on 0/1/2 masked to
+   the image's pages, the first 1 KiB fixed at bank 0, a write only with the cartridge off, the BIOS
+   on and a full-size image, and both resets restore 0/1/2 (SMS-SYSTEM section 6). The
+   deterministic image's byte at each slot's base is 3 + the selected bank. */
+static void paging_leg(size_t image_size, uint32_t pages)
+{
+    static const uint16_t slot_addr[3] = {0x0400u, 0x4000u, 0x8000u};
+    uint32_t mask = pages - 1u;
+    bios_large_fill((uint32_t)image_size);
+    cogmaster *m = blank();
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, image_size);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->bios.size, image_size);
+    /* Power-on pages 0, 1 and 2; each slot's base reads its bank's stamp, 3, 4 and 5. */
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        CHECK_EQ_U64(m->bios.page[slot], slot);
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, slot_addr[slot]), 3u + slot);
+    }
+    /* $E0: cartridge off, work RAM on, BIOS on, card and expansion off. */
+    cogmaster__io_out(m, 0x3Eu, 0xE0u);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        uint8_t bank = (uint8_t)(3u + slot);
+        cogmaster__bus_write(m, (uint16_t)(0xFFFDu + slot), bank);
+        CHECK_EQ_U64(m->bios.page[slot], bank);
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, slot_addr[slot]), 3u + bank);
+    }
+    /* The mask is pages-1. */
+    cogmaster__bus_write(m, 0xFFFDu, 0xFFu);
+    CHECK_EQ_U64(m->bios.page[0], mask);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0400u), 3u + mask);
+    /* The first 1 KiB stays at bank 0 whatever the pages say. */
+    cogmaster__bus_write(m, 0xFFFDu, 5u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), bios_large[0]);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x03FFu), bios_large[0x3FFu]);
+    /* With the cartridge on the mapper takes $FFFD and the page stays. */
+    uint8_t page0 = m->bios.page[0];
+    cogmaster__io_out(m, 0x3Eu, 0xA0u);
+    cogmaster__bus_write(m, 0xFFFDu, 3u);
+    CHECK_EQ_U64(m->bios.page[0], page0);
+    /* With the BIOS disabled the write does not page either. */
+    cogmaster__io_out(m, 0x3Eu, 0xE8u);
+    cogmaster__bus_write(m, 0xFFFDu, 4u);
+    CHECK_EQ_U64(m->bios.page[0], page0);
+    /* A soft and a power reset re-apply 0, 1 and 2. */
+    for (uint32_t kind = 0; kind < 2u; kind++) {
+        cogmaster__io_out(m, 0x3Eu, 0xE0u);
+        cogmaster__bus_write(m, 0xFFFDu, 6u);
+        CHECK_EQ_U64(m->bios.page[0], 6u & mask);
+        CHECK_EQ_U64(cogmaster_reset(m, kind == 0u ? COGMASTER_RESET_SOFT : COGMASTER_RESET_POWER),
+                     COGMASTER_STATUS_OK);
+        for (uint32_t slot = 0; slot < 3u; slot++) {
+            CHECK_EQ_U64(m->bios.page[slot], slot);
+        }
+    }
+    cogmaster_destroy(m);
+    /* An 8 KiB image never pages. */
+    cogmaster *small = blank();
+    cogmaster_media small_media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(small, &small_media), COGMASTER_STATUS_OK);
+    cogmaster__io_out(small, 0x3Eu, 0xE0u);
+    cogmaster__bus_write(small, 0xFFFDu, 1u);
+    CHECK_EQ_U64(small->bios.page[0], 0);
+    CHECK_EQ_U64(small->bios.page[1], 0);
+    CHECK_EQ_U64(small->bios.page[2], 0);
+    cogmaster_destroy(small);
+}
+
+static void test_paging(void)
+{
+    paging_leg(131072u, 8u);
+    paging_leg(BIG_SIZE, 16u);
+}
+
 /* Fault prevented: a BIOS load that accepts a hostile size or pointer pair, holds a pointer into
    caller memory, or changes the instance before it can still refuse; and a BIOS boot that leaks
    the fast-boot constants into the power-on state. */
@@ -773,6 +847,7 @@ static void test_load(void)
     test_load_power_on();
     test_nocart();
     test_load_large();
+    test_paging();
 }
 
 /* ---- the state: binding to the boot mode, the BIOS window detector, the flag after a load ---- */
