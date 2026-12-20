@@ -85,8 +85,10 @@ size is 293,576 bytes.
 
 The nightly workflow runs three report-only reference lanes against the core. None is a required check, and none
 gates a release. A runtime fault in a lane — a missing binary, a failed download, a Wine or MAME error — is a written
-report line, never a red queue. A broken lane script or comparator is a different thing: its self-test fails and
-deliberately reds the job, so the break cannot merge unseen.
+report line, never a red queue. A broken lane script is a different thing: the four lane scripts' self-tests
+run only in the nightly and deliberately red it, so a break is caught before the next night's run; a cheap
+pull-request job that would run them is re-seeded as a CI-cost question. The comparator's own `--self-test` now
+runs as `mame.compare_self_test` in the ci lane on every pull request, so a comparator break cannot merge unseen.
 
 **The MAME lane.** `scripts/mame-report.sh` runs the released MAME 0.289 Windows executable `mame0289b_x64.exe`
 under Wine, fetched with `scripts/fetch-pin.sh mame-windows-x64`, which refuses it unless its SHA-256 is
