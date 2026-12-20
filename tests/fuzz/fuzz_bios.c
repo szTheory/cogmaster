@@ -57,7 +57,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     media.bios_size = size;
     cogmaster_status loaded = cogmaster_load(m, &media);
     if (loaded == COGMASTER_STATUS_OK) {
-        if (!cogmaster__bios_size_ok(size)) abort();
+        if (!cogmaster__bios_size_ok(size))
+            abort();
         uint32_t loaded_allocations = allocations;
         for (int i = 0; i < 2; i++) {
             cogmaster_run_result r;

@@ -225,11 +225,11 @@ static uint8_t bios_read(const cogmaster *m, uint16_t addr)
    path decode truthfully even if the flag is stale. The dispatch in mem_read does test the flag, so
    every writer of $3E or the BIOS size (reset, power-on, the port write, a state load) must call
    bus_decode after it. Work RAM answers $C000 and up unless b4 turns it off. Below that the
-   cartridge answers unless b6 turns it off, and the BIOS answers its window when one is attached and
-   b3 enables it: $0000-$1FFF for an 8 KiB image, $0000-$BFFF for a full-size one. When both answer,
-   the SMS lets the cartridge win with no corrupted data and the SMS 2 ANDs the two outputs (smstech
-   section 4 hardware tests, quoted in SMS-SYSTEM section 3); a BIOS-only read above the window is
-   undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
+   cartridge answers unless b6 turns it off, and the BIOS answers its window when one is attached
+   and b3 enables it: $0000-$1FFF for an 8 KiB image, $0000-$BFFF for a full-size one. When both
+   answer, the SMS lets the cartridge win with no corrupted data and the SMS 2 ANDs the two outputs
+   (smstech section 4 hardware tests, quoted in SMS-SYSTEM section 3); a BIOS-only read above the
+   window is undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
