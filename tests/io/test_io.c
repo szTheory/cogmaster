@@ -223,9 +223,12 @@ static void test_gg_ports(void)
 }
 
 /* The Game Gear's address-based map fixes the cartridge's write side too:
-   with $3E bit 6 set a write to $4000 is answered by the cartridge and
-   records no fault, and a read of the same address still answers the
-   cartridge, so reads and writes agree there (SMS-SYSTEM section 3). */
+   with $3E bit 6 set a write to $4000 records no fault and a read of the
+   same address still answers the cartridge, so reads and writes agree there
+   (SMS-SYSTEM section 3). The loaded board is ROM-only, so the write is a
+   no-op: the test proves the bus answers the cartridge, not that the byte
+   lands. The rule holds with no BIOS attached as well, where the cartridge
+   answers the whole range. */
 static void test_gg_cart_write(void)
 {
     static uint8_t bios[1024];
@@ -261,6 +264,17 @@ static void test_gg_cart_write(void)
     cogmaster__bus_write(m, 0x4000u, 0x5Au);
     CHECK_EQ_U64(fault_of(m).present, 0u);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 0x4000u), before);
+    cogmaster_destroy(m);
+
+    /* With no BIOS attached the cartridge answers the whole range, so the
+       same $3E write still leaves reads and writes answered. */
+    m = gg(COGMASTER_REGION_EXPORT);
+    cogmaster__bus_out(m, 0x003Eu, 0xE0u);
+    CHECK_EQ_U64(m->io.mem_ctrl & 0x40u, 0x40u);
+    cogmaster__bus_read(m, 0x4000u);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
     cogmaster_destroy(m);
 
     /* The same write on a Master System is still gated off by bit 6. */

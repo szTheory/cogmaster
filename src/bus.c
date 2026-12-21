@@ -256,10 +256,12 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
     }
     /* The Game Gear's map is fixed by address, not by the slot bits: with $3E bit 3 clear the
        1 KiB BIOS answers $0000-$03FF and the cartridge the rest; with it set the cartridge fills
-       the first 1 KiB too (SMS-SYSTEM section 3). An empty cartridge board answers $FF. */
-    if (m->machine == COGMASTER_MACHINE_GG && m->bios.size != 0u) {
-        *v = (c & BUS_BIOS_OFF) == 0u && addr < 0x0400u ? bios_read(m, addr)
-                                                        : cogmaster__mapper_read(m, addr);
+       the first 1 KiB too (SMS-SYSTEM section 3). The rule holds with no BIOS attached, where the
+       cartridge answers the whole range: a fast-boot Game Gear that writes bit 6 set keeps its
+       cartridge. An empty cartridge board answers $FF. */
+    if (m->machine == COGMASTER_MACHINE_GG) {
+        int bios_on = m->bios.size != 0u && (c & BUS_BIOS_OFF) == 0u && addr < 0x0400u;
+        *v = bios_on ? bios_read(m, addr) : cogmaster__mapper_read(m, addr);
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;
