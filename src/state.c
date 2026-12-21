@@ -828,14 +828,15 @@ static void ports_io(struct cogmaster__sio *io, cogmaster *m, struct state_time 
 }
 
 /* A saved page register must name a bank the instance's firmware has: zero
-   with no BIOS and with the 8 KiB image, which never pages, and below the
-   image's 16 KiB page count otherwise. The three values are the visitor's
-   decoded bytes, not the instance's, because VALIDATE runs before APPLY. A
-   state naming a bank its firmware lacks would restore a window the saved
-   instance could not have shown. */
+   with no BIOS and with every image that never pages (the 8 KiB Master System
+   boot ROM and the 1 KiB Game Gear BIOS), and below the image's 16 KiB page
+   count otherwise. The three values are the visitor's decoded bytes, not the
+   instance's, because VALIDATE runs before APPLY. A state naming a bank its
+   firmware lacks would restore a window the saved instance could not have
+   shown. */
 static int bios_pages_valid(const cogmaster *m, uint8_t p0, uint8_t p1, uint8_t p2)
 {
-    if (m->bios.size == 0u || m->bios.size == COGMASTER__BIOS_SIZE) {
+    if (m->bios.size <= COGMASTER__BIOS_SIZE) {
         return p0 == 0u && p1 == 0u && p2 == 0u;
     }
     uint32_t pages = m->bios.size / 0x4000u;

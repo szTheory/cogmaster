@@ -386,7 +386,9 @@ static void flag_leg(uint32_t machine, int with_bios_attached)
 /* ---- load: the validation order, ownership, power-on state and reset ---- */
 
 static uint8_t bios_img[COGMASTER__BIOS_SIZE];
+static uint8_t bios_gg[COGMASTER__BIOS_SIZE_GG];
 static uint8_t cart64[65536];
+static uint8_t gg_cart[65536];
 static uint8_t state_a[STATE_BUF];
 static uint8_t state_b[STATE_BUF];
 
@@ -421,6 +423,29 @@ static void cart_fill(void)
         cart64[0x101u + 3u * i] = 0xFFu;
         cart64[0x102u + 3u * i] = 0xFFu;
     }
+}
+
+/* A self-authored 1 KiB Game Gear BIOS: ld a,$A8; out ($3E),a; jr $ at $0000, the documented
+   hand-off value with bit 3 set, then a deterministic body. No byte of any real firmware is
+   involved. */
+static void gg_bios_fill(void)
+{
+    for (uint32_t i = 0; i < COGMASTER__BIOS_SIZE_GG; i++) {
+        bios_gg[i] = (uint8_t)((i * 37u + 11u) | 1u);
+    }
+    static const uint8_t program[] = {0x3Eu, 0xA8u, 0xD3u, 0x3Eu, 0x18u, 0xFEu};
+    memcpy(bios_gg, program, sizeof program);
+}
+
+/* The Sega-mapper cartridge with the addresses the window test reads given distinct bytes, so a
+   BIOS byte can never be mistaken for the cartridge's: $0000-$3FFF is slot 0 (bank 0) and
+   $4000-$7FFF slot 1 (bank 1). */
+static void gg_cart_fill(void)
+{
+    memcpy(gg_cart, cart64, sizeof gg_cart);
+    gg_cart[0x0000u] = 0x11u;
+    gg_cart[0x0400u] = 0x22u;
+    gg_cart[0x7FF0u] = 0x33u;
 }
 
 static cogmaster *blank(void)
@@ -519,9 +544,10 @@ static void test_load_refusals(void)
     cogmaster_destroy(only);
     media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, big, 8191u);
     refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "test card, wrong size");
-    /* A Game Gear is refused after the cartridge probe resolved it. */
+    /* A Game Gear refuses the Master System sizes after the cartridge probe resolved it; the 1 KiB
+       image is the Game Gear's own and is tested in test_gg_window. */
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_GG, bios_img, COGMASTER__BIOS_SIZE);
-    refused(m, &media, COGMASTER_STATUS_ERR_PROFILE_REJECTED, "game gear");
+    refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "game gear, master system size");
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_GG, big, 8191u);
     refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "game gear, wrong size");
     /* An unprobeable cartridge keeps its own status under a valid BIOS, and a bad BIOS pair or size
@@ -550,6 +576,105 @@ static void test_load_refusals(void)
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
     CHECK_EQ_U64(m->bios.size, 0);
     CHECK_EQ_U64(m->loaded, 0);
+    cogmaster_destroy(m);
+}
+
+/* The Game Gear's 1 KiB window: $0000-$03FF is the BIOS while $3E bit 3 is clear and the cartridge
+   once it is set, the cartridge answers $0400-$BFFF either way, the BIOS's own out ($3E),$A8 hands
+   off, a GG 1 KiB state round-trips, an empty board answers $FF with no fault, and the four-value
+   size predicate is paired with the machine. */
+static void test_gg_window(void)
+{
+    cart_fill();
+    gg_cart_fill();
+    gg_bios_fill();
+    cogmaster *m = blank();
+    cogmaster_media media =
+        media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->bios.size, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xE0);
+    /* With bit 3 clear the BIOS answers $0000-$03FF and the cartridge the rest. */
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), bios_gg[0x0000u]);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x03FFu), bios_gg[0x03FFu]);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0400u), gg_cart[0x0400u]);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x7FF0u), gg_cart[0x7FF0u]);
+    m->ram[0] = (uint8_t)RAM_BYTE;
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), RAM_BYTE);
+    /* Bit 3 set hands the first 1 KiB to the cartridge too. */
+    cogmaster__bus_out(m, 0x003Eu, 0xA8u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), gg_cart[0x0000u]);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x03FFu), gg_cart[0x03FFu]);
+    /* Back to $E0 and one frame: the BIOS's own out ($3E),$A8 runs. */
+    cogmaster__bus_out(m, 0x003Eu, 0xE0u);
+    run_frames(m, 1u);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), gg_cart[0x0000u]);
+    /* The state round-trips into a fresh GG 1 KiB instance. */
+    size_t n = save_to(m, state_a);
+    cogmaster *fresh = blank();
+    media =
+        media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_U64(cogmaster_load(fresh, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster__state_load(fresh, state_a, n), COGMASTER_STATUS_OK);
+    cogmaster_destroy(fresh);
+    cogmaster_destroy(m);
+    /* No cartridge: the header read is $FF and records no fault. */
+    cogmaster *empty = blank();
+    media = media_of(NULL, 0u, COGMASTER_MACHINE_GG, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_U64(cogmaster_load(empty, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster_peek(empty, COGMASTER_SPACE_BUS, 0x7FF0u), 0xFFu);
+    CHECK_EQ_HEX(cogmaster__bus_read(empty, 0x7FF0u), 0xFFu);
+    cogmaster_fault f;
+    memset(&f, 0, sizeof f);
+    f.size = (uint32_t)sizeof f;
+    CHECK_EQ_U64(cogmaster_get_fault(empty, &f), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(f.present, 0u);
+    cogmaster_destroy(empty);
+    /* The Master System sizes belong to the Master System, and the 1 KiB image to the Game Gear. */
+    static uint8_t big_full[BIG_SIZE];
+    cogmaster *r = blank();
+    media =
+        media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_U64(cogmaster_load(r, &media), COGMASTER_STATUS_OK);
+    static const size_t sms_sizes[] = {COGMASTER__BIOS_SIZE, 131072u, BIG_SIZE};
+    for (size_t i = 0; i < sizeof sms_sizes / sizeof sms_sizes[0]; i++) {
+        media = media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, big_full, sms_sizes[i]);
+        refused(r, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "game gear, master system size");
+    }
+    media =
+        media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_SMS1, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    refused(r, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "SMS1, 1 KiB");
+    media =
+        media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_SMS2, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    refused(r, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "SMS2, 1 KiB");
+    media = media_of(NULL, 0u, COGMASTER_MACHINE_SG1000, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    refused(r, &media, COGMASTER_STATUS_ERR_PROFILE_REJECTED, "SG-1000, 1 KiB");
+    media = media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, bios_gg, 1023u);
+    refused(r, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "game gear, 1023");
+    media = media_of(gg_cart, sizeof gg_cart, COGMASTER_MACHINE_GG, big_full, 1025u);
+    refused(r, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "game gear, 1025");
+    cogmaster_destroy(r);
+}
+
+/* The no-cartridge Game Gear boot: the display stays off, every frame is bounded, the PC stays in
+   the 1 KiB window and the empty board answers $FF. */
+static void test_gg_nocart(void)
+{
+    gg_bios_fill();
+    cogmaster *m = blank();
+    cogmaster_media media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_GG, bios_gg, COGMASTER__BIOS_SIZE_GG);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    for (uint32_t i = 0; i < 5u; i++) {
+        cogmaster_run_result r;
+        memset(&r, 0, sizeof r);
+        r.size = (uint32_t)sizeof r;
+        CHECK_EQ_U64(cogmaster_run_frame(m, &r), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(r.display_enabled, 0u);
+        CHECK(m->z80.pc < 0x0400u);
+    }
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0400u), 0xFFu);
     cogmaster_destroy(m);
 }
 
@@ -846,6 +971,8 @@ static void test_load(void)
     test_load_ownership();
     test_load_power_on();
     test_nocart();
+    test_gg_window();
+    test_gg_nocart();
     test_load_large();
     test_paging();
 }
@@ -2079,6 +2206,8 @@ static const struct {
     {"load", test_load},
     {"state", test_state},
     {"hostile", test_hostile},
+    {"gg_window", test_gg_window},
+    {"gg_nocart", test_gg_nocart},
     {"equivalence", test_equivalence},
     {"removed", test_removed},
 };

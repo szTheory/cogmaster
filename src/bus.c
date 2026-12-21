@@ -193,7 +193,8 @@ void cogmaster__bus_decode(cogmaster *m)
 }
 
 /* Whether the attached BIOS answers addr: an 8 KiB image answers $0000-$1FFF,
-   a full-size image $0000-$BFFF (SMS-SYSTEM section 6). */
+   a 1 KiB image $0000-$03FF, a full-size image $0000-$BFFF (SMS-SYSTEM
+   sections 3 and 6). */
 static int bios_visible(const cogmaster *m, uint16_t addr)
 {
     if (m->bios.size == 0u) {
@@ -202,15 +203,19 @@ static int bios_visible(const cogmaster *m, uint16_t addr)
     if (m->bios.size == COGMASTER__BIOS_SIZE) {
         return addr < 0x2000u;
     }
+    if (m->bios.size == COGMASTER__BIOS_SIZE_GG) {
+        return addr < 0x0400u;
+    }
     return addr < 0xC000u;
 }
 
-/* The BIOS byte at addr. An 8 KiB image is linear; a full-size image keeps the
-   first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three page
-   registers (SMS-SYSTEM section 6). */
+/* The BIOS byte at addr. An 8 KiB or 1 KiB image is linear; a full-size image
+   keeps the first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three
+   page registers (SMS-SYSTEM section 6). Both callers pass bios_visible first,
+   so a 1 KiB image is never read above $03FF. */
 static uint8_t bios_read(const cogmaster *m, uint16_t addr)
 {
-    if (m->bios.size == COGMASTER__BIOS_SIZE) {
+    if (m->bios.size <= COGMASTER__BIOS_SIZE) {
         return m->bios.rom[addr];
     }
     if (addr < 0x0400u) {
@@ -229,7 +234,10 @@ static uint8_t bios_read(const cogmaster *m, uint16_t addr)
    and b3 enables it: $0000-$1FFF for an 8 KiB image, $0000-$BFFF for a full-size one. When both
    answer, the SMS lets the cartridge win with no corrupted data and the SMS 2 ANDs the two outputs
    (smstech section 4 hardware tests, quoted in SMS-SYSTEM section 3); a BIOS-only read above the
-   window is undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
+   window is undriven, a model row with no measurement behind it. On the Game Gear the map is fixed
+   by address instead: with b3 clear the 1 KiB BIOS answers $0000-$03FF and the cartridge the rest,
+   and with it set the cartridge fills the first 1 KiB too; bits 5, 6 and 7 do not gate the
+   cartridge area there (SMS-SYSTEM section 3). */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
@@ -243,6 +251,14 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
             return 0;
         }
         *v = m->ram[addr & m->ram_mask];
+        return 1;
+    }
+    /* The Game Gear's map is fixed by address, not by the slot bits: with $3E bit 3 clear the
+       1 KiB BIOS answers $0000-$03FF and the cartridge the rest; with it set the cartridge fills
+       the first 1 KiB too (SMS-SYSTEM section 3). An empty cartridge board answers $FF. */
+    if (m->machine == COGMASTER_MACHINE_GG && m->bios.size != 0u) {
+        *v = (c & BUS_BIOS_OFF) == 0u && addr < 0x0400u ? bios_read(m, addr)
+                                                        : cogmaster__mapper_read(m, addr);
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;

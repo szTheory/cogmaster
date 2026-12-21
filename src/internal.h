@@ -304,16 +304,20 @@ _Static_assert(sizeof(uint64_t) + 2u * sizeof(int16_t) + 2u * sizeof(int8_t) +
 /* The Master System's work RAM, mirrored over $C000-$FFFF. */
 #define COGMASTER__RAM_SIZE 8192u
 
-/* The small boot ROM: 8 KiB, answering at $0000-$1FFF. The built-in-game
-   images are 128 KiB and 256 KiB, answering $0000-$BFFF and paging themselves
-   through $FFFD-$FFFF (SMS-SYSTEM section 6). */
+/* The boot ROMs, one size per machine: the 8 KiB Master System boot ROM,
+   answering at $0000-$1FFF; the 1 KiB Game Gear BIOS, answering $0000-$03FF;
+   and the 128 KiB and 256 KiB built-in-game images, answering $0000-$BFFF and
+   paging themselves through $FFFD-$FFFF (SMS-SYSTEM sections 3 and 6). */
 #define COGMASTER__BIOS_SIZE 8192u
+#define COGMASTER__BIOS_SIZE_GG 1024u
 #define COGMASTER__BIOS_MAX 262144u
 
-/* The three image sizes the load accepts, and no other. */
+/* The four image sizes the load accepts, and no other. The predicate is
+   machine-blind; which machine each size belongs to is the load's pairing. */
 static inline int cogmaster__bios_size_ok(size_t n)
 {
-    return n == COGMASTER__BIOS_SIZE || n == 131072u || n == COGMASTER__BIOS_MAX;
+    return n == COGMASTER__BIOS_SIZE || n == COGMASTER__BIOS_SIZE_GG || n == 131072u ||
+           n == COGMASTER__BIOS_MAX;
 }
 
 /* Audio leaves the core at 48 kHz. Per bus tick a frame's sample count grows
@@ -427,9 +431,9 @@ struct cogmaster__cheats {
 };
 
 /* The boot ROM image, owned by one load-time allocation through the instance
-   allocator: rom is NULL when none, size is 0, 8192, 131072 or 262144, and
-   page holds the three $FFFD-$FFFF page registers. Last in the instance, so no
-   hot offset shifts. */
+   allocator: rom is NULL when none, size is 0, 1024, 8192, 131072 or 262144,
+   and page holds the three $FFFD-$FFFF page registers. Last in the instance,
+   so no hot offset shifts. */
 struct cogmaster__bios {
     uint8_t *rom;
     uint32_t size;
