@@ -585,6 +585,8 @@ policy.firmware_scan.ar_library	policy
 policy.firmware_scan.bare128	policy
 policy.firmware_scan.bare256	policy
 policy.firmware_scan.bare_clean	policy
+policy.firmware_scan.bare_elf	policy
+policy.firmware_scan.bare_macho	policy
 policy.firmware_scan.cartdb	policy
 policy.firmware_scan.clean	policy
 policy.firmware_scan.headered	policy

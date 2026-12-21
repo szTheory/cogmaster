@@ -32,15 +32,23 @@ foreach(file IN LISTS files)
   endif()
   file(SIZE "${file}" size)
   # A static library or object archive starts with the eight-byte ar magic
-  # "!<arch>\n"; the copier size+NUL rule reads those NULs as a firmware header,
-  # so skip it for that member only. Digest tables above already saw the file.
-  # The sizes are the copier-headered forms and the bare 128 KiB and 256 KiB
-  # built-in-game images, which start with a NUL of their own.
+  # "!<arch>\n"; the size+NUL rule reads those NULs as a firmware header, so skip
+  # it for that member only. Digest tables above already saw the file.
+  # A copier-headered image is a 512-byte header followed by the image, so its
+  # size is the image size plus 512 and a NUL appears in the first 4096 bytes.
+  # A bare 128 KiB or 256 KiB built-in-game image begins with a NUL and is a hit
+  # on size alone. A binary of those sizes (an ELF, Mach-O or PE image) also has
+  # NUL bytes early, so the bare-size arm requires the first byte to be NUL and a
+  # binary-shaped member of the same size passes.
   file(READ "${file}" ar_head LIMIT 8 HEX)
   file(READ "${file}" head LIMIT 4096 HEX)
   if(label MATCHES "\\.zip:" AND NOT ar_head STREQUAL "213c617263683e0a"
-      AND size MATCHES "^(1536|8704|16896|131072|131584|262144|262656)$" AND head MATCHES "^([0-9a-f][0-9a-f])*00")
+      AND size MATCHES "^(1536|8704|16896|131584|262656)$" AND head MATCHES "^([0-9a-f][0-9a-f])*00")
     message(FATAL_ERROR "firmware_scan: ${label}: copier-headered firmware-class size with a NUL")
+  endif()
+  if(label MATCHES "\\.zip:" AND NOT ar_head STREQUAL "213c617263683e0a"
+      AND size MATCHES "^(131072|262144)$" AND head MATCHES "^00")
+    message(FATAL_ERROR "firmware_scan: ${label}: bare firmware-class size with a NUL")
   endif()
 endforeach()
 message(STATUS "firmware_scan: ${nzips} zips, ${nfiles} files, 0 hits")

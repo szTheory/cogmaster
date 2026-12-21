@@ -80,6 +80,11 @@ execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=131072 count=1 2>/dev/nu
 execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=262144 count=1 2>/dev/null > \"$0\"" ${fw_src}/bare262144.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "{ printf '!<arch>\\n'; dd if=/dev/zero bs=131064 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/ar131072.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=131072 count=1 2>/dev/null | tr '\\000' A > \"$0\"" ${fw_src}/clean131072.bin COMMAND_ERROR_IS_FATAL ANY)
+# Binary-shaped members at the bare sizes: an ELF and a Mach-O image with NUL bytes
+# early but not a NUL first byte. The bare-size rule requires a NUL first byte, so
+# these pass; the control fails if the rule falls back to "any NUL in the head".
+execute_process(COMMAND ${fw_sh} -c "{ printf '\\177ELF'; dd if=/dev/zero bs=131068 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/elf131072.bin COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${fw_sh} -c "{ printf '\\317\\372\\355\\376'; dd if=/dev/zero bs=262140 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/macho262144.bin COMMAND_ERROR_IS_FATAL ANY)
 function(fw_zip name zip) # a directory holding the zip of the ARGN files, or empty
   file(MAKE_DIRECTORY ${fw}/${name})
   if(ARGN)
@@ -130,11 +135,14 @@ fw_scan(ar_library ok ar_library.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(ar_absent ok image.bin "a\\.zip:image\\.bin:[ \\n]+copier-headered")
 fw_scan(ar_digest ok ar_library.bin "a\\.zip:ar_library\\.bin:[ \\n]+digest" -DEXTRA_DIGESTS=${fw_ar})
 # Fault prevented: a bare 128 KiB or 256 KiB image read as an ordinary member, an ar archive of that
-# size refused as one, and the NUL test applied to a member that starts with a letter.
-fw_scan(bare128 ok bare131072.bin "a\\.zip:bare131072\\.bin:[ \\n]+copier-headered")
-fw_scan(bare256 ok bare262144.bin "a\\.zip:bare262144\\.bin:[ \\n]+copier-headered")
+# size refused as one, the NUL test applied to a member that starts with a letter, and a binary of
+# that size flagged as firmware.
+fw_scan(bare128 ok bare131072.bin "a\\.zip:bare131072\\.bin:[ \\n]+bare firmware-class size with a NUL")
+fw_scan(bare256 ok bare262144.bin "a\\.zip:bare262144\\.bin:[ \\n]+bare firmware-class size with a NUL")
 fw_scan(ar_bare128 ok ar131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(bare_clean ok clean131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
+fw_scan(bare_elf ok elf131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
+fw_scan(bare_macho ok macho262144.bin "1 zips, [1-9][0-9]* files, 0 hits")
 file(COPY ${fw_src}/head16384.bin DESTINATION ${fw}/loose)
 # Timeout: 20 s floor; 2 x 0.79 s, slowest of 18 runs, run 43049044281.
 cogmaster_add_test(NAME release.firmware_scan
