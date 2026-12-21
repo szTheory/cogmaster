@@ -461,17 +461,17 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     cogmaster__sio_check(io, board != COGMASTER__BOARD_SEGA_EEPROM || (ctrl & 0x77u) == 0u);
 }
 
-/* The Game Gear in native mode decodes no $3E, so its enables stay as the
-   hand-off left them; its $05 keeps no status flag. The SG-1000 decodes neither
-   $3E nor $3F and has no glasses latch, so its memory control, I/O control and
-   glasses stay at the values the hand-off and reset leave (MAME sg1000.cpp). */
+/* The memory-control latch, which every value a $3E write can reach: the Game
+   Gear in native mode decodes $3E too, because the BIOS writes it to disable
+   itself, so its value is not fixed by the hand-off. Its $05 keeps no status
+   flag. The SG-1000 decodes neither $3E nor $3F and has no glasses latch, so
+   its memory control, I/O control and glasses stay at the values the hand-off
+   and reset leave (MAME sg1000.cpp). */
 static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__io *p = &m->io;
-    int gg = cogmaster__native_gg(m);
     int sg = m->machine == COGMASTER_MACHINE_SG1000;
-    uint8_t mem_ctrl =
-        cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, gg ? 0xA8u : 0u, gg ? 0xA8u : UINT8_MAX);
+    uint8_t mem_ctrl = cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, 0u, UINT8_MAX);
     uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
         uint8_t v = cogmaster__sio_u8(io, "io_gg", &p->gg[i], 0u, UINT8_MAX);
