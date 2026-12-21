@@ -51,7 +51,7 @@ under it. A built-in-game BIOS image of 128 or 256 KiB boots the same way.
 
 In RetroArch: Main Menu → Load Core → **Sega - MS/GG (cogmaster)**, then Load Content and pick your file. Start
 Core with no content shows the built-in test card instead, unless the Boot option is `BIOS`, which boots the named
-BIOS; [docs/runner.md](docs/runner.md#test-card) explains what each part of it checks.
+BIOS; [docs/test-card.md](docs/test-card.md) explains what each part of it checks.
 
 On a Master System, RetroPad Start is the console's Pause button and RetroPad Select is Console Reset; on a Game
 Gear, RetroPad Start is Start and Select is not wired.
@@ -85,7 +85,7 @@ bin/cogmaster-run --frames 60 --hash
 
 ## Documentation
 
-- [docs/runner.md](docs/runner.md): `cogmaster-run` options, output, exit statuses and the test card.
+- [docs/runner.md](docs/runner.md): `cogmaster-run` options, output and exit statuses; the test card is in [docs/test-card.md](docs/test-card.md).
 - [docs/bios.md](docs/bios.md): starting through a BIOS dump of your own, in the runner and in RetroArch.
 - [docs/controllers.md](docs/controllers.md): Sports Pad, Paddle, Light Phaser and 3-D glasses titles, and the controller options.
 - [docs/cheats.md](docs/cheats.md): Game Gear Game Genie, Pro Action Replay and X-Terminator codes, the accepted forms and the limits.
