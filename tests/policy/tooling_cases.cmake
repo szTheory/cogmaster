@@ -539,7 +539,7 @@ case "$1 $2" in
     if [ -n "$VIEW_FILE_2" ]; then
       n=0; [ ! -f "$VIEW_COUNT" ] || n=$(cat "$VIEW_COUNT")
       n=$((n + 1)); printf '%s\n' "$n" > "$VIEW_COUNT"
-      if [ "$n" -eq 1 ]; then cat "$VIEW_FILE"; else cat "$VIEW_FILE_2"; fi
+      if [ "$n" -le "${VIEW_UNKNOWN_CALLS:-1}" ]; then cat "$VIEW_FILE"; else cat "$VIEW_FILE_2"; fi
     else
       cat "$VIEW_FILE"
     fi ;;
@@ -592,6 +592,8 @@ run_case() {
   wantmerge=${11}
   retry=${12:-}
   merged=${13:-}
+  unknown=${14:-1}
+  clockstep=${15:-5}
   rt=$work/$name
   mkdir -p "$rt"
   printf '{"title":"%s","headRefOid":"%s","mergeable":"%s","mergeStateStatus":"%s","isDraft":%s,"state":"%s"}\n' \
@@ -611,11 +613,14 @@ run_case() {
   fi
   printf '%b' "$diff" > "$rt/diff.txt"
   : > "$rt/merges"
+  : > "$rt/viewcount"
+  : > "$rt/clockcount"
   SHIM="$shim" STEP="$work/step.sh" \
     GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
     VIEW_FILE="$rt/view.json" VIEW_FILE_2="$view2" VIEW_COUNT="$rt/viewcount" \
+    VIEW_UNKNOWN_CALLS="$unknown" CLOCK_COUNT="$rt/clockcount" CLOCK_STEP="$clockstep" \
     AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/merges" \
-    bash -e -c 'gh() { sh "$SHIM/gh" "$@"; }; jq() { sh "$SHIM/jq" "$@"; }; . "$STEP"' > "$rt/out" 2>&1
+    bash -e -c 'gh() { . "$SHIM/gh"; }; jq() { "@TOOLING_JQ@" "$@"; }; sleep() { :; }; date() { n=0; [ ! -f "$CLOCK_COUNT" ] || n=$(cat "$CLOCK_COUNT"); n=$((n + 1)); printf "%s\n" "$n" > "$CLOCK_COUNT"; echo $((n * CLOCK_STEP)); }; . "$STEP"' > "$rt/out" 2>&1
   rc=$?
   if [ "$rc" -ne "$wantrc" ]
   then echo "policy.dependabot.automerge: $name exited $rc, want $wantrc"; cat "$rt/out"; fail=1; return
@@ -645,33 +650,62 @@ run_case same_major 'Bump foo from 1.2 to 1.3' OPEN false MERGEABLE CLEAN "$head
 run_case major_zero 'Bump foo from 0.5 to 0.6' OPEN false MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
 run_case release_input "$group" OPEN false MERGEABLE CLEAN "$head" "$head" '.github/workflows/release.yml\n' 0 no
 run_case draft "$group" OPEN true MERGEABLE CLEAN "$head" "$head" 'src/x.c\n' 0 no
-run_case unmergeable "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 no
+run_case unmergeable "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 no '' '' 1 30
 run_case retry_unknown "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 yes yes
+run_case late_unknown "$group" OPEN false UNKNOWN CLEAN "$head" "$head" 'src/x.c\n' 0 yes yes '' 4
 run_case dirty "$group" OPEN false MERGEABLE DIRTY "$head" "$head" 'src/x.c\n' 0 no
 run_case conflicting "$group" OPEN false MERGEABLE CONFLICTING "$head" "$head" 'src/x.c\n' 0 no
 run_case null_request "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 1 yes
 run_case merged_immediately "$group" OPEN false MERGEABLE CLEAN "$head" null 'src/x.c\n' 0 yes '' MERGED
 run_case moved_head "$group" OPEN false MERGEABLE CLEAN "$head" def456 'src/x.c\n' 1 yes
-[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; a pull request GitHub merged immediately at the head is success; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability retried then merged or, if still UNKNOWN, refused; null and moved heads exit 1"
+# The old fixed window is the control: against the same late-settling fixtures
+# it breaks at the third UNKNOWN and refuses, so restoring it fails.
+cat > "$work/control.sh" <<'CONTROL'
+attempt=0
+while :; do
+  attempt=$((attempt + 1))
+  gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+    --json title,headRefOid,mergeable,mergeStateStatus,isDraft,state > "$RUNNER_TEMP/ref.json"
+  mergeable=$(jq -r .mergeable "$RUNNER_TEMP/ref.json")
+  if [ "$mergeable" != UNKNOWN ] || [ "$attempt" -ge 3 ]; then
+    break
+  fi
+  sleep 2
+done
+if [ "$mergeable" = MERGEABLE ]; then
+  gh pr merge --auto --squash --match-head-commit "$(jq -r .headRefOid "$RUNNER_TEMP/ref.json")" \
+    --repo "$GITHUB_REPOSITORY" "$PR"
+fi
+CONTROL
+rt=$work/late_unknown
+: > "$rt/control-viewcount"
+: > "$rt/control-merges"
+SHIM="$shim" CONTROL="$work/control.sh" \
+  GITHUB_REPOSITORY=o/r PR=7 RUNNER_TEMP="$rt" \
+  VIEW_FILE="$rt/view.json" VIEW_FILE_2="$rt/view2.json" VIEW_COUNT="$rt/control-viewcount" \
+  VIEW_UNKNOWN_CALLS=4 \
+  AUTOMERGE_FILE="$rt/auto.json" DIFF_FILE="$rt/diff.txt" MERGE_LOG="$rt/control-merges" \
+  bash -e -c 'gh() { . "$SHIM/gh"; }; jq() { "@TOOLING_JQ@" "$@"; }; sleep() { :; }; . "$CONTROL"' > "$rt/control-out" 2>&1
+rc=$?
+if [ "$rc" -ne 0 ]
+then echo "policy.dependabot.automerge: the old-loop control exited $rc, want 0"; cat "$rt/control-out"; fail=1
+elif [ -s "$rt/control-merges" ]
+then echo "policy.dependabot.automerge: the old-loop control merged the late-settling fixtures"; cat "$rt/control-merges"; fail=1
+fi
+[ "$fail" -ne 0 ] || echo "policy.dependabot.automerge: the App token grants contents and pull-requests write; group and 1.2 to 1.3 merge bound to the head; a pull request GitHub merged immediately at the head is success; major-zero, release input, draft, unmergeable, DIRTY and CONFLICTING refuse; an UNKNOWN mergeability polled to the deadline then merged or, if still UNKNOWN, refused; a late-settling pull request merges but the old fixed window refuses it; null and moved heads exit 1"
 exit "$fail"
 ]=])
 file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/gh CONTENT "${tooling_dependabot_gh}" @ONLY NEWLINE_STYLE UNIX)
 file(CHMOD ${tooling_dependabot}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
   WORLD_READ WORLD_EXECUTE)
-# The step calls bare jq; the configured binary may not be the one on PATH.
-# A shim beside the fake gh resolves it to the one CMake found.
-set(tooling_dependabot_jq [=[
-#!/bin/sh
-exec "@TOOLING_JQ@" "$@"
-]=])
+# The step calls bare jq; a function resolves it to the binary CMake found
+# without a shim process per read.
 set(TOOLING_JQ ${tooling_jq})
-file(CONFIGURE OUTPUT ${tooling_dependabot}/shim/jq CONTENT "${tooling_dependabot_jq}" @ONLY NEWLINE_STYLE UNIX)
-file(CHMOD ${tooling_dependabot}/shim/jq PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
-  WORLD_READ WORLD_EXECUTE)
 file(CONFIGURE OUTPUT ${tooling_dependabot}/run.sh CONTENT "${tooling_dependabot_run}" @ONLY NEWLINE_STYLE UNIX)
-# 180 s: twelve cases each spawn bash and the sh-driven fake gh, and the
-# workflow's UNKNOWN retry sleeps 2 s; windows-arm64 exceeded the old 60 s floor
-# in run 48701642469 (job 149702721071) while windows-x64 passed in 9 s.
+# 180 s: thirteen cases each spawn bash and source the fake gh; the sleep and
+# date shims remove the real waits, but no fresh hosted read exists to lower
+# the floor. windows-arm64 exceeded the old 60 s floor in run 48701642469
+# (job 149702721071) while windows-x64 passed in 9 s.
 cogmaster_add_test(NAME policy.dependabot.automerge
   COMMAND ${tooling_sh} ${tooling_dependabot}/run.sh
     ${PROJECT_SOURCE_DIR}/.github/workflows/dependabot-automerge.yml ${tooling_dependabot}/shim ${tooling_dependabot}/work
