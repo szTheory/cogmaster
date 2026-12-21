@@ -4,10 +4,10 @@
 # Run as a script (cmake -DCASE=bios ... -P tests.cmake), this file is the BIOS boot check; include()d by
 # tests/tests.cmake, it registers the libretro tests.
 if(CMAKE_SCRIPT_MODE_FILE)
-  # The two paged BIOS images the no-content legs boot, and the headerless SG-1000 image the
-  # machine-resolution leg runs. Required, so a registration that forgets one cannot silently drop
-  # a leg.
-  foreach(var PAGED128 PAGED256 SG_IMAGE)
+  # The two paged BIOS images the no-content legs boot, the headerless SG-1000 image the
+  # machine-resolution leg runs, and the synthetic Game Gear BIOS and cartridge the fixture leg
+  # boots. Required, so a registration that forgets one cannot silently drop a leg.
+  foreach(var PAGED128 PAGED256 SG_IMAGE BIOS_GG GG_CART_BIOS)
     if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
       message(FATAL_ERROR "bios: -D${var} is required")
     endif()
@@ -74,7 +74,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   string(REPEAT "a" 1023 gg_bytes)
   file(REMOVE_RECURSE "${OUT}")
   foreach(folder IN ITEMS only_U only_E only_J hostile over empty nocart_U nocart_E nocart_J
-      paged_U paged_U256 gg gg_short)
+      paged_U paged_U256 gg gg_short gg_fixture)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
   endforeach()
   foreach(owner IN ITEMS U E J)
@@ -96,14 +96,18 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # The Game Gear folder holds the one size a Game Gear accepts; the short one is refused.
   file(CONFIGURE OUTPUT "${OUT}/gg/${file_gg}" CONTENT "${gg_bytes}" NEWLINE_STYLE UNIX @ONLY)
   file(CONFIGURE OUTPUT "${OUT}/gg_short/${file_gg}" CONTENT "ab" NEWLINE_STYLE UNIX @ONLY)
+  # The fixture folder holds the owned synthetic 1 KiB BIOS copied as bios.gg, so the adapter reads
+  # the same image the runner's Game Gear license-screen digest comes from.
+  file(COPY_FILE "${BIOS_GG}" "${OUT}/gg_fixture/${file_gg}")
   file(SIZE "${OUT}/over/${file_U}" size)
   file(SIZE "${OUT}/only_E/${file_J}" tiny)
   file(SIZE "${OUT}/only_J/${file_J}" good)
   file(SIZE "${OUT}/gg/${file_gg}" gg_size)
   file(SIZE "${OUT}/gg_short/${file_gg}" gg_short_size)
+  file(SIZE "${OUT}/gg_fixture/${file_gg}" fixture_size)
   if(NOT size EQUAL 262145 OR NOT tiny EQUAL 3 OR NOT good EQUAL 8192 OR
-      NOT gg_size EQUAL 1024 OR NOT gg_short_size EQUAL 3)
-    message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny}, ${good}, ${gg_size} and ${gg_short_size} bytes, not 262145, 3, 8192, 1024 and 3")
+      NOT gg_size EQUAL 1024 OR NOT gg_short_size EQUAL 3 OR NOT fixture_size EQUAL 1024)
+    message(FATAL_ERROR "the test folders hold files of ${size}, ${tiny}, ${good}, ${gg_size}, ${gg_short_size} and ${fixture_size} bytes, not 262145, 3, 8192, 1024, 3 and 1024")
   endif()
   # The no-cartridge folders hold the synthetic BIOS under the export and PAL names, so a
   # no-content boot reads them exactly as a real user's system folder would.
@@ -126,6 +130,15 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # and the no-content Game Gear boot with no cartridge at all.
   runner_digest(bios_gg "${GG_CART}" --machine gg --boot bios --bios "${OUT}/gg/${file_gg}")
   runner_digest_bios(bios_gg_nocart "${OUT}/gg/${file_gg}" --machine gg)
+  # What the runner shows for the owned synthetic pair: the fixture BIOS booting the fixture
+  # cartridge, at the license frame the BIOS holds static before its $3E hand-off.
+  execute_process(COMMAND ${EMULATOR} ${RUN} ${GG_CART_BIOS} --machine gg --boot bios
+      --bios "${BIOS_GG}" --frames 4 --hash
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 4 sha256 ([0-9a-f]+)")
+    message(FATAL_ERROR "cogmaster-run --machine gg --boot bios --frames 4: exit ${rc}\n${out}${err}")
+  endif()
+  set(bios_gg_license ${CMAKE_MATCH_1})
   # What the runner shows for the headerless SG-1000 image, which its .sg name resolves.
   runner_digest(sg_fast "${SG_IMAGE}")
   foreach(region IN ITEMS U E J)
@@ -171,6 +184,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
   leg("${GG_CART}" ${bios_gg} bios auto "${OUT}/gg" 1 0 -)
   leg(@nocontent-gg ${bios_gg_nocart} bios auto "${OUT}/gg" 1 0 -)
   leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/gg_short" 1 1 "${file_gg}")
+  # The owned synthetic pair in the folder: the fixture cartridge through the fixture BIOS shows the
+  # runner's license-screen frame at the license frame, with one folder call and no log line.
+  set(K 4)
+  leg("${GG_CART_BIOS}" ${bios_gg_license} bios auto "${OUT}/gg_fixture" 1 0 -)
+  set(K 1)
   # No content with the boot option at BIOS: the adapter applies the machine, region and TV
   # options and shows the runner's no-cartridge BIOS frame.
   leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
@@ -590,6 +608,8 @@ endif()
         -DNOCART=${COGMASTER_FIXTURES_DIR}/bios_nocart.bin
         -DPAGED128=${COGMASTER_FIXTURES_DIR}/bios_paged_128.bin
         -DPAGED256=${COGMASTER_FIXTURES_DIR}/bios_paged_256.bin
+        -DBIOS_GG=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+        -DGG_CART_BIOS=${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg
         -DSG_IMAGE=${COGMASTER_FIXTURES_DIR}/sg_modes_g1.sg
         -DTESTCARD_SMS=${COGMASTER_TESTCARD_SHA256_SMS}
         -DTESTCARD_GG=${COGMASTER_TESTCARD_SHA256_GG}
