@@ -213,6 +213,13 @@ fault.not_faults	bus,portable
 fault.rom_write	bus,portable
 fault.unmapped_read	bus,portable
 fault.unmapped_write	bus,portable
+fixtures.bios_gg.cart_pin	fixtures,portable
+fixtures.bios_gg.control.handoff	fixtures,portable
+fixtures.bios_gg.hash	fixtures,portable
+fixtures.bios_gg.mailbox	fixtures,portable
+fixtures.bios_gg.nocart.hash	fixtures,portable
+fixtures.bios_gg.nocart.mailbox	fixtures,portable
+fixtures.bios_gg.pin	fixtures,portable
 fixtures.bios_nocart.audio	fixtures,portable
 fixtures.bios_nocart.control.absent	fixtures,portable
 fixtures.bios_nocart.control.testcard	fixtures,portable
