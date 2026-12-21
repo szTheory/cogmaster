@@ -348,10 +348,13 @@ uint8_t cogmaster__bus_read(cogmaster *m, uint16_t addr)
 
    $3E gates writes as it gates reads: the cartridge and work RAM are
    enabled by the slot selects it drives (SMS-SYSTEM sections 3 and 4). The
-   notes do not say whether a cartridge's mapper still latches $FFFC-$FFFF
-   with the cartridge off, so the disabled cartridge sees no write at all,
-   the mirror of the read side; a write that reaches nothing records
-   unmapped_write as the read records unmapped_read. The BIOS pages itself at
+   Game Gear is the exception: its map is fixed by address, so bits 5, 6 and 7
+   do not gate the cartridge area there and a write below $C000 is answered
+   whatever $3E says (SMS-SYSTEM section 3). The notes do not say whether a
+   cartridge's mapper still latches $FFFC-$FFFF with the cartridge off, so the
+   disabled cartridge sees no write at all, the mirror of the read side; a
+   write that reaches nothing records unmapped_write as the read records
+   unmapped_read. The BIOS pages itself at
    $FFFD-$FFFF only while it is enabled, the image is full-size and the
    cartridge is off (SMS-SYSTEM section 6); otherwise those addresses keep the
    mapper or glasses/fault behaviour. A write at $FFF8-$FFFF goes to one
@@ -394,7 +397,10 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
         }
         return;
     }
-    if (!cart_on) {
+    /* The Game Gear's cartridge area answers writes by address alone, as it
+       answers reads: bits 5, 6 and 7 do not gate it there (SMS-SYSTEM
+       section 3). On the other machines $3E bit 6 turns the cartridge off. */
+    if (m->machine != COGMASTER_MACHINE_GG && !cart_on) {
         cogmaster__bus_fault(m, addr, COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE);
         return;
     }

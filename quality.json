@@ -14,8 +14,8 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 982,
-    "tests.wasm32": 912
+    "tests.ci": 983,
+    "tests.wasm32": 913
   },
   "reasons": [
     {
@@ -64,11 +64,11 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 51's Game Gear BIOS rows landed: tests/inventory/ci.txt holds 982 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 51 added bios.gg.window, bios.gg.nocart and the seven fixtures.bios_gg rows (pin, cart_pin, mailbox, nocart.mailbox, hash, nocart.hash and control.handoff)."
+      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 51's Game Gear BIOS rows landed: tests/inventory/ci.txt holds 983 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 51 added bios.gg.window, bios.gg.nocart, the seven fixtures.bios_gg rows (pin, cart_pin, mailbox, nocart.mailbox, hash, nocart.hash and control.handoff) and the Game Gear cartridge-write regression."
     },
     {
       "key": "tests.wasm32",
-      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 51's Game Gear BIOS rows landed: tests/inventory/wasm32.txt holds 912 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 51 added bios.gg.window, bios.gg.nocart and the seven fixtures.bios_gg rows (pin, cart_pin, mailbox, nocart.mailbox, hash, nocart.hash and control.handoff)."
+      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 51's Game Gear BIOS rows landed: tests/inventory/wasm32.txt holds 913 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 51 added bios.gg.window, bios.gg.nocart, the seven fixtures.bios_gg rows (pin, cart_pin, mailbox, nocart.mailbox, hash, nocart.hash and control.handoff) and the Game Gear cartridge-write regression."
     }
   ]
 }

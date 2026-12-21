@@ -222,6 +222,58 @@ static void test_gg_ports(void)
     cogmaster_destroy(m);
 }
 
+/* The Game Gear's address-based map fixes the cartridge's write side too:
+   with $3E bit 6 set a write to $4000 is answered by the cartridge and
+   records no fault, and a read of the same address still answers the
+   cartridge, so reads and writes agree there (SMS-SYSTEM section 3). */
+static void test_gg_cart_write(void)
+{
+    static uint8_t bios[1024];
+    memset(bios, 0, sizeof bios);
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = test_alloc;
+    cfg.allocator.free = test_free;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    if (m == NULL) {
+        exit(1);
+    }
+    memset(image, 0x76, sizeof image);
+    image[STAMP_AT] = STAMP;
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = COGMASTER_MACHINE_GG;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_NTSC;
+    media.bios = bios;
+    media.bios_size = sizeof bios;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    /* A BIOS boots with $E0: bit 6 set, the cartridge off on a Master System. */
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xE0);
+    CHECK_EQ_U64(m->io.mem_ctrl & 0x40u, 0x40u);
+    uint8_t before = cogmaster__bus_read(m, 0x4000u);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x4000u), before);
+    cogmaster_destroy(m);
+
+    /* The same write on a Master System is still gated off by bit 6. */
+    m = export_sms();
+    cogmaster__bus_out(m, 0x003Eu, 0xEBu);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    cogmaster_fault f = fault_of(m);
+    CHECK_EQ_U64(f.present, 1u);
+    CHECK_EQ_U64(f.kind, COGMASTER__FAULT_UNMAPPED_WRITE);
+    CHECK_EQ_U64(f.device, COGMASTER__DEVICE_CART);
+    cogmaster_destroy(m);
+}
+
 /* A Game Gear console running in Master System video mode has no $00-$06
    and decodes $3E and $3F as a full-decode Master System does (SMS-SYSTEM
    section 4), while its pad pins, full decode and $DD are unchanged: $3E
@@ -501,6 +553,7 @@ static const struct {
     {"pause_history", test_pause_history},
     {"lag_decode", test_lag_decode},
     {"decode_mirrors", test_decode_mirrors},
+    {"gg_cart_write", test_gg_cart_write},
     {"gg_ports", test_gg_ports},
     {"gg_sms_mode", test_gg_sms_mode},
     {"open_bus", test_open_bus},
