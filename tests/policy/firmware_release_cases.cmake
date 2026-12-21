@@ -74,17 +74,24 @@ endforeach()
 # real image (a copier-headered prefix, then NULs) of the same size.
 execute_process(COMMAND ${fw_sh} -c "{ printf '!<arch>\\n'; dd if=/dev/zero bs=262648 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/ar_library.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "{ dd if=/dev/zero bs=512 count=1 | tr '\\000' A; dd if=/dev/zero bs=262144 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/image.bin COMMAND_ERROR_IS_FATAL ANY)
-# Bare 128 KiB and 256 KiB members: a built-in-game image starts with a NUL, so the bare size alone
-# is a hit; an ar archive of the same size is skipped; a same-size member with no NUL passes.
+# Bare 128 KiB and 256 KiB members: a member of that size with a NUL in its head
+# is a hit; an ar archive of the same size is skipped; a same-size member with no
+# NUL passes.
 execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=131072 count=1 2>/dev/null > \"$0\"" ${fw_src}/bare131072.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=262144 count=1 2>/dev/null > \"$0\"" ${fw_src}/bare262144.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "{ printf '!<arch>\\n'; dd if=/dev/zero bs=131064 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/ar131072.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "dd if=/dev/zero bs=131072 count=1 2>/dev/null | tr '\\000' A > \"$0\"" ${fw_src}/clean131072.bin COMMAND_ERROR_IS_FATAL ANY)
-# Binary-shaped members at the bare sizes: an ELF and a Mach-O image with NUL bytes
-# early but not a NUL first byte. The bare-size rule requires a NUL first byte, so
-# these pass; the control fails if the rule falls back to "any NUL in the head".
+# A BIOS-shaped bare member: the reset-vector entry (di; im 1; ld sp,$DFF0) then a
+# NUL. Its first byte is not a NUL, so the control fails if the bare-size arm
+# requires one.
+execute_process(COMMAND ${fw_sh} -c "{ printf '\\363\\355\\126\\061\\360\\337'; dd if=/dev/zero bs=131066 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/bios131072.bin COMMAND_ERROR_IS_FATAL ANY)
+# Binary-shaped members at the bare sizes: an ELF, a Mach-O and a WebAssembly
+# image, each with NUL bytes early. Their heads are known executable formats, so
+# they pass; a control fails if the arm flags any NUL in the head without the
+# executable-head exclusion.
 execute_process(COMMAND ${fw_sh} -c "{ printf '\\177ELF'; dd if=/dev/zero bs=131068 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/elf131072.bin COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${fw_sh} -c "{ printf '\\317\\372\\355\\376'; dd if=/dev/zero bs=262140 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/macho262144.bin COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${fw_sh} -c "{ printf '\\000asm'; dd if=/dev/zero bs=131068 count=1; } 2>/dev/null > \"$0\"" ${fw_src}/wasm131072.bin COMMAND_ERROR_IS_FATAL ANY)
 function(fw_zip name zip) # a directory holding the zip of the ARGN files, or empty
   file(MAKE_DIRECTORY ${fw}/${name})
   if(ARGN)
@@ -134,15 +141,17 @@ file(SHA1 ${fw_src}/ar_library.bin fw_ar)
 fw_scan(ar_library ok ar_library.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(ar_absent ok image.bin "a\\.zip:image\\.bin:[ \\n]+copier-headered")
 fw_scan(ar_digest ok ar_library.bin "a\\.zip:ar_library\\.bin:[ \\n]+digest" -DEXTRA_DIGESTS=${fw_ar})
-# Fault prevented: a bare 128 KiB or 256 KiB image read as an ordinary member, an ar archive of that
-# size refused as one, the NUL test applied to a member that starts with a letter, and a binary of
-# that size flagged as firmware.
+# Fault prevented: a bare 128 KiB or 256 KiB image read as an ordinary member, a BIOS-shaped member
+# skipped because its first byte is not a NUL, an ar archive of that size refused as one, the NUL
+# test applied to a member that starts with a letter, and a binary of that size flagged as firmware.
 fw_scan(bare128 ok bare131072.bin "a\\.zip:bare131072\\.bin:[ \\n]+bare firmware-class size with a NUL")
 fw_scan(bare256 ok bare262144.bin "a\\.zip:bare262144\\.bin:[ \\n]+bare firmware-class size with a NUL")
+fw_scan(bare_bios ok bios131072.bin "a\\.zip:bios131072\\.bin:[ \\n]+bare firmware-class size with a NUL")
 fw_scan(ar_bare128 ok ar131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(bare_clean ok clean131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(bare_elf ok elf131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
 fw_scan(bare_macho ok macho262144.bin "1 zips, [1-9][0-9]* files, 0 hits")
+fw_scan(bare_wasm ok wasm131072.bin "1 zips, [1-9][0-9]* files, 0 hits")
 file(COPY ${fw_src}/head16384.bin DESTINATION ${fw}/loose)
 # Timeout: 20 s floor; 2 x 0.79 s, slowest of 18 runs, run 43049044281.
 cogmaster_add_test(NAME release.firmware_scan
