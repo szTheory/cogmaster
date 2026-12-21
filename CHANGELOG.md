@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/szTheory/cogmaster/compare/v0.34.0...v0.35.0) (2026-12-21)
+
+
+### Features
+
+* support the 128 and 256 KiB BIOS images ([#154](https://github.com/szTheory/cogmaster/issues/154)) ([b03c174](https://github.com/szTheory/cogmaster/commit/b03c1740ab6e25b70fe8f23952325e41c8d937df))
+
 ## [0.34.0](https://github.com/szTheory/cogmaster/compare/v0.33.2...v0.34.0) (2026-12-20)
 
 
