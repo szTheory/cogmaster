@@ -106,8 +106,9 @@ static struct retro_core_option_v2_definition lr_definitions[] = {
      .default_value = "white"},
     {.key = "cogmaster_boot",
      .desc = "Boot (reload content)",
-     .info = "Fast boot starts the game at once. BIOS boot reads bios_U.sms, bios_E.sms or "
-             "bios_J.sms from the system folder, chosen by region and TV; a missing or unusable "
+     .info = "Fast boot starts the game at once. BIOS boot reads bios.gg on a Game Gear, and "
+             "bios_U.sms, bios_E.sms or bios_J.sms on a Master System from the system folder, "
+             "chosen by the resolved machine, region and TV; a missing or unusable "
              "file gives fast boot and one warning. Takes effect on content load. With no "
              "content, BIOS boot runs the BIOS alone and fast boot shows the test card.",
      .values = {{"fast", "Fast boot (no BIOS)"},
