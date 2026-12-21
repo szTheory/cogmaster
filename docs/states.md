@@ -145,9 +145,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 26. Both numbers are in the header, and a state loads only
+State format 19 pairs with behaviour revision 27. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 26 together once, as this section does.
+behaviour revision 27 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and

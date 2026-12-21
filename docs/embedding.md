@@ -44,10 +44,11 @@ API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_che
 `cogmaster_cheat_clear`. API 18 grows `cogmaster_cheat` to 16 bytes with a `kind` field and appends
 `COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
 API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
+API 20 appends `bios_size` to `cogmaster_info`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
-behaviour-25 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+behaviour-27 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.
@@ -146,7 +147,7 @@ first-match tie-break are in [cheats.md](cheats.md). The in-tree hosts spell an 
 eight digits, because a bare eight-digit string stays Pro Action Replay; an embedder that decodes its own strings
 supplies `kind` and need not adopt the prefix.
 
-Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 76.
+Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 80.
 
 Fields are fixed-width integers and pointers; enumerations travel as `uint32_t` and zero is the default of every
 input field. Statuses, constants and fields are only ever appended.
@@ -225,7 +226,12 @@ at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000, mir
 no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
 add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
 are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
-`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192-byte Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero (`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a Game Gear `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library keeps its own copy, a load without a BIOS drops it, and a state saved under one boot mode or BIOS is refused by another. See the BIOS guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
+`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192, 131,072 or 262,144-byte
+Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero
+(`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a Game Gear
+`COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
+destroy, and keeps it across a reset; a state saved under one boot mode or BIOS is refused by another. See the BIOS
+guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
 `COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
 `COGMASTER_MACHINE_SG1000` (4, the TMS9918A). SMS1 uses the console boot and
@@ -405,6 +411,7 @@ Persistent cartridge RAM has its own calls; see [saves.md](saves.md).
 | `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` | `COGMASTER_TV_NTSC` |
 | `audio_channels` | 1 | 2 | 1 |
 | `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
+| `bios_size` | 0 under fast boot, else the image size: 8,192, 131,072 or 262,144 | 0 (a BIOS is refused) | 0 (a BIOS is refused) |
 
 `region` and `tv` are never AUTO: they report what `load` resolved. The pixel aspect ratio is reported, never
 applied. `max_w` × `max_h` sizes a buffer for any frame.
@@ -471,7 +478,7 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 (`size`, `library_major`, `library_minor`, `library_patch`, `api`, `abi`, `behaviour`, `state`),
 `cogmaster_media` (`size`, `image`, `image_size`, `machine`, `region`, `tv`, `video_mode`, `reserved2`, `fm`), `cogmaster_info` (`size`, `machine`,
 `crop_w`, `crop_h`, `field_w`, `field_h`, `max_w`, `max_h`, `fps_num`, `fps_den`, `par_num`, `par_den`, `region`,
-`tv`, `video_mode`, `audio_channels`, `fm`), `cogmaster_frame`
+`tv`, `video_mode`, `audio_channels`, `fm`, `bios_size`), `cogmaster_frame`
 (`size`, `pixels`, `pitch_bytes`, `flags`, `x`, `y`, `w`, `h`, `field_h`, `backdrop_rgb444`),
 `cogmaster_audio` (`size`, `samples`, `capacity`, `written`, `channels`, `dropped`),
 `cogmaster_audio_record` (`tick`, `source`, `level`), `cogmaster_audio_trace` (`size`, `records`, `capacity`,
