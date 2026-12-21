@@ -1609,6 +1609,29 @@ add_custom_command(OUTPUT ${bios_nocart_image}
   DEPENDS ${fixtures_src}/bios_nocart.asm ${fixtures_src}/bios_nocart.link
     ${fixtures_src}/mailbox.inc VERBATIM)
 list(APPEND fixtures_images ${bios_nocart_image})
+# The synthetic Game Gear pair: one MIT 1 KiB BIOS that branches on the cartridge header, and one
+# MIT 32 KiB Game Gear cartridge. Both are built only and never committed; their digests are
+# pinned in tests/built/expected.txt and judged by fixtures.bios_gg.pin and .cart_pin.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/bios_gg.link
+  ${fixtures_src}/bios_gg_cart.link)
+set(bios_gg_image ${COGMASTER_FIXTURES_DIR}/bios_gg.bin)
+add_custom_command(OUTPUT ${bios_gg_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/bios_gg.o bios_gg.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/bios_gg.link ${bios_gg_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/bios_gg.asm ${fixtures_src}/bios_gg.link
+    ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${bios_gg_image})
+set(bios_gg_cart_image ${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg)
+add_custom_command(OUTPUT ${bios_gg_cart_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/bios_gg_cart.o bios_gg_cart.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/bios_gg_cart.link ${bios_gg_cart_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/bios_gg_cart.asm ${fixtures_src}/bios_gg_cart.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${bios_gg_cart_image})
 # One MIT source builds the synthetic paged BIOS at 8 and 16 banks (128 and 256 KiB): PAGES picks the
 # bank count, so every built image is exactly PAGES x 16 KiB. Built only, never committed or packaged.
 foreach(spec IN ITEMS 8:128 16:256)
