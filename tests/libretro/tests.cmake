@@ -50,7 +50,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "boot ${boot}, region ${region}, folder ${dir}: exit ${rc}\n${out}${err}")
     endif()
   endfunction()
-  # The three file names are the .info's, read from the built file and never typed here.
+  # The four file names are the .info's, read from the built file and never typed here.
   file(STRINGS "${INFO}" firmware REGEX "^firmware[0-9]+_path = ")
   set(names "")
   foreach(line IN LISTS firmware)
@@ -58,12 +58,13 @@ if(CMAKE_SCRIPT_MODE_FILE)
     list(APPEND names ${name})
   endforeach()
   list(LENGTH names count)
-  if(NOT count EQUAL 3)
-    message(FATAL_ERROR "${INFO}: expected three firmware paths, got '${names}'")
+  if(NOT count EQUAL 4)
+    message(FATAL_ERROR "${INFO}: expected four firmware paths, got '${names}'")
   endif()
   list(GET names 0 file_U)
   list(GET names 1 file_E)
   list(GET names 2 file_J)
+  list(GET names 3 file_gg)
   set(K 1)
   # A file that is not one of the three sizes the library boots from: three bytes, and one over
   # the read cap.
@@ -145,7 +146,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
   leg("${CART}" ${fast_auto} bios auto @empty 1 1 "${file_U}")
   leg("${CART}" ${fast_auto} bios auto @long 1 1 "${file_U}")
   leg("${CART}" ${fast_auto} bios auto "@false=${OUT}/only_U" 1 1 "${file_U}")
-  leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/only_U" 0 1 "Game Gear")
+  leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/only_U" 1 1 "${file_gg}")
   # No content with the boot option at BIOS: the adapter applies the machine, region and TV
   # options and shows the runner's no-cartridge BIOS frame.
   leg(@nocontent ${bios_nocart_auto} bios auto "${OUT}/nocart_U" 1 0 -)
@@ -165,12 +166,12 @@ if(CMAKE_SCRIPT_MODE_FILE)
   endif()
   # Fast boot with no content never reads the folder and still draws the SMS test card.
   leg(@nocontent ${TESTCARD_SMS} fast auto @null 0 0 -)
-  # The GG machine option reaches lr_bios, which refuses before reading the folder and falls
-  # back to the GG test card with one line.
-  leg(@nocontent-gg ${TESTCARD_GG} bios auto @null 0 1 "Game Gear")
+  # The GG machine option reaches lr_bios, which reads bios.gg from the folder, finds none there
+  # and falls back to the GG test card with one line.
+  leg(@nocontent-gg ${TESTCARD_GG} bios auto @null 1 1 "${file_gg}")
   # A PAL region with the Game Gear machine is a profile the library refuses; the refused
   # no-content BIOS must still give the GG test card and one line, not a failed load.
-  leg(@nocontent-gg ${TESTCARD_GG} bios pal @null 0 1 "Game Gear")
+  leg(@nocontent-gg ${TESTCARD_GG} bios pal @null 1 1 "${file_gg}")
   # A valid BIOS with a Game Gear video mode on the SMS2 default is a profile the library refuses
   # too, even though the BIOS loaded. The retry is gated on no content, not on a refused BIOS, so
   # the BIOS still boots, in the machine's own SMS video, with no line.
