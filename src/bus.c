@@ -192,9 +192,11 @@ void cogmaster__bus_decode(cogmaster *m)
     m->mem_slow = (uint8_t)(((c & (BUS_CART_OFF | BUS_RAM_OFF)) != 0u) || bios_on);
 }
 
-/* Whether the attached BIOS answers addr: an 8 KiB image answers $0000-$1FFF,
-   a 1 KiB image $0000-$03FF, a full-size image $0000-$BFFF (SMS-SYSTEM
-   sections 3 and 6). */
+/* Whether the attached Master System BIOS answers addr: an 8 KiB image answers
+   $0000-$1FFF and a full-size image $0000-$BFFF (SMS-SYSTEM sections 3 and 6).
+   The Game Gear's 1 KiB window is checked inline by its own branch in
+   mem_slow_driven, which returns before this is reached, and a 1 KiB image
+   loads only on the Game Gear. */
 static int bios_visible(const cogmaster *m, uint16_t addr)
 {
     if (m->bios.size == 0u) {
@@ -203,16 +205,15 @@ static int bios_visible(const cogmaster *m, uint16_t addr)
     if (m->bios.size == COGMASTER__BIOS_SIZE) {
         return addr < 0x2000u;
     }
-    if (m->bios.size == COGMASTER__BIOS_SIZE_GG) {
-        return addr < 0x0400u;
-    }
     return addr < 0xC000u;
 }
 
 /* The BIOS byte at addr. An 8 KiB or 1 KiB image is linear; a full-size image
    keeps the first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three
-   page registers (SMS-SYSTEM section 6). Both callers pass bios_visible first,
-   so a 1 KiB image is never read above $03FF. */
+   page registers (SMS-SYSTEM section 6). Every call site passes a window check
+   first: the Game Gear caller tests addr < $0400 inline and the two Master
+   System callers pass bios_visible, so a 1 KiB image is never read above
+   $03FF. */
 static uint8_t bios_read(const cogmaster *m, uint16_t addr)
 {
     if (m->bios.size <= COGMASTER__BIOS_SIZE) {
