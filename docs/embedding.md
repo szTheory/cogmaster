@@ -22,36 +22,9 @@ level only on export SMS1; native GG Start drives its active-low level on `$00`.
 pass through independently. TR output directions override pad levels, with Japanese output echo low.
 The first input struct size is 32 bytes; the axes make it 48. Oversized zero tails follow the general size-tag rule.
 
-The appended `cogmaster_run_result.lagged` is one when no decoded controller read occurred in that frame.
-Legacy 12-byte callers receive only their original fields. The runner submits input before each frame and
-receives this result. Host peeks never earn lag credit.
-API version 8 appends `cogmaster_run_result.display_enabled`: the VDP display-enable latch
-observed at the end of this run call, zero for the test card. It is a sampled observation;
-it does not prove that every line was enabled. Older 12-byte and 16-byte callers keep their layouts.
-
 The libretro adapter accepts `game.data` and `game.size` in memory, advertises
-`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. One input poll precedes each
-frame; D-pad/B/A map to the six pad bits, except that on a Sports Pad or Paddle port the D-pad, left stick and
-mouse become axis deltas. Port-1 Start maps to SMS Pause or native
-GG Start, and Select drives SMS Reset. Pad/none and button descriptors are sent
-to the frontend. Missing callbacks and none devices submit released levels.
-Their reconnection follows the same Pause arming rule as the library. Port 2 never supplies console
-controls. RetroArch Restart calls SOFT on SMS and POWER on GG; Select changes only the supported physical
-Reset level and cannot restart the CPU. Both restart kinds preserve cartridge RAM.
-The current versions are the ones in the header. API 15 appends the saved-state calls and
-`cogmaster_get_system_ram`; API 16 appends the SG-1000 machine constant, `COGMASTER_MACHINE_SG1000`;
-API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_cheat_add` and
-`cogmaster_cheat_clear`. API 18 grows `cogmaster_cheat` to 16 bytes with a `kind` field and appends
-`COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
-API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
-API 20 appends `bios_size` to `cogmaster_info`.
-`retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
-`cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
-`RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
-behaviour-28 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
-[audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
-names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
-and survive a revision change.
+`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. The API history and the machine-profile rules are in
+[boards.md](boards.md#api-history).
 
 ## Getting it
 
@@ -195,25 +168,6 @@ cogmaster_load(m, &media);
 cogmaster_run_frame(m, NULL);             /* one frame; the result struct is optional */
 ```
 
-`fm` picks the YM2413 FM unit: AUTO attaches it only for a Japanese Master System, OFF never, ON on any Master
-System; a value above ON, or ON with a Game Gear, returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. A size tag
-from before `fm` reads AUTO. See [audio](audio.md).
-
-`video_mode` defaults to native GG on a Game Gear and SMS on either Master System.
-Explicit GG video requires a Game Gear. Explicit SMS video on a Game Gear retains
-the handheld machine and port decode, uses immediate SMS colours, and exposes the
-full SMS field with NTSC PAR 8:7. Physical LCD resampling belongs to the host.
-`cogmaster_info.video_mode` reports the resolved value. Media tags from before
-this extension (40 bytes on 64-bit, 24 on 32-bit) read video mode as AUTO,
-including the old tail padding. Zero the reserved media word on 64-bit systems.
-
-Native GG crops (48,24,160,144) at 192 lines and (48,40,160,144) at 224 lines.
-The selected 240-line LCD model holds the last native image and its descriptor
-until POWER reset; SOFT reset retains the freeze. FULL_FIELD continues to expose
-the current field independently. Both the held image and palette latch are state.
-GG controller reads decode C0/C1 and DC/DD; native Start is active low at port 00.
-In explicit SMS video mode Start instead raises the edge-detected Pause NMI.
-
 `cogmaster_media.image` with `image_size` 0 and a NULL `image` loads the built-in test card, or boots the BIOS when a
 valid `bios` is set. Any other image must
 be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front; any other size, or a body above
@@ -231,20 +185,7 @@ Master System image, are read only when the size tag covers `bios_size`, and are
 (`COGMASTER_STATUS_ERR_ARGUMENT`). A size that does not belong to the machine returns
 `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; only the SG-1000 returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
 destroy, and keeps it across a reset; a state saved under one boot mode or BIOS is refused by another. See the BIOS
-guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
-System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
-`COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
-`COGMASTER_MACHINE_SG1000` (4, the TMS9918A). SMS1 uses the console boot and
-port rules with address masks described in [video](hardware/video.md). The
-SG-1000 has 1 KiB of work RAM and no BIOS or FM unit: a BIOS, FM on, PAL or
-Game Gear video on it returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The
-SC-3000's 2 KiB RAM and keyboard and the Megacart mappers are not modelled.
-`region` selects the console's region:
-`COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
-the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game
-Gear and no Japanese console was made for PAL, so `COGMASTER_TV_PAL` with either returns
-`COGMASTER_STATUS_ERR_PROFILE_REJECTED`; the SG-1000 is NTSC only, so PAL with it is refused too. Each
-`load` restarts the frame count and clears the fault record.
+guide, `docs/bios.md`. Each `load` restarts the frame count and clears the fault record.
 
 `cogmaster_run_frame` runs one frame: 262 lines, 179,208 ticks of the 315/88 MHz × 3 (about 10,738,636 Hz) tick clock, on NTSC, and
 313 lines, 214,092 ticks of the 10,640,684.8 Hz (53,203,424 / 5) clock, on PAL. The CPU runs whole instructions,
@@ -501,13 +442,3 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, `COGMASTER_CHEAT_KIND_GAME_GENIE`, `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`, `COGMASTER_CHEAT_KIND_X_TERMINATOR`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
 above, the fifteen `COGMASTER_STATUS_*` values above and the
 version macros above.
-
-The libretro adapter reports the completed field geometry and notifies changes during
-`retro_run`, continuing delivery if the frontend rejects the notification. Conversion
-storage is fixed at load for 256×240. Game Gear defaults to the native 160×144 LCD
-crop with 6:5 pixels (4:3 display); the square-pixel option gives 10:9.
-The full-field option reveals normally hidden VDP content using the selected pixel
-aspect without changing native emulation or its hashes. These options take effect
-on the next frame. Machine, region/timing and Game Gear mode options require content
-reload. The adapter drains `cogmaster_get_audio`
-every frame before the video work and keeps no pacing state of its own.
