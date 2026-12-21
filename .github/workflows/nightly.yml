@@ -271,7 +271,7 @@ jobs:
         # A cache-service outage must not red the job: a miss falls through to
         # the pinned fetch below, which is itself continue-on-error.
         continue-on-error: true
-        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pins/gpgx/genesis_plus_gx_libretro.so
           key: gpgx-cores-4b7ed8dc97d4bf035fce182c64b5658c7662e2e9e5d42129538afbd4b6096307
