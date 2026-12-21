@@ -187,8 +187,9 @@ static void test_port_dc_dd(void)
 /* Game Gear $00: b7 Start released, b6 0 on a Japanese unit, b5 0 for
    NTSC, the only standard it was made for ($C0 at power-on, SMS-SYSTEM
    section 8). $01-$06 power on as $7F $FF $00 $FF $00 $FF; the link and
-   stereo registers keep what is written, RX does not. $3E does not exist
-   in Game Gear mode, so a write there changes no enable. */
+   stereo registers keep what is written, RX does not. $3E decodes in Game
+   Gear mode as the memory-control latch, because the BIOS writes it to
+   disable itself. */
 static void test_gg_ports(void)
 {
     cogmaster *m = gg(COGMASTER_REGION_EXPORT);
@@ -206,6 +207,9 @@ static void test_gg_ports(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0x0006u), 0x56);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     cogmaster__bus_out(m, 0x003Eu, 0xFFu);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xFF);
+    CHECK_EQ_U64(m->mem_slow, 1u);
+    cogmaster__bus_out(m, 0x003Eu, 0xA8u);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     cogmaster__bus_out(m, 0x3Fu, 0x55u);
     cogmaster__bus_out(m, 0x3Fu, 0xFFu);
