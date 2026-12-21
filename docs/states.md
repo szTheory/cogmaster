@@ -41,7 +41,8 @@ The state is format 19. A 64-byte header is followed by the body:
   processor with its 16 KiB of VRAM and the appended sprite tail, a u16 RAM length and exactly that many
   work-RAM bytes (1 KiB on the SG-1000, otherwise 8 KiB), the board and mapper registers, the Sega EEPROM
   chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
-  YM2413 block when the FM unit is attached, and last a 64-byte zero-filled reserved device block.
+  YM2413 block when the FM unit is attached, and last the 64-byte reserved device block: the three
+  BIOS page registers (`$FFFD`-`$FFFF`), one byte each, then 61 zero bytes.
 
 The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
 8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
