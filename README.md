@@ -47,7 +47,7 @@ SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not e
 when the file is 512 bytes past a multiple of 16 KiB, so a 24 KiB or 40 KiB SG-1000 file with one keeps it.
 To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); a dump of your own can also boot
 with no cartridge, and the real BIOS checks the cartridge header, so some games that run with the default lock up
-under it.
+under it. A built-in-game BIOS image of 128 or 256 KiB boots the same way.
 
 In RetroArch: Main Menu → Load Core → **Sega - MS/GG (cogmaster)**, then Load Content and pick your file. Start
 Core with no content shows the built-in test card instead, unless the Boot option is `BIOS`, which boots the named

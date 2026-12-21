@@ -7,13 +7,14 @@ public digests of known dumps live in [ASSET_POLICY.md](../ASSET_POLICY.md) and 
 
 ## What you bring
 
-A dump of exactly 8,192 bytes from a Master System, which you own. A BIOS boots with no cartridge at all: the runner
-and the libretro core accept `--boot bios --bios FILE` with no content, and the BIOS runs on its own. The Game Gear
-BIOS (1,024 bytes), the 16,384 byte store-display image and the larger images with a built-in game are not run in this
-release; when the runner recognises one of them it says so, and it still refuses it. The 8 KiB images of the public
-table are Master System 1 class (they belong to the SMS1 and Japanese machines), so give a real dump with
-`--machine sms1`; the Master System II video chip differs, and a BIOS tuned to the first one can draw differently on
-it.
+A Master System image of 8,192, 131,072 or 262,144 bytes, which you own. A BIOS boots with no cartridge at all: the
+runner and the libretro core accept `--boot bios --bios FILE` with no content, and the BIOS runs on its own. The
+131,072 and 262,144-byte images are the built-in-game images: Alex Kidd on the 128 KiB image and Sonic on the 256 KiB
+one, named only to identify the images. The 16,384-byte store-display image is still not run, and the 1,024-byte Game
+Gear BIOS is a later phase; when the runner recognises one of them it says so, and it still refuses it. The 8 KiB
+images of the public table are Master System 1 class (they belong to the SMS1 and Japanese machines), so give a real
+dump with `--machine sms1`; the Master System II video chip differs, and a BIOS tuned to the first one can draw
+differently on it.
 
 ## The runner
 
@@ -29,12 +30,12 @@ frame N of a fast run, because the BIOS runs first, so an `--input` script writt
 | Option | Meaning |
 |---|---|
 | `--boot NAME` | `fast` (the default) starts the cartridge as the BIOS would have left the console, with no BIOS. `bios` starts from the Master System BIOS named by `--bios`, runs it, and then starts the cartridge when there is one. Give it once. It is a usage error with `--probe` or `--expect`. A BIOS run starts with the BIOS's own time, so frame N of a BIOS run is not frame N of a fast run, and an `--input` script written for fast boot misaligns. Most real BIOS images check the cartridge's header, so a cartridge that runs under `fast` can lock up under `bios`. |
-| `--bios FILE` | The BIOS dump to start from: exactly 8,192 bytes, from a Master System. Give it once, only with `--boot bios` (with `--boot fast` or alone it is a usage error, so adding a path never changes a hash). The runner reads at most 8,193 bytes of it. It prints one line on standard error: `BIOS recognised: NAME` when the file's SHA-1 and size are a known dump, else `BIOS not recognised (sha1 DIGEST); running it as given`. A dump of the right size that is not recognised still runs, so a patched dump works. Recognition names the file; it selects no machine, region or FM sound. The path and the bytes are never printed. |
+| `--bios FILE` | The BIOS dump to start from: 8,192, 131,072 or 262,144 bytes, from a Master System. Give it once, only with `--boot bios` (with `--boot fast` or alone it is a usage error, so adding a path never changes a hash). The runner reads at most 262,145 bytes of it. It prints one line on standard error: `BIOS recognised: NAME` when the file's SHA-1 and size are a known dump, else `BIOS not recognised (sha1 DIGEST); running it as given`. A dump of an accepted size that is not recognised still runs, so a patched dump works. Recognition names the file; it selects no machine, region or FM sound. The path and the bytes are never printed. |
 
 | Exit | Meaning here |
 |---|---|
 | 2 | The command line is wrong: a repeated, empty or unknown value, or `--bios` without `--boot bios`. Nothing is read. |
-| 77 | The BIOS is refused: no `--bios`, no file at that path, a file that is not 8,192 bytes, or a Game Gear cartridge. |
+| 77 | The BIOS is refused: no `--bios`, no file at that path, a file whose size is not one of the accepted sizes, or a Game Gear cartridge. |
 | 1 | A file could not be read: a `--bios` directory, an unreadable file or a missing cartridge. |
 
 Every message is fixed text; none prints the path or a byte of the file. A BIOS run prints one line on standard
@@ -62,7 +63,8 @@ cartridge. When a loaded BIOS meets an option its machine cannot take, a Game Ge
 or PAL on a Game Gear, the region, TV, video mode and FM return to automatic and the BIOS still boots, in the
 machine's own video mode; the machine option stands and the load does not fail over an option.
 
-Every refusal, an absent folder or file, a file that is not 8,192 bytes or a Game Gear game, gives the ordinary fast
+Every refusal, an absent folder or file, a file whose size is not one of the accepted sizes or a Game Gear game, gives
+the ordinary fast
 boot and one warning in RetroArch's log that names the file and never the folder; a load never fails because of a
 BIOS. A file merely sitting in the folder changes nothing until you choose the option. The core's information file
 lists the three files as optional firmware. Each such row is a claim, and `libretro.host.bios` tests it.
@@ -81,7 +83,15 @@ RAM, video memory and colour memory.
 ## Who answers a read
 
 Port `$3E` switches the BIOS (bit 3), the cartridge (bit 6), the card slot (bit 5) and the expansion slot (bit 7); a
-set bit switches the part off. The BIOS answers only `$0000` to `$1FFF`, and only while it is on.
+set bit switches the part off. The BIOS answers only while it is on, over a window that follows its size: an 8 KiB
+image answers `$0000`-`$1FFF`; a 128 or 256 KiB image answers `$0000`-`$BFFF`, with `$0000`-`$03FF` fixed to bank 0 and
+`$0400`-`$3FFF`, `$4000`-`$7FFF` and `$8000`-`$BFFF` selected by the page registers `$FFFD`, `$FFFE` and `$FFFF`
+(SMS-SYSTEM section 6).
+
+On a full-size image the three page registers power on to 0, 1 and 2, masked to the image's 8 or 16 pages, and a write
+is masked the same way. They apply only while the BIOS is enabled, the image is full-size and the cartridge is off, so
+a cartridge's own mapper writes are unchanged. A real image never writes them; the built-in game is far larger than
+the 8 KiB of work RAM, so it runs from BIOS space (SMS-SYSTEM section 6).
 
 | Machine | Cartridge and BIOS both on, `$0000`-`$1FFF` | Only one on | Neither on |
 |---|---|---|---|
@@ -92,8 +102,9 @@ The Japanese console is whichever of the two you pick; the region never changes 
 both on: it copies itself to RAM, switches itself off and then the cartridge on. The case is reachable only by a
 hostile or test image, and the core handles it within its usual bounds. These rows are models, not measurements:
 
-- **BIOS on alone, `$2000`-`$BFFF`:** nothing drives the bus there. This is a model choice; the reference emulators
-  disagree (one mirrors the 8 KiB, one reads zeros) and nothing real depends on it.
+- **BIOS on alone, `$2000`-`$BFFF`:** for an 8 KiB image, nothing drives the bus there. A 128 or 256 KiB image drives
+  those addresses through its page registers. This is a model choice; the reference emulators disagree about the 8 KiB
+  case (one mirrors the 8 KiB, one reads zeros) and nothing real depends on it.
 - **An empty card or expansion slot:** when it is enabled and empty (bit 5 or bit 7 clear) and a BIOS is attached, a
   read returns `$FF` on every model, with no fault, because a real BIOS probes the card, then the cartridge, then the
   expansion slot and would otherwise be the first fault of every run. An enabled empty cartridge slot returns `$FF` as
@@ -105,8 +116,9 @@ hostile or test image, and the core handles it within its usual bounds. These ro
 
 ## What the tests can show
 
-No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes. It writes the
-VDP register table and executes `di; im 1`. That table is sourced from the Master System BIOS 1.3 `VDP_ResetData`
+No dump is in the repository, so the tests run a self-authored BIOS-shaped image of 8,192 bytes and a synthetic paged
+image at 128 and 256 KiB. The 8 KiB image writes the VDP register table and executes `di; im 1`. That table is sourced
+from the Master System BIOS 1.3 `VDP_ResetData`
 table for the Master System profiles; the same table and `di; im 1` are applied to the Game Gear by analogy and
 pinned by test, and no Game Gear BIOS source is claimed. The video registers and the interrupt mode are thus
 reproduced from the public hand-off facts as well as the window, the `$3E` walk and the mapper hand-off. The fast
