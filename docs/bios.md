@@ -23,8 +23,9 @@ differently on it.
 bin/cogmaster-run --boot bios --bios FILE --frames 600 --hash game.sms
 ```
 
-The run needs no cartridge file: give `--boot bios --bios FILE` with no game file and the BIOS runs alone. `--boot
-fast` is the default and equals leaving the option out. `--bios FILE` is allowed only with `--boot bios`,
+The run needs no cartridge file: give `--boot bios --bios FILE` with no game file and the BIOS runs alone; on the
+Game Gear, add `--machine gg`, because with no game file the default `auto` selects a Master System II and refuses
+the 1,024-byte image. `--boot fast` is the default and equals leaving the option out. `--bios FILE` is allowed only with `--boot bios`,
 each option once, in any order, with every other option except `--probe` and `--expect`. Frame N of a BIOS run is not
 frame N of a fast run, because the BIOS runs first, so an `--input` script written for fast boot misaligns.
 

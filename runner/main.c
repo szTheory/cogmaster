@@ -44,10 +44,11 @@
  * --diagnose runs 1800 frames of the file and prints one line of facts about its boot (diag.h).
  * docs/runner.md describes all of this for users.
  *
- * --boot bios --bios FILE starts from that 8192, 131072 or 262144-byte
- * Master System BIOS instead of the fast hand-off; bios_load reads and labels
- * it, and prints neither its path nor a byte. The buffer is on the heap: two
- * 256 KiB frames do not fit a small stack such as wasm32's.
+ * --boot bios --bios FILE starts from that 1024-byte Game Gear or 8192,
+ * 131072 or 262144-byte Master System BIOS instead of the fast hand-off;
+ * bios_load reads and labels it, and prints neither its path nor a byte. The
+ * buffer is on the heap: two 256 KiB frames do not fit a small stack such as
+ * wasm32's.
  *
  * Exit statuses are listed in exit_status.h and printed by --help.
  */
