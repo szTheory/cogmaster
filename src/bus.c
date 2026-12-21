@@ -192,16 +192,44 @@ void cogmaster__bus_decode(cogmaster *m)
     m->mem_slow = (uint8_t)(((c & (BUS_CART_OFF | BUS_RAM_OFF)) != 0u) || bios_on);
 }
 
+/* Whether the attached BIOS answers addr: an 8 KiB image answers $0000-$1FFF,
+   a full-size image $0000-$BFFF (SMS-SYSTEM section 6). */
+static int bios_visible(const cogmaster *m, uint16_t addr)
+{
+    if (m->bios.size == 0u) {
+        return 0;
+    }
+    if (m->bios.size == COGMASTER__BIOS_SIZE) {
+        return addr < 0x2000u;
+    }
+    return addr < 0xC000u;
+}
+
+/* The BIOS byte at addr. An 8 KiB image is linear; a full-size image keeps the
+   first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three page
+   registers (SMS-SYSTEM section 6). */
+static uint8_t bios_read(const cogmaster *m, uint16_t addr)
+{
+    if (m->bios.size == COGMASTER__BIOS_SIZE) {
+        return m->bios.rom[addr];
+    }
+    if (addr < 0x0400u) {
+        return m->bios.rom[addr];
+    }
+    uint32_t slot = (uint32_t)addr >> 14;
+    return m->bios.rom[((uint32_t)m->bios.page[slot] << 14) | (addr & 0x3FFFu)];
+}
+
 /* Whether a read at addr is answered, and by what. This is the one decoder of the slow path and of
    peek; it reads $3E and the BIOS size directly and never the derived flag, so peek and this cold
    path decode truthfully even if the flag is stale. The dispatch in mem_read does test the flag, so
    every writer of $3E or the BIOS size (reset, power-on, the port write, a state load) must call
    bus_decode after it. Work RAM answers $C000 and up unless b4 turns it off. Below that the
-   cartridge answers unless b6 turns it off, and the BIOS answers $0000-$1FFF
-   when one is attached and b3 enables it. When both answer, the SMS lets the cartridge win with no
-   corrupted data and the SMS 2 ANDs the two outputs (smstech section 4 hardware tests, quoted in
-   SMS-SYSTEM section 3); the BIOS answers nowhere else, so a BIOS-only read at $2000-$BFFF is
-   undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
+   cartridge answers unless b6 turns it off, and the BIOS answers its window when one is attached
+   and b3 enables it: $0000-$1FFF for an 8 KiB image, $0000-$BFFF for a full-size one. When both
+   answer, the SMS lets the cartridge win with no corrupted data and the SMS 2 ANDs the two outputs
+   (smstech section 4 hardware tests, quoted in SMS-SYSTEM section 3); a BIOS-only read above the
+   window is undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
@@ -218,9 +246,9 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;
-    int bios_on = m->bios.size != 0u && (c & BUS_BIOS_OFF) == 0u && addr < COGMASTER__BIOS_SIZE;
+    int bios_on = m->bios.size != 0u && (c & BUS_BIOS_OFF) == 0u && bios_visible(m, addr);
     if (cart_on && bios_on && m->machine == COGMASTER_MACHINE_SMS2) {
-        *v = (uint8_t)(cogmaster__mapper_read(m, addr) & m->bios.rom[addr]);
+        *v = (uint8_t)(cogmaster__mapper_read(m, addr) & bios_read(m, addr));
         return 1;
     }
     if (cart_on) {
@@ -228,7 +256,7 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
         return 1;
     }
     if (bios_on) {
-        *v = m->bios.rom[addr];
+        *v = bios_read(m, addr);
         return 1;
     }
     return 0;
@@ -307,9 +335,12 @@ uint8_t cogmaster__bus_read(cogmaster *m, uint16_t addr)
    notes do not say whether a cartridge's mapper still latches $FFFC-$FFFF
    with the cartridge off, so the disabled cartridge sees no write at all,
    the mirror of the read side; a write that reaches nothing records
-   unmapped_write as the read records unmapped_read. A write at $FFF8-$FFFF
-   goes to one rare-path helper that keeps all of that and also notes the
-   3-D glasses eye. */
+   unmapped_write as the read records unmapped_read. The BIOS pages itself at
+   $FFFD-$FFFF only while it is enabled, the image is full-size and the
+   cartridge is off (SMS-SYSTEM section 6); otherwise those addresses keep the
+   mapper or glasses/fault behaviour. A write at $FFF8-$FFFF goes to one
+   rare-path helper that keeps all of that and also notes the 3-D glasses
+   eye. */
 void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 {
     cogmaster__bus_sync(m);
@@ -330,6 +361,14 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
            3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
            section 4; MAME sg1000.cpp). */
         if (m->machine == COGMASTER_MACHINE_SG1000) {
+            return;
+        }
+        /* A full-size BIOS pages $0400-$BFFF through $FFFD-$FFFF, masked to its
+           pages, only with the cartridge off and the BIOS enabled. */
+        if (addr >= 0xFFFDu && !cart_on && m->bios.size > COGMASTER__BIOS_SIZE &&
+            (m->io.mem_ctrl & BUS_BIOS_OFF) == 0u) {
+            uint32_t pages = m->bios.size / 0x4000u;
+            m->bios.page[addr - 0xFFFDu] = (uint8_t)(v & (pages - 1u));
             return;
         }
         if (addr >= 0xFFF8u) {

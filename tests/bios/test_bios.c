@@ -42,7 +42,9 @@ static void test_free(void *user, void *ptr, size_t size)
 }
 
 /* A new instance of the machine running a 16 KiB image of ROM_BYTE, with the BIOS attached when
-   asked: every byte BIOS_BYTE and the size 8192, the way the load will set it. */
+   asked: an allocator-owned 8 KiB image of BIOS_BYTE, the way the load sets it. The test allocates
+   it through the same hooks the instance frees it with, so destroy frees exactly what the test
+   allocated. */
 static cogmaster *make(uint32_t machine, int with_bios)
 {
     static uint8_t image[IMAGE_SIZE];
@@ -64,9 +66,15 @@ static cogmaster *make(uint32_t machine, int with_bios)
     media.image_size = sizeof image;
     media.machine = machine;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    memset(&m->bios, 0, sizeof m->bios);
     if (with_bios) {
-        memset(m->bios.rom, (int)BIOS_BYTE, sizeof m->bios.rom);
+        m->bios.rom = (uint8_t *)test_alloc(NULL, COGMASTER__BIOS_SIZE);
+        if (m->bios.rom == NULL) {
+            exit(1);
+        }
+        memset(m->bios.rom, (int)BIOS_BYTE, COGMASTER__BIOS_SIZE);
         m->bios.size = COGMASTER__BIOS_SIZE;
+        m->bios.crc32 = cogmaster__crc32(0u, m->bios.rom, COGMASTER__BIOS_SIZE);
     }
     m->ram[0] = (uint8_t)RAM_BYTE;
     cogmaster__bus_decode(m);
@@ -492,7 +500,7 @@ static void test_load_refusals(void)
         media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
     CHECK_EQ_U64(cogmaster_load(m, &good), COGMASTER_STATUS_OK);
     run_frames(m, 2u);
-    static const size_t bad_sizes[] = {1u, 1023u, 1024u, 8191u, 8193u, 16384u, 131072u, BIG_SIZE};
+    static const size_t bad_sizes[] = {1u, 1023u, 1024u, 8191u, 8193u, 16384u, 131071u, 262143u};
     for (size_t i = 0; i < sizeof bad_sizes / sizeof bad_sizes[0]; i++) {
         cogmaster_media media =
             media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS2, big, bad_sizes[i]);
@@ -567,10 +575,9 @@ static void test_load_ownership(void)
     /* No BIOS in the next load: fast boot, the BIOS gone. */
     media = media_of(cart64, sizeof cart64, COGMASTER_MACHINE_SMS1, NULL, 0u);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
-    static uint8_t zero[COGMASTER__BIOS_SIZE];
     CHECK_EQ_U64(m->bios.size, 0);
     CHECK_EQ_U64(m->bios.crc32, 0);
-    CHECK(memcmp(m->bios.rom, zero, sizeof zero) == 0);
+    CHECK(m->bios.rom == NULL);
     CHECK(flag_matches(m));
     CHECK_EQ_U64(m->z80.sp, 0xDFF0);
     CHECK_EQ_U64(m->ram[0], 0xAB);
@@ -701,6 +708,133 @@ static void test_nocart(void)
     }
 }
 
+/* The 128 KiB and 256 KiB deterministic image the large and paging tests share: each 16 KiB bank
+   differs, so a page write is observable, and the first three bytes let the CPU run (di; jr -2). */
+static uint8_t bios_large[BIG_SIZE];
+
+static void bios_large_fill(uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        bios_large[i] = (uint8_t)(i * 7u + 3u + (i >> 14));
+    }
+    bios_large[0] = 0xF3u;
+    bios_large[1] = 0x18u;
+    bios_large[2] = 0xFEu;
+}
+
+/* A full-size image loads through one owned allocation, answers its $0000-$BFFF window with the
+   first 1 KiB fixed at bank 0, leaves $C000 and above work RAM, and runs a frame. */
+static void large_window_leg(size_t image_size)
+{
+    bios_large_fill((uint32_t)image_size);
+    cogmaster *m = blank();
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, image_size);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->bios.size, image_size);
+    CHECK_EQ_U64(m->bios.crc32, cogmaster__crc32(0u, bios_large, image_size));
+    static const uint16_t probes[] = {0x0000u, 0x0400u, 0x4000u, 0x8000u, 0xBFFFu};
+    for (size_t i = 0; i < sizeof probes / sizeof probes[0]; i++) {
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, probes[i]), bios_large[probes[i]]);
+    }
+    /* $C000 and above stays work RAM. */
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), m->ram[0]);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK(m->z80.pc != 0u);
+    cogmaster_destroy(m);
+}
+
+static void test_load_large(void)
+{
+    large_window_leg(131072u);
+    large_window_leg(BIG_SIZE);
+    /* 8193, 131071 and 262145 are refused with a valid pointer, and the loaded instance keeps its
+       image. */
+    cogmaster *m = blank();
+    cogmaster_media good = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, 131072u);
+    CHECK_EQ_U64(cogmaster_load(m, &good), COGMASTER_STATUS_OK);
+    static const size_t refused_sizes[] = {8193u, 131071u, 262145u};
+    for (size_t i = 0; i < sizeof refused_sizes / sizeof refused_sizes[0]; i++) {
+        cogmaster_media media =
+            media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, refused_sizes[i]);
+        refused(m, &media, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, "large size");
+    }
+    cogmaster_destroy(m);
+}
+
+/* $FFFD, $FFFE and $FFFF page $0400-$3FFF, $4000-$7FFF and $8000-$BFFF: power-on 0/1/2 masked to
+   the image's pages, the first 1 KiB fixed at bank 0, a write only with the cartridge off, the BIOS
+   on and a full-size image, and both resets restore 0/1/2 (SMS-SYSTEM section 6). The
+   deterministic image's byte at each slot's base is 3 + the selected bank. */
+static void paging_leg(size_t image_size, uint32_t pages)
+{
+    static const uint16_t slot_addr[3] = {0x0400u, 0x4000u, 0x8000u};
+    uint32_t mask = pages - 1u;
+    bios_large_fill((uint32_t)image_size);
+    cogmaster *m = blank();
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, image_size);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->bios.size, image_size);
+    /* Power-on pages 0, 1 and 2; each slot's base reads its bank's stamp, 3, 4 and 5. */
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        CHECK_EQ_U64(m->bios.page[slot], slot);
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, slot_addr[slot]), 3u + slot);
+    }
+    /* $E0: cartridge off, work RAM on, BIOS on, card and expansion off. */
+    cogmaster__io_out(m, 0x3Eu, 0xE0u);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        uint8_t bank = (uint8_t)(3u + slot);
+        cogmaster__bus_write(m, (uint16_t)(0xFFFDu + slot), bank);
+        CHECK_EQ_U64(m->bios.page[slot], bank);
+        CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, slot_addr[slot]), 3u + bank);
+    }
+    /* The mask is pages-1. */
+    cogmaster__bus_write(m, 0xFFFDu, 0xFFu);
+    CHECK_EQ_U64(m->bios.page[0], mask);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0400u), 3u + mask);
+    /* The first 1 KiB stays at bank 0 whatever the pages say. */
+    cogmaster__bus_write(m, 0xFFFDu, 5u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), bios_large[0]);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x03FFu), bios_large[0x3FFu]);
+    /* With the cartridge on the mapper takes $FFFD and the page stays. */
+    uint8_t page0 = m->bios.page[0];
+    cogmaster__io_out(m, 0x3Eu, 0xA0u);
+    cogmaster__bus_write(m, 0xFFFDu, 3u);
+    CHECK_EQ_U64(m->bios.page[0], page0);
+    /* With the BIOS disabled the write does not page either. */
+    cogmaster__io_out(m, 0x3Eu, 0xE8u);
+    cogmaster__bus_write(m, 0xFFFDu, 4u);
+    CHECK_EQ_U64(m->bios.page[0], page0);
+    /* A soft and a power reset re-apply 0, 1 and 2. */
+    for (uint32_t kind = 0; kind < 2u; kind++) {
+        cogmaster__io_out(m, 0x3Eu, 0xE0u);
+        cogmaster__bus_write(m, 0xFFFDu, 6u);
+        CHECK_EQ_U64(m->bios.page[0], 6u & mask);
+        CHECK_EQ_U64(cogmaster_reset(m, kind == 0u ? COGMASTER_RESET_SOFT : COGMASTER_RESET_POWER),
+                     COGMASTER_STATUS_OK);
+        for (uint32_t slot = 0; slot < 3u; slot++) {
+            CHECK_EQ_U64(m->bios.page[slot], slot);
+        }
+    }
+    cogmaster_destroy(m);
+    /* An 8 KiB image never pages. */
+    cogmaster *small = blank();
+    cogmaster_media small_media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(small, &small_media), COGMASTER_STATUS_OK);
+    cogmaster__io_out(small, 0x3Eu, 0xE0u);
+    cogmaster__bus_write(small, 0xFFFDu, 1u);
+    CHECK_EQ_U64(small->bios.page[0], 0);
+    CHECK_EQ_U64(small->bios.page[1], 0);
+    CHECK_EQ_U64(small->bios.page[2], 0);
+    cogmaster_destroy(small);
+}
+
+static void test_paging(void)
+{
+    paging_leg(131072u, 8u);
+    paging_leg(BIG_SIZE, 16u);
+}
+
 /* Fault prevented: a BIOS load that accepts a hostile size or pointer pair, holds a pointer into
    caller memory, or changes the instance before it can still refuse; and a BIOS boot that leaks
    the fast-boot constants into the power-on state. */
@@ -712,6 +846,8 @@ static void test_load(void)
     test_load_ownership();
     test_load_power_on();
     test_nocart();
+    test_load_large();
+    test_paging();
 }
 
 /* ---- the state: binding to the boot mode, the BIOS window detector, the flag after a load ---- */
@@ -868,6 +1004,92 @@ static void nocart_state_leg(void)
     cogmaster_destroy(b);
 }
 
+/* A state load that must be refused with want and must change nothing: the state bytes are the
+   same before and after. */
+static void state_load_refused(cogmaster *m, const uint8_t *buf, size_t n, cogmaster_status want,
+                               const char *what)
+{
+    size_t before = save_to(m, state_c);
+    cogmaster_status got = cogmaster__state_load(m, buf, n);
+    if (got != want) {
+        fprintf(stderr, "state %s: status %d, want %d\n", what, (int)got, (int)want);
+        check_failures++;
+    }
+    CHECK_EQ_U64(save_to(m, state_d), before);
+    CHECK(memcmp(state_c, state_d, before) == 0);
+}
+
+/* A paged full-size boot saves and restores its three page registers in the reserved tail, and
+   the restored window follows them. The state size is unchanged by the phase, so a 128 KiB
+   instance's state is the same length as an 8 KiB instance's; a page the image lacks is corrupt,
+   an in-range resealed page loads, and a state one behaviour revision older is refused by design
+   (as every behaviour revision refuses older states), never accepted because format 19 stayed. */
+static void test_state_pages(void)
+{
+    bios_large_fill(131072u);
+    cogmaster_media media = media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_large, 131072u);
+    cogmaster *a = blank();
+    CHECK_EQ_U64(cogmaster_load(a, &media), COGMASTER_STATUS_OK);
+    /* $E0: cartridge off, work RAM on, BIOS on, card and expansion off. */
+    cogmaster__io_out(a, 0x3Eu, 0xE0u);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        cogmaster__bus_write(a, (uint16_t)(0xFFFDu + slot), (uint8_t)(3u + slot));
+    }
+    run_frames(a, 1u);
+    size_t n = save_to(a, state_a);
+
+    /* The reserved tail is the last 64 bytes: page 0, 1 and 2 then 61 zeros. */
+    size_t tail = n - 64u;
+    CHECK_EQ_U64(state_a[tail], 3u);
+    CHECK_EQ_U64(state_a[tail + 1u], 4u);
+    CHECK_EQ_U64(state_a[tail + 2u], 5u);
+    for (uint32_t i = 3u; i < 64u; i++) {
+        CHECK_EQ_U64(state_a[tail + i], 0u);
+    }
+
+    /* The phase leaves the state size alone: the same body as an 8 KiB instance. */
+    cogmaster *small = blank();
+    cogmaster_media small_media =
+        media_of(NULL, 0u, COGMASTER_MACHINE_SMS2, bios_img, COGMASTER__BIOS_SIZE);
+    CHECK_EQ_U64(cogmaster_load(small, &small_media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(save_to(small, state_b), n);
+    cogmaster_destroy(small);
+
+    cogmaster *b = blank();
+    CHECK_EQ_U64(cogmaster_load(b, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_a, n), COGMASTER_STATUS_OK);
+    for (uint32_t slot = 0; slot < 3u; slot++) {
+        CHECK_EQ_U64(b->bios.page[slot], 3u + slot);
+    }
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x0400u), bios_large[(3u << 14) | 0x400u]);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x4000u), bios_large[4u << 14]);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x8000u), bios_large[5u << 14]);
+
+    /* The image has 8 pages, so page 9 is corrupt; page 7 loads and is applied. */
+    memcpy(state_b, state_a, n);
+    state_b[tail] = 9u;
+    cogmaster__state_seal(state_b, n);
+    state_load_refused(b, state_b, n, COGMASTER_STATUS_ERR_STATE_CORRUPT, "page past the image");
+    memcpy(state_b, state_a, n);
+    state_b[tail] = 7u;
+    cogmaster__state_seal(state_b, n);
+    CHECK_EQ_U64(cogmaster__state_load(b, state_b, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(b->bios.page[0], 7u);
+    CHECK_EQ_U64(cogmaster_peek(b, COGMASTER_SPACE_BUS, 0x0400u), bios_large[(7u << 14) | 0x400u]);
+
+    /* One behaviour revision older is refused by design; format 19 did not change, so the tail
+       adds no second refusal reason. */
+    memcpy(state_b, state_a, n);
+    uint32_t older = COGMASTER_BEHAVIOUR_REVISION - 1u;
+    for (uint32_t i = 0; i < 4u; i++) {
+        state_b[16u + i] = (uint8_t)(older >> (8u * i));
+    }
+    cogmaster__state_seal(state_b, n);
+    state_load_refused(b, state_b, n, COGMASTER_STATUS_ERR_STATE_VERSION, "an older behaviour");
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 static void test_state(void)
 {
     static uint8_t clean[COGMASTER__BIOS_SIZE];
@@ -877,6 +1099,7 @@ static void test_state(void)
     bios_fill(bios_img, 0x9E3779B9u);
     cart_fill();
     nocart_state_leg();
+    test_state_pages();
     for (uint32_t mach = 0; mach < MACHINES; mach++) {
         cogmaster *m = boot_with(machine_id[mach], clean);
         run_frames(m, 3u);
@@ -1102,7 +1325,7 @@ static void test_hostile(void)
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
 #define EQ_COMPARED_NAMES 89u
-#define EQ_EXCLUDED_NAMES 65u
+#define EQ_EXCLUDED_NAMES 68u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
 #define EQ_WINDOW_LAST 0x1FFu
@@ -1257,6 +1480,9 @@ static const struct eq_exclusion eq_excluded[] = {
     {"body_crc32", why_derived},
     {"boot", why_source},
     {"bios_crc32", why_source},
+    {"bios_page_0", why_source},
+    {"bios_page_1", why_source},
+    {"bios_page_2", why_source},
     {"lag_frames", why_count},
     {"open_bus_reads", why_count},
     {"audio_dropped", why_count},

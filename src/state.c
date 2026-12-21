@@ -22,8 +22,11 @@
              the YM2413 at a fixed size (registers, counters, noise, the
              last sum, the user instrument, each of 18 operator slots with
              its derived values and pending requests, the next sample's
-             tick), and last a 64-byte reserved device block, zero-filled, so
-             the format's tail offsets never move again.
+             tick), and last the 64-byte reserved device block: the three BIOS
+             page registers, one byte each, then 61 zero bytes, so the
+             format's tail offsets never move again. Format 19 and the
+             body size are unchanged by the page registers; the whole-state
+             CRC authenticates every tail byte.
    One field list drives every pass (state.h), so they cannot drift apart. A
    struct is never copied as a whole: padding, pointers and the allocator
    never reach the bytes. The emitted field and render cursor are saved so a partially drawn
@@ -824,6 +827,21 @@ static void ports_io(struct cogmaster__sio *io, cogmaster *m, struct state_time 
     }
 }
 
+/* A saved page register must name a bank the instance's firmware has: zero
+   with no BIOS and with the 8 KiB image, which never pages, and below the
+   image's 16 KiB page count otherwise. The three values are the visitor's
+   decoded bytes, not the instance's, because VALIDATE runs before APPLY. A
+   state naming a bank its firmware lacks would restore a window the saved
+   instance could not have shown. */
+static int bios_pages_valid(const cogmaster *m, uint8_t p0, uint8_t p1, uint8_t p2)
+{
+    if (m->bios.size == 0u || m->bios.size == COGMASTER__BIOS_SIZE) {
+        return p0 == 0u && p1 == 0u && p2 == 0u;
+    }
+    uint32_t pages = m->bios.size / 0x4000u;
+    return p0 < pages && p1 < pages && p2 < pages;
+}
+
 /* The whole state, in the order the format fixes. */
 static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
 {
@@ -890,8 +908,17 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     cogmaster__sio_u16_block(io, "completed_pixel", &m->completed.pixels[0][0],
                              COGMASTER__FIELD_MAX_H * COGMASTER__FIELD_W, 0u, 0xFFFu);
     /* The 64-byte reserved tail ends the body so no later appended field moves
-       an existing offset. It is zero now and validated as zero. */
-    cogmaster__sio_u8_block(io, "reserved_device", NULL, 64u, 0u, 0u);
+       an existing offset. It now carries the three BIOS page registers, one
+       byte each, so a saved built-in-game boot restores the exact window it
+       saved without a format bump: format 19 and the 293,576-byte size stay,
+       and the whole-state CRC authenticates every tail byte. The cross-field
+       rule runs on the visitor's decoded bytes, since VALIDATE precedes APPLY;
+       the 61 zero bytes keep the tail at 64. */
+    uint8_t p0 = cogmaster__sio_u8(io, "bios_page_0", &m->bios.page[0], 0u, 15u);
+    uint8_t p1 = cogmaster__sio_u8(io, "bios_page_1", &m->bios.page[1], 0u, 15u);
+    uint8_t p2 = cogmaster__sio_u8(io, "bios_page_2", &m->bios.page[2], 0u, 15u);
+    cogmaster__sio_check(io, bios_pages_valid(m, p0, p1, p2));
+    cogmaster__sio_u8_block(io, "reserved_device", NULL, 61u, 0u, 0u);
 }
 
 /* SIZE, WRITE and RECORD only read through the field pointers, and an

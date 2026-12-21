@@ -59,19 +59,20 @@ int main(void)
 {
     CHECK(COGMASTER_API_VERSION >= 17u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 26u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 26u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_CHEAT_FULL, 13u);
     CHECK_EQ_U64(COGMASTER_STATUS_ERR_CHEAT_RANGE, 14u);
     CHECK_EQ_U64(COGMASTER_CHEAT_ANY, 0x100u);
 
     /* The versions twin that v14-v16 carry. The API is at least 17; behaviour
-       and state stay exact because neither moves. */
+       is a floor at 26, the revision this feature last shipped at, because it
+       predates the 27 bump; state stays exact because it does not move. */
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
     CHECK(v.api >= 17u);
-    CHECK_EQ_U64(v.behaviour, 26u);
+    CHECK(v.behaviour >= 26u);
     CHECK_EQ_U64(v.state, 19u);
 
     CHECK_EQ_U64(offsetof(cogmaster_cheat, size), 0u);

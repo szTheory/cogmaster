@@ -34,7 +34,8 @@ int main(void)
 
     CHECK_EQ_U64(sizeof(cogmaster_input), 48u);
     CHECK_EQ_U64(sizeof(cogmaster_run_result), 24u);
-    CHECK_EQ_U64(sizeof(cogmaster_info), 76u);
+    /* The API 20 append grows the struct to 80; every earlier offset stays. */
+    CHECK_EQ_U64(sizeof(cogmaster_info), 80u);
     CHECK_EQ_U64(sizeof(cogmaster_cart_info), 536u);
     CHECK_DONE();
 }

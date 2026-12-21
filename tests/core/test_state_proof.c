@@ -902,8 +902,15 @@ static const struct cover_allow cover_allowlist[] = {
        either gap shows as a hole instead of being absorbed here. */
     {offsetof(struct cogmaster, cheats), sizeof(struct cogmaster__cheats),
      "host input, not machine state"},
+    /* The gap the BIOS pointer's alignment opens after the cheat table: it is
+       not state, and a future member there shows as a hole. */
+    {offsetof(struct cogmaster, cheats) + sizeof(struct cogmaster__cheats),
+     offsetof(struct cogmaster, bios) -
+         (offsetof(struct cogmaster, cheats) + sizeof(struct cogmaster__cheats)),
+     "padding before the BIOS pointer's alignment"},
     {offsetof(struct cogmaster, bios), sizeof(((struct cogmaster *)0)->bios),
-     "the BIOS image, size and CRC: firmware, never visited"},
+     "the BIOS image bytes, size and CRC are firmware; the three page registers are visited by "
+     "the state pass"},
     {offsetof(struct cogmaster, bios) + sizeof(((struct cogmaster *)0)->bios),
      COVER_BYTES - (offsetof(struct cogmaster, bios) + sizeof(((struct cogmaster *)0)->bios)),
      "the struct's tail padding, alignment after the last member"},

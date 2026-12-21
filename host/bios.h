@@ -1,7 +1,9 @@
 /* Host BIOS helper, outside the core's determinism boundary: nothing here is
    hashed or saved. The runner and the libretro adapter use it to read a
-   user's dump with a byte bound and to name it for a log line. The behaviour
-   is described in docs/bios.md. */
+   user's dump with a byte bound and to name it for a log line. A dump is read
+   at most COGMASTER_BIOS_READ_CAP bytes, so the read never follows a file
+   past the largest image the library boots from. The behaviour is described
+   in docs/bios.md. */
 #ifndef COGMASTER_HOST_BIOS_H
 #define COGMASTER_HOST_BIOS_H
 
@@ -17,7 +19,17 @@ struct cogmaster__bios_row {
 };
 
 #define COGMASTER_BIOS_SIZE 8192u
-#define COGMASTER_BIOS_READ_CAP 8193u
+#define COGMASTER_BIOS_MAX 262144u
+#define COGMASTER_BIOS_READ_CAP (COGMASTER_BIOS_MAX + 1u)
+
+/* The three image sizes the library boots from, and no other: the 8 KiB boot
+   ROM, and the 128 KiB and 256 KiB images with a built-in game. The hosts ask
+   here before handing an image to the library, so the two predicates cannot
+   drift apart. */
+static inline int cogmaster__host_bios_size_ok(size_t n)
+{
+    return n == COGMASTER_BIOS_SIZE || n == 131072u || n == COGMASTER_BIOS_MAX;
+}
 
 enum { COGMASTER_BIOS_READ_OK = 0, COGMASTER_BIOS_READ_ABSENT = 1, COGMASTER_BIOS_READ_ERROR = 2 };
 

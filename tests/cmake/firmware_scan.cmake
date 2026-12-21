@@ -31,14 +31,21 @@ foreach(file IN LISTS files)
     message(FATAL_ERROR "firmware_scan: ${label}: digest of known firmware or ROM")
   endif()
   file(SIZE "${file}" size)
-  # A static library or object archive starts with the eight-byte ar magic
-  # "!<arch>\n"; the copier size+NUL rule reads those NULs as a firmware header,
-  # so skip it for that member only. Digest tables above already saw the file.
-  file(READ "${file}" ar_head LIMIT 8 HEX)
+  # A copier-headered image is a 512-byte header then the image, so its size is
+  # the image size plus 512 and a NUL appears in the first 4096 bytes. A bare
+  # 128/256 KiB member is code at the reset vector, not zeros (the BIOS runs
+  # di; im 1 at $0000; docs/bios.md, .planning/research/FEATURES.md 4.1), so
+  # both size arms flag a NUL in the head. An ar archive's padding and a known
+  # executable head (ELF, PE, Mach-O, WebAssembly) are exempt; digests still see.
   file(READ "${file}" head LIMIT 4096 HEX)
-  if(label MATCHES "\\.zip:" AND NOT ar_head STREQUAL "213c617263683e0a"
-      AND size MATCHES "^(1536|8704|16896|131584|262656)$" AND head MATCHES "^([0-9a-f][0-9a-f])*00")
-    message(FATAL_ERROR "firmware_scan: ${label}: copier-headered firmware-class size with a NUL")
+  set(exempt_head "^(7f454c46|4d5a|cffaedfe|cefaedfe|cafebabe|feedface|feedfacf|0061736d|213c617263683e0a)")
+  if(label MATCHES "\\.zip:" AND NOT head MATCHES "${exempt_head}"
+      AND head MATCHES "^([0-9a-f][0-9a-f])*00")
+    if(size MATCHES "^(131072|262144)$")
+      message(FATAL_ERROR "firmware_scan: ${label}: bare firmware-class size with a NUL")
+    elseif(size MATCHES "^(1536|8704|16896|131584|262656)$")
+      message(FATAL_ERROR "firmware_scan: ${label}: copier-headered firmware-class size with a NUL")
+    endif()
   endif()
 endforeach()
 message(STATUS "firmware_scan: ${nzips} zips, ${nfiles} files, 0 hits")

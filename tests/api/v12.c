@@ -38,7 +38,8 @@ int main(void)
     CHECK_EQ_U64(offsetof(cogmaster_run_result, display_enabled), 16u);
     CHECK_EQ_U64(offsetof(cogmaster_run_result, glasses), 20u);
 
-    CHECK_EQ_U64(sizeof(cogmaster_info), 76u);
+    /* The API 20 append grows the struct to 80; every earlier offset stays. */
+    CHECK_EQ_U64(sizeof(cogmaster_info), 80u);
     CHECK_EQ_U64(offsetof(cogmaster_info, fm), 64u);
     CHECK_EQ_U64(offsetof(cogmaster_info, default_port1), 68u);
     CHECK_EQ_U64(offsetof(cogmaster_info, default_port2), 72u);

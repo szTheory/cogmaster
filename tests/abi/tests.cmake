@@ -253,3 +253,12 @@ target_link_libraries(cogmaster-test-api-v19 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v19)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v19 COMMAND cogmaster-test-api-v19 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: an API 20 field nobody pinned, so a host built against the
+# previous header misreads cogmaster_info and a 76-byte caller sees a byte the
+# core wrote past its declared size.
+add_executable(cogmaster-test-api-v20 ${PROJECT_SOURCE_DIR}/tests/api/v20.c)
+target_link_libraries(cogmaster-test-api-v20 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v20)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v20 COMMAND cogmaster-test-api-v20 LABELS abi portable TIMEOUT 10)

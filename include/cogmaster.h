@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 19
+#define COGMASTER_API_VERSION 20
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 26
+#define COGMASTER_BEHAVIOUR_REVISION 27
 #define COGMASTER_STATE_FORMAT_VERSION 19
 
 typedef uint32_t cogmaster_status;
@@ -190,6 +190,7 @@ typedef struct cogmaster_info {
     uint32_t audio_channels;               /* 1 or 2 */
     uint32_t fm;                           /* COGMASTER_FM_ON or COGMASTER_FM_OFF */
     uint32_t default_port1, default_port2; /* COGMASTER_DEVICE_*, 0 is a pad */
+    uint32_t bios_size;                    /* 0 under fast boot, else 8192, 131072 or 262144 */
 } cogmaster_info;
 
 typedef struct cogmaster_frame {

@@ -1,7 +1,8 @@
 /* Fuzz the boot ROM: the input is the BIOS image, whatever its length, loaded
    with a fixed cartridge that does nothing (DI; HALT) on a Master System 1 or
-   2. A wrong size must be refused; an 8192-byte image runs two frames, each of
-   which must return within its bounded emulated time whatever the image does. */
+   2. A wrong size must be refused; an 8192-, 131072- or 262144-byte image runs
+   two frames, each of which must return within its bounded emulated time
+   whatever the image does. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -56,9 +57,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     media.bios_size = size;
     cogmaster_status loaded = cogmaster_load(m, &media);
     if (loaded == COGMASTER_STATUS_OK) {
-        if (size != COGMASTER__BIOS_SIZE) {
+        if (!cogmaster__bios_size_ok(size))
             abort();
-        }
         uint32_t loaded_allocations = allocations;
         for (int i = 0; i < 2; i++) {
             cogmaster_run_result r;

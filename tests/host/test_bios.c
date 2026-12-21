@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "bios.h"
+#include "../src/internal.h"
 #include "../check.h"
 
 #define GUARD 16u
@@ -183,6 +184,22 @@ static void owned(const char *path_a, const char *hex_a, const char *path_b)
     CHECK(memcmp(out_b, row.sha1, 20) != 0);
 }
 
+/* The host's accepted-size predicate agrees with the library's on every probe,
+   so a host cannot accept a size the load refuses or refuse one it boots. */
+static void sizes(void)
+{
+    static const size_t probes[] = {0u,      1u,      1023u,   1025u,   8191u,   8192u,   8193u,
+                                    131071u, 131072u, 131073u, 262143u, 262144u, 262145u, SIZE_MAX};
+    for (size_t i = 0; i < sizeof probes / sizeof probes[0]; i++) {
+        CHECK_EQ_U64((unsigned long long)cogmaster__host_bios_size_ok(probes[i]),
+                     (unsigned long long)cogmaster__bios_size_ok(probes[i]));
+    }
+    CHECK_EQ_U64(cogmaster__host_bios_size_ok(COGMASTER_BIOS_SIZE), 1u);
+    CHECK_EQ_U64(cogmaster__host_bios_size_ok(131072u), 1u);
+    CHECK_EQ_U64(cogmaster__host_bios_size_ok(COGMASTER_BIOS_MAX), 1u);
+    CHECK_EQ_U64(cogmaster__host_bios_size_ok(COGMASTER_BIOS_MAX + 1u), 0u);
+}
+
 /* One read of a file of count counter bytes: the status, the count, the bytes
    and the untouched sentinel after them. */
 static void read_counter(const char *dir, const char *name, size_t count, size_t expect)
@@ -233,9 +250,11 @@ static void reads(const char *dir, const char *path_a)
     CHECK_EQ_U64(cogmaster__bios_read(NULL, buf, &n), COGMASTER_BIOS_READ_ERROR);
     CHECK_EQ_U64(n, 0u);
 
-    read_counter(dir, "big.bin", 16384u, COGMASTER_BIOS_READ_CAP);
+    read_counter(dir, "big.bin", COGMASTER_BIOS_READ_CAP + 1u, COGMASTER_BIOS_READ_CAP);
     read_counter(dir, "cap.bin", COGMASTER_BIOS_READ_CAP, COGMASTER_BIOS_READ_CAP);
     read_counter(dir, "bios.bin", COGMASTER_BIOS_SIZE, COGMASTER_BIOS_SIZE);
+    read_counter(dir, "bios128.bin", 131072u, 131072u);
+    read_counter(dir, "bios256.bin", COGMASTER_BIOS_MAX, COGMASTER_BIOS_MAX);
     read_counter(dir, "empty.bin", 0u, 0u);
 
 #if !defined(_WIN32) && !defined(__wasi__)
@@ -255,6 +274,7 @@ int main(int argc, char **argv)
         vector();
         owned(argv[3], argv[4], argv[5]);
         reads(argv[2], argv[3]);
+        sizes();
     } else {
         fprintf(stderr, "usage: cogmaster-test-bios-host bios DIR FILE SHA1 OTHER\n");
         return 2;

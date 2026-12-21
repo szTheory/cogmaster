@@ -95,6 +95,38 @@ static cogmaster *make_image(const uint8_t *img)
     return make_with(img, COGMASTER_MACHINE_SMS2, COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO);
 }
 
+/* A self-authored full-size BIOS image: every 16 KiB bank differs, and the
+   first three bytes are di; jr -2 so the CPU runs from bank 0. No Sega byte. */
+#define BIOS_IMAGE_SIZE 131072u
+static uint8_t bios_image[BIOS_IMAGE_SIZE];
+
+static void bios_image_fill(void)
+{
+    for (uint32_t i = 0; i < BIOS_IMAGE_SIZE; i++) {
+        bios_image[i] = (uint8_t)(i * 7u + 3u + (i >> 14));
+    }
+    bios_image[0] = 0xF3u;
+    bios_image[1] = 0x18u;
+    bios_image[2] = 0xFEu;
+}
+
+/* A BIOS-only SMS2 instance running the first bios_size bytes of bios_image:
+   a NULL image with a valid BIOS is a BIOS-only boot. */
+static cogmaster *make_bios_with(const uint8_t *bios, size_t bios_size)
+{
+    cogmaster_config cfg = make_config();
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.machine = COGMASTER_MACHINE_SMS2;
+    media.bios = bios;
+    media.bios_size = bios_size;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
 /* A counting allocator: the public state calls must not change the count. */
 typedef struct alloc_count {
     uint32_t allocs, frees;
@@ -436,14 +468,16 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
     CHECK(swept >= 30u);
     CHECK_EQ_U64(ram, 8192);
     static const char *const named[] = {
-        "z80_pc",      "z80_sp",         "z80_wz",          "z80_im",       "z80_idx",
-        "z80_halted",  "z80_int_line",   "z80_nmi_pending", "bus_deadline", "bus_at",
-        "bus_line",    "bus_t",          "vdp_reg",         "vdp_status",   "vdp_latch",
-        "vdp_code",    "vdp_addr",       "vdp_buffer",      "vdp_pause",    "vdp_cram",
-        "vdp_vram",    "machine",        "region",          "tv",           "io_mem_ctrl",
-        "io_ctrl",     "io_gg",          "bus_op_pc",       "bus_op",       "fm_unit",
-        "synth_phase", "boot",           "bios_crc32",      "sprite_attr",  "sprite_legacy",
-        "sprite_size", "vdp_fifth_index"};
+        "z80_pc",          "z80_sp",      "z80_wz",        "z80_im",
+        "z80_idx",         "z80_halted",  "z80_int_line",  "z80_nmi_pending",
+        "bus_deadline",    "bus_at",      "bus_line",      "bus_t",
+        "vdp_reg",         "vdp_status",  "vdp_latch",     "vdp_code",
+        "vdp_addr",        "vdp_buffer",  "vdp_pause",     "vdp_cram",
+        "vdp_vram",        "machine",     "region",        "tv",
+        "io_mem_ctrl",     "io_ctrl",     "io_gg",         "bus_op_pc",
+        "bus_op",          "fm_unit",     "synth_phase",   "boot",
+        "bios_crc32",      "sprite_attr", "sprite_legacy", "sprite_size",
+        "vdp_fifth_index", "bios_page_0", "bios_page_1",   "bios_page_2"};
     for (size_t i = 0; i < sizeof named / sizeof named[0]; i++) {
         (void)field(n, named[i]);
     }
@@ -685,6 +719,55 @@ static void io_round_trip(void)
     }
 }
 
+/* The generic sweep cannot see the cross-field rule: a page byte inside its own
+   0..15 bound can still name a bank the instance's firmware lacks. An 8 KiB
+   state must carry zero pages, a full-size state pages below its count, and an
+   in-range resealed page loads and is applied. */
+static void bios_pages_leg(void)
+{
+    bios_image_fill();
+    /* The 8 KiB image never pages, so a page byte of 1 is corrupt. */
+    cogmaster *small = make_bios_with(bios_image, 8192u);
+    size_t n = record(small);
+    size_t size = save(small, good);
+    cogmaster *target = make_bios_with(bios_image, 8192u);
+    size_t target_size = save(target, before);
+    const struct cogmaster__state_field *small_page = field(n, "bios_page_0");
+    if (small_page != NULL && size != 0u) {
+        memcpy(bad, good, size);
+        put_le(bad + small_page->offset, 1u, small_page->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused("an 8 KiB state with a page", COGMASTER_STATUS_ERR_STATE_CORRUPT, target,
+                       size, target_size);
+    }
+    cogmaster_destroy(target);
+    cogmaster_destroy(small);
+
+    /* A 128 KiB image has 8 pages: 8 is out of range, 7 loads and applies. */
+    cogmaster *src = make_bios_with(bios_image, 131072u);
+    run_frames(src, 2u);
+    n = record(src);
+    size = save(src, good);
+    target = make_bios_with(bios_image, 131072u);
+    run_frames(target, 1u);
+    target_size = save(target, before);
+    const struct cogmaster__state_field *page = field(n, "bios_page_0");
+    if (page != NULL && size != 0u) {
+        memcpy(bad, good, size);
+        put_le(bad + page->offset, 8u, page->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused("a full-size state at its page count", COGMASTER_STATUS_ERR_STATE_CORRUPT,
+                       target, size, target_size);
+        memcpy(bad, good, size);
+        put_le(bad + page->offset, 7u, page->width);
+        cogmaster__state_seal(bad, size);
+        CHECK_EQ_U64(cogmaster__state_load(target, bad, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(target->bios.page[0], 7u);
+    }
+    cogmaster_destroy(target);
+    cogmaster_destroy(src);
+}
+
 /* save, load into a fresh instance of the same profile, save again: the two
    states are equal byte for byte, on NTSC and PAL and in both regions. */
 static void test_round_trip(void)
@@ -693,6 +776,7 @@ static void test_round_trip(void)
     round_trip_image(COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL);
     round_trip_image(COGMASTER_REGION_JAPAN, COGMASTER_TV_NTSC);
     reject_other_profile();
+    bios_pages_leg();
     io_round_trip();
     const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG,
                                  COGMASTER_MACHINE_SG1000};

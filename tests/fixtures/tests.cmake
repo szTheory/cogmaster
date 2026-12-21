@@ -455,6 +455,82 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "sg_board_pins")
   message(STATUS "sg_board pins: six images match ${EXPECTED}")
   return()
 endif()
+if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "bios_paged_closed_form")
+  # Fault prevented: a bios_paged CSV row tuned to the core instead of derived from the page rule.
+  # Every row is recomputed from its record id and the image's page count: the power-on stamps are
+  # 0, 1 and 2; page n stamps n in all three slots under ids $10+3n, $11+3n and $12+3n; the $FF
+  # mask leaves pages-1; the fixed first-1-KiB marker is $A5. A wrong value, a duplicate id or a
+  # missing or extra row fails, so the oracle cannot follow the core.
+  file(STRINGS "${CSV}" bp_rows)
+  foreach(spec IN ITEMS bios_paged_128:8 bios_paged_256:16)
+    string(REPLACE ":" ";" spec "${spec}")
+    list(GET spec 0 rom)
+    list(GET spec 1 pages)
+    math(EXPR want_count "3 + 3 * ${pages} + 2")
+    set(count 0)
+    set(seen "")
+    foreach(row IN LISTS bp_rows)
+      string(REPLACE "," ";" f "${row}")
+      list(LENGTH f nfields)
+      if(nfields LESS 4)
+        continue()
+      endif()
+      list(GET f 0 row_rom)
+      if(NOT row_rom STREQUAL rom)
+        continue()
+      endif()
+      list(GET f 1 test)
+      list(GET f 3 expected)
+      math(EXPR count "${count} + 1")
+      string(SUBSTRING "${test}" 0 2 id_hex)
+      if(NOT id_hex MATCHES "^[0-9A-F][0-9A-F]$")
+        message(FATAL_ERROR "bios_paged closed form: ${rom} row '${test}' has no two-digit hex id")
+      endif()
+      math(EXPR id "0x${id_hex}")
+      if(id IN_LIST seen)
+        message(FATAL_ERROR "bios_paged closed form: ${rom} id ${id_hex} appears twice")
+      endif()
+      list(APPEND seen ${id})
+      if(id EQUAL 1)
+        set(want 0)
+      elseif(id EQUAL 2)
+        set(want 1)
+      elseif(id EQUAL 3)
+        set(want 2)
+      elseif(id GREATER_EQUAL 16 AND id LESS_EQUAL 63)
+        math(EXPR k "${id} - 16")
+        math(EXPR page "${k} / 3")
+        math(EXPR slot "${k} % 3")
+        if(NOT slot LESS 3)
+          message(FATAL_ERROR "bios_paged closed form: ${rom} id ${id_hex} names no slot")
+        endif()
+        if(NOT page LESS pages)
+          message(FATAL_ERROR "bios_paged closed form: ${rom} id ${id_hex} names page ${page} of ${pages}")
+        endif()
+        set(want ${page})
+      elseif(id EQUAL 64)
+        math(EXPR want "${pages} - 1")
+      elseif(id EQUAL 65)
+        set(want 165)
+      else()
+        message(FATAL_ERROR "bios_paged closed form: ${rom} id ${id_hex} is outside the record set")
+      endif()
+      math(EXPR got "0x${expected}")
+      if(NOT got EQUAL want)
+        message(FATAL_ERROR "bios_paged closed form: ${rom} ${test} expects 0x${expected}, the page rule gives ${want}")
+      endif()
+    endforeach()
+    if(NOT count EQUAL want_count)
+      message(FATAL_ERROR "bios_paged closed form: ${rom} has ${count} rows, the record set is ${want_count}")
+    endif()
+    list(LENGTH seen seen_count)
+    if(NOT seen_count EQUAL want_count)
+      message(FATAL_ERROR "bios_paged closed form: ${rom} has ${seen_count} distinct ids, expected ${want_count}")
+    endif()
+    message(STATUS "bios_paged closed form: ${rom} ${count} rows equal the page rule")
+  endforeach()
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE)
   # A control nested through expect_fail.cmake receives the emulator list joined
   # with '|' by fixtures_inner_emulator, so the semicolons survive one more list
@@ -1145,6 +1221,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(bios_hash STREQUAL fast_hash)
       message(FATAL_ERROR "nocart_hash: the BIOS-only picture equals the fast-boot no-content picture ${fast_hash}")
     endif()
+    # DISTINCT, when set, is the 8 KiB control's frame pin: a paged image whose picture became the
+    # control's would pass the other comparisons, so this one must fail.
+    if(DEFINED DISTINCT AND NOT "${DISTINCT}" STREQUAL "" AND bios_hash STREQUAL DISTINCT)
+      message(FATAL_ERROR "nocart_hash: the BIOS-only picture equals the 8 KiB control ${DISTINCT}")
+    endif()
     message(STATUS "nocart_hash: ${bios_hash} differs from the test card and the fast boot")
   elseif(CASE STREQUAL "audio_pin")
     # The synthetic BIOS's sound is pinned as a whole audio-transitions line. Two runs must agree,
@@ -1528,6 +1609,24 @@ add_custom_command(OUTPUT ${bios_nocart_image}
   DEPENDS ${fixtures_src}/bios_nocart.asm ${fixtures_src}/bios_nocart.link
     ${fixtures_src}/mailbox.inc VERBATIM)
 list(APPEND fixtures_images ${bios_nocart_image})
+# One MIT source builds the synthetic paged BIOS at 8 and 16 banks (128 and 256 KiB): PAGES picks the
+# bank count, so every built image is exactly PAGES x 16 KiB. Built only, never committed or packaged.
+foreach(spec IN ITEMS 8:128 16:256)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 pages)
+  list(GET spec 1 banks)
+  set(bios_paged_image ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.link
+    CONTENT "[objects]\nbios_paged_${banks}.o\n")
+  add_custom_command(OUTPUT ${bios_paged_image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -D PAGES=${pages}
+      -o ${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.o bios_paged.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r bios_paged_${banks}.link ${bios_paged_image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/bios_paged.asm ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${bios_paged_image})
+endforeach()
 # One function builds every Graphics I and II image from two sources, as vdp_lines builds its three: the
 # image name, the source (legacy_modes or legacy_sprites) and the -D define that picks the variant. Each
 # image gets its own link file, because the linker names the object it reads.
@@ -2015,6 +2114,18 @@ cogmaster_add_test(NAME fixtures.bios_nocart.pin
     -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# Fault prevented: the synthetic paged BIOS assembled to different bytes than the ones pinned
+# (another assembler, a changed source, CRLF line endings), so the paging, picture and sound proofs
+# would judge a different program than the one pinned.
+# Timeout: 20 s floor; two digest checks, provisional.
+foreach(banks IN ITEMS 128 256)
+  cogmaster_add_test(NAME fixtures.bios_paged.pin.${banks}
+    COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=bios_paged_${banks}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+endforeach()
+
 # Fault prevented: a no-cartridge probe that reads a driven byte where the slot is empty, or a
 # mailbox that never shows running before done, so the slot answers would be judged from a fixture
 # that never ran. The run names the SMS 2 machine explicitly, because probe (a) relies on its
@@ -2082,6 +2193,67 @@ cogmaster_add_test(NAME fixtures.bios_nocart.control.testcard
     "-DREGEX=the picture equals the test-card pin"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a bios_paged CSV row tuned to the core rather than derived from the page rule.
+# The closed form recomputes every value and the record count from the page count alone.
+# Timeout: 10 s floor; one CSV read and arithmetic, provisional.
+cogmaster_add_test(NAME fixtures.bios_paged.closed_form
+  COMMAND ${CMAKE_COMMAND} -DCASE=bios_paged_closed_form
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+# Fault prevented: a paging record missing, duplicated or wrong, or a $FF mask or fixed-first-KiB
+# record that disagrees with the page rule. The run names the SMS 2 machine and stops on the done
+# status; the judge compares every record with tests/diag/expected.csv.
+# Timeout: 10 s floor; 2 x 0.06 s, one 60-frame run, provisional.
+foreach(spec IN ITEMS 128:29 256:53)
+  string(REPLACE ":" ";" spec "${spec}")
+  list(GET spec 0 banks)
+  list(GET spec 1 records)
+  cogmaster_add_test(NAME fixtures.bios_paged.mailbox.${banks}
+    COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=bios_paged_${banks}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DMACHINE=sms -DFRAMES=60 -DWANT_RECORDS=${records}
+      -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+      -DOUT=${fixtures_out}/bios_paged_${banks}.txt -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 10)
+endforeach()
+# Fault prevented: a paged picture that drifts from its pin, becomes the test card or the fast-boot
+# field, or becomes the 8 KiB control. The two frame pins and the 8 KiB control pin are measured
+# literals; the picture is the fixture's solid backdrop, never derived from the core.
+# Timeout: 20 s floor; 2 x 0.06 s, three 60-frame runs, provisional.
+set(bios_paged_hash_128 cd7ccc932b91ab33324beadc19bef3e23e78995174e2051f273bb8d946132de2)
+set(bios_paged_hash_256 cd7ccc932b91ab33324beadc19bef3e23e78995174e2051f273bb8d946132de2)
+foreach(banks IN ITEMS 128 256)
+  cogmaster_add_test(NAME fixtures.bios_paged.hash.${banks}
+    COMMAND ${CMAKE_COMMAND} -DCASE=nocart_hash -DNAME=bios_paged_${banks}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DEXPECTED_HASH=${bios_paged_hash_${banks}}
+      -DTESTCARD=${COGMASTER_TESTCARD_SHA256_SMS}
+      -DDISTINCT=098e36c5b7a0b9521d0951ec26c280933a5d1c4b6ccb1acbb384fa35d1798cb9
+      -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+endforeach()
+# Fault prevented: a paged image whose sound drifts from its pin, or a silent image passing as
+# sounding. The audio-transitions lines are measured literals, never derived from the image here.
+# Timeout: 20 s floor; 2 x 0.06 s, two 60-frame runs, provisional.
+set(bios_paged_audio_128 "audio-transitions 60 count 1759 sha256 0d092bc048884e9d7e84419dfbcf83fb8ce21d0294f23ff9346d8092c9fec85f")
+set(bios_paged_audio_256 "audio-transitions 60 count 1758 sha256 3e9b6eed2b957d33df81be67065e40822cd5ebc365aba16dda4ac0e53fc3b6b1")
+foreach(banks IN ITEMS 128 256)
+  cogmaster_add_test(NAME fixtures.bios_paged.audio.${banks}
+    COMMAND ${CMAKE_COMMAND} -DCASE=audio_pin -DNAME=bios_paged_${banks}
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_paged_${banks}.bin
+      -DFRAMES=60 -DMACHINE=sms "-DPIN=${bios_paged_audio_${banks}}"
+      -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+      -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS fixtures portable TIMEOUT 20)
+endforeach()
 foreach(variant IN ITEMS baseline start)
   set(input "")
   if(variant STREQUAL "start")

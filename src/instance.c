@@ -130,6 +130,29 @@ cogmaster_status cogmaster_create(const cogmaster_config *cfg, cogmaster **out)
     return COGMASTER_STATUS_OK;
 }
 
+cogmaster_status cogmaster__bios_copy(cogmaster *m, const uint8_t *image, size_t n,
+                                      struct cogmaster__bios *out)
+{
+    uint8_t *rom = (uint8_t *)m->allocator.alloc(m->allocator.user, n);
+    if (rom == NULL) {
+        return COGMASTER_STATUS_ERR_NO_MEMORY;
+    }
+    memcpy(rom, image, n);
+    out->rom = rom;
+    out->size = (uint32_t)n;
+    out->crc32 = cogmaster__crc32(0u, rom, n);
+    memset(out->page, 0, sizeof out->page);
+    return COGMASTER_STATUS_OK;
+}
+
+void cogmaster__bios_install(cogmaster *m, const struct cogmaster__bios *b)
+{
+    if (m->bios.rom != NULL) {
+        m->allocator.free(m->allocator.user, m->bios.rom, (size_t)m->bios.size);
+    }
+    m->bios = *b;
+}
+
 void cogmaster_destroy(cogmaster *m)
 {
     if (m == NULL) {
@@ -138,6 +161,9 @@ void cogmaster_destroy(cogmaster *m)
     struct cogmaster__cart none;
     memset(&none, 0, sizeof none);
     cogmaster__cart_install(m, &none);
+    struct cogmaster__bios no_bios;
+    memset(&no_bios, 0, sizeof no_bios);
+    cogmaster__bios_install(m, &no_bios);
     cogmaster_allocator a = m->allocator;
     if (m->trace_log != NULL) {
         a.free(a.user, m->trace_log, (size_t)m->trace_cap * sizeof *m->trace_log);
@@ -155,8 +181,8 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     if (st != COGMASTER_STATUS_OK) {
         return st;
     }
-    /* A BIOS is both fields or neither, and exactly 8 KiB, so a hostile size is one compare with no
-       allocation. */
+    /* A BIOS is both fields or neither, and one of the three accepted sizes, so a hostile size is
+       one compare with no allocation. */
     const void *bios;
     size_t bios_size;
     tagged_bios(media, &bios, &bios_size);
@@ -164,7 +190,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
     int has_bios = bios != NULL;
-    if (has_bios && bios_size != COGMASTER__BIOS_SIZE) {
+    if (has_bios && !cogmaster__bios_size_ok(bios_size)) {
         return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
     }
     /* A NULL image with no bios is the built-in test card; a NULL image with a valid bios is a
@@ -250,14 +276,23 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
         media->image_size - probe.body_offset == 8192u) {
         return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
     }
-    /* Every check is done; only the allocations can still fail, and they touch
-       nothing of the instance's state. The trace log is allocated by the first
-       load and reused by every later one. */
+    /* Every check is done; only the allocations can still fail. Both images are
+       copied into locals before either is installed, so a failed copy leaves the
+       instance unchanged. The trace log is allocated by the first load and reused
+       by every later one. */
     if (m->trace_cap > 0u && m->trace_log == NULL) {
         size_t bytes = (size_t)m->trace_cap * sizeof *m->trace_log;
         m->trace_log = (cogmaster_audio_record *)m->allocator.alloc(m->allocator.user, bytes);
         if (m->trace_log == NULL) {
             return COGMASTER_STATUS_ERR_NO_MEMORY;
+        }
+    }
+    struct cogmaster__bios bios_copy;
+    memset(&bios_copy, 0, sizeof bios_copy);
+    if (has_bios) {
+        st = cogmaster__bios_copy(m, (const uint8_t *)bios, bios_size, &bios_copy);
+        if (st != COGMASTER_STATUS_OK) {
+            return st;
         }
     }
     struct cogmaster__cart cart;
@@ -269,18 +304,16 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
         st = cogmaster__cart_copy(m, (const uint8_t *)media->image, media->image_size, &probe,
                                   &cart);
         if (st != COGMASTER_STATUS_OK) {
+            if (bios_copy.rom != NULL) {
+                m->allocator.free(m->allocator.user, bios_copy.rom, (size_t)bios_copy.size);
+            }
             return st;
         }
     }
     cogmaster__cart_install(m, &cart);
     /* The instance owns its copy, so the caller may free the buffer at once. A load without a BIOS
-       clears the last one; the copy has the constant length, never the caller's size. */
-    memset(&m->bios, 0, sizeof m->bios);
-    if (has_bios) {
-        memcpy(m->bios.rom, bios, COGMASTER__BIOS_SIZE);
-        m->bios.size = COGMASTER__BIOS_SIZE;
-        m->bios.crc32 = cogmaster__crc32(0u, m->bios.rom, COGMASTER__BIOS_SIZE);
-    }
+       installs an empty image; a reset keeps whatever this load installed. */
+    cogmaster__bios_install(m, &bios_copy);
     m->machine = machine;
     m->video_mode = video;
     m->region = region;
@@ -347,6 +380,7 @@ cogmaster_status cogmaster_get_info(const cogmaster *m, cogmaster_info *out)
     /* A table default the profile cannot take reads as a pad. */
     info.default_port1 = cogmaster__device_ok(m, m->table_device[0]) ? m->table_device[0] : 0u;
     info.default_port2 = cogmaster__device_ok(m, m->table_device[1]) ? m->table_device[1] : 0u;
+    info.bios_size = m->bios.size;
     /* NTSC: a frame is 262 lines of 684 ticks, 179,208 ticks. A tick is a
        third of a Z80 cycle and the Z80 runs at 315/88 MHz, so the tick clock
        is 315/88 MHz x 3 (about 10,738,636 Hz) and the frame rate reduces to

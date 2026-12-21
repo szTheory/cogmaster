@@ -41,7 +41,8 @@ The state is format 19. A 64-byte header is followed by the body:
   processor with its 16 KiB of VRAM and the appended sprite tail, a u16 RAM length and exactly that many
   work-RAM bytes (1 KiB on the SG-1000, otherwise 8 KiB), the board and mapper registers, the Sega EEPROM
   chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
-  YM2413 block when the FM unit is attached, and last a 64-byte zero-filled reserved device block.
+  YM2413 block when the FM unit is attached, and last the 64-byte reserved device block: the three
+  BIOS page registers (`$FFFD`-`$FFFF`), one byte each, then 61 zero bytes.
 
 The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
 8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
@@ -145,9 +146,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 26. Both numbers are in the header, and a state loads only
+State format 19 pairs with behaviour revision 27. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 26 together once, as this section does.
+behaviour revision 27 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
