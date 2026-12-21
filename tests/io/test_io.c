@@ -433,7 +433,8 @@ static void test_diagnose_counters(void)
     cogmaster_destroy(m);
 
     /* Game Gear: $07 is undecoded; $01-$06 (the link and stereo registers,
-       $04 included) and $3F decode; $3E does not exist. */
+       $04 included), $3E and $3F decode. A native Game Gear latches $3E as
+       the memory-control port because the BIOS writes it to disable itself. */
     m = gg(COGMASTER_REGION_EXPORT);
     before = m->diag_stats.unmapped_writes;
     cogmaster__bus_out(m, 0x0007u, 0x55u);
@@ -449,7 +450,9 @@ static void test_diagnose_counters(void)
     CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
     check_accessors(m);
     cogmaster__bus_out(m, 0x003Eu, 0xFFu);
-    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xFFu);
+    CHECK_EQ_U64(m->mem_slow, 1u);
     check_accessors(m);
     cogmaster_destroy(m);
 }

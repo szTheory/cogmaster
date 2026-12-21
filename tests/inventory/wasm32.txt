@@ -54,6 +54,8 @@ bios.equivalence.bad_im	bios,fixtures,portable
 bios.equivalence.bad_ram	bios,fixtures,portable
 bios.equivalence.bad_reg	bios,fixtures,portable
 bios.equivalence.bad_sp	bios,fixtures,portable
+bios.gg.nocart	bios,portable
+bios.gg.window	bios,portable
 bios.handoff.removed	bios,fixtures,portable
 bios.hostile	bios,portable
 bios.load	bios,portable

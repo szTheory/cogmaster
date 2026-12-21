@@ -43,3 +43,16 @@ cogmaster_add_test(NAME bios.state COMMAND cogmaster-test-bios state
 # Timeout: 20 s floor; 2 x 0.43 s (be32), slowest of 9 runs, run 43074158512.
 cogmaster_add_test(NAME bios.hostile COMMAND cogmaster-test-bios hostile
   LABELS bios portable TIMEOUT 20)
+
+# Fault prevented: a 1 KiB Game Gear BIOS read past its allocation through the
+# full-size window arm, a $3E bit-3 hand-off that leaves the BIOS answering
+# $0000-$03FF, and a saved GG state the page validator still refuses.
+# Timeout: 20 s floor; one focused case, provisional.
+cogmaster_add_test(NAME bios.gg.window COMMAND cogmaster-test-bios gg_window
+  LABELS bios portable TIMEOUT 20)
+
+# Fault prevented: a no-cartridge Game Gear boot reported as a display-on run
+# or left unbounded instead of the documented lock-up.
+# Timeout: 20 s floor; one focused case, provisional.
+cogmaster_add_test(NAME bios.gg.nocart COMMAND cogmaster-test-bios gg_nocart
+  LABELS bios portable TIMEOUT 20)
