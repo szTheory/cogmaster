@@ -175,8 +175,8 @@ header does not know stays at the zero you wrote.
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 25 changed rendering, input, sound, fault recording, the SG-1000 status bits
-  and the sprite state that this format carries; [video](hardware/video.md),
+- Behaviour revisions 10 to 28 changed rendering, input, sound, fault recording, the SG-1000 status bits,
+  the BIOS window and its page registers, and the sprite state that this format carries; [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 
 State format 10 saved battery generations; from format 18 the generation is derived on apply as above, so
