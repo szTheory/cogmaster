@@ -311,6 +311,16 @@ string(FIND "${changes_block}" [=[git show "$BASE_SHA:scripts/check-title.sh"]=]
 assert_gt("${title_show}" -1 "the changes job extracts the title check from the base commit")
 assert_gt("${title_show}" "${early_return}" "the changes title copy comes after the early return")
 
+# A listing cut short of the API's changed-file count is unreadable too: the
+# job appends the sentinel the title check fails closed on, after the listing
+# write, so a source path past the cut still needs a releasing title.
+string(FIND "${changes_block}" [=[wc -l < "$RUNNER_TEMP/changed.txt"]=] short_listing_count)
+assert_gt("${short_listing_count}" -1 "the changes job counts the listing lines (short listing)")
+string(FIND "${changes_block}" [=[|| echo '(listing failed)' >> "$RUNNER_TEMP/changed.txt"]=] short_listing_sentinel)
+assert_gt("${short_listing_sentinel}" -1 "the changes job appends the sentinel to a short listing")
+string(FIND "${changes_block}" [=[> "$RUNNER_TEMP/changed.txt"]=] listing_write)
+assert_gt("${short_listing_count}" "${listing_write}" "the short listing check follows the listing write")
+
 # Fails closed: no fallback to the head copy.
 string(FIND "${ci}" "gate: no base sha on a pull request" no_base)
 assert_gt("${no_base}" -1 "a missing base sha fails closed with a gate: message")

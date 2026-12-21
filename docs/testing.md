@@ -282,7 +282,7 @@ first run is recorded.
 type. The `changes` job runs `scripts/check-title.sh`: it passes a Conventional Commit title with a lower-case
 subject, such as `fix(runner): exit 2 on a missing file`, and fails a scope that starts with a digit, a
 `Phase 1: Name` title, `feat`, `fix` or `perf` scoped to pipeline work, any CI skip token, and a source path under
-`src/`, `include/`, `runner/`, `host/`, `libretro/` or `cmake/` (or a failed listing) without a `feat`, `fix` or
+`src/`, `include/`, `runner/`, `host/`, `libretro/` or `cmake/` (or a failed or short listing) without a `feat`, `fix` or
 `perf` title. Editing the title reruns it. Try one locally: `echo | sh scripts/check-title.sh 'fix: x'`.
 
 **Concurrency.** A new push to a pull request cancels that pull request's run in progress. Runs on `main` are
