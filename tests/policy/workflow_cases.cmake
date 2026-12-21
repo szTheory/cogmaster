@@ -60,7 +60,7 @@ if(COMMAND cogmaster_add_test)
 
   file(WRITE ${workflow_fixtures}/comment-ci.yml [=[jobs:
   changes:
-    permissions:  # least privilege
+    permissions:  # least privilege; not a separator
       contents: read
       actions: write  # needed for the new step
 ]=])
@@ -126,6 +126,9 @@ if(CHECK STREQUAL "permissions_union")
   # is never a `permissions:` line, so it is not read.
   function(collect_permissions text out)
     string(REPLACE "\r" "" text "${text}")
+    # A semicolon in a YAML value is data, not a list separator: escape it
+    # before the newline split, so it stays inside its own line element.
+    string(REPLACE ";" "\\;" text "${text}")
     string(REPLACE "\n" ";" lines "${text}")
     set(entries "")
     set(in_block FALSE)
