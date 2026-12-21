@@ -173,7 +173,7 @@ typedef struct cogmaster_media {
 #if UINTPTR_MAX > UINT32_MAX
     uint32_t reserved3;
 #endif
-    const void *bios; /* NULL with bios_size 0: fast boot; an 8192-byte image boots from it */
+    const void *bios; /* NULL with bios_size 0: fast boot; else see docs/bios.md */
     size_t bios_size;
 } cogmaster_media;
 
@@ -190,7 +190,7 @@ typedef struct cogmaster_info {
     uint32_t audio_channels;               /* 1 or 2 */
     uint32_t fm;                           /* COGMASTER_FM_ON or COGMASTER_FM_OFF */
     uint32_t default_port1, default_port2; /* COGMASTER_DEVICE_*, 0 is a pad */
-    uint32_t bios_size;                    /* 0 under fast boot, else 8192, 131072 or 262144 */
+    uint32_t bios_size;                    /* 0 under fast boot, else 1024, 8192, 131072, 262144 */
 } cogmaster_info;
 
 typedef struct cogmaster_frame {

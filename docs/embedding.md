@@ -226,10 +226,10 @@ at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000, mir
 no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
 add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
 are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
-`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take an 8,192, 131,072 or 262,144-byte
+`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take a 1,024-byte Game Gear image or an 8,192, 131,072 or 262,144-byte
 Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero
-(`COGMASTER_STATUS_ERR_ARGUMENT`). Another size returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a Game Gear
-`COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
+(`COGMASTER_STATUS_ERR_ARGUMENT`). A size that does not belong to the machine returns
+`COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; only the SG-1000 returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
 destroy, and keeps it across a reset; a state saved under one boot mode or BIOS is refused by another. See the BIOS
 guide, `docs/bios.md`. `machine` selects the profile: `COGMASTER_MACHINE_AUTO` (the default, a Master
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
@@ -411,7 +411,7 @@ Persistent cartridge RAM has its own calls; see [saves.md](saves.md).
 | `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` | `COGMASTER_TV_NTSC` |
 | `audio_channels` | 1 | 2 | 1 |
 | `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
-| `bios_size` | 0 under fast boot, else the image size: 8,192, 131,072 or 262,144 | 0 (a BIOS is refused) | 0 (a BIOS is refused) |
+| `bios_size` | 0 under fast boot, else the image size: 8,192, 131,072 or 262,144 | 0 under fast boot, else 1,024 | 0 (a BIOS is refused) |
 
 `region` and `tv` are never AUTO: they report what `load` resolved. The pixel aspect ratio is reported, never
 applied. `max_w` × `max_h` sizes a buffer for any frame.
@@ -430,7 +430,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` | 4 | `pitch_bytes` is below `w × 2` for the rectangle requested |
 | `COGMASTER_STATUS_ERR_NO_CONTENT` | 5 | `cogmaster_run_frame`, `cogmaster_get_frame`, `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace` or `cogmaster_reset` before a successful `cogmaster_load` |
 | `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` with PAL, FM on, a BIOS or Game Gear video |
-| `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB; checked before every other load rule |
+| `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
