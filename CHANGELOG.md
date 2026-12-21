@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.1](https://github.com/szTheory/cogmaster/compare/v0.36.0...v0.36.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* name bios.gg in the boot option help and carry the revision history ([#158](https://github.com/szTheory/cogmaster/issues/158)) ([4b8aca8](https://github.com/szTheory/cogmaster/commit/4b8aca8718aa8b2d389ff005c8b875a1a3c607ad))
+
 ## [0.36.0](https://github.com/szTheory/cogmaster/compare/v0.35.0...v0.36.0) (2026-12-21)
 
 
