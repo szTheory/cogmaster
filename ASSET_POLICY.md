@@ -127,7 +127,8 @@ are in HOSTS-AND-INTEGRATION 1.
 ## 6. Names
 "Sega", "Master System", "Mark III", "Game Gear", "SG-1000" and "SC-3000" are used only to say what the core
 emulates. The project is not affiliated with or endorsed by Sega. Titles identify a cartridge by public catalog data,
-belong to their owners and imply no endorsement.
+belong to their owners and imply no endorsement. Built-in game names such as Snail Maze, Alex Kidd and Sonic identify
+the game inside a BIOS image and are nominative use; they are never paired with artwork or the word "official".
 
 ## 7. If something gets in
 Remove it and rewrite the branch before pushing; the push hook scans every commit about to leave. If it was
