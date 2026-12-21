@@ -59,6 +59,9 @@ static int bios_test(char **a, const char *gg_mode)
     struct retro_game_info game = {0};
     game.data = image;
     game.size = n;
+    /* The content name is what a frontend passes too, and the adapter's own extension rule reads
+       it: a headerless .sg image resolves to the SG-1000 from this path alone. */
+    game.path = a[0];
     bool loaded = p_load_game(nocontent ? NULL : &game);
     CHECK(loaded);
     if (loaded) {

@@ -19,16 +19,20 @@ struct cogmaster__bios_row {
 };
 
 #define COGMASTER_BIOS_SIZE 8192u
+#define COGMASTER_BIOS_SIZE_GG 1024u
 #define COGMASTER_BIOS_MAX 262144u
 #define COGMASTER_BIOS_READ_CAP (COGMASTER_BIOS_MAX + 1u)
 
-/* The three image sizes the library boots from, and no other: the 8 KiB boot
-   ROM, and the 128 KiB and 256 KiB images with a built-in game. The hosts ask
-   here before handing an image to the library, so the two predicates cannot
-   drift apart. */
+/* The four image sizes the library boots from, and no other: the 1 KiB Game
+   Gear image and the 8 KiB boot ROM, 128 KiB and 256 KiB built-in-game images
+   on the Master System. The predicate is machine-blind, matching the library's;
+   which machine each size belongs to is the load's pairing. The hosts ask here
+   before handing an image to the library, so the two predicates cannot drift
+   apart. */
 static inline int cogmaster__host_bios_size_ok(size_t n)
 {
-    return n == COGMASTER_BIOS_SIZE || n == 131072u || n == COGMASTER_BIOS_MAX;
+    return n == COGMASTER_BIOS_SIZE || n == COGMASTER_BIOS_SIZE_GG || n == 131072u ||
+           n == COGMASTER_BIOS_MAX;
 }
 
 enum { COGMASTER_BIOS_READ_OK = 0, COGMASTER_BIOS_READ_ABSENT = 1, COGMASTER_BIOS_READ_ERROR = 2 };

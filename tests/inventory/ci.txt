@@ -52,6 +52,8 @@ bios.equivalence.bad_im	bios,fixtures,portable
 bios.equivalence.bad_ram	bios,fixtures,portable
 bios.equivalence.bad_reg	bios,fixtures,portable
 bios.equivalence.bad_sp	bios,fixtures,portable
+bios.gg.nocart	bios,portable
+bios.gg.window	bios,portable
 bios.handoff.removed	bios,fixtures,portable
 bios.hostile	bios,portable
 bios.load	bios,portable
@@ -209,6 +211,13 @@ fault.not_faults	bus,portable
 fault.rom_write	bus,portable
 fault.unmapped_read	bus,portable
 fault.unmapped_write	bus,portable
+fixtures.bios_gg.cart_pin	fixtures,portable
+fixtures.bios_gg.control.handoff	fixtures,portable
+fixtures.bios_gg.hash	fixtures,portable
+fixtures.bios_gg.mailbox	fixtures,portable
+fixtures.bios_gg.nocart.hash	fixtures,portable
+fixtures.bios_gg.nocart.mailbox	fixtures,portable
+fixtures.bios_gg.pin	fixtures,portable
 fixtures.bios_nocart.audio	fixtures,portable
 fixtures.bios_nocart.control.absent	fixtures,portable
 fixtures.bios_nocart.control.testcard	fixtures,portable
@@ -442,6 +451,7 @@ install.stage	install
 io.absolute_input	io,portable
 io.decode_mirrors	io,portable
 io.diagnose_counters	io,portable
+io.gg_cart_write	io,portable
 io.gg_ports	io,portable
 io.gg_sms_mode	io,portable
 io.lag_decode	io,portable

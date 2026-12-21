@@ -27,7 +27,7 @@ ports,05:io_chip_off,*,FFFF,doc,SMS-SYSTEM section 4
 ports,06:ram_off_open_bus,sms-export,5AFF,doc,SMS-SYSTEM section 4
 ports,06:ram_off_open_bus,sms-japan,5AFF,doc,SMS-SYSTEM section 4
 ports,06:ram_off_open_bus,sms-pal,5AFF,doc,SMS-SYSTEM section 4
-ports,06:ram_off_open_bus,gg,5A5A,doc,SMS-SYSTEM section 5
+ports,06:ram_off_open_bus,gg,5AFF,doc,SMS-SYSTEM section 4
 ports,07:tv_loop,sms-export,0783-0788,doc,SMS-SYSTEM sections 1 and 5
 ports,07:tv_loop,sms-japan,0783-0788,doc,SMS-SYSTEM sections 1 and 5
 ports,07:tv_loop,sms-pal,08EF-08FF,doc,SMS-SYSTEM sections 1 and 5
@@ -437,6 +437,11 @@ status_bits,02:last_visited_6,*,0086,derived,MAME 0.289 tms9928a.cpp at pin 1d7a
 status_bits,03:fifth_gated,*,0085,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: a fifth match met while the frame flag is set leaves bit 6 clear, so bits 4-0 report the last entry visited, 5
 status_bits,04:fifth_asserted,*,00C4,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: the same fifth match once a read clears the frame flag asserts bit 6 and latches its index, 4
 status_bits,05:sprites_disabled,*,009F,derived,MAME 0.289 tms9928a.cpp at pin 1d7a454ed79e and preparation SMS-VDP section 7: with the display off sprites are disabled, so bits 4-0 read 31
+bios_gg,01:header,gg,54,doc,SMS-SYSTEM section 3: the Game Gear BIOS reads the cartridge header at $7FF0 with the BIOS enabled and the cartridge answering $0400-$BFFF
+bios_gg,02:handoff,gg,A8,doc,SMS-SYSTEM section 3: the hand-off value $A8 has bit 3 set so the BIOS disables itself
+bios_gg,03:cart_entry,gg,C7,doc,SMS-SYSTEM section 3: the $3E hand-off falls through to the cartridge entry at $0400 which runs
+bios_gg_nocart,01:header,gg,FF,doc,SMS-SYSTEM section 3: an enabled but empty cartridge board answers $FF with no fault
+bios_gg_nocart,02:display,gg,00,doc,SMS-SYSTEM section 3: with no cartridge the BIOS leaves the display off and locks up
 bios_nocart,01:cart_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty cartridge slot returns $FF with no fault through board NONE
 bios_nocart,02:card_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty card slot returns $FF on every model
 bios_nocart,03:expansion_slot,*,FF,doc,SMS-SYSTEM section 3: an enabled but empty expansion slot returns $FF on every model

@@ -857,42 +857,47 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
     lr_cheat_rebuild();
 }
 
-/* Boots from a BIOS when the player asked for it. The system folder is the only place read, the
-   name is chosen by the resolved region and TV and nothing else (Japan, then PAL, then the export
-   file), and no name falls back to another. A file of one of the three sizes the library boots
-   from is used; any other refusal logs one line that names the file, never the folder, and leaves
-   the load on the fast boot: a frontend user cannot read an exit code. The image is only handed to
-   the library, which copies it at once; nothing here recognises or prints a digest. */
+/* Boots from a BIOS when the player asked for it. The system folder is the only place read and the
+   file is chosen by the resolved machine: a Game Gear reads bios.gg, and a Master System picks by
+   region and TV among bios_J.sms, bios_E.sms and bios_U.sms (Japan, then PAL, then the export
+   file), with no name falling back to another. A Game Gear takes only a 1024-byte image and a
+   Master System one of the 8, 128 or 256 KiB sizes; any other refusal logs one line that names the
+   file and the size its machine expects, never the folder, and leaves the load on the fast boot: a
+   frontend user cannot read an exit code. An SG-1000 has no BIOS and is refused before the folder
+   is read. The image is only handed to the library, which copies it at once; nothing here
+   recognises or prints a digest. */
 static uint8_t lr_bios_image[COGMASTER_BIOS_READ_CAP];
 
 static void lr_bios(cogmaster_media *media)
 {
-    const char *name = media->region == COGMASTER_REGION_JAPAN ? "bios_J.sms"
-                       : media->tv == COGMASTER_TV_PAL         ? "bios_E.sms"
-                                                               : "bios_U.sms";
+    int gg = media->machine == COGMASTER_MACHINE_GG;
+    const char *name = gg                                        ? "bios.gg"
+                       : media->region == COGMASTER_REGION_JAPAN ? "bios_J.sms"
+                       : media->tv == COGMASTER_TV_PAL           ? "bios_E.sms"
+                                                                 : "bios_U.sms";
     const char *dir = NULL;
     char path[512];
     char line[128];
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
-    if (media->machine == COGMASTER_MACHINE_GG || media->machine == COGMASTER_MACHINE_SG1000) {
-        lr_log("a Game Gear or SG-1000 has no BIOS support in this release; using fast boot");
+    if (media->machine == COGMASTER_MACHINE_SG1000) {
+        lr_log("an SG-1000 has no BIOS support in this release; using fast boot");
         return;
     }
     if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) && dir != NULL &&
         dir[0] != '\0' && (size_t)snprintf(path, sizeof path, "%s/%s", dir, name) < sizeof path) {
         rc = cogmaster__bios_read(path, lr_bios_image, &n);
     }
-    if (rc == COGMASTER_BIOS_READ_OK && cogmaster__host_bios_size_ok(n)) {
+    if (rc == COGMASTER_BIOS_READ_OK &&
+        (gg ? n == COGMASTER_BIOS_SIZE_GG
+            : cogmaster__host_bios_size_ok(n) && n != COGMASTER_BIOS_SIZE_GG)) {
         media->bios = lr_bios_image;
         media->bios_size = n;
         return;
     }
-    (void)snprintf(line, sizeof line,
-                   "no usable %s (8192, 131072 or 262144 bytes) in the system folder; using "
-                   "fast boot",
-                   name);
+    (void)snprintf(line, sizeof line, "no usable %s (%s) in the system folder; using fast boot",
+                   name, gg ? "1024 bytes" : "8192, 131072 or 262144 bytes");
     lr_log(line);
 }
 
@@ -989,9 +994,9 @@ bool retro_load_game(const struct retro_game_info *game)
     } else if (boot_bios) {
         /* With no content the boot option chooses the BIOS alone. The machine, region, TV, video
            mode and FM options resolve the profile and the file name before lr_bios reads it,
-           exactly as they do for content. A refusal (a Game Gear or SG-1000, an absent or short
-           file) logs one line and leaves media.bios NULL, so the ordinary no-content load draws
-           the test card. */
+           exactly as they do for content. A refusal (an SG-1000, an absent, short or wrongly
+           sized file) logs one line and leaves media.bios NULL, so the ordinary no-content load
+           draws the test card. */
         lr_apply_profile(&media);
         lr_bios(&media);
         /* A refused BIOS leaves the ordinary test card; its machine option still picks which

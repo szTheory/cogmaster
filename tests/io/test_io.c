@@ -187,8 +187,9 @@ static void test_port_dc_dd(void)
 /* Game Gear $00: b7 Start released, b6 0 on a Japanese unit, b5 0 for
    NTSC, the only standard it was made for ($C0 at power-on, SMS-SYSTEM
    section 8). $01-$06 power on as $7F $FF $00 $FF $00 $FF; the link and
-   stereo registers keep what is written, RX does not. $3E does not exist
-   in Game Gear mode, so a write there changes no enable. */
+   stereo registers keep what is written, RX does not. $3E decodes in Game
+   Gear mode as the memory-control latch, because the BIOS writes it to
+   disable itself. */
 static void test_gg_ports(void)
 {
     cogmaster *m = gg(COGMASTER_REGION_EXPORT);
@@ -206,6 +207,9 @@ static void test_gg_ports(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0x0006u), 0x56);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     cogmaster__bus_out(m, 0x003Eu, 0xFFu);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xFF);
+    CHECK_EQ_U64(m->mem_slow, 1u);
+    cogmaster__bus_out(m, 0x003Eu, 0xA8u);
     CHECK_EQ_HEX(m->io.mem_ctrl, 0xA8);
     cogmaster__bus_out(m, 0x3Fu, 0x55u);
     cogmaster__bus_out(m, 0x3Fu, 0xFFu);
@@ -215,6 +219,72 @@ static void test_gg_ports(void)
 
     m = gg(COGMASTER_REGION_JAPAN);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0x0000u), 0x80);
+    cogmaster_destroy(m);
+}
+
+/* The Game Gear's address-based map fixes the cartridge's write side too:
+   with $3E bit 6 set a write to $4000 records no fault and a read of the
+   same address still answers the cartridge, so reads and writes agree there
+   (SMS-SYSTEM section 3). The loaded board is ROM-only, so the write is a
+   no-op: the test proves the bus answers the cartridge, not that the byte
+   lands. The rule holds with no BIOS attached as well, where the cartridge
+   answers the whole range. */
+static void test_gg_cart_write(void)
+{
+    static uint8_t bios[1024];
+    memset(bios, 0, sizeof bios);
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = test_alloc;
+    cfg.allocator.free = test_free;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    if (m == NULL) {
+        exit(1);
+    }
+    memset(image, 0x76, sizeof image);
+    image[STAMP_AT] = STAMP;
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = COGMASTER_MACHINE_GG;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_NTSC;
+    media.bios = bios;
+    media.bios_size = sizeof bios;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    /* A BIOS boots with $E0: bit 6 set, the cartridge off on a Master System. */
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xE0);
+    CHECK_EQ_U64(m->io.mem_ctrl & 0x40u, 0x40u);
+    uint8_t before = cogmaster__bus_read(m, 0x4000u);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    CHECK_EQ_HEX(cogmaster__bus_read(m, 0x4000u), before);
+    cogmaster_destroy(m);
+
+    /* With no BIOS attached the cartridge answers the whole range, so the
+       same $3E write still leaves reads and writes answered. */
+    m = gg(COGMASTER_REGION_EXPORT);
+    cogmaster__bus_out(m, 0x003Eu, 0xE0u);
+    CHECK_EQ_U64(m->io.mem_ctrl & 0x40u, 0x40u);
+    cogmaster__bus_read(m, 0x4000u);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    CHECK_EQ_U64(fault_of(m).present, 0u);
+    cogmaster_destroy(m);
+
+    /* The same write on a Master System is still gated off by bit 6. */
+    m = export_sms();
+    cogmaster__bus_out(m, 0x003Eu, 0xEBu);
+    cogmaster__bus_write(m, 0x4000u, 0x5Au);
+    cogmaster_fault f = fault_of(m);
+    CHECK_EQ_U64(f.present, 1u);
+    CHECK_EQ_U64(f.kind, COGMASTER__FAULT_UNMAPPED_WRITE);
+    CHECK_EQ_U64(f.device, COGMASTER__DEVICE_CART);
     cogmaster_destroy(m);
 }
 
@@ -433,7 +503,8 @@ static void test_diagnose_counters(void)
     cogmaster_destroy(m);
 
     /* Game Gear: $07 is undecoded; $01-$06 (the link and stereo registers,
-       $04 included) and $3F decode; $3E does not exist. */
+       $04 included), $3E and $3F decode. A native Game Gear latches $3E as
+       the memory-control port because the BIOS writes it to disable itself. */
     m = gg(COGMASTER_REGION_EXPORT);
     before = m->diag_stats.unmapped_writes;
     cogmaster__bus_out(m, 0x0007u, 0x55u);
@@ -449,7 +520,9 @@ static void test_diagnose_counters(void)
     CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
     check_accessors(m);
     cogmaster__bus_out(m, 0x003Eu, 0xFFu);
-    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 1u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    CHECK_EQ_HEX(m->io.mem_ctrl, 0xFFu);
+    CHECK_EQ_U64(m->mem_slow, 1u);
     check_accessors(m);
     cogmaster_destroy(m);
 }
@@ -494,6 +567,7 @@ static const struct {
     {"pause_history", test_pause_history},
     {"lag_decode", test_lag_decode},
     {"decode_mirrors", test_decode_mirrors},
+    {"gg_cart_write", test_gg_cart_write},
     {"gg_ports", test_gg_ports},
     {"gg_sms_mode", test_gg_sms_mode},
     {"open_bus", test_open_bus},

@@ -44,10 +44,11 @@
  * --diagnose runs 1800 frames of the file and prints one line of facts about its boot (diag.h).
  * docs/runner.md describes all of this for users.
  *
- * --boot bios --bios FILE starts from that 8192, 131072 or 262144-byte
- * Master System BIOS instead of the fast hand-off; bios_load reads and labels
- * it, and prints neither its path nor a byte. The buffer is on the heap: two
- * 256 KiB frames do not fit a small stack such as wasm32's.
+ * --boot bios --bios FILE starts from that 1024-byte Game Gear or 8192,
+ * 131072 or 262144-byte Master System BIOS instead of the fast hand-off;
+ * bios_load reads and labels it, and prints neither its path nor a byte. The
+ * buffer is on the heap: two 256 KiB frames do not fit a small stack such as
+ * wasm32's.
  *
  * Exit statuses are listed in exit_status.h and printed by --help.
  */
@@ -641,11 +642,13 @@ static void sha1_text(const uint8_t d[20], char out[41])
 }
 
 /* Reads the BIOS for --boot bios into buf (room for the read cap), prints its label line and stores
-   the size read in *bios_size. Faults prevented: a missing firmware request that exits 1 like a
-   crash, a Game Gear cartridge that starts a Master System BIOS, a size the library would refuse
-   passed on as if it could boot, and a message that echoes the path or a byte of a dump. Every
-   refusal text is fixed. Recognition is a label only: a dump of the right size that is not in the
-   table still boots. Returns the exit status. */
+   the size read in *bios_size. A BIOS belongs to a machine: a Game Gear takes only 1024 bytes and a
+   Master System the 8, 128 and 256 KiB sizes, so a size that is accepted but does not belong to the
+   resolved machine is refused by name. Faults prevented: a missing firmware request that exits 1
+   like a crash, a mismatched machine and size passed on as if it could boot, a size the library
+   would refuse passed on as if it could boot, and a message that echoes the path or a byte of a
+   dump. Every refusal text is fixed. Recognition is a label only: a dump of the right size that is
+   not in the table still boots. Returns the exit status. */
 static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, size_t image_size,
                      uint8_t *buf, size_t *bios_size)
 {
@@ -658,10 +661,6 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
     uint32_t resolved = opt->machine == COGMASTER_MACHINE_AUTO
                             ? cogmaster__auto_machine(opt->file, image, image_size)
                             : opt->machine;
-    if (resolved == COGMASTER_MACHINE_GG) {
-        fprintf(stderr, "cogmaster-run: unsupported: a BIOS cannot start a Game Gear cartridge\n");
-        return COGMASTER__EXIT_REFUSED;
-    }
     if (resolved == COGMASTER_MACHINE_SG1000) {
         fprintf(stderr, "cogmaster-run: unsupported: a BIOS cannot start an SG-1000 cartridge\n");
         return COGMASTER__EXIT_REFUSED;
@@ -676,13 +675,26 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
         fprintf(stderr, "cogmaster-run: cannot read the BIOS file\n");
         return COGMASTER__EXIT_FAILURE;
     }
+    /* A BIOS belongs to a machine, so a size that belongs to the other machine is refused here, by
+       name, before the general size text below. */
+    if (resolved == COGMASTER_MACHINE_GG && n != COGMASTER_BIOS_SIZE_GG) {
+        fprintf(stderr, "cogmaster-run: unsupported: a Game Gear BIOS is 1024 bytes, not %lu\n",
+                (unsigned long)n);
+        return COGMASTER__EXIT_REFUSED;
+    }
+    if (resolved != COGMASTER_MACHINE_GG && n == COGMASTER_BIOS_SIZE_GG) {
+        fprintf(stderr, "cogmaster-run: unsupported: a Master System BIOS is 8192, 131072 or "
+                        "262144 bytes, not 1024\n");
+        return COGMASTER__EXIT_REFUSED;
+    }
     name = n < COGMASTER_BIOS_READ_CAP
                ? cogmaster__bios_identify(cogmaster__bios_rows(&rows), rows, buf, n, digest)
                : NULL;
     if (!cogmaster__host_bios_size_ok(n)) {
         fprintf(stderr,
                 "cogmaster-run: unsupported: a BIOS file of %s%lu bytes%s%s%s; this release "
-                "runs 8192, 131072 or 262144-byte Master System BIOS images\n",
+                "runs 8192, 131072, 262144-byte Master System or "
+                "1024-byte Game Gear BIOS images\n",
                 n < COGMASTER_BIOS_READ_CAP ? "" : "over ",
                 (unsigned long)(n < COGMASTER_BIOS_READ_CAP ? n : COGMASTER_BIOS_MAX),
                 name != NULL ? " (" : "", name != NULL ? name : "", name != NULL ? ")" : "");

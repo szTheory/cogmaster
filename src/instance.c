@@ -181,7 +181,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     if (st != COGMASTER_STATUS_OK) {
         return st;
     }
-    /* A BIOS is both fields or neither, and one of the three accepted sizes, so a hostile size is
+    /* A BIOS is both fields or neither, and one of the four accepted sizes, so a hostile size is
        one compare with no allocation. */
     const void *bios;
     size_t bios_size;
@@ -224,9 +224,14 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     default:
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
-    /* The one BIOS supported is the Master System's; no Game Gear or SG-1000 BIOS is booted. */
-    if (has_bios && (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000)) {
+    /* A BIOS belongs to a machine: a 1 KiB image only on the Game Gear, and the 8, 128 and 256 KiB
+       images only on a Master System. The SG-1000 profile has no BIOS at all. The universal size
+       gate above ran first, so a size neither machine accepts is already refused. */
+    if (has_bios && machine == COGMASTER_MACHINE_SG1000) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
+    }
+    if (has_bios && (machine == COGMASTER_MACHINE_GG) != (bios_size == COGMASTER__BIOS_SIZE_GG)) {
+        return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
     }
     /* AUTO is an export console on an NTSC set. */
     uint32_t region =

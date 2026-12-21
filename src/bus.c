@@ -192,8 +192,11 @@ void cogmaster__bus_decode(cogmaster *m)
     m->mem_slow = (uint8_t)(((c & (BUS_CART_OFF | BUS_RAM_OFF)) != 0u) || bios_on);
 }
 
-/* Whether the attached BIOS answers addr: an 8 KiB image answers $0000-$1FFF,
-   a full-size image $0000-$BFFF (SMS-SYSTEM section 6). */
+/* Whether the attached Master System BIOS answers addr: an 8 KiB image answers
+   $0000-$1FFF and a full-size image $0000-$BFFF (SMS-SYSTEM sections 3 and 6).
+   The Game Gear's 1 KiB window is checked inline by its own branch in
+   mem_slow_driven, which returns before this is reached, and a 1 KiB image
+   loads only on the Game Gear. */
 static int bios_visible(const cogmaster *m, uint16_t addr)
 {
     if (m->bios.size == 0u) {
@@ -205,12 +208,15 @@ static int bios_visible(const cogmaster *m, uint16_t addr)
     return addr < 0xC000u;
 }
 
-/* The BIOS byte at addr. An 8 KiB image is linear; a full-size image keeps the
-   first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three page
-   registers (SMS-SYSTEM section 6). */
+/* The BIOS byte at addr. An 8 KiB or 1 KiB image is linear; a full-size image
+   keeps the first 1 KiB fixed at bank 0 and pages $0400-$BFFF through the three
+   page registers (SMS-SYSTEM section 6). Every call site passes a window check
+   first: the Game Gear caller tests addr < $0400 inline and the two Master
+   System callers pass bios_visible, so a 1 KiB image is never read above
+   $03FF. */
 static uint8_t bios_read(const cogmaster *m, uint16_t addr)
 {
-    if (m->bios.size == COGMASTER__BIOS_SIZE) {
+    if (m->bios.size <= COGMASTER__BIOS_SIZE) {
         return m->bios.rom[addr];
     }
     if (addr < 0x0400u) {
@@ -229,7 +235,10 @@ static uint8_t bios_read(const cogmaster *m, uint16_t addr)
    and b3 enables it: $0000-$1FFF for an 8 KiB image, $0000-$BFFF for a full-size one. When both
    answer, the SMS lets the cartridge win with no corrupted data and the SMS 2 ANDs the two outputs
    (smstech section 4 hardware tests, quoted in SMS-SYSTEM section 3); a BIOS-only read above the
-   window is undriven, a model row with no measurement behind it. A Game Gear never has a BIOS. */
+   window is undriven, a model row with no measurement behind it. On the Game Gear the map is fixed
+   by address instead: with b3 clear the 1 KiB BIOS answers $0000-$03FF and the cartridge the rest,
+   and with it set the cartridge fills the first 1 KiB too; bits 5, 6 and 7 do not gate the
+   cartridge area there (SMS-SYSTEM section 3). */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
@@ -243,6 +252,16 @@ static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
             return 0;
         }
         *v = m->ram[addr & m->ram_mask];
+        return 1;
+    }
+    /* The Game Gear's map is fixed by address, not by the slot bits: with $3E bit 3 clear the
+       1 KiB BIOS answers $0000-$03FF and the cartridge the rest; with it set the cartridge fills
+       the first 1 KiB too (SMS-SYSTEM section 3). The rule holds with no BIOS attached, where the
+       cartridge answers the whole range: a fast-boot Game Gear that writes bit 6 set keeps its
+       cartridge. An empty cartridge board answers $FF. */
+    if (m->machine == COGMASTER_MACHINE_GG) {
+        int bios_on = m->bios.size != 0u && (c & BUS_BIOS_OFF) == 0u && addr < 0x0400u;
+        *v = bios_on ? bios_read(m, addr) : cogmaster__mapper_read(m, addr);
         return 1;
     }
     int cart_on = (c & BUS_CART_OFF) == 0u;
@@ -332,10 +351,13 @@ uint8_t cogmaster__bus_read(cogmaster *m, uint16_t addr)
 
    $3E gates writes as it gates reads: the cartridge and work RAM are
    enabled by the slot selects it drives (SMS-SYSTEM sections 3 and 4). The
-   notes do not say whether a cartridge's mapper still latches $FFFC-$FFFF
-   with the cartridge off, so the disabled cartridge sees no write at all,
-   the mirror of the read side; a write that reaches nothing records
-   unmapped_write as the read records unmapped_read. The BIOS pages itself at
+   Game Gear is the exception: its map is fixed by address, so bits 5, 6 and 7
+   do not gate the cartridge area there and a write below $C000 is answered
+   whatever $3E says (SMS-SYSTEM section 3). The notes do not say whether a
+   cartridge's mapper still latches $FFFC-$FFFF with the cartridge off, so the
+   disabled cartridge sees no write at all, the mirror of the read side; a
+   write that reaches nothing records unmapped_write as the read records
+   unmapped_read. The BIOS pages itself at
    $FFFD-$FFFF only while it is enabled, the image is full-size and the
    cartridge is off (SMS-SYSTEM section 6); otherwise those addresses keep the
    mapper or glasses/fault behaviour. A write at $FFF8-$FFFF goes to one
@@ -378,7 +400,10 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
         }
         return;
     }
-    if (!cart_on) {
+    /* The Game Gear's cartridge area answers writes by address alone, as it
+       answers reads: bits 5, 6 and 7 do not gate it there (SMS-SYSTEM
+       section 3). On the other machines $3E bit 6 turns the cartridge off. */
+    if (m->machine != COGMASTER_MACHINE_GG && !cart_on) {
         cogmaster__bus_fault(m, addr, COGMASTER__DEVICE_CART, COGMASTER__FAULT_UNMAPPED_WRITE);
         return;
     }

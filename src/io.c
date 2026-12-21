@@ -145,10 +145,10 @@ static int full_decode(const cogmaster *m)
     return is_gg(m) || m->region == COGMASTER_REGION_JAPAN;
 }
 
-/* Whether $00-$06 exist and $3E does not: the Game Gear in native mode. In
-   Master System mode the console keeps its full decode and its pad, but those
-   ports are not decoded and $3E and $3F answer as on a full-decode Master
-   System. */
+/* Whether $00-$06 exist and $3E and $3F decode: the Game Gear in native mode.
+   In Master System mode the console keeps its full decode and its pad, but
+   those ports are not decoded and $3E and $3F answer as on a full-decode
+   Master System. */
 static int has_gg_ports(const cogmaster *m)
 {
     return cogmaster__native_gg(m);
@@ -492,10 +492,12 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
         return;
     }
     if (has_gg_ports(m)) {
-        /* Game Gear mode has no $3E; $04 is the link's receive register,
-           which a write leaves alone. $06 is the stereo mask: the chip is
-           caught up to the write and the mask is stamped at its tick, one
-           copy of it living here (SMS-AUDIO section 3). */
+        /* Native Game Gear mode decodes $3E as the memory-control latch: the
+           BIOS writes it with bit 3 set to disable itself and hand off to the
+           cartridge. $04 is the link's receive register, which a write leaves
+           alone. $06 is the stereo mask: the chip is caught up to the write
+           and the mask is stamped at its tick, one copy of it living here
+           (SMS-AUDIO section 3). */
         if (p >= 1u && p <= 6u) {
             if (p == 6u) {
                 cogmaster__psg_catch_up(m, m->ticks);
@@ -504,6 +506,11 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
             } else if (p != 4u) {
                 io->gg[p - 1u] = p == 5u ? (uint8_t)(v & ~GG_STATUS_FLAGS) : v;
             }
+            return;
+        }
+        if (p == 0x3Eu) {
+            io->mem_ctrl = v;
+            cogmaster__bus_decode(m);
             return;
         }
         if (p == 0x3Fu) {

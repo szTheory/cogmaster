@@ -44,7 +44,7 @@ int main(void)
 {
     CHECK_EQ_U64(COGMASTER_API_VERSION, 20u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 27u);
+    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 28u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
 
     /* The append grows the struct to 80 and moves no earlier field: every
@@ -76,7 +76,7 @@ int main(void)
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(v.api, 20u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 27u);
+    CHECK_EQ_U64(v.behaviour, 28u);
     CHECK_EQ_U64(v.state, 19u);
 
     /* A 16 KiB ROM-only image: HALT at $0000. Fast boot reports no BIOS. */
@@ -101,26 +101,32 @@ int main(void)
     CHECK_EQ_U64(info.bios_size, 0u);
     cogmaster_destroy(m);
 
-    /* A BIOS-only boot of each accepted size reports the exact image size. */
+    /* A BIOS-only boot of each accepted size reports the exact image size: the
+       three Master System images on the Master System 2 and the 1 KiB image on
+       the Game Gear, each proved through the same public bios_size field. */
+    static uint8_t bios_1k[1024];
     static uint8_t bios_8k[8192];
     static uint8_t bios_128k[131072];
     static uint8_t bios_256k[262144];
+    bios_1k[0] = 0x76u;
     bios_8k[0] = 0x76u;
     bios_128k[0] = 0x76u;
     bios_256k[0] = 0x76u;
     const struct {
         const uint8_t *bios;
         size_t size;
+        uint32_t machine;
     } sizes[] = {
-        {bios_8k, sizeof bios_8k},
-        {bios_128k, sizeof bios_128k},
-        {bios_256k, sizeof bios_256k},
+        {bios_8k, sizeof bios_8k, COGMASTER_MACHINE_SMS2},
+        {bios_128k, sizeof bios_128k, COGMASTER_MACHINE_SMS2},
+        {bios_256k, sizeof bios_256k, COGMASTER_MACHINE_SMS2},
+        {bios_1k, sizeof bios_1k, COGMASTER_MACHINE_GG},
     };
     for (size_t i = 0u; i < sizeof sizes / sizeof sizes[0]; i++) {
         cogmaster_media bios_only;
         memset(&bios_only, 0, sizeof bios_only);
         bios_only.size = (uint32_t)sizeof bios_only;
-        bios_only.machine = COGMASTER_MACHINE_SMS2;
+        bios_only.machine = sizes[i].machine;
         bios_only.bios = sizes[i].bios;
         bios_only.bios_size = sizes[i].size;
         m = new_instance();

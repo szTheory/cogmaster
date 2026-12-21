@@ -12,7 +12,7 @@ cogmaster_warnings(cogmaster-test-io)
 # leaves the cartridge or work RAM mapped, so a game takes the wrong region
 # branch or reads the wrong bytes, or a diagnostic write counter that counts a
 # decoded write or misses an undecoded one.
-foreach(case IN ITEMS absolute_input diagnose_counters pad_pins pause_history lag_decode port3e port3f_region port_dc_dd gg_ports gg_sms_mode open_bus decode_mirrors)
+foreach(case IN ITEMS absolute_input diagnose_counters pad_pins pause_history lag_decode port3e port3f_region port_dc_dd gg_cart_write gg_ports gg_sms_mode open_bus decode_mirrors)
   # Timeout: 10 s floor; 2 x 0.00 s, slowest of 2 runs, run 39376644025, provisional.
   cogmaster_add_test(NAME io.${case} COMMAND cogmaster-test-io ${case}
     LABELS io portable TIMEOUT 10)

@@ -841,6 +841,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # image with no header, or a profile other than the default.
     # BIOS, when set, is a BIOS-only run: --boot bios --bios BIOS replaces the
     # positional image, so a no-cartridge boot reports through the same mailbox.
+    # CART, when set beside BIOS, boots that cartridge through the BIOS, so a
+    # license-screen hand-off reports through the same mailbox.
     set(machine "")
     if(MACHINE)
       set(machine --machine ${MACHINE})
@@ -848,6 +850,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(BIOS)
       set(content --boot bios --bios ${BIOS})
       set(content_label ${BIOS})
+      if(CART)
+        set(content ${CART} --boot bios --bios ${BIOS})
+        set(content_label ${CART})
+      endif()
     else()
       set(content ${IMAGE})
       set(content_label ${IMAGE})
@@ -1195,14 +1201,19 @@ if(CMAKE_SCRIPT_MODE_FILE)
         message(FATAL_ERROR "nocart_hash: -D${var} is required")
       endif()
     endforeach()
-    execute_process(COMMAND ${EMULATOR} ${RUN} --boot bios --bios ${BIOS} --machine sms
+    # MACHINE, when set, names the profile the BIOS boots as; the Master System 2 default keeps
+    # the existing rows unchanged and lets a Game Gear image use the same pin and controls.
+    if(NOT MACHINE)
+      set(MACHINE sms)
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --boot bios --bios ${BIOS} --machine ${MACHINE}
         --frames 60 --hash
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "frame 60 sha256 ([0-9a-f]+)")
       message(FATAL_ERROR "nocart_hash: --boot bios --hash: exit ${rc}\n${out}${err}")
     endif()
     set(bios_hash ${CMAKE_MATCH_1})
-    set(pin_cmd ${EMULATOR} ${RUN} --boot bios --bios ${BIOS} --machine sms --frames 60 --hash)
+    set(pin_cmd ${EMULATOR} ${RUN} --boot bios --bios ${BIOS} --machine ${MACHINE} --frames 60 --hash)
     string(REPLACE ";" "\\;" pin_cmd "${pin_cmd}")
     execute_process(COMMAND ${CMAKE_COMMAND} -DCMD=${pin_cmd} -DEXPECTED=${EXPECTED_HASH} -P ${CHECK}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
@@ -1321,6 +1332,75 @@ if(CMAKE_SCRIPT_MODE_FILE)
     else()
       message(FATAL_ERROR "nocart_control: unknown MODE '${MODE}'")
     endif()
+  elseif(CASE STREQUAL "bios_gg_hash")
+    # The Game Gear license screen and the cartridge's first frame are pinned literals, each checked
+    # by the shared comparator; the two must differ, and the cartridge's first frame through the BIOS
+    # must differ from its fast-boot frame. The no-cartridge BIOS-only picture must be static at
+    # frames 2 and 60 and differ from the test-card pin. FORCE=equal substitutes the license hash for
+    # the cartridge hash, so the comparison is equal and the script must fail with its named message.
+    foreach(var CART BIOS LICENSE_FRAMES CART_FRAMES EXPECTED_HASH CART_HASH TESTCARD CHECK)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "bios_gg_hash: -D${var} is required")
+      endif()
+    endforeach()
+    function(gg_bios_hash out frames)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${CART} --machine gg --boot bios --bios ${BIOS}
+          --frames ${frames} --hash
+        RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE e)
+      if(NOT rc STREQUAL "0" OR NOT text MATCHES "frame ${frames} sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "bios_gg_hash: --boot bios --frames ${frames}: exit ${rc}\n${text}${e}")
+      endif()
+      set(${out} ${CMAKE_MATCH_1} PARENT_SCOPE)
+    endfunction()
+    function(gg_pin_check frames expected label)
+      set(cmd ${EMULATOR} ${RUN} ${CART} --machine gg --boot bios --bios ${BIOS}
+          --frames ${frames} --hash)
+      string(REPLACE ";" "\\;" cmd "${cmd}")
+      execute_process(COMMAND ${CMAKE_COMMAND} -DCMD=${cmd} -DEXPECTED=${expected} -P ${CHECK}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "bios_gg_hash: the ${label} frame ${frames} hash is not the pin\n${out}${err}")
+      endif()
+    endfunction()
+    gg_bios_hash(license ${LICENSE_FRAMES})
+    gg_bios_hash(cart ${CART_FRAMES})
+    if(FORCE STREQUAL "equal")
+      set(cart ${license})
+    endif()
+    if(license STREQUAL cart)
+      message(FATAL_ERROR "the license screen and the cartridge's first frame are the same picture")
+    endif()
+    gg_pin_check(${LICENSE_FRAMES} ${EXPECTED_HASH} license)
+    gg_pin_check(${CART_FRAMES} ${CART_HASH} cartridge)
+    # The same cartridge on the fast boot must not show the frame its BIOS boot shows, or a leg that
+    # fell back to the fast boot would pass as a BIOS hand-off.
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${CART} --machine gg --frames ${CART_FRAMES} --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE fast_out ERROR_VARIABLE fast_err)
+    if(NOT rc STREQUAL "0" OR NOT fast_out MATCHES "frame ${CART_FRAMES} sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "bios_gg_hash: --boot fast --frames ${CART_FRAMES}: exit ${rc}\n${fast_out}${fast_err}")
+    endif()
+    set(fast ${CMAKE_MATCH_1})
+    if(cart STREQUAL fast)
+      message(FATAL_ERROR "the cartridge's first frame through the BIOS equals its fast-boot frame ${fast}")
+    endif()
+    function(gg_nocart_hash out frames)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --machine gg --boot bios --bios ${BIOS}
+          --frames ${frames} --hash
+        RESULT_VARIABLE rc OUTPUT_VARIABLE text ERROR_VARIABLE e)
+      if(NOT rc STREQUAL "0" OR NOT text MATCHES "frame ${frames} sha256 ([0-9a-f]+)")
+        message(FATAL_ERROR "bios_gg_hash: no-cartridge --frames ${frames}: exit ${rc}\n${text}${e}")
+      endif()
+      set(${out} ${CMAKE_MATCH_1} PARENT_SCOPE)
+    endfunction()
+    gg_nocart_hash(nocart_two 2)
+    gg_nocart_hash(nocart_sixty 60)
+    if(NOT nocart_two STREQUAL nocart_sixty)
+      message(FATAL_ERROR "the no-cartridge picture is not static: frame 2 ${nocart_two} differs from frame 60 ${nocart_sixty}")
+    endif()
+    if(nocart_two STREQUAL TESTCARD)
+      message(FATAL_ERROR "the no-cartridge picture equals the test-card pin ${TESTCARD}")
+    endif()
+    message(STATUS "bios_gg_hash: license ${license} cartridge ${cart} static ${nocart_two}")
   elseif(CASE STREQUAL "pin")
     # The digest check above is the whole case: the image is not a cartridge, so nothing runs it.
   else()
@@ -1609,6 +1689,29 @@ add_custom_command(OUTPUT ${bios_nocart_image}
   DEPENDS ${fixtures_src}/bios_nocart.asm ${fixtures_src}/bios_nocart.link
     ${fixtures_src}/mailbox.inc VERBATIM)
 list(APPEND fixtures_images ${bios_nocart_image})
+# The synthetic Game Gear pair: one MIT 1 KiB BIOS that branches on the cartridge header, and one
+# MIT 32 KiB Game Gear cartridge. Both are built only and never committed; their digests are
+# pinned in tests/built/expected.txt and judged by fixtures.bios_gg.pin and .cart_pin.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/bios_gg.link
+  ${fixtures_src}/bios_gg_cart.link)
+set(bios_gg_image ${COGMASTER_FIXTURES_DIR}/bios_gg.bin)
+add_custom_command(OUTPUT ${bios_gg_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/bios_gg.o bios_gg.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/bios_gg.link ${bios_gg_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/bios_gg.asm ${fixtures_src}/bios_gg.link
+    ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${bios_gg_image})
+set(bios_gg_cart_image ${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg)
+add_custom_command(OUTPUT ${bios_gg_cart_image}
+  COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/bios_gg_cart.o bios_gg_cart.asm
+  COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+    ${COGMASTER_WLALINK} -r ${fixtures_src}/bios_gg_cart.link ${bios_gg_cart_image}
+  WORKING_DIRECTORY ${fixtures_src}
+  DEPENDS ${fixtures_src}/bios_gg_cart.asm ${fixtures_src}/bios_gg_cart.link
+    ${fixtures_src}/header.inc ${fixtures_src}/mailbox.inc VERBATIM)
+list(APPEND fixtures_images ${bios_gg_cart_image})
 # One MIT source builds the synthetic paged BIOS at 8 and 16 banks (128 and 256 KiB): PAGES picks the
 # bank count, so every built image is exactly PAGES x 16 KiB. Built only, never committed or packaged.
 foreach(spec IN ITEMS 8:128 16:256)
@@ -2192,6 +2295,97 @@ cogmaster_add_test(NAME fixtures.bios_nocart.control.testcard
   COMMAND ${CMAKE_COMMAND} "-DCMD=${nocart_control_testcard}" -DCODE=1
     "-DREGEX=the picture equals the test-card pin"
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the synthetic Game Gear BIOS or cartridge assembled to different bytes than the
+# ones pinned (another assembler, a changed source, CRLF line endings), so the hand-off, picture and
+# lock-up proofs would judge a different program than the one pinned.
+# Timeout: 20 s floor; two digest checks, provisional.
+cogmaster_add_test(NAME fixtures.bios_gg.pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=bios_gg
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.bios_gg.cart_pin
+  COMMAND ${CMAKE_COMMAND} -DCASE=pin -DNAME=bios_gg_cart
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a Game Gear hand-off that never reaches the cartridge, a header byte or hand-off
+# value read from the core instead of the documented flow, or a mailbox that never completes. The
+# BIOS records 01 with the header byte, 02 with $A8 and the cartridge records 03; the judge compares
+# all three with tests/diag/expected.csv under the gg profile.
+# Timeout: 20 s floor; one 120-frame run, provisional.
+cogmaster_add_test(NAME fixtures.bios_gg.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=bios_gg_cart -DROM=bios_gg
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg
+    -DCART=${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg
+    -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DMACHINE=gg -DFRAMES=120 -DPROFILE=gg -DWANT_RECORDS=3
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/bios_gg.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a no-cartridge Game Gear boot that faults on the header read, enables the display,
+# or never seals the mailbox. The BIOS records 01 with $FF and 02 with zero, then done; the judge
+# compares both with tests/diag/expected.csv under the gg profile.
+# Timeout: 20 s floor; one 120-frame run, provisional.
+cogmaster_add_test(NAME fixtures.bios_gg.nocart.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=bios_gg -DROM=bios_gg_nocart
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DMACHINE=gg -DFRAMES=120 -DPROFILE=gg -DWANT_RECORDS=2
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/bios_gg_nocart.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the license screen and the cartridge's first frame drifting from their pins, the
+# two becoming the same picture, the cartridge's first frame through the BIOS becoming its fast-boot
+# frame, and the no-cartridge picture moving or becoming the test card. The pins are measured
+# literals, never derived from the core here; the control substitutes the license hash for the
+# cartridge hash and must fail with its named message.
+# Timeout: 20 s floor; six short runs, provisional.
+set(bios_gg_hash_base ${CMAKE_COMMAND} -DCASE=bios_gg_hash -DNAME=bios_gg
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+  -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DCART=${COGMASTER_FIXTURES_DIR}/bios_gg_cart.gg
+  -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+  -DLICENSE_FRAMES=4 -DCART_FRAMES=16
+  -DEXPECTED_HASH=3d5aa604dbf5b0c5662fcb82a7efbcbd5fa3f4212e55138bb8915ded854aede5
+  -DCART_HASH=b22cdf1312d06fa360fb3adc9b406788a435e7ec55d61baa9313e1a568f5fd8a
+  -DTESTCARD=${COGMASTER_TESTCARD_SHA256_GG}
+  -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+  -DRUN=$<TARGET_FILE:cogmaster-run>)
+cogmaster_add_test(NAME fixtures.bios_gg.hash
+  COMMAND ${bios_gg_hash_base} "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+set(bios_gg_hash_control ${bios_gg_hash_base} -DFORCE=equal
+  "-DEMULATOR=${fixtures_inner_emulator}" -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" bios_gg_hash_control "${bios_gg_hash_control}")
+# Timeout: 20 s floor; one forced run, provisional.
+cogmaster_add_test(NAME fixtures.bios_gg.control.handoff
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${bios_gg_hash_control}" -DCODE=1
+    "-DREGEX=the license screen and the cartridge's first frame are the same picture"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: the no-cartridge Game Gear picture drifting from its pin while staying static.
+# The frame 60 hash is a measured literal checked by the shared comparator, and it must differ from
+# the Game Gear test card and the fast-boot no-content picture.
+# Timeout: 20 s floor; three 60-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.bios_gg.nocart.hash
+  COMMAND ${CMAKE_COMMAND} -DCASE=nocart_hash -DNAME=bios_gg
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DBIOS=${COGMASTER_FIXTURES_DIR}/bios_gg.bin
+    -DMACHINE=gg
+    -DEXPECTED_HASH=7e36bec0af80ff78cd2cba3643b862a6c0e3ec56e52acabe92b246dcd6ad4816
+    -DTESTCARD=${COGMASTER_TESTCARD_SHA256_GG}
+    -DCHECK=${PROJECT_SOURCE_DIR}/tests/cmake/check_hash.cmake
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a bios_paged CSV row tuned to the core rather than derived from the page rule.

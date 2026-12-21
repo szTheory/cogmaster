@@ -110,9 +110,9 @@ static void bios_image_fill(void)
     bios_image[2] = 0xFEu;
 }
 
-/* A BIOS-only SMS2 instance running the first bios_size bytes of bios_image:
-   a NULL image with a valid BIOS is a BIOS-only boot. */
-static cogmaster *make_bios_with(const uint8_t *bios, size_t bios_size)
+/* A BIOS-only instance of the given machine running the first bios_size bytes
+   of bios_image: a NULL image with a valid BIOS is a BIOS-only boot. */
+static cogmaster *make_bios_with(uint32_t machine, const uint8_t *bios, size_t bios_size)
 {
     cogmaster_config cfg = make_config();
     cogmaster *m = NULL;
@@ -120,7 +120,7 @@ static cogmaster *make_bios_with(const uint8_t *bios, size_t bios_size)
     cogmaster_media media;
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
-    media.machine = COGMASTER_MACHINE_SMS2;
+    media.machine = machine;
     media.bios = bios;
     media.bios_size = bios_size;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
@@ -727,10 +727,10 @@ static void bios_pages_leg(void)
 {
     bios_image_fill();
     /* The 8 KiB image never pages, so a page byte of 1 is corrupt. */
-    cogmaster *small = make_bios_with(bios_image, 8192u);
+    cogmaster *small = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 8192u);
     size_t n = record(small);
     size_t size = save(small, good);
-    cogmaster *target = make_bios_with(bios_image, 8192u);
+    cogmaster *target = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 8192u);
     size_t target_size = save(target, before);
     const struct cogmaster__state_field *small_page = field(n, "bios_page_0");
     if (small_page != NULL && size != 0u) {
@@ -744,11 +744,11 @@ static void bios_pages_leg(void)
     cogmaster_destroy(small);
 
     /* A 128 KiB image has 8 pages: 8 is out of range, 7 loads and applies. */
-    cogmaster *src = make_bios_with(bios_image, 131072u);
+    cogmaster *src = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 131072u);
     run_frames(src, 2u);
     n = record(src);
     size = save(src, good);
-    target = make_bios_with(bios_image, 131072u);
+    target = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 131072u);
     run_frames(target, 1u);
     target_size = save(target, before);
     const struct cogmaster__state_field *page = field(n, "bios_page_0");
@@ -766,6 +766,30 @@ static void bios_pages_leg(void)
     }
     cogmaster_destroy(target);
     cogmaster_destroy(src);
+
+    /* A 1 KiB Game Gear BIOS never pages either: its state must carry zero
+       pages, loads back, and a non-zero page is corrupt. */
+    cogmaster *gg_src = make_bios_with(COGMASTER_MACHINE_GG, bios_image, COGMASTER__BIOS_SIZE_GG);
+    run_frames(gg_src, 1u);
+    n = record(gg_src);
+    size = save(gg_src, good);
+    cogmaster *gg_target =
+        make_bios_with(COGMASTER_MACHINE_GG, bios_image, COGMASTER__BIOS_SIZE_GG);
+    target_size = save(gg_target, before);
+    const struct cogmaster__state_field *gg_page = field(n, "bios_page_0");
+    if (size != 0u) {
+        CHECK_EQ_U64(cogmaster__state_load(gg_target, good, size), COGMASTER_STATUS_OK);
+        target_size = save(gg_target, before);
+    }
+    if (gg_page != NULL && size != 0u) {
+        memcpy(bad, good, size);
+        put_le(bad + gg_page->offset, 1u, gg_page->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused("a GG 1 KiB state with a page", COGMASTER_STATUS_ERR_STATE_CORRUPT,
+                       gg_target, size, target_size);
+    }
+    cogmaster_destroy(gg_target);
+    cogmaster_destroy(gg_src);
 }
 
 /* save, load into a fresh instance of the same profile, save again: the two

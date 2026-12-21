@@ -1666,13 +1666,29 @@ if(CMAKE_SCRIPT_MODE_FILE)
         owned_file("${OUT}/good${size}.bin" ${size})
         expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${OUT}/good${size}.bin ${cart})
       endforeach()
+      # A 1 KiB BIOS runs on the Game Gear: with a cartridge named by --machine gg, with the same
+      # cartridge under the .gg extension, and with no content at all. Fault prevented: a Game Gear
+      # 1 KiB BIOS refused though the library accepts it.
+      owned_file("${OUT}/good1024.bin" 1024)
+      expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${OUT}/good1024.bin --machine gg ${SEEDS}/di-halt.gg)
+      expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${OUT}/good1024.bin ${SEEDS}/di-halt.gg)
+      expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${OUT}/good1024.bin --machine gg)
+      # A Master System refuses the 1 KiB size by the same pairing, while the 8 KiB image on an SMS1
+      # stays accepted.
+      expect_exit(77 "a Master System BIOS is 8192, 131072 or 262144 bytes, not 1024" --frames 1 --boot bios --bios ${OUT}/good1024.bin --machine sms1 ${cart})
+      expect_exit(0 "BIOS not recognised" --frames 1 --boot bios --bios ${bios} --machine sms1 ${cart})
+      # 1023 and 1025 bytes are refused on a Game Gear by the pairing text that names its size.
+      owned_file("${OUT}/gg1023.bin" 1023)
+      owned_file("${OUT}/gg1025.bin" 1025)
+      expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${OUT}/gg1023.bin ${SEEDS}/di-halt.gg)
+      expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${OUT}/gg1025.bin ${SEEDS}/di-halt.gg)
       # The same refusals with no cartridge: the BIOS is what is read and refused.
       expect_exit(77 "${why}" --frames 1 --boot bios)
       expect_exit(77 "${why}" --frames 1 --boot bios --bios ${OUT}/absent.bin)
       expect_exit(1 "cannot read the BIOS file" --frames 1 --boot bios --bios ${OUT})
       expect_exit(77 "BIOS file of 8191 bytes" --frames 1 --boot bios --bios ${OUT}/size8191.bin)
-      expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
-      expect_exit(77 "BIOS cannot start a Game Gear" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
+      expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
+      expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
       file(COPY_FILE "${cart}" "${OUT}/bios.sg")
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} "${OUT}/bios.sg")
