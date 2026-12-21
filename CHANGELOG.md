@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/szTheory/cogmaster/compare/v0.35.0...v0.36.0) (2026-12-21)
+
+
+### Features
+
+* boot the Game Gear 1 KiB BIOS and split its map on $3E ([#156](https://github.com/szTheory/cogmaster/issues/156)) ([f8d5ec3](https://github.com/szTheory/cogmaster/commit/f8d5ec36a00112cf8434b0d23977730f50d960e7))
+
 ## [0.35.0](https://github.com/szTheory/cogmaster/compare/v0.34.0...v0.35.0) (2026-12-21)
 
 
