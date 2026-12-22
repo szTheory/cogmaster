@@ -97,8 +97,10 @@ int main(void)
     CHECK_EQ_U64(offsetof(cogmaster_input, x2), 40u);
     CHECK_EQ_U64(offsetof(cogmaster_input, y2), 44u);
     CHECK_EQ_U64(offsetof(cogmaster_input, keys), 48u);
-    CHECK_EQ_U64(offsetof(cogmaster_input, keys[1]), 52u);
-    CHECK_EQ_U64(offsetof(cogmaster_input, keys[2]), 56u);
+    /* MSVC's C offsetof takes a member name, not a subscript (error C2057). */
+    CHECK_EQ_U64(offsetof(cogmaster_input, keys) + sizeof(((cogmaster_input *)0)->keys[0]), 52u);
+    CHECK_EQ_U64(offsetof(cogmaster_input, keys) + 2 * sizeof(((cogmaster_input *)0)->keys[0]),
+                 56u);
 
     cogmaster *m = make_instance();
     if (m == NULL) {

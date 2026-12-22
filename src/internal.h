@@ -710,8 +710,11 @@ _Static_assert(offsetof(cogmaster_input, y1) == 36, "input.y1");
 _Static_assert(offsetof(cogmaster_input, x2) == 40, "input.x2");
 _Static_assert(offsetof(cogmaster_input, y2) == 44, "input.y2");
 _Static_assert(offsetof(cogmaster_input, keys) == 48, "input.keys");
-_Static_assert(offsetof(cogmaster_input, keys[1]) == 52, "input.keys[1]");
-_Static_assert(offsetof(cogmaster_input, keys[2]) == 56, "input.keys[2]");
+/* MSVC's C offsetof takes a member name, not a subscript (error C2057), so the
+   two cells are pinned by the array's size and element width: 48 + 4 and
+   48 + 8 are 52 and 56. */
+_Static_assert(sizeof(((cogmaster_input *)0)->keys) == 12, "input.keys size");
+_Static_assert(sizeof(((cogmaster_input *)0)->keys[0]) == 4, "input.keys element");
 
 _Static_assert(offsetof(cogmaster_fault, size) == 0, "fault.size");
 _Static_assert(offsetof(cogmaster_fault, present) == 4, "fault.present");
