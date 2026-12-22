@@ -184,6 +184,73 @@ static void test_port_dc_dd(void)
     }
 }
 
+/* The SC-3000's 8255 PPI at $DC-$DF (ares sg/ppi/ppi.cpp at pin
+   9408cb43d494; MAME src/devices/bus/sg1000_exp/sk1100.cpp at pin
+   1d7a454ed79e; preparation SK1100-KEYBOARD section 4). The C latch powers up
+   $FF, so row 7 is the boot row: $DC is pins1 | ((pins2 & 3) << 6), $DD is
+   ((pins2 >> 2) & $0F) | $70, and $DE/$DF read $FF. Every read sets
+   input_read and a write latches nothing. The SG-1000 keeps its old bytes. */
+static void test_sc3000_ppi(void)
+{
+    cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    cogmaster_input in = {0};
+    in.size = sizeof in;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+
+    /* Released: port A $FF and port B $7F, and every read is an input read. */
+    static const uint8_t released[4] = {0xFFu, 0x7Fu, 0xFFu, 0xFFu};
+    for (uint32_t p = 0u; p < 4u; p++) {
+        m->input_read = 0u;
+        CHECK_EQ_HEX(cogmaster__bus_in(m, (uint16_t)(0xDCu + p)), released[p]);
+        CHECK_EQ_U64(m->input_read, 1u);
+    }
+
+    /* A held bit on each pad walks the closed form. */
+    in.p1 = 0x21u; /* Up and TR */
+    in.p2 = 0x0Cu; /* Left and Right */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    uint32_t p1pins = ~in.p1 & 0x3Fu;
+    uint32_t p2pins = ~in.p2 & 0x3Fu;
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), (uint8_t)(p1pins | ((p2pins & 3u) << 6)));
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), (uint8_t)(((p2pins >> 2) & 0x0Fu) | 0x70u));
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+
+    /* All pressed: port A $00 and port B $70. */
+    in.p1 = 0x3Fu;
+    in.p2 = 0x3Fu;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
+
+    /* A write to $DC-$DF counts as unmapped and changes no byte read back. */
+    uint32_t before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0xDCu, 0x00u);
+    cogmaster__bus_out(m, 0xDDu, 0x00u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    cogmaster__bus_out(m, 0xDFu, 0x00u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 4u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    cogmaster_destroy(m);
+
+    /* The SG-1000 reads the old bytes: $DD carries the TH bits and $DE/$DF
+       answer the port bytes rather than $FF. */
+    m = load(COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0xF0);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xF0);
+    cogmaster_destroy(m);
+}
+
 /* Game Gear $00: b7 Start released, b6 0 on a Japanese unit, b5 0 for
    NTSC, the only standard it was made for ($C0 at power-on, SMS-SYSTEM
    section 8). $01-$06 power on as $7F $FF $00 $FF $00 $FF; the link and
@@ -574,6 +641,7 @@ static const struct {
     {"port3e", test_port3e},
     {"port3f_region", test_port3f_region},
     {"port_dc_dd", test_port_dc_dd},
+    {"sc3000_ppi", test_sc3000_ppi},
 };
 
 int main(int argc, char **argv)

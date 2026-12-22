@@ -200,8 +200,10 @@ System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
 (5, the same TMS9918A with 2 KiB of work RAM). SMS1 uses the console boot and
 port rules with address masks described in [video](hardware/video.md). The
 SG-1000 family has no BIOS or FM unit: a BIOS, FM on or Game Gear video on
-either returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SC-3000's keyboard
-and the Megacart mappers are not modelled.
+either returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SC-3000's 8255 PPI
+answers row 7, the gamepad row, so both pads read at `$DC`-`$DF` (see
+[keyboard](hardware/keyboard.md)); its keyboard matrix and the Megacart
+mappers are not modelled.
 `region` selects the console's region:
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game

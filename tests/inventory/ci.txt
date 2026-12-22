@@ -472,6 +472,7 @@ io.pause_history	io,portable
 io.port3e	io,portable
 io.port3f_region	io,portable
 io.port_dc_dd	io,portable
+io.sc3000_ppi	io,portable
 library.diagnose	library
 library.diagnose.hostile	library
 library.diagnose.leak_bytes	library
