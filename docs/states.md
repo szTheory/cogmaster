@@ -26,13 +26,13 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
   or the board's RAM on Dahjee B: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
-a state is never extended or migrated in place. A format-19 state of a test-card Master System 2 is
-293,576 bytes, of an SG-1000 286,408 and of an SC-3000 287,432. States saved in the previous format are refused with a version error; battery saves are
+a state is never extended or migrated in place. A format-20 state of a test-card Master System 2 is
+293604 bytes, of an SG-1000 286436 and of an SC-3000 287460. States saved in the previous format are refused with a version error; battery saves are
 unaffected.
 
 ## What a state is
 
-The state is format 19. A 64-byte header is followed by the body:
+The state format 20 begins with a 64-byte header followed by the body:
 
 - **Header:** the magic, format version, header size, total size, behaviour revision, API version, the
   resolved profile (machine, region, TV and video mode), the cartridge ROM CRC-32, the body CRC-32, the
@@ -40,13 +40,19 @@ The state is format 19. A 64-byte header is followed by the body:
 - **Body:** the counters, the first-fault record, the CPU, the beam and frame deadline, the video display
   processor with its 16 KiB of VRAM and the appended sprite tail, a u16 RAM length and exactly that many
   work-RAM bytes (1 KiB on the SG-1000, 2 KiB on the SC-3000, otherwise 8 KiB), the board and mapper registers, the Sega EEPROM
-  chip state when that board is loaded, the cartridge RAM, the I/O ports, the synthesiser and the PSG, the
+  chip state when that board is loaded, the cartridge RAM, the I/O ports (including the SC-3000's four 8255
+  PPI bytes: the control word and the A, B and C latches), the two input records each followed by its three
+  keyboard-matrix key words, the synthesiser and the PSG, the
   YM2413 block when the FM unit is attached, and last the 64-byte reserved device block: the three
   BIOS page registers (`$FFFD`-`$FFFF`), one byte each, then 61 zero bytes.
 
+The keyboard words hold the 84 bits of the 7-by-12 matrix, bit `row * 12 + column` set meaning the key is
+pressed; bits 84 to 95 are reserved. The ghost mask is derived from the keys at each frame boundary and after
+a load, so it is never saved.
+
 The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
 8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
-field and stays format 19.
+field and stays format 20.
 
 The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
 renderer rewrites it:
@@ -77,7 +83,7 @@ reset. `retro_serialize` writes exactly the state and zeroes the tail of a large
 state compare equal; it refuses a NULL buffer, a zero cached size or a buffer shorter than the state.
 `retro_unserialize` refuses the same three cases and loads exactly the cached size from a longer buffer,
 ignoring a padded tail a rewind host may pass. The cached size is zero before a load and after an unload.
-State format 19 remains the only format: this adapter path adds no format or behaviour revision.
+State format 20 remains the only format: this adapter path adds no format or behaviour revision.
 
 ### The `savestate_features` level
 
@@ -146,9 +152,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 19 pairs with behaviour revision 28. Both numbers are in the header, and a state loads only
-into the exact pair; a format or behaviour bump refuses older state bytes. Record format 19 with
-behaviour revision 28 together once, as this section does.
+State format 20 pairs with behaviour revision 30. Both numbers are in the header, and a state loads only
+into the exact pair; a format or behaviour bump refuses older state bytes. Record format 20 with
+behaviour revision 30 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
@@ -172,13 +178,14 @@ header does not know stays at the zero you wrote.
   the battery query, the audio drain, the board constants and `cogmaster_cart_info`, the Sega EEPROM board,
   the axis fields, the Light Phaser, `bios` and `bios_size`, and the size-tagged struct rules. API 15 adds
   the state calls and `cogmaster_get_system_ram`; API 16 adds `COGMASTER_MACHINE_SG1000`; API 21 adds
-  `COGMASTER_MACHINE_SC3000`. See
+  `COGMASTER_MACHINE_SC3000`; API 22 adds the `keys[3]` keyboard-matrix bitmap and the public key input. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 29 changed rendering, input, sound, fault recording, the SG-1000 status bits,
+- Behaviour revisions 10 to 30 changed rendering, input, sound, fault recording, the SG-1000 status bits,
   the BIOS window and its page registers, and the sprite state that this format carries, and revision 29
-  adds the SC-3000 machine and its PAL timing; [video](hardware/video.md),
+  adds the SC-3000 machine and its PAL timing while revision 30 adds its keyboard matrix and the writable
+  PPI; [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 
 State format 10 saved battery generations; from format 18 the generation is derived on apply as above, so

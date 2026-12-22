@@ -78,8 +78,8 @@ committed:
   `serialized` behave like `deterministic`. Every run exit 0.
 
 On every path the log held `cogmaster: unserialize len=293510 size=293510`, the frontend asking for exactly the
-cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-19
-size is 293,576 bytes.
+cached state size. That pair is the format-18 session recorded in [states.md](states.md); the current format-20
+size is 293,604 bytes.
 
 ## The oracle lanes
 
