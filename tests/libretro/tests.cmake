@@ -37,12 +37,12 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(${var} ${${var}} PARENT_SCOPE)
   endfunction()
   # One leg: the module under the host with a boot option, a region option and a system folder must
-  # deliver digest, ask for the folder calls times and log lines lines holding word. An optional
-  # tenth argument sets the Game Gear mode option; it is automatic when a leg names none.
+  # deliver digest, ask for the folder calls times and log lines lines holding word.
+  # An optional ninth argument sets the Game Gear mode option; it is automatic when a leg names none.
   function(leg cart digest boot region dir calls lines word)
     set(gg_mode auto)
-    if(ARGC GREATER 9)
-      set(gg_mode ${ARGV9})
+    if(ARGC GREATER 8)
+      set(gg_mode ${ARGV8})
     endif()
     execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios ${cart} ${K} ${digest} ${boot} ${region}
         "${dir}" ${calls} ${lines} "${word}" ${gg_mode}
@@ -183,6 +183,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # refused and falls back with one line.
   leg("${GG_CART}" ${bios_gg} bios auto "${OUT}/gg" 1 0 -)
   leg(@nocontent-gg ${bios_gg_nocart} bios auto "${OUT}/gg" 1 0 -)
+  # PAL on a Game Gear is an option its machine cannot take, so the retry drops it and the BIOS boots
+  # in NTSC, matching the automatic digest with one folder call and no log line.
+  leg(@nocontent-gg ${bios_gg_nocart} bios pal "${OUT}/gg" 1 0 -)
   leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/gg_short" 1 1 "${file_gg}")
   # The owned synthetic pair in the folder: the fixture cartridge through the fixture BIOS shows the
   # runner's license-screen frame at the license frame, with one folder call and no log line.
