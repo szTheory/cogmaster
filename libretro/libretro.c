@@ -20,6 +20,7 @@
 #include "eyes.h"
 #include "decode.h"
 #include "libretro.h"
+#include "keyboard.h"
 #include "palette.h"
 
 /* The library renders at 48 kHz only. */
@@ -541,7 +542,26 @@ static uint32_t lr_phaser(unsigned port, uint32_t pad)
     return ((pad >> 4 | pad >> 5 | lr_mouse_button(port, RETRO_DEVICE_ID_MOUSE_LEFT)) & 1u) << 4;
 }
 
-static void lr_input(void)
+/* The SK-1100 keyboard, polled once a frame on the frontend's keyboard device, independent of the
+   joypad devices: a key reaches the core while a port holds no pad. Guarded only by the input
+   callbacks. The map is rows 0-6, so a pressed cell's bit stays below 84 and the reserved tail is
+   never set. */
+static void lr_keys(uint32_t keys[3])
+{
+    keys[0] = keys[1] = keys[2] = 0u;
+    if (input_poll_cb == NULL || input_state_cb == NULL) {
+        return;
+    }
+    for (size_t i = 0u; i < sizeof lr_keyboard / sizeof lr_keyboard[0]; i++) {
+        const struct lr_key *key = &lr_keyboard[i];
+        if (input_state_cb(0u, RETRO_DEVICE_KEYBOARD, 0u, key->retrok) != 0) {
+            unsigned bit = key->row * 12u + key->col;
+            keys[bit >> 5] |= 1u << (bit & 31u);
+        }
+    }
+}
+
+static void lr_input(const uint32_t keys[3])
 {
     static const unsigned buttons[6] = {RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
                                         RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
@@ -589,6 +609,9 @@ static void lr_input(void)
     in.y1 = axis[0][1];
     in.x2 = axis[1][0];
     in.y2 = axis[1][1];
+    in.keys[0] = keys[0];
+    in.keys[1] = keys[1];
+    in.keys[2] = keys[2];
     if (info.machine == COGMASTER_MACHINE_GG) {
         in.start = lr_console(RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_LIGHTGUN_START);
     } else {
@@ -728,7 +751,11 @@ void retro_run(void)
         input_poll_cb();
     }
     if (loaded) {
-        lr_input();
+        uint32_t keys[3];
+        /* The keyboard is polled once a frame, outside the per-port loop: a key must reach the
+           core whether or not a port carries a joypad. */
+        lr_keys(keys);
+        lr_input(keys);
     }
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;

@@ -368,6 +368,9 @@ static unsigned batch_nonzero;
 static unsigned content_frame, poll_calls;
 static int content_mode;
 static int content_gg;
+/* The keyboard mode: the frontend reports the matrix's row 0 col 0 key (RETROK_1) as down on the
+   keyboard device, so a poll that reaches the PPI is proved while no pad is attached. */
+static int keyboard_mode;
 static unsigned descriptors_calls, controllers_calls;
 static unsigned options_calls;
 static const char *option_machine, *option_mode, *option_region, *option_aspect, *option_view,
@@ -540,6 +543,10 @@ static void RETRO_CALLCONV on_poll(void)
 
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    if (keyboard_mode && port == 0u && device == RETRO_DEVICE_KEYBOARD && index == 0u &&
+        id == (unsigned)RETROK_1) {
+        return 1;
+    }
     if (content_mode && port == 0u && device == RETRO_DEVICE_JOYPAD && index == 0u &&
         id == (unsigned)(content_gg ? RETRO_DEVICE_ID_JOYPAD_START : RETRO_DEVICE_ID_JOYPAD_B)) {
         CHECK_EQ_U64(poll_calls, content_frame);
@@ -1399,6 +1406,60 @@ static int sc3000_length_test(void)
     return check_failures == 0 ? 0 : 1;
 }
 
+/* The keyboard poll reaches the PPI while no joypad is attached: an SC-3000 image selects row 0
+   and reads port A into work RAM. With the keyboard device reporting row 0 col 0 down the byte is
+   $FE; with nothing pressed it is $FF, so the poll is independent of the port devices. */
+static int keyboard_test(void)
+{
+    /* di; ld sp,$DFF0; ld a,$92; out ($DF),a; xor a; out ($DE),a; in a,($DC); ld ($C000),a; halt */
+    static const uint8_t code[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x92, 0xD3,
+                                   0xDF, 0xAF, 0xD3, 0xDE, 0xDB, 0xDC, 0x32,
+                                   0x00, 0xC0, 0x76};
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    memcpy(image, code, sizeof code);
+    option_machine = "sc3000";
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sms";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        keyboard_mode = 1;
+        (void)run_one();
+        (void)run_one();
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0], 0xFEu);
+        }
+        keyboard_mode = 0;
+        p_unload_game();
+        loaded = p_load_game(&game);
+        CHECK(loaded);
+        if (loaded) {
+            ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+            CHECK(ram != NULL);
+            (void)run_one();
+            (void)run_one();
+            if (ram != NULL) {
+                CHECK_EQ_HEX(ram[0], 0xFFu);
+            }
+            p_unload_game();
+        }
+    }
+    p_deinit();
+    option_machine = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
 /* ---- the oracle mode: a foreign core, its own options, its own pixels ---- */
 
 /* A released third-party core answers its own option keys and delivers its own
@@ -1980,6 +2041,15 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sc3000_length_test();
+        module_close();
+        return rc;
+    }
+    if (argc == 3 && strcmp(argv[2], "keyboard") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : keyboard_test();
         module_close();
         return rc;
     }

@@ -510,6 +510,7 @@ libretro.host.gg	libretro,portable
 libretro.host.gun.aim	libretro,portable
 libretro.host.gun.crosshair	libretro,portable
 libretro.host.gun.cursor	libretro,portable
+libretro.host.keyboard	libretro,portable
 libretro.host.korean	libretro,portable
 libretro.host.korean_control	libretro,portable
 libretro.host.legacy_modes.multi.gg_sms	libretro,portable

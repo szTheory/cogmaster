@@ -449,6 +449,12 @@ if(TARGET cogmaster_libretro)
     cogmaster_add_test(NAME libretro.host.sc3000_length
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000_length
       LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the keyboard poll gated on a joypad port, or a RETROK_* map that never
+    # reaches the PPI, so a key is unreachable on a console whose ports hold nothing.
+    # Timeout: 10 s floor; two 2 KiB loads and four frames.
+    cogmaster_add_test(NAME libretro.host.keyboard
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> keyboard
+      LABELS libretro portable TIMEOUT 10)
     # Fault prevented: a foreign core's frame is not the core's own picture, because the oracle
     # digest is taken over a different byte stream than the runner's --hash. The runner's frame-60
     # digest of boot_to_play.sms is fed in as the expected value and the oracle mode must print it,
