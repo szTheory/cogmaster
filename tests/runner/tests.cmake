@@ -951,6 +951,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # A bad checksum is reported, not refused.
     probe(${SEEDS}/header-export-128k-bad.sms)
     expect_key("${out}" checksum_ok 0)
+    # The Music Editor signature at $0841 names the SC-3000 with no header and no table row, while
+    # an image with neither a signature nor a header still reads as the SG-1000 from its name. Both
+    # are key assertions, so a changed label fails with its key named.
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "0" 2113 sig_before)
+    string(REPEAT "0" 30650 sig_after)
+    write_bytes("${OUT}/sc3000-signature.sms" UNIX "${sig_before}PIANO${sig_after}")
+    probe("${OUT}/sc3000-signature.sms")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a signature image: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_key("${out}" machine_guess sc3000)
+    string(REPEAT "0" 32768 plain_body)
+    write_bytes("${OUT}/plain.sg" UNIX "${plain_body}")
+    probe("${OUT}/plain.sg")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a plain SG image: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_key("${out}" machine_guess sg1000)
   elseif(CASE STREQUAL "probe_digests")
     # The digest code against the RFC vectors, then the runner's lines
     # against CMake's own digests of the same file.
@@ -2761,11 +2780,12 @@ cogmaster_add_test(NAME runner.version
   LABELS portable runner TIMEOUT 30)
 
 # Fault prevented: a --probe report that drops, reorders or reformats a key,
-# misreads the header, or guesses the wrong board, so a script parsing it
+# misreads the header, guesses the wrong board or machine, so a script parsing it
 # reads the wrong field.
 # Timeout: 10 s floor; 2 x 0.02 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME runner.probe.keys
-  COMMAND ${runner_check} -DCASE=probe_keys -P ${CMAKE_CURRENT_LIST_FILE}
+  COMMAND ${runner_check} -DCASE=probe_keys -DOUT=${PROJECT_BINARY_DIR}/tests
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
 # Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, or a
