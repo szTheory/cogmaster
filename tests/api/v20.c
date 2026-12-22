@@ -45,7 +45,7 @@ int main(void)
     CHECK(COGMASTER_API_VERSION >= 20u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
     CHECK(COGMASTER_BEHAVIOUR_REVISION >= 28u);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* The append grows the struct to 80 and moves no earlier field: every
        offset the previous layout pinned stays where it was. */
@@ -77,7 +77,7 @@ int main(void)
     CHECK(v.api >= 20u);
     CHECK_EQ_U64(v.abi, 1u);
     CHECK(v.behaviour >= 28u);
-    CHECK_EQ_U64(v.state, 19u);
+    CHECK_EQ_U64(v.state, 20u);
 
     /* A 16 KiB ROM-only image: HALT at $0000. Fast boot reports no BIOS. */
     static uint8_t image[16384];

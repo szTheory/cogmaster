@@ -370,7 +370,7 @@ static void test_sg_tie(void)
     size_t size = cogmaster_state_size(m);
     CHECK(size > 0u && size <= sizeof state_buf);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
     CHECK_EQ_U64(cogmaster_state_save(m, state_buf, sizeof state_buf), COGMASTER_STATUS_OK);
     cogmaster__bus_write(m, 0x2000u, 0xA5u);
     CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 0xA5);

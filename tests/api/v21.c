@@ -47,18 +47,18 @@ static cogmaster_status load_sc(cogmaster *m, const void *image, size_t n, cogma
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 21u);
+    CHECK_EQ_U64(COGMASTER_API_VERSION, 22u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 29u);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 30u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 21u);
+    CHECK_EQ_U64(v.api, 22u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 29u);
-    CHECK_EQ_U64(v.state, 19u);
+    CHECK_EQ_U64(v.behaviour, 30u);
+    CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_MACHINE_SC3000, 5u);
 

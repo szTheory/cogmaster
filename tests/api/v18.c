@@ -34,7 +34,7 @@ int main(void)
        because it predates the 27 bump; state stays exact because it does not
        move. */
     CHECK(COGMASTER_BEHAVIOUR_REVISION >= 26u);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     CHECK_EQ_U64(COGMASTER_CHEAT_KIND_GAME_GENIE, 0u);
     CHECK_EQ_U64(COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY, 1u);
@@ -51,7 +51,7 @@ int main(void)
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
     CHECK(v.api >= 18u);
     CHECK(v.behaviour >= 26u);
-    CHECK_EQ_U64(v.state, 19u);
+    CHECK_EQ_U64(v.state, 20u);
 
     /* A 16 KiB ROM-only image: HALT at $0000. */
     static uint8_t image[16384];

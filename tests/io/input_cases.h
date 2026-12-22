@@ -98,8 +98,10 @@ static void test_pause_history(void)
     CHECK_EQ_U64(cogmaster__state_load(b, state, n), COGMASTER_STATUS_OK);
     input_frame(b, &in);
     CHECK_EQ_U64(b->ram[0x100], 2u);
-    /* Corrupt each serialized input/lag field, reseal, and prove refusal
-       does not partially apply any state, including pending input. */
+    /* Corrupt each serialized input/lag field at its most significant byte,
+       reseal, and prove refusal does not partially apply any state, including
+       pending input. A field whose every value is in range (a key word with
+       all 32 matrix cells used) has no corrupt byte to try. */
     size_t count = cogmaster__state_record(b, NULL, 0u);
     struct cogmaster__state_field *fields = malloc(count * sizeof *fields);
     CHECK(fields != NULL);
@@ -108,8 +110,9 @@ static void test_pause_history(void)
         static uint8_t snapshot[sizeof(struct cogmaster)];
         memcpy(snapshot, b, sizeof *b);
         for (size_t k = 0u; k < count; k++) {
-            if (strncmp(fields[k].name, "input_", 6u) == 0) {
-                size_t off = fields[k].offset;
+            if (strncmp(fields[k].name, "input_", 6u) == 0 &&
+                fields[k].max != (uint64_t)UINT32_MAX) {
+                size_t off = fields[k].offset + fields[k].width - 1u;
                 uint8_t old = state[off];
                 state[off] = 255u;
                 cogmaster__state_seal(state, n);

@@ -1870,7 +1870,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* A load changes no registration: the code still substitutes and a save
        after the load still equals A. */
@@ -1906,7 +1906,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
     CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.xt_count, 1u);
 
@@ -1916,7 +1916,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(ram[0x0300], xt.data); /* xt-load-no-frame */
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* Clear the table and reload A so the PAR comparisons below start from
        the unpatched state A: the XT re-apply now changes the restored byte,
@@ -1945,7 +1945,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* A load re-applies the entry with no frame in between. The second save
        writes control_buf, so state_buf still holds A for the comparison below,

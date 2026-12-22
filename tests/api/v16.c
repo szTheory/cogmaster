@@ -49,14 +49,14 @@ int main(void)
     CHECK(COGMASTER_API_VERSION >= 16u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
     CHECK(COGMASTER_BEHAVIOUR_REVISION >= 20u);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK(cogmaster_get_versions(&v) == COGMASTER_STATUS_OK);
     CHECK(v.api >= 16u);
     CHECK(v.behaviour >= 20u);
-    CHECK_EQ_U64(v.state, 19u);
+    CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_MACHINE_SG1000, 4u);
 
