@@ -1341,6 +1341,64 @@ static int sgboard_test(const char *path, const char *frames, const char *digest
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* The adapter's SC-3000 selection: the machine option selects the console, a 2 KiB HALT image
+   loads with 2 KiB of work RAM, and a BIOS present in the system folder is never attached (the
+   adapter asks no folder at all), so the load stays on the fast boot. */
+static int sc3000_test(const char *dir)
+{
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    option_machine = "sc3000";
+    option_boot = "bios";
+    system_dir = dir;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sms";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 2048u);
+        CHECK_EQ_U64(system_dir_calls, 0u);
+        CHECK(log_lines != 0u);
+        CHECK(strstr(last_log, "SC-3000 has no BIOS support") != NULL);
+        p_unload_game();
+    }
+    p_deinit();
+    option_machine = NULL;
+    option_boot = "fast";
+    system_dir = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
+/* The adapter's 2/4 MiB length rule: an image the probe refuses for its size logs the one fixed
+   SC-3000 line and fails the load, so the cap refusal is observable and never silent. */
+static int sc3000_length_test(void)
+{
+    static uint8_t image[2097152];
+    memset(image, 0, sizeof image);
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sc";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(!loaded);
+    CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
+    CHECK(strstr(last_log, "1 MiB loader cap") != NULL);
+    p_deinit();
+    return check_failures == 0 ? 0 : 1;
+}
+
 /* ---- the oracle mode: a foreign core, its own options, its own pixels ---- */
 
 /* A released third-party core answers its own option keys and delivers its own
@@ -1904,6 +1962,24 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sgboard_test(argv[3], argv[4], argv[5]);
+        module_close();
+        return rc;
+    }
+    if (argc == 4 && strcmp(argv[2], "sc3000") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : sc3000_test(argv[3]);
+        module_close();
+        return rc;
+    }
+    if (argc == 3 && strcmp(argv[2], "sc3000_length") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : sc3000_length_test();
         module_close();
         return rc;
     }

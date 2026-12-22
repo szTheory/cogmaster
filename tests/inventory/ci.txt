@@ -513,6 +513,8 @@ libretro.host.legacy_modes.text.sms2	libretro,portable
 libretro.host.oracle	libretro,portable
 libretro.host.oracle.control	libretro,portable
 libretro.host.rgb565	libretro,portable
+libretro.host.sc3000	libretro,portable
+libretro.host.sc3000_length	libretro,portable
 libretro.host.sgboard	libretro,portable
 libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable

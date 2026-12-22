@@ -14,7 +14,7 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 993,
+    "tests.ci": 995,
     "tests.wasm32": 923
   },
   "reasons": [
@@ -64,7 +64,7 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 probe identification and 2/4 MiB length rule landed: tests/inventory/ci.txt holds 993 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_size, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox and runner.probe.sc3000."
+      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 probe identification, adapter option and 2/4 MiB length rule landed: tests/inventory/ci.txt holds 995 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_size, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox, libretro.host.sc3000, libretro.host.sc3000_length and runner.probe.sc3000."
     },
     {
       "key": "tests.wasm32",
