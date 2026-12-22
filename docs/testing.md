@@ -118,7 +118,7 @@ Playing rows cover the owned boot fixture with released input, each pad separate
 both pads together and native GG Start. SMS1/SMS2 run NTSC export, NTSC Japan and PAL;
 native GG and GG SMS mode run the two NTSC regions. The three line fixtures cover
 192/224/240-line output on those profiles. PAL Game Gear profiles remain refused.
-Every `.sms` and `.gg` fixture also contributes its image SHA-256. Hashes serialize
+Every `.sms`, `.gg` and `.sg` fixture also contributes its image SHA-256. Hashes serialize
 the crop's RGB444 words little-endian; host aspect ratios and colour conversion do
 not enter them.
 `core.no_alloc_after_load` uses loaded content across supported machine/TV/video

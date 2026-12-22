@@ -11,7 +11,8 @@ boots the named BIOS instead (see [bios.md](bios.md)). Content uses the Mode 4
 background and sprite renderer, and the sound chips run and are heard through `--hash-audio` (see [Sound
 hashes](#sound-hashes)).
 
-`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1; `--machine sg1000` selects the SG-1000.
+`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1; `--machine sg1000` selects the SG-1000;
+`--machine sc3000` selects the SC-3000.
 `--video-mode auto|sms|gg` selects video independently of the machine.
 AUTO uses native video on GG and SMS video on SMS. GG video on either SMS
 profile exits 77; unknown mode names exit 2. The existing sms/gg defaults
@@ -68,8 +69,8 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear or SG-1000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
-| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
+| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
 | `--video-mode NAME` | `auto`, `sms` or `gg`; video selection is independent of the machine profile. |
@@ -114,7 +115,7 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 - a BIOS asked for with `--boot bios` that is absent (no `--bios`, or no file at that path), whose size is not 8,192,
   131,072 or 262,144 bytes on a Master System or 1,024 on a Game Gear (the message gives the size and, for a known
   dump of another size, its name), or whose size does not belong to the machine: a Game Gear refuses a Master System
-  size and a Master System refuses 1,024. An SG-1000 refuses any BIOS (`--machine sg1000`, or a `.sg`/`.sc` image
+  size and a Master System refuses 1,024. An SG-1000 or SC-3000 refuses any BIOS (`--machine sg1000` or `sc3000`, or a `.sg`/`.sc` image
   under `auto`). The messages never print the path.
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
@@ -192,7 +193,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `version` | the header's version number |
 | `region_code` | 3 Master System Japan, 4 Master System export, 5 Game Gear Japan, 6 Game Gear export, 7 Game Gear international |
 | `rom_size_code` | the header's size code, 0 to 15 |
-| `machine_guess` | `sms`, `gg` or `sg1000`: the machine `--machine auto` runs the file on |
+| `machine_guess` | `sms`, `gg`, `sg1000` or `sc3000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
 | `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
