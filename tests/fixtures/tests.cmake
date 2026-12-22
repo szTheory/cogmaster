@@ -3015,7 +3015,15 @@ cogmaster_add_test(NAME fixtures.sc3000_keyboard.compare
 keyboard_script(keyboard_body_bad TRUE)
 file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
   CONTENT "${keyboard_body_bad}" NEWLINE_STYLE UNIX @ONLY)
-set(keyboard_bad_cmd ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard
+# The command is built out here rather than from fixtures_mailbox: it is run one
+# level deeper, inside expect_fail.cmake, so the emulator list must be the
+# '|'-joined fixtures_inner_emulator. The outer form carries a $<SEMICOLON>,
+# which a second list expansion splits into separate arguments and leaves a
+# cross lane with no preopened directory, so the runner cannot read the image.
+set(keyboard_bad_cmd ${CMAKE_COMMAND} -DCASE=mailbox
+  -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DNAME=sc3000_keyboard
   -DMACHINE=sc3000 -DPROFILE=sc3000 -DFRAMES=68 -DWANT_RECORDS=44
   -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
   -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
