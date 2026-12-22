@@ -97,7 +97,7 @@ static cogmaster *make_image(const uint8_t *img)
 
 /* A self-authored full-size BIOS image: every 16 KiB bank differs, and the
    first three bytes are di; jr -2 so the CPU runs from bank 0. No Sega byte. */
-#define BIOS_IMAGE_SIZE 131072u
+#define BIOS_IMAGE_SIZE 262144u
 static uint8_t bios_image[BIOS_IMAGE_SIZE];
 
 static void bios_image_fill(void)
@@ -790,6 +790,55 @@ static void bios_pages_leg(void)
     }
     cogmaster_destroy(gg_target);
     cogmaster_destroy(gg_src);
+
+    /* A 256 KiB image has 16 pages, so 15 is the edge of the mask: page 15 in
+       every slot saves and loads, and each loaded window reads the bank the
+       saved instance showed. */
+    cogmaster *large_src = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 262144u);
+    large_src->bios.page[0] = large_src->bios.page[1] = large_src->bios.page[2] = 15u;
+    n = record(large_src);
+    size = save(large_src, good);
+    cogmaster *large_target = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 262144u);
+    const struct cogmaster__state_field *large_page0 = field(n, "bios_page_0");
+    if (size != 0u) {
+        CHECK_EQ_U64(cogmaster__state_load(large_target, good, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster__state_size(large_target), size);
+        static const uint16_t window[3] = {0x0400u, 0x4000u, 0x8000u};
+        for (uint32_t slot = 0; slot < 3u; slot++) {
+            CHECK_EQ_U64(large_target->bios.page[slot], 15u);
+            CHECK_EQ_U64(cogmaster_peek(large_target, COGMASTER_SPACE_BUS, window[slot]),
+                         bios_image[(15u << 14) | (window[slot] & 0x3FFFu)]);
+        }
+        /* The same state saves again at the same size and pages. */
+        CHECK_EQ_U64(save(large_target, after), size);
+        CHECK_EQ_U64(large_target->bios.page[0], 15u);
+        CHECK_EQ_U64(large_target->bios.page[1], 15u);
+        CHECK_EQ_U64(large_target->bios.page[2], 15u);
+    }
+    /* A resealed copy with page 0 zeroed loads bank 0, so $0400 reads the
+       bank-0 byte: the loader applies the saved register. */
+    if (large_page0 != NULL && size != 0u) {
+        memcpy(bad, good, size);
+        put_le(bad + large_page0->offset, 0u, large_page0->width);
+        cogmaster__state_seal(bad, size);
+        CHECK_EQ_U64(cogmaster__state_load(large_target, bad, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(large_target->bios.page[0], 0u);
+        CHECK_EQ_U64(cogmaster_peek(large_target, COGMASTER_SPACE_BUS, 0x0400u),
+                     bios_image[0x400]);
+        CHECK(bios_image[0x400] != bios_image[(15u << 14) | (0x0400u & 0x3FFFu)]);
+    }
+    /* Page 16 is one past the 16-page mask: refused, and the instance keeps
+       the state it had. */
+    if (large_page0 != NULL && size != 0u) {
+        target_size = save(large_target, before);
+        memcpy(bad, good, size);
+        put_le(bad + large_page0->offset, 16u, large_page0->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused("a 256 KiB state at page 16", COGMASTER_STATUS_ERR_STATE_CORRUPT,
+                       large_target, size, target_size);
+    }
+    cogmaster_destroy(large_target);
+    cogmaster_destroy(large_src);
 }
 
 /* save, load into a fresh instance of the same profile, save again: the two
