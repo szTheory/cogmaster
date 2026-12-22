@@ -44,13 +44,26 @@ columns, not pads, until software wrote `$07` to `$DE`.
 
 ## What is modelled now, and what waits
 
-The SC-3000's `$DC`-`$DF` is stateless in this release: ports A and B are
-inputs read from the two pads on row 7, port C and the control register read
-`$FF`, and a write to any of the four ports latches nothing and counts as an
-unmapped write. The control register cannot be read back on the NMOS part, so
-`$FF` is the read; ares and SMS Power return `$FF` while MAME's generic model
-returns the control word, a recorded disagreement.
+The PPI is a four-byte state machine. `struct cogmaster__ppi` holds the control
+word and the three latches. Reset sets the control word to `$9B` (all four
+direction groups input) and every latch to `$FF`, so row `c & 7` is 7 and the
+pads answer `$DC`/`$DD` before any write. A row is selected by writing it to
+port C. A port read returns the latch when its direction bit says output and
+the pin function when it says input. Port C is nibble-wise: an output nibble
+returns the latch and an input nibble reads `$FF`. A write stores the latch
+even in input mode, so software can set a row and a direction separately. `$9B`
+re-applies the directions without clearing a latch; only a machine reset
+re-applies `$9B` and `$FF`.
 
-The writable control word, the A/B/C latches, keyboard rows 0-6, the 8x12
-matrix, the `keys[3]` input surface, the RESET key on the Z80 `/NMI` line
-(handled at `$0066`) and state format 20 are the next keyboard step.
+A control write with bit 7 set stores the control word: bits 4, 3, 1 and 0 are
+the A, C-upper, B and C-lower direction bits, and bits 6, 5 and 2 are the group
+modes, stored and treated as mode 0. A control write with bit 7 clear is the
+bit set/reset form: bits 3-1 select one port C bit and bit 0 sets or clears it,
+leaving the directions and the rest of the latch alone. The control register reads
+`$FF`, which is ares' and SMS Power's model. MAME's generic 8255 returns the control word instead; that is a recorded disagreement, not a measurement,
+and the project follows ares and SMS Power.
+
+The keyboard matrix, the `keys[3]` input surface, the RESET key on the Z80
+`/NMI` line (handled at `$0066`) and state format 20 are the next keyboard step.
+Until the matrix lands, rows 0-6 read `$FF` on port A and `$7F` on port B, as a
+released row does.
