@@ -25,8 +25,8 @@ this file covers data. Written on 2026-10-18, before any such file exists. `[AP.
   A ledger row is public catalog metadata and, only for a row the maintainer judged, what our core did with a dump
   the maintainer owns; no dump byte, no digest of our output.
 - Bulk tables from databases that state no licence (No-Intro DATs, emulator header databases, ROM-pack headers,
-  SMS Power!'s game lists). MAME's CC0 `hash/sms.xml`, `hash/gamegear.xml` and `hash/sg1000.xml` are the allowed
-  databases [AP.01].
+  SMS Power!'s game lists). MAME's CC0 `hash/sms.xml`, `hash/gamegear.xml`, `hash/sg1000.xml` and
+  `hash/sc3000_cart.xml` are the allowed databases [AP.01].
 - Sega logos and artwork; for example, a frame dump of a BIOS splash screen or the Game Gear boot logo.
 - Test ROMs or data whose authors state no licence, or a copyleft or non-commercial one (handled as in §3). Most
   downloads on SMS Power! state no licence; they stay in §3 unless their page or source says otherwise.
@@ -114,8 +114,8 @@ are in HOSTS-AND-INTEGRATION 1.
   `src/cartdb.inc`, or in an extra list a caller may add to but never remove from, and when a zip member has a
   firmware-class size plus a 512 byte copier header (1,536, 8,704, 16,896, 131,584 or 262,656 bytes) and a NUL
   byte in its first 4,096 bytes. The message names the zip and member, never a byte. A scan
-  that sees an empty directory, fewer zips than expected or a table without rows fails as vacuous. The 1,660
-  `.sha1` rows of `src/cartdb.inc` are a subset of the 1,690 entries in MAME's CC0 lists; no second list exists.
+  that sees an empty directory, fewer zips than expected or a table without rows fails as vacuous. The 1,686
+  `.sha1` rows of `src/cartdb.inc` are a subset of the 1,720 entries in MAME's four CC0 lists; no separate list exists.
   Not covered: a padded dump, an archive nested inside a zip, and an unknown file of an ordinary size. The first
   two are the window scan's job; `release.archive_contents` pins each zip's member set. Its negative controls
   (`policy.firmware_scan.*`) use owned bytes and run in the `ci` test step.
@@ -137,7 +137,7 @@ already pushed, rewrite the history, force-push, and ask GitHub support to drop 
 ## 8. Sources
 | ID | Tier | Source (URL) | Pin or access date | Supports |
 |---|---|---|---|---|
-| AP.01 | T1 | github.com/mamedev/mame `hash/sms.xml`, `hash/gamegear.xml`, `hash/sg1000.xml` (header `license:CC0-1.0`; 653, 823 and 214 `<software>` entries counted here (tested)) | `1d7a454ed79e` | allowed databases, library sizes |
+| AP.01 | T1 | github.com/mamedev/mame `hash/sms.xml`, `hash/gamegear.xml`, `hash/sg1000.xml`, `hash/sc3000_cart.xml` (header `license:CC0-1.0`; 653, 823, 214 and 30 `<software>` entries counted here (tested)) | `1d7a454ed79e` | allowed databases, library sizes |
 | AP.02 | T1 | github.com/mamedev/mame `src/mame/sega/sms.cpp` L1020–1164 (`license:BSD-3-Clause`) | `1d7a454ed79e` | BIOS names, sizes, CRC32 and SHA-1 digests |
 | AP.03 | T1 | github.com/szTheory/muhtari `ASSET_POLICY.md` | `952fce970117` | template and section structure |
 | AP.04 | T1 | github.com/SingleStepTests/z80 `LICENSE` (MIT), `README.md` | `ebe1875d48f3` | vector set licence and size |

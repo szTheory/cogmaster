@@ -410,13 +410,13 @@ has no `quality.json` passes. Tightening needs no reason.
 
 ## Pinned downloads
 
-Cartridge metadata comes only from the three per-file CC0 MAME hash lists at
-`1d7a454ed79e97d35d2a9f127ac029ead94711d6`. Fetch the `mame-sms`, `mame-gamegear` and `mame-sg1000`
-rows with `scripts/fetch-pin.sh`, then, from the repository root, run
+Cartridge metadata comes only from the four per-file CC0 MAME hash lists at
+`1d7a454ed79e97d35d2a9f127ac029ead94711d6`. Fetch the `mame-sms`, `mame-gamegear`, `mame-sg1000` and
+`mame-sc3000` rows with `scripts/fetch-pin.sh`, then, from the repository root, run
 
 ```
 cogmaster-cartdb --pin <commit> --catalog tests/compat/catalog.tsv --counts tests/compat/pin-counts.txt \
-  sms.xml gamegear.xml sg1000.xml --fixture tests/cart/fixture_facts.txt > src/cartdb.inc
+  sms.xml gamegear.xml sg1000.xml sc3000_cart.xml --fixture tests/cart/fixture_facts.txt > src/cartdb.inc
 ```
 
 The run writes `src/cartdb.inc` to stdout, the catalog and counts to the named files, and prints the reconciliation. A pin bump regenerates all three in one run; the tests check them against each other, not the lists, so `cmp` them. `--pin` is required and is
@@ -428,7 +428,7 @@ Every slot in the lists maps through the slot table in `tools/cartdb.c` to a boa
 stated reason; that table is the one place that maps a slot to a board. A slot the table does not name fails
 the run, and `--list-slots` prints the names. Stderr prints one `cartdb: slot` line per slot with its seen and
 emitted counts. Compound or incomplete records are counted as seen and not emitted: they get a catalog line, not a table row. The pinned
-conversion has 1,677 candidates (the four owned fixtures included) and 21 compound records.
+conversion has 1,707 candidates (the eight owned fixtures included) and 21 compound records.
 
 A row is a binary SHA-1 with fixed-width facts and no title. Titles live in `tests/compat/catalog.tsv`
 (ten tab-separated fields, the title fifth; public records only), which `scripts/compat-update.sh` reads. Identical
