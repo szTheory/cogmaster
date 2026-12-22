@@ -2294,6 +2294,39 @@ static void test_system_ram_persist(void)
     cogmaster_destroy(m);
 }
 
+/* The SC-3000's 2 KiB state: the measured size is pinned, a 2 KiB blob loads
+   on another SC-3000, and a 1 KiB state and a 2 KiB state are each refused on
+   the other's instance (the header's machine-and-size cross-check). */
+static void test_sc3000_size(void)
+{
+    cogmaster *sc = make(COGMASTER_MACHINE_SC3000);
+    size_t sc_size = cogmaster_state_size(sc);
+    CHECK_EQ_U64(sc_size, STATE_TESTCARD_SC3000_SIZE);
+    CHECK(sc_size > 64u && sc_size <= BUF);
+    if (sc_size <= 64u || sc_size > BUF) {
+        cogmaster_destroy(sc);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(sc, good, sc_size), COGMASTER_STATUS_OK);
+
+    cogmaster *sc2 = make(COGMASTER_MACHINE_SC3000);
+    CHECK_EQ_U64(cogmaster_state_load(sc2, good, sc_size), COGMASTER_STATUS_OK);
+    cogmaster_destroy(sc2);
+
+    cogmaster *sg = make(COGMASTER_MACHINE_SG1000);
+    size_t sg_size = cogmaster_state_size(sg);
+    CHECK_EQ_U64(sg_size, STATE_TESTCARD_SG1000_SIZE);
+    CHECK_EQ_U64(cogmaster_state_load(sg, good, sc_size), COGMASTER_STATUS_ERR_STATE_SIZE);
+
+    CHECK(sg_size > 64u && sg_size <= BUF);
+    if (sg_size > 64u && sg_size <= BUF) {
+        CHECK_EQ_U64(cogmaster_state_save(sg, good, sg_size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(sc, good, sg_size), COGMASTER_STATUS_ERR_STATE_SIZE);
+    }
+    cogmaster_destroy(sg);
+    cogmaster_destroy(sc);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -2312,6 +2345,7 @@ static const struct {
     {"state.record_sweep", test_record_sweep},
     {"state.rejects_header", test_rejects_header},
     {"state.round_trip", test_round_trip},
+    {"state.sc3000_size", test_sc3000_size},
     {"state.system_ram_persist", test_system_ram_persist},
 };
 

@@ -55,7 +55,7 @@ cogmaster_warnings(cogmaster-test-state)
 foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header state.fault_table
     state.frame_counter
     state.legacy_roundtrip state.legacy_sprite_bounds state.mapper
-    state.public_roundtrip state.system_ram_persist
+    state.public_roundtrip state.sc3000_size state.system_ram_persist
     fault.empty_after_create fault.first_wins fault.reset_clears fault.state_round_trip
     api.error_changes_nothing)
   # Timeout: 10 s floor; 2 x 0.89 s, slowest of 9 runs, run 48475404538.
