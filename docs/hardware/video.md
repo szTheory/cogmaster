@@ -193,8 +193,8 @@ proved by the SG fixtures, not console measurements. Sources: preparation SMS-VD
 TMS9918A notes `tms9918a.txt` section 4, and MAME's `tms9928a.cpp` at the pin in PROVENANCE. Those
 four nibbles are the model's whole video surface: no other SG-1000 mode draws. The SG-1000 and
 SC-3000 share this surface on NTSC and PAL: a PAL frame is 313 lines and 214,092 ticks at
-50.1589737 Hz on the same crystal, so only the SC-3000's keyboard and the Megacart mappers remain
-outside the model.
+50.1589737 Hz on the same crystal, so only the SC-3000's keyboard and the BASIC Level III, Music
+Editor, Multicart and Megacart boards remain outside the model.
 
 Sprites share the same cursor. At tick 600 the SAT is scanned for the next
 active line: at most 64 entries and eight retained Y matches. The selected

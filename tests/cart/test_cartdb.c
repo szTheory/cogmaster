@@ -3,6 +3,7 @@
 #include "cogmaster.h"
 #include "../check.h"
 #include "cartdb.h"
+#include "internal.h"
 
 static uint8_t image[32768];
 static void *allocate(void *u, size_t n)
@@ -199,6 +200,37 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(window.machine_guess, COGMASTER_MACHINE_SG1000);
         CHECK_EQ_U64(window.board, COGMASTER_BOARD_ROM_ONLY);
         CHECK_EQ_U64(window.board_source, COGMASTER_BOARD_SOURCE_DB);
+    }
+    /* The SC-3000 list's three 2 KiB window rows keep the Othello window even though the converter
+       leaves their slot feature out of the slot table; every other SC-3000 row maps none. The
+       SG-1000 othello row still maps the window by its slot, and another machine or board none. */
+    {
+        uint32_t othello_rows = 0u;
+        for (size_t i = 0;; i++) {
+            const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
+            if (row == NULL)
+                break;
+            if (row->machine != COGMASTER_MACHINE_SC3000)
+                continue;
+            uint32_t kind = cogmaster__sg_window_row(row);
+            if (row->ram_bytes == 2048u) {
+                CHECK_EQ_U64(kind, COGMASTER__SG_WINDOW_OTHELLO);
+                othello_rows++;
+            } else {
+                CHECK_EQ_U64(kind, COGMASTER__SG_WINDOW_NONE);
+            }
+        }
+        CHECK_EQ_U64(othello_rows, 3u);
+        struct cogmaster__cart_fact row = {0};
+        row.board = COGMASTER_BOARD_ROM_ONLY;
+        row.slot = 10u;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_OTHELLO);
+        row.machine = COGMASTER_MACHINE_SMS2;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_NONE);
+        row.machine = COGMASTER_MACHINE_SC3000;
+        row.board = COGMASTER_BOARD_SEGA;
+        row.ram_bytes = 2048u;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_NONE);
     }
     /* Fault prevented: a Sega Master System or Game Gear row of board 0 that the loader would run,
        so a boot result would be recorded for a cartridge the core refuses. Every public row of

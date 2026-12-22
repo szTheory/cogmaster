@@ -120,10 +120,12 @@ ten-byte signature make the Castle and Dahjee A probes far harder to spoof than 
 report `COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG1000`, so the public board list, the
 API and the state layout do not change.
 
-The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz; only
-its keyboard and the Megacart mappers remain outside the model. The other three SG-1000 boards
-remain unsupported, below. Sources: preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and
-MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE.
+The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
+three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above;
+only its keyboard and the BASIC Level III, Music Editor, Multicart and Megacart boards remain
+outside the model. The other three SG-1000 boards remain unsupported, below. Sources: preparation
+SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
+PROVENANCE.
 
 ## Unsupported by design
 
@@ -137,6 +139,8 @@ turns that status into exit 77. The slots and their reasons as the table states 
 - **SG-1000 boards** (Card Catcher, BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
   the four RAM-window boards above are emulated; this card adapter, the BASIC Level 3 board and the Terebi
   Oekaki board are not.
+- **SC-3000 boards** (BASIC Level III, Music Editor, Multicart, Megacart): these rows run on the ROM-only board
+  with the 2 KiB window where they declare one; their own bank-switching and RAM are not modelled.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.

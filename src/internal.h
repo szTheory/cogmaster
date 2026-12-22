@@ -930,6 +930,11 @@ void cogmaster__cart_scan(const uint8_t *b, size_t body, struct cogmaster__scan 
 cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t n,
                                       const cogmaster_cart_info *p, struct cogmaster__cart *out);
 
+/* The SG-1000 RAM window a catalog row names: its slot on the ROM-only board for
+   either SG-1000-family machine, or the 2 KiB window an SC-3000 row declares. */
+struct cogmaster__cart_fact;
+uint32_t cogmaster__sg_window_row(const struct cogmaster__cart_fact *fact);
+
 /* Frees the instance's image, if any, and installs c (which may be empty). */
 void cogmaster__cart_install(cogmaster *m, const struct cogmaster__cart *c);
 

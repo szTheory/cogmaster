@@ -451,6 +451,24 @@ static uint32_t sg_window_slot(uint32_t slot)
     }
 }
 
+/* The window kind a table row names. The four sourced SG-1000 boards sit on the ROM-only board and
+   are selected by their slot (6 Castle, 7 Dahjee A, 8 Dahjee B, 10 Othello); the catalog writes the
+   SG-1000 machine as 0. An SC-3000 row carries no slot yet (the mapper phase owns its boards), so a
+   row that declares the 2 KiB window names Othello. */
+uint32_t cogmaster__sg_window_row(const struct cogmaster__cart_fact *fact)
+{
+    if (fact->board != COGMASTER_BOARD_ROM_ONLY ||
+        (fact->machine != 0u && fact->machine != COGMASTER_MACHINE_SC3000)) {
+        return COGMASTER__SG_WINDOW_NONE;
+    }
+    uint32_t kind = sg_window_slot(fact->slot);
+    if (kind == COGMASTER__SG_WINDOW_NONE && fact->machine == COGMASTER_MACHINE_SC3000 &&
+        fact->ram_bytes == CART_RAM_SG_OTHELLO) {
+        kind = COGMASTER__SG_WINDOW_OTHELLO;
+    }
+    return kind;
+}
+
 /* The window kind an image gets. The hash path runs first: an image the table names is selected by
    its row alone and is never probed, so Othello (which has no signature) is reachable and a
    registered plain image cannot be mistaken for a board. With no table row the documented
@@ -460,9 +478,7 @@ static uint32_t cogmaster__sg_window(const uint8_t *b, size_t body)
 {
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
-        return fact->machine == 0u && fact->board == COGMASTER_BOARD_ROM_ONLY
-                   ? sg_window_slot(fact->slot)
-                   : COGMASTER__SG_WINDOW_NONE;
+        return cogmaster__sg_window_row(fact);
     }
     uint32_t kind = COGMASTER__SG_WINDOW_NONE;
     uint32_t matches = 0u;
