@@ -1,4 +1,5 @@
 006ce9972fd532abb1b426de2bf02e75dd616bba	gg	sega	-	NBA Action Starring David Robinson (prototype, 19940212)	unknown	-	export	pad	pad
+0081205a3e2fa9322a348ab8a096c282bbbbcc21	sc	none	-	Chuugaku Hisshuu Eisakubun ~ Chuugaku 1-Nen (Japan)	unknown	-	japan	pad	pad
 00cfce623709b8d9bc9e6bbb96feb9faf9a81f84	gg	sega	-	Crazy Faces (Europe, prototype)	unknown	-	export	pad	pad
 010560dee1eafae3266eb9720e2f802c0deccf40	gg	sega	-	Poker Face Paul's Blackjack (USA)	unknown	-	export	pad	pad
 011fd49600eaef8be7cbe35ab6eeb4e1554d836c	gg	sega	-	Stargate (World)	unknown	-	export	pad	pad
@@ -28,6 +29,7 @@
 04ea9ff57faeeccd1bbb17490d22313ae94c86d6	gg	sega	-	Puyo Puyo 2 (Japan)	unknown	-	japan	pad	pad
 051e72c8ffec7606c04409ef38244cfdd592252f	sms	sega	-	Strider (Europe, USA, Brazil, Korea)	unknown	-	export	pad	pad
 051e74c499c6792f891668a7be23a11c2c4087af	sms	none	-	Ghost House (Japan, MyCard)	unknown	-	export	pad	pad
+058f3efd1ae2a0dde4ee2b327a2faea663354411	sc	none	-	Chuugaku Hisshuu Eisakubun ~ Chuugaku 2-Nen (Japan)	unknown	-	japan	pad	pad
 05b4f23e33ada08e0a8b1fc6feccd8a97c690a21	sms	codemasters	codemasters	Dinobasher Starring Bignose the Caveman (Europe, prototype)	unknown	-	export	pad	pad
 05b73f39a90fd59e01262cbd3f4e7a21575d468a	gg	none	-	Columns (Europe, USA, Brazil)	unknown	-	export	pad	pad
 05d6e8f6b8adde3a03ea89f53dd02f02f3366477	gg	sega	-	Disney's The Lion King (prototype, 19940813)	unknown	-	export	pad	pad
@@ -56,6 +58,7 @@
 08b5c1135f9678465ece6a886c948ce091637372	sg	unsupported	-	Chack'n Pop (Japan)	excluded	-	japan	pad	pad
 08d9360d6e92b081d99b7629f91d4fe482383a18	sg	unsupported	-	Space Mountain (Japan, OMV)	excluded	-	export	pad	pad
 08ec70a2cd98fcb2645f59857f845d41b0045115	sms	sega	-	R-Type (World)	unknown	-	export	pad	pad
+09515ce5c8b598020f4c6b97540a7020abb6f596	sc	none	-	Chuugaku Hisshuu Eitango ~ Chuugaku 2-Nen (Japan, alt)	unknown	-	export	pad	pad
 09552aaa7140f9fc780b5f7d541478b534320075	sg	unsupported	-	Zoom 909 (Japan)	excluded	-	japan	pad	pad
 0986935cee44541c1e24bcd4dc3d9f87f324bbbe	gg	sega	-	VR Troopers (Europe, USA)	unknown	-	export	pad	pad
 09a2acf3ed90101be2629384c5c702f6a5408035	sms	codemasters	codemasters	The Excellent Dizzy Collection (Europe, USA, prototype)	skipped	mame_no	export	pad	pad
@@ -105,6 +108,7 @@
 0fb4200fa291fe57cd7be2ee73ac2d71ae3c005e	gg	sega	-	Out Run Europa (Europe, Brazil, SMS mode)	unknown	-	export	pad	pad
 0fc9d9a9bbbc00dc286f350de07b0e53a507c01f	gg	sega	-	Chicago Syndicate (prototype, 19950605)	unknown	-	export	pad	pad
 10124c1ca517fa933ca0488f288d205b0cc80d9c	gg	sega	-	Gear Stadium (Japan)	unknown	-	japan	pad	pad
+103fcb058b6f9671e5ca969a5cbd4bd171caddc3	sc	none	-	Tanoshii Sansuu ~ Shougaku 6-Nen Jou (Japan)	unknown	-	japan	pad	pad
 107496f1afff8bcebcd507226e953871fc4d80e4	gg	sega	-	Batter Up (Europe, USA)	unknown	-	export	pad	pad
 1078ef9c16cb997f61eddbd07c1bfbc5f74b177b	gg	sega	-	X-Men - Gamemaster's Legacy (prototype 51, 19940906)	unknown	-	export	pad	pad
 10a5095513efebae3d045b217caa7a520e66f26f	sms	korean	korean	Jang Pung II (Korea)	unknown	-	export	pad	pad
@@ -155,6 +159,7 @@
 17442f7b30d7882723bddcad38c9ada363fb7211	gg	sega	-	Chuck Rock (World, prototype)	unknown	-	export	pad	pad
 176e2d2648b20e6fac823021697138803ef38b27	sg	unsupported	-	Qi E (Taiwan)	excluded	-	export	pad	pad
 17887be88692097acc74488b16a255b7b6b95aee	gg	sega	-	Chicago Syndicate (prototype, 19950721)	unknown	-	export	pad	pad
+17c226646d937845caa1af0dac356f0ee1fa9677	sc	none	-	SC-3000 Survivors Megacart v2.31	unknown	-	export	pad	pad
 1866752a92abbf0eb55fbf9de1cd1b731ec62a54	sms	sega	-	Street Fighter II (Brazil)	unknown	-	export	pad	pad
 1889d019bd9f5919517805a2e02a9691de5ef634	gg	sega	-	The Terminator (Europe, USA)	unknown	-	export	pad	pad
 189ee1d4250a1f33e97053aa804a97b4e1467728	sms	sega	-	Global Defense (Europe, USA)	unknown	-	export	pad	pad
@@ -185,6 +190,7 @@
 1f1bad94b2d869c10a2373ca40d4076d227cc302	sg	unsupported	-	Hustle Chumy (Japan)	excluded	-	japan	pad	pad
 1f5628e2aa21a3ede186297062caaa400dec2ea2	gg	sega	-	Dynamite Headdy (prototype)	unknown	-	export	pad	pad
 1f5e511f6230797ef163b587f1988f097e795a61	gg	sega	-	Wagyan Land (Japan, alt)	unknown	-	export	pad	pad
+1fa9f4ec347681d7909415b6d06179e44b0fcd5e	sc	none	-	BASIC Level 2 (Japan)	unknown	-	japan	pad	pad
 2000b3b291dd7b76c3b8801a88fb0e293ca7e278	sms	sega	-	SDI (Japan)	unknown	-	japan	pad	pad
 2012763dc08dedc68af8538698bd66618212785d	sms	sega	-	20 em 1 (Brazil)	unknown	-	export	pad	pad
 201ae127514a1debea786e7a1a3dae617937b539	sms	sega	-	Golden Axe (CES demo)	unknown	-	export	pad	pad
@@ -303,6 +309,7 @@
 3093d6e6e332c864da8473ac2eab7d17eb65b523	gg	sega	-	Evander Holyfield Boxing (Europe, USA)	unknown	-	export	pad	pad
 30b97f8afac0044ceda2722f5fddd31ba30de571	sms	sega	-	Lemmings 2 - The Tribes (Europe, prototype)	unknown	-	export	pad	pad
 30bdf6edfb1772054e15edefd69fbe16efd1797a	gg	sega	-	NBA Jam (USA, v1.1)	unknown	-	export	pad	pad
+312ce1b510a90a96bca63d028e96ed732ab6a043	sc	none	-	Chuugaku Hisshuu Eisakubun ~ Chuugaku 2-Nen (Japan, alt)	unknown	-	export	pad	pad
 3149e453387cf1a4e0eaf4c8da4fb3aa015b3054	sms	none	-	New Boggle Boggle 2 (Korea)	unknown	-	export	pad	pad
 31605352efae3432a7fbea245ae00c53ab30ec18	sms	sega	-	Super Bioman 1 (Korea)	unknown	-	export	pad	pad
 317775a17867530a8fe3a5b17b681d5ada351432	sms	sega	-	Aztec Adventure - The Golden Road to Paradise (Europe, USA) ~ Nazca '88 - The Golden Road to Paradise (Japan)	unknown	-	japan	pad	pad
@@ -352,6 +359,7 @@
 37dc5e7b3ebc3a3b0480b16d27bc394d57aac697	sg	unsupported	-	Hua Shi Zhuangqiu (Taiwan)	excluded	-	export	pad	pad
 37e2b3fd35138e9e939d5152d86e307f7ac06f7e	gg	sega	-	Spider-Man - Return of the Sinister Six (Europe, USA)	unknown	-	export	pad	pad
 3864c399f76e67ae4ff40d32a60c36ad16578988	gg	sega	-	Super Space Invaders (Europe, USA)	unknown	-	export	pad	pad
+388fdff0cf2ad276e07a419239710632c376e1db	sc	none	-	Sekaishi Nenpyou ~ Monbushou Shidouyouryou Junkyo (Japan)	unknown	-	japan	pad	pad
 38a9344983885284c3ccab50668af64f8d68659e	sms	sega	-	SKBN (v1.2)	unknown	-	export	pad	pad
 38bd50181b98216c9ccf1d7dd6bc2c0a21e9a283	sms	sega	-	Opa Opa (Japan)	unknown	-	japan	pad	pad
 38c25d7730863877fdae5491724a3aed9c6b04d5	sg	unsupported	-	Fa Gui Qibing (Taiwan)	excluded	-	export	pad	pad
@@ -379,6 +387,7 @@
 3d16b0954b5419b071de270b44d38fc6570a8439	sms	sega	-	Columns (Europe, USA, Brazil, Korea)	unknown	-	export	pad	pad
 3d23afcc802cd414849b0eac69ce712bf2fa72ff	sms	none	-	Color & Switch Test (v1.3)	unknown	-	export	pad	pad
 3d41a4e3b9ffc3e2ba87bd89baf13271f8560775	sms	sega	-	Dragon - The Bruce Lee Story (Europe)	unknown	-	export	pad	pad
+3d99878e901e0095df7fc6ae2ef0915c9b00dcfb	sc	none	-	Tanoshii Sansuu ~ Shougaku 5-Nen Jou (Japan)	unknown	-	japan	pad	pad
 3da4166c88ee24ab86a18554ae7c5ee7bce42f11	gg	sega	-	Iron Man X-O Manowar in Heavy Metal (Europe, USA)	unknown	-	export	pad	pad
 3da61c3f36aaa885c3efa58807fd122f24643ded	sms	none	-	Seishun Scandal (Japan, pirate?)	unknown	-	export	pad	pad
 3e05e8b9628853d05aef16a6b7d09e307c989548	gg	sega	-	World Series Baseball '95 (prototype, 19940629)	unknown	-	export	pad	pad
@@ -470,6 +479,7 @@
 49f00887a297f70a51711fe18433bc168ec49fc9	gg	sega	-	The Lion King (Europe)	unknown	-	export	pad	pad
 49f9d62f121d3b7e35d38436c920a53b7070ecd4	sms	zemina	zemina	Street Master (Korea)	unknown	-	export	pad	pad
 4a54933135cdff546fd79cbc61a38355f7335f3f	sg	unsupported	-	Wonder Boy (Japan, v0)	excluded	-	export	pad	pad
+4a75f6c24978a01cea70c068a3b0b3f8d60fe590	sc	none	-	SC-3000 Survivors MkII Multicart v2.28	unknown	-	export	pad	pad
 4a95b98e127fb0c6428d6debcfc92152069ac531	sg	none	dahjee_typea	Shénqí huāyuán (Taiwan)	excluded	-	export	pad	pad
 4ad77a472e98002dc0d5c1463965720a257e1b8f	sms	sega	-	Sonic Blast (Brazil)	unknown	-	export	pad	pad
 4ad7947a4ffee9a76d146fecc9c3c2f6c5e680b7	gg	sega	-	Bonkers Wax Up! (prototype, 19941129)	unknown	-	export	pad	pad
@@ -540,6 +550,7 @@
 54a8cf79fac1f4c1dd1b2350b6934e42fc766020	gg	sega	-	Black Belt (Taiwan, SMS mode)	unknown	-	export	pad	pad
 54aa1bca28596f8335efdc123923d03353b513e2	gg	sega	-	David Robinson's Supreme Court (non-playable demo, hack)	unknown	-	export	pad	pad
 54fe2f686fb9ec3e34b41d58778118b11f920440	sms	sega	-	Galaxy Force (Europe, Brazil)	unknown	-	export	pad	pad
+5500a59f4474833687e7d2d7bbd09cf0fb925684	sc	none	-	Tanoshii Sansu ~ Shougaku 4-Nen Ge (Japan)	unknown	-	japan	pad	pad
 5560ce4cff2f2b4ca7a89c34d295ac11983aa698	gg	sega	-	NHL All-Star Hockey (prototype, 19950103)	unknown	-	export	pad	pad
 556d9ab4ba3c3a34440b36c6fc8e972f70f16d72	sms	sega	-	Sports Pad Football (USA)	unknown	-	export	sports	sports
 5596ecb5b7a28027e5c0ad1c8acc73c45e7a1265	gg	sega	-	World Cup USA 94 (Europe, USA)	unknown	-	export	pad	pad
@@ -568,6 +579,7 @@
 5975bf7d01c84b9433c2859e6d38d26545fd3bc9	gg	sega	-	Land of Illusion Starring Mickey Mouse (Europe, USA)	unknown	-	export	pad	pad
 5979ee84570f7c930f20be473e895fc1d2b9e3f4	sms	sega	-	Slap Shot (Europe, v1)	unknown	-	export	pad	pad
 59807e03d32837db34e2912d0e85db812edf823c	gg	sega	-	Dynamite Headdy (prototype, 19940705)	unknown	-	export	pad	pad
+59c7c6d0e373f78961a0e501a533ea271b15abdb	sc	none	-	Tanoshii Sansu ~ Shougaku 4-Nen Jou (Japan)	unknown	-	japan	pad	pad
 59d520fdb2b6cbd5736b2bd6045ad3ee3ad2e3a6	sms	sega	-	Makai Retsuden (Japan)	unknown	-	japan	pad	pad
 59e2fab18a0244efcc9cb9ad1e4ed3a1c777948d	gg	sega	-	WWF WrestleMania: Steel Cage Challenge (Europe, SMS mode)	unknown	-	export	pad	pad
 5a46ace9f6b24e8403caead2b6ec39e4059e68e6	gg	sega	-	Chicago Syndicate (prototype, 19950628)	unknown	-	export	pad	pad
@@ -607,6 +619,7 @@
 5d9fa949aeddfc4251d7b8a58cb1122f190ecd36	gg	sega	-	Sonic Blast (prototype 611, 19960531, 13.49)	unknown	-	export	pad	pad
 5dbcfb75958f4cfa1b61d9ea114bab67787b113e	sms	sega	-	Action Fighter (Europe, Japan, v1)	unknown	-	export	pad	pad
 5dbe3ac8c4888298f3f7008ed359d0187cf46695	sms	sega	-	Zillion (Europe, v2)	unknown	-	export	pad	pad
+5dc3b029be602d788fdf9d33cb54364e2849aefc	sc	none	-	BASIC Level 2 (Export, PAL)	unknown	-	export	pad	pad
 5df1b4c00adb2b494f7298353d92b4d7ad3f50f6	sms	zemina	zemina	F-1 Spirit - The way to Formula-1 (Korea)	unknown	-	export	pad	pad
 5e13822bf04facc19d44a718635647ad4db6cd2a	gg	sega	-	GP Rider (prototype, 19940104)	unknown	-	export	pad	pad
 5e20414c5eb61c3c817509f794381e1577e69111	sms	hicom	hicom	The Best Game Collection - Teddy Boy Blues + Great Soccer + Comical Machine Gun Joe (Korea)	unknown	-	export	pad	pad
@@ -643,6 +656,7 @@
 61cef405e5bc71f1a603881c025bc245a8d14be4	sms	sega	-	Ecco - The Tides of Time (Brazil)	unknown	-	export	pad	pad
 61d1afe62b2be0da26d8a185828387063dd4b06e	sg	unsupported	-	Fei Lang ~ Choplifter (Taiwan, alt)	excluded	-	export	pad	pad
 61e215dd6ac4a9ab334210a9d87876222a717e12	gg	sega	-	Sports Trivia (prototype, 19950316-2MEG)	unknown	-	export	pad	pad
+61f40e4b7576d4d55322f3d6eef2038aa784336e	sc	none	-	Sega Music Editor (Europe?)	unknown	-	export	pad	pad
 621cf09649e9244714fa01652b066cd1a477279e	sg	unsupported	-	Jiandao (Taiwan)	excluded	-	export	pad	pad
 62adbd8e5a41d08c4745e9fbb1c51f0091c9dea6	sms	sega	-	Legend of Illusion Starring Mickey Mouse (Brazil)	unknown	-	export	pad	pad
 62c0ca61ad8f679f90f253ab6bbffd0c7737a8c0	sms	sega	-	Gain Ground (Europe, Brazil)	unknown	-	export	pad	pad
@@ -652,6 +666,7 @@
 63149f20bf69cd2f24d0e58841fcfcdace972f49	sms	sega	-	Wonder Boy (Europe, USA, Brazil, v1)	unknown	-	export	pad	pad
 6327fb7129ecfcebdcd6b9c941703fda15a8a195	sms	sega	-	Slap Shot (Europe, v0)	unknown	-	export	pad	pad
 6361f796248c71ecfaaa02aafe6ddbbaebf6ebba	sms	sega	-	World Games (Europe, prototype)	unknown	-	export	pad	pad
+63cf03f62516d4228a023fff496f2ffa6581d3dc	sc	none	-	Chuugaku Hisshuu Eitango ~ Chuugaku 1-Nen (Japan)	unknown	-	japan	pad	pad
 63fa1fcbf941b0e0ce601b3094c6c31f997c95d8	sms	sega	-	E-SWAT - City Under Siege (prototype 2)	unknown	-	export	pad	pad
 6405a2f8b6f220b4349f8006c3d75dfcdcd6db6d	sms	sega	-	X-Men - Mojo World (Brazil)	unknown	-	export	pad	pad
 64792aff3e32b249cd6f7632bb3e4c88b87277bf	gg	compound	gamegear/brkthru	BreakThru! (prototype)	skipped	multi_chip	export	pad	pad
@@ -693,6 +708,7 @@
 6ae39718703dbf7126f71387ce24ad956710a315	sms	none	-	Teddy Boy (Europe, USA, Brazil)	unknown	-	export	pad	pad
 6b03183b7183de17ad6fbc9938599d3d18badc1a	gg	sega	-	Crystal Warriors (Europe, USA)	unknown	-	export	pad	pad
 6b08dd5e60e957739cd7c8dea5f9fcb2bf82009c	gg	sega	-	Sonic Spinball (prototype 032194, 19940321, 07.12)	unknown	-	export	pad	pad
+6b35016742db0a06947c679f41b8130c28d2de7d	sc	none	-	Kagaku ~ Gensokigou Master (Japan)	unknown	-	japan	pad	pad
 6b74f3fddabd52ac6bb1b812043537154f8a43c5	gg	sega	-	Wagyan Land (Japan)	unknown	-	japan	pad	pad
 6b88fb212f0556ea57e01a3a1cd5123db5631e28	gg	sega	-	Desert Speedtrap Starring Road Runner and Wile E. Coyote (USA)	unknown	-	export	pad	pad
 6b9677e4a9abb37765d6db4658f4324251807e07	sms	sega	-	Sonic The Hedgehog (Europe, USA, Brazil)	unknown	-	export	pad	pad
@@ -743,6 +759,7 @@
 72cb8a24f63e9e79c65c26141abdf53f96c60c0c	sms	sega	-	Xenon 2 - Megablast (Image Works) (Europe)	unknown	-	export	pad	pad
 73273e6d44ad7aea828b642d22f6f1c138be9d2b	sms	none	-	TransBot (Europe, USA, Brazil)	unknown	-	export	pad	pad
 736718efab4737ebf9d06221ac35fa2fcc4593ce	sms	sega	-	Paperboy (USA, Brazil, v1)	unknown	-	export	pad	pad
+737a06b3ada62942514a2facfea3fb1b0ca9c346	sc	none	-	BASIC Level III (Japan, version 1.1)	unknown	-	export	pad	pad
 737b9478c4ce6df2afcd36f78011019f5d669226	sg	unsupported	-	Champion Baseball (Japan)	excluded	-	japan	pad	pad
 74057d3b7f384c91871a2db2fbc86d3e700c45e5	sms	sega	-	Anmitsu Hime (Japan)	unknown	-	japan	pad	pad
 7447e0ad5e8e14c3ae05a274d393ca34de044855	gg	sega	-	Kinetic Connection (Japan)	unknown	-	japan	pad	pad
@@ -750,6 +767,7 @@
 74716d2e00728bee25985ca2acf0547080699f87	gg	sega	-	NBA Action Starring David Robinson (prototype, 19940221)	unknown	-	export	pad	pad
 7478a2f641fa371999f2c9f0a1efd9917615be5f	gg	sega	-	Solitaire Poker (Europe, USA)	unknown	-	export	pad	pad
 74c7433ae9807a0042741d1945472eafd88b48cd	gg	sega	-	MLBPA Baseball (USA)	unknown	-	export	pad	pad
+751d82119e19d46a20165c8debbfe95b3241a701	sc	none	-	Tanoshii Sansu ~ Shougaku 5-Nen Ge (Japan)	unknown	-	japan	pad	pad
 7525923ba2531d5079d66b2b1156cb5e7d44c66a	gg	sega	-	Dunk Kids (Japan)	unknown	-	japan	pad	pad
 75555c1a05a14401e4136bffb9fb52f88a17ecfc	sg	unsupported	-	Exerion (Taiwan)	excluded	-	export	pad	pad
 7577eef2ac9823a539d6af1c2673d1702d29695f	gg	sega	-	Sonic Spinball (prototype 503B, 19940503, 19.27)	unknown	-	export	pad	pad
@@ -908,6 +926,7 @@
 89fe28e6e4402a3e0bf0f05eada03c92cee5a5e8	sms	sega	-	Great Golf (Korea)	unknown	-	export	pad	pad
 8a13ee297f861f436b9529a5e2193cb697baa56f	sg	unsupported	-	Hyper Sports (Japan)	excluded	-	japan	pad	pad
 8a5e6c9b10c9a99c1eaaee48374d1fede5966340	sg	unsupported	-	Challenge Derby (Japan, OMV, hacked)	excluded	-	export	pad	pad
+8a693531a3cfd0cef01d6b2ac900a2c95ff4f75e	sc	none	-	Tanoshii Sansu ~ Shougaku 4-Nen Jou (Japan, alt)	unknown	-	export	pad	pad
 8aa965b342466cc3ac4093bba61abf7d68b5ec86	gg	sega	-	Sonic Blast (prototype 94, 19960902, 17.47)	unknown	-	export	pad	pad
 8ab4ea406a0503b09c1bd89e3217c5735b36ebed	gg	sega	-	Asterix and the Secret Mission (Europe)	unknown	-	export	pad	pad
 8b39ba23132af102b8dc313c5c1c211f4a4f27e1	gg	none	-	Columns (Japan, older)	unknown	-	export	pad	pad
@@ -960,6 +979,7 @@
 924bb32515d4a0435fb318f852483fdc1974e771	gg	sega	-	Chicago Syndicate (prototype, 19950620)	unknown	-	export	pad	pad
 92873f8d7b81a57114b135a2dfffc58d45643703	sms	sega	-	Wolfchild (Europe, Brazil)	unknown	-	export	pad	pad
 92ed587953db4c0001d19395c9c8c611d15d0cef	gg	sega	-	The Berenstain Bears' Camping Adventure (prototype, 19940721)	unknown	-	export	pad	pad
+931b404c809b39a68cdc4b74ad905a008d46143d	sc	none	-	Chuugaku Hisshuu Eitango ~ Chuugaku 2-Nen (Japan)	unknown	-	japan	pad	pad
 939416cebb381458d28ff628afb3d1f80293afa9	sms	sega	-	Michael Jackson's Moonwalker (Europe, USA, Brazil, Korea)	unknown	-	export	pad	pad
 93c3fbe23848556fc6a737db1b5182537db5961d	sms	sega	-	Out Run 3-D (Europe, Brazil)	unknown	-	export	pad	pad
 93d93e3f79b7e206c0c58187e3ed047222999af6	gg	sega	-	Thunder Blade (Taiwan, SMS mode)	unknown	-	export	pad	pad
@@ -999,6 +1019,7 @@
 9a2260a9cb9564a18f50edc8149a9e1e517bf649	gg	sega	-	Arch Rivals (USA)	unknown	-	export	pad	pad
 9a4e44ccd3cabd092aae59fcabda8f047609a675	sg	unsupported	-	Sindbad Mystery (Taiwan)	excluded	-	export	pad	pad
 9a6c70c1cb18d34e39f4037a555759ce97c6eeef	sms	none	-	F-16 Fighting Falcon (Taiwan)	unknown	-	export	pad	pad
+9a9363004d77037a0bbc9a8bcae1bb05138ffc36	sc	none	-	Nihonshi Nenpyou (Japan)	unknown	-	japan	pad	pad
 9b093878f92ce8b918beaa44dcc8a41282f9f267	sg	unsupported	-	Sega-Galaga (Japan, alt)	excluded	-	export	pad	pad
 9b2aa818cdadc435ca1aee8ae54809377dce26f3	gg	sega	-	The Berenstain Bears' Camping Adventure (prototype, 19940812)	unknown	-	export	pad	pad
 9b44f322f8c2f59ebf1372f7911046cc6b3c156c	sms	sega	-	World Grand Prix (USA, prototype)	unknown	-	export	pad	pad
@@ -1045,6 +1066,7 @@ a1966c2d8e75ea17df461a46c4a1a8b0b5fecd4e	sms	sega	-	Earthworm Jim (Brazil)	unkno
 a1de915b0f10894bedc6ee8f0fd1f2da65bcfa68	gg	sega	-	Super Columns (Japan)	unknown	-	japan	pad	pad
 a1f06ac03e229b6be08e995365bf6ffda0b32184	gg	sega	-	World Series Baseball '95 (prototype, 19940709)	unknown	-	export	pad	pad
 a21286d282ca994c66d8e7a91ee0a05ff69c7981	sms	sega	-	Laser Ghost (Europe)	unknown	-	export	pad	pad
+a2137e818242e8b361d5d5677797034c55fb1a2d	sc	none	-	Music (Japan)	unknown	-	japan	pad	pad
 a24fd153669e0c38d55ff939e1ea52b6a316ad0d	gg	sega	-	Krusty's Fun House (Europe, USA)	unknown	-	export	pad	pad
 a253283456010bd73d3bde209566f26b6f8c582f	gg	sega	-	Desert Speedtrap Starring Road Runner and Wile E. Coyote (Europe)	unknown	-	export	pad	pad
 a2665093b8588d5d6f24c6b329080fb3ebee896e	sms	sega	-	Montezuma's Revenge Featuring Panama Joe (USA)	unknown	-	export	pad	pad
@@ -1058,6 +1080,7 @@ a35bef59a59df2a6d3dc4b8d3fe2e4cc79464537	gg	sega	-	The Berenstain Bears' Camping
 a37858100903ad1e0224c870fe12419c25df90e0	gg	sega	-	Super Star Wars: Return of the Jedi (Europe, USA)	unknown	-	export	pad	pad
 a3958277129916a4fd32f3d5f2345b8d0fc23faf	sms	sega	-	Rainbow Islands - The Story of Bubble Bobble 2 (Brazil)	unknown	-	export	pad	pad
 a42a647923a5af940ef63ab27d3100c3da53e30b	gg	sega	-	F1 World Championship Edition (Europe)	unknown	-	export	pad	pad
+a43aef367857a681decea52377c2e7a992c2ac68	sc	none	-	BASIC Level III (Export)	unknown	-	export	pad	pad
 a48b642ac12379944fc829585dacb8e7effdcc82	sms	none	-	Satellite 7 (Japan, pirate?)	unknown	-	export	pad	pad
 a4b63ed417380f8170091e66c0417123799a731f	sms	sega	-	Argos no Juujiken (Japan)	unknown	-	japan	pad	pad
 a4c3d6b3601d321003aad3b759487bddb4cd64b3	gg	sega	-	Sonic Spinball (prototype 0413, 19940413, 02.54)	unknown	-	export	pad	pad
@@ -1141,6 +1164,7 @@ b167fda9f0e7a6a47027f782a08149e8d4f46e0c	gg	codemasters	codemasters	S.S. Lucifer
 b193e624795b2beb741249981d621cb650c658db	sms	sega	-	Ghouls'n Ghosts (Europe, USA, Brazil)	unknown	-	export	pad	pad
 b198ba9fdd2893a5e94ed224d032585a9f57f868	sms	sega	-	World Cup Italia '90 (USA, demo)	unknown	-	export	pad	pad
 b1a49fddc39fa2a964ae6792ded858cf85d1d663	sms	sega	-	Advanced Dungeons & Dragons - Heroes of the Lance (prototype)	unknown	-	export	pad	pad
+b1a8585a9afff962e8fd0e79b3305199da4e4562	sc	none	-	BASIC Level III (Japan, version 1.0)	unknown	-	export	pad	pad
 b1afa682b2f70bfc4ab2020d7c3047aabbaf9a24	sms	none	-	Fushigi no Oshiro Pit Pot (Japan, MyCard)	unknown	-	export	pad	pad
 b1b5f7b06001f38e0533bc489b5c7f8b9caf6a5b	gg	sega	-	Taz in Escape from Mars (prototype, 19940829-B)	unknown	-	export	pad	pad
 b1c4315dc4afe58256f3834cff8e94c6b02bc1b6	gg	sega	-	GP Rider (Japan)	unknown	-	japan	pad	pad
@@ -1269,6 +1293,7 @@ c2d3882874a5a9b79a5dc9fdeb7af750bc52ca21	sg	unsupported	-	Serizawa Hachidan no T
 c2e661e9b68a78e5a5fae5ae297b5d964d82491e	sms	zemina	zemina	Cyborg Z (Korea)	unknown	-	export	pad	pad
 c31d80429801e8c927cb0536d66a16d51788ff4f	sms	sega	-	Castle of Illusion Starring Mickey Mouse (USA)	unknown	-	export	pad	pad
 c3305d745792a931ea92da6e6457c43d7cc45cf2	gg	sega	-	Aerial Assault (Taiwan, SMS mode)	unknown	-	export	pad	pad
+c3428ec915a172992a7c643da662eb1469cd37d4	sc	none	-	Tanoshii Sansu ~ Shougaku 6-Nen Ge (Japan)	unknown	-	japan	pad	pad
 c344df35a188764515d6cf0bd76de59ed6be59c2	sms	sega	-	Blast Arena	unknown	-	export	pad	pad
 c34e318852ca6f52e980c7a63721a145cd167843	gg	sega	-	NBA Jam T.E. - Tournament Edition (World)	unknown	-	export	pad	pad
 c36bda8a86994d430506b196922ec1365622e560	gg	sega	-	Dr. Robotnik's Mean Bean Machine (Europe, USA)	unknown	-	export	pad	pad
@@ -1526,6 +1551,7 @@ e7f3529689cd29be3fa02f94266e4ee8e0795d7d	sms	none	-	Great Tennis (Japan, MyCard)
 e7fefabd7a920fd71e87509d065080855b5b233c	sms	korean_nb	korean_nb	C_So! (Korea)	unknown	-	export	pad	pad
 e8329904397b5389571f20aa1a3cac1ecc31d470	sms	sega	-	Strider (USA, Display Unit Sample)	unknown	-	export	pad	pad
 e8bcc3621e30ee445a74e6ddbe0842d0a6753f36	sms	sega	-	Galactic Protector (Japan)	unknown	-	japan	paddle	paddle
+e8c66630b018ba5fd2ab245c152436934ab44391	sc	none	-	BASIC Level 2 (Japan, version 1.0b)	unknown	-	export	pad	pad
 e91dae35a3ca3a475e30b7863c03375d656ec734	sms	sega	-	Paperboy (Europe, v0)	unknown	-	export	pad	pad
 e9acdae112a898f7db090fc0b8f1ce9b86637234	sms	sega	-	The Ninja (Japan)	unknown	-	japan	pad	pad
 e9b3acc9c18ff76d3a48400da39eae98f42d3e5d	gg	sega	-	NBA Action Starring David Robinson (prototype, 19940228)	unknown	-	export	pad	pad
@@ -1537,11 +1563,13 @@ ea46350ce4827b282b73600a7f4feadbec7c0ed4	sms	sega	-	Assault City (Europe)	unknow
 ea5b5b79f92f5546a733efc10f42997956037463	gg	sega	-	The Adventures of Batman & Robin (prototype, 19950507)	unknown	-	export	pad	pad
 ea5f9ce4b3618565ea24a858f7efe3988b82eb8a	gg	sega	-	Yogi Bear in Yogi Bear's Goldrush (prototype)	unknown	-	export	pad	pad
 ea753b5dce4b319cc1709451a4c8cb55daf2b76b	gg	sega	-	Bram Stoker's Dracula (Europe)	unknown	-	export	pad	pad
+eaab51616a87fd29f0383a8b3ea365971bceb56b	sc	none	-	Chuugaku Hisshuu Eibunpou ~ Chuugaku 1-Nen (Japan)	unknown	-	japan	pad	pad
 eaae5c9d9de24c0991500122042b3aa2210d50d9	sms	sega	-	Marksman Shooting & Trap Shooting & Safari Hunt (Europe, Brazil)	unknown	-	export	lphaser	pad
 eab0eed872dd26b13bcf0b2dd74fcbbc078812c9	sms	sega	-	Great Golf (Europe, USA, v1.0)	unknown	-	export	pad	pad
 eae1ebec2c1be522924f669a2dc884f9f4a68cf3	gg	sega	-	Battleship (Europe, USA)	unknown	-	export	pad	pad
 eaf733d385e61526b90c1b194bf605078d43e2d3	sms	sega	-	The Terminator (Europe)	unknown	-	export	pad	pad
 eb9646133ca49838c7d559492f1a059398abe34f	gg	sega	-	X-Men - Mojo World (prototype, 19960613)	unknown	-	export	pad	pad
+ebc8544bf8a36840a639bb7a2698f984429f4762	sc	none	-	Chuugaku Hisshuu Eisakubun ~ Chuugaku 1-Nen (Japan, alt)	unknown	-	export	pad	pad
 ebe733ea693fa46edde43260fdb963cab71317e1	sms	sega	-	Super Golf (prototype)	unknown	-	export	pad	pad
 ec26aa5f41f8abf1c0fa911c2031ac422f6280a6	gg	sega	-	Gambler Jikochuushinha (Japan)	unknown	-	japan	pad	pad
 ec2f11e28bff47d149df1987673f80da08c1af6d	gg	sega	-	Garou Densetsu Special (Japan)	unknown	-	japan	pad	pad
@@ -1563,6 +1591,7 @@ eedd9e46158547c80d4c58745a68fe3d083288c2	gg	sega	-	NBA Action Starring David Rob
 ef47d449f65cfe129368a77cc0a4679a0d55ee63	gg	sega	-	Beavis and Butt-head (prototype?)	unknown	-	export	pad	pad
 ef634649b846b3f49d2c68739b36019e4fae0464	gg	sega	-	Mortal Kombat (Europe, USA, v2.6)	unknown	-	export	pad	pad
 ef746a242ffd4d624ea378b6d9f20a6bc206f859	sg	unsupported	-	Choplifter (Korea)	excluded	-	export	pad	pad
+efe8a2852344f094806039019314ebe9c49e53f9	sc	none	-	Chuugaku Hisshuu Eibunpou ~ Chuugaku 2-Nen (Japan)	unknown	-	japan	pad	pad
 f009d56f5a47068b991f44742c836ba2374f84a2	gg	sega	-	Cave Dude (USA, prototype)	unknown	-	export	pad	pad
 f00a3c8200a67579dbc9f1d2290d5a509de36eae	sms	none	-	Castle of Illusion Starring Mickey Mouse (USA, Display Unit Sample)	unknown	-	export	pad	pad
 f09885d76ea7af75fb605261a08143d3ccdc4ca8	gg	sega	-	Alien³ (Japan)	unknown	-	japan	pad	pad
@@ -1643,6 +1672,7 @@ fa87ac6b14c4b9eaa91fa8e4550b3c9049dd8ef2	gg	sega	-	Torarete Tamaru ka!? (Japan)	
 faa80f644ece06b10b8e5ad035cbf518f80d609b	gg	sega	-	The Smurfs (Europe)	unknown	-	export	pad	pad
 faac2b420cb895aec4216d4c5ce21e5f2a4c4338	gg	sega_eeprom	eeprom	Pro Yakyuu GG League '94 (Japan)	unknown	-	japan	pad	pad
 fab2398562886662775d413ee8457231b9bd7660	sms	sega	-	Extreme Volleyball Infernal League (v1.0.6)	unknown	-	export	pad	pad
+faff64ade6ef21e6673793d2d7b9603447bd5a01	sc	none	-	SC-3000 Survivors MkII Multicart v2.31	unknown	-	export	pad	pad
 fb226a489e5a47eb0182a067fa1031ec944ab455	sg	unsupported	-	Lode Runner (Taiwan)	excluded	-	export	pad	pad
 fb4205bf1c1df55455a7ab4d4a6a9c5fe7d12a0b	sms	sega	-	Sapo Xulé vs. Os Invasores do Brejo (Brazil)	unknown	-	export	pad	pad
 fb61c04f30c83733fdbf503b16e17aa8086932df	sms	none	-	Teddy Boy Blues (Japan, MyCard)	unknown	-	export	pad	pad

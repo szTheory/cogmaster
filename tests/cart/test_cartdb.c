@@ -35,10 +35,14 @@ static const struct cogmaster__cart_fact *find_hex(const char *hex)
    Hi-Com pages 32 KiB; Korean no-bank is 8 KiB banks up to 48 KiB; no mapper
    is at most 48 KiB. The Sega and Codemasters boards need no 8 KiB multiple:
    17 Game Gear rows on the Sega board measure 514313 to 524282 bytes on the
-   pinned data. Every row is at most 1 MiB. */
+   pinned data. Every row except the three large SC-3000 rows is at most 1 MiB. */
 static int row_fits(const struct cogmaster__cart_fact *row)
 {
     uint32_t n = row->bytes;
+    /* The SC-3000 list's two Multicarts and one Megacart are 2 MiB and 4 MiB on the ROM-only
+       board until the mapper phase owns those boards; the library's 1 MiB cap refuses them. */
+    if (row->machine == COGMASTER_MACHINE_SC3000)
+        return n <= 4194304u;
     if (n > 1048576u)
         return 0;
     switch (row->board) {
@@ -362,12 +366,12 @@ int main(int argc, char **argv)
     /* Row counts from the pinned lists: EEPROM, battery, and the controller defaults. */
     CHECK_EQ_U64(per_persistence[2], 71u);
     CHECK_EQ_U64(per_persistence[3], 0u);
-    CHECK_EQ_U64(per_ctrl1[0], 1641u);
+    CHECK_EQ_U64(per_ctrl1[0], 1671u);
     CHECK_EQ_U64(per_ctrl1[1], 13u);
     CHECK_EQ_U64(per_ctrl1[2], 5u);
     CHECK_EQ_U64(per_ctrl1[3], 4u);
     CHECK_EQ_U64(per_ctrl1[4], 1u);
-    CHECK_EQ_U64(per_ctrl2[0], 1658u);
+    CHECK_EQ_U64(per_ctrl2[0], 1688u);
     CHECK_EQ_U64(per_ctrl2[1], 1u);
     CHECK_EQ_U64(per_ctrl2[2], 1u);
     CHECK_EQ_U64(per_ctrl2[3], 4u);

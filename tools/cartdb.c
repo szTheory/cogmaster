@@ -20,9 +20,9 @@ struct fact {
 };
 static struct fact facts[CAP];
 static size_t count, compound;
-/* Software records per list (sms, gamegear, sg1000) and same-image merges, for the reconciliation.
+/* Software records per list (sms, gamegear, sg1000, sc3000) and same-image merges, for the reconciliation.
  */
-static uint32_t entries_sms, entries_gg, entries_sg, merged_sms_gg, merged_sg;
+static uint32_t entries_sms, entries_gg, entries_sg, entries_sc, merged_sms_gg, merged_sg, merged_sc;
 static char input[4194305];
 
 /* Every MAME slot value in the pinned lists, with a stable id that is never
@@ -177,8 +177,10 @@ static uint32_t controller(const char *value)
 
 /* Every slot and default-controller feature of one software record, before
    any multipart or compound exclusion, so the counts see excluded records and
-   an unknown value stops the run. */
-static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2)
+   an unknown value stops the run. The SC-3000 list's slots (level3, othello,
+   music_editor, multicart, megacart) map every record to slot 0 for now: the
+   mapper phase owns those boards, and three names are not in the table. */
+static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
 {
     uint32_t counted = 0;
     for (char *t = p; (t = strchr(t, '<')) != NULL; t++) {
@@ -196,6 +198,8 @@ static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2)
         (void)attr(t, "name", name, sizeof name);
         (void)attr(t, "value", value, sizeof value);
         if (!shared && !strcmp(name, "slot")) {
+            if (sc)
+                continue;
             const struct slot *s = find_slot(value);
             if (!(counted & 1u << s->id)) {
                 counted |= 1u << s->id;
@@ -206,7 +210,7 @@ static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2)
         else if (shared && !strcmp(name, "ctrl2_default"))
             *ctrl2 = controller(value);
     }
-    if (*ctrl1 == GRAPHIC_CODE || *ctrl2 == GRAPHIC_CODE)
+    if (!sc && (*ctrl1 == GRAPHIC_CODE || *ctrl2 == GRAPHIC_CODE))
         slot_seen[find_slot("graphic")->id - 1u]++;
 }
 
@@ -216,7 +220,9 @@ static uint32_t number(const char *s)
     if (!*s || *s == '-')
         fail("invalid size");
     unsigned long n = strtoul(s, &end, s[0] == '0' && s[1] == 'x' ? 16 : 10);
-    if (*end || n > 1048576ul)
+    /* The SC-3000 list's Multicart and Megacart are 2 MiB and 4 MiB whole images; the board bound
+       is checked when the row is built, and a declared RAM size is refused above 65535 below. */
+    if (*end || n > 4194304ul)
         fail("invalid size");
     return (uint32_t)n;
 }
@@ -306,7 +312,8 @@ static void add_compound(struct fact *f, const char *record, const char *list)
     cogmaster__sha1 sha;
     if (!*list)
         fail("compound record under an unnamed softwarelist");
-    if (strcmp(list, "sms") && strcmp(list, "gamegear") && strcmp(list, "sg1000"))
+    if (strcmp(list, "sms") && strcmp(list, "gamegear") && strcmp(list, "sg1000") &&
+        strcmp(list, "sc3000_cart"))
         fail("compound record under an unknown softwarelist");
     if (!*f->name || strspn(f->name, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(f->name))
         fail("compound record with an unusable software name");
@@ -319,7 +326,11 @@ static void add_compound(struct fact *f, const char *record, const char *list)
               : bad       ? KIND_BAD_DUMP
               : roms > 1u ? KIND_MULTI_CHIP
                           : KIND_SHORT_DUMP;
-    f->machine = !strcmp(list, "gamegear") ? 2u : !strcmp(list, "sg1000") ? 0u : 1u;
+    f->machine = !strcmp(list, "gamegear")      ? 2u
+                 : !strcmp(list, "sg1000")      ? 0u
+                 : !strcmp(list, "sc3000_cart") ? 5u
+                                                : 1u;
+    f->video = f->machine == 2u ? 2u : 1u;
     f->board = f->slot = 0u;
     strcpy(f->list, list);
     (void)snprintf(text, sizeof text, "mame/%s/%s", list, f->name);
@@ -344,6 +355,7 @@ static void parse(char *s)
     char *root = strstr(s, "<softwarelist");
     if (root)
         (void)attr(root, "name", list, sizeof list);
+    int sc = !strcmp(list, "sc3000_cart");
     while ((p = strstr(p, "<software ")) != NULL) {
         char *end = strstr(p, "</software>");
         if (!end)
@@ -351,7 +363,9 @@ static void parse(char *s)
         *end = 0;
         struct fact f = {0};
         f.public_identity = 1u;
-        if (!strcmp(list, "gamegear"))
+        if (sc)
+            entries_sc++;
+        else if (!strcmp(list, "gamegear"))
             entries_gg++;
         else if (!strcmp(list, "sg1000"))
             entries_sg++;
@@ -366,7 +380,7 @@ static void parse(char *s)
             fail("missing description");
         title(f.title, desc + 13, (size_t)(de - desc - 13));
         f.region = strstr(f.title, "(Japan)") ? 2u : 0u;
-        scan_features(p, &f.ctrl1, &f.ctrl2);
+        scan_features(p, &f.ctrl1, &f.ctrl2, sc);
         char *part = strstr(p, "<part ");
         if (!part || strstr(part + 1, "<part ")) {
             add_compound(&f, p, list);
@@ -379,6 +393,12 @@ static void parse(char *s)
                     : (!strcmp(value, "sms_cart") || !strcmp(value, "sms_card")) ? 1u
                                                                                  : 0u;
         f.video = f.machine == 2u ? 2u : 1u;
+        /* The SC-3000 list is its own machine on the ROM-only board; its slot features name boards
+           the mapper phase owns, so the record keeps slot 0 and no slot lookup runs. */
+        if (sc) {
+            f.machine = 5u;
+            f.video = 1u;
+        }
         f.persistence = 1u;
         uint32_t areas = 0, roms = 0, romsize = 0, offset = 0;
         char slot[256] = "";
@@ -444,7 +464,9 @@ static void parse(char *s)
         f.board = f.machine ? (f.bytes <= 49152u ? 1u : 2u) : 0u;
         if (f.machine == 2u && f.bytes == 8192u)
             f.board = 0u;
-        if (*slot) {
+        if (sc)
+            f.board = COGMASTER_BOARD_ROM_ONLY;
+        if (*slot && !sc) {
             const struct slot *row = find_slot(slot);
             f.slot = row->id;
             f.board = row->board;
@@ -454,7 +476,7 @@ static void parse(char *s)
                 f.declared = 128u;
             }
         }
-        if (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE) {
+        if (!sc && (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE)) {
             if (*slot)
                 fail("graphic controller on a slot cartridge");
             f.slot = find_slot("graphic")->id;
@@ -493,7 +515,7 @@ static void coalesce(struct fact *a, const struct fact *b)
         a->geometry != b->geometry || a->public_identity != b->public_identity ||
         a->slot != b->slot || (a->ctrl1 && b->ctrl1 && a->ctrl1 != b->ctrl1) ||
         (a->ctrl2 && b->ctrl2 && a->ctrl2 != b->ctrl2) ||
-        (a->machine != b->machine && a->video != 1u)) {
+        (a->machine != b->machine && (a->video != 1u || a->machine == 5u || b->machine == 5u))) {
         fprintf(stderr, "%s: %s / %s\n", a->sha, a->title, b->title);
         fail("conflicting identity");
     }
@@ -503,7 +525,9 @@ static void coalesce(struct fact *a, const struct fact *b)
         a->ctrl2 = b->ctrl2;
     a->no |= b->no;
     if (a->public_identity & 1u) {
-        if (a->machine)
+        if (a->machine == 5u)
+            merged_sc++;
+        else if (a->machine)
             merged_sms_gg++;
         else
             merged_sg++;
@@ -553,7 +577,7 @@ static const char *status_of(const struct fact *f, const char **reason)
 
 static void write_catalog(const char *path)
 {
-    static const char *const machines[] = {"sg", "sms", "gg"};
+    static const char *const machines[] = {[0] = "sg", [1] = "sms", [2] = "gg", [5] = "sc"};
     static const char *const ports[] = {"pad", "lphaser", "paddle", "sports", "pad"};
     FILE *out = fopen(path, "wb");
     if (!out)
@@ -585,7 +609,8 @@ static void write_catalog(const char *path)
    record is one catalog identity, except the ones that share an image with another. */
 static void write_counts(const char *path)
 {
-    uint32_t images = 0, comps = 0, sg_images = 0, sg_comps = 0, mame_no = 0;
+    uint32_t images = 0, comps = 0, sg_images = 0, sg_comps = 0, sc_images = 0, sc_comps = 0;
+    uint32_t mame_no = 0;
     for (size_t i = 0; i < count; i++) {
         const struct fact *f = &facts[i];
         const char *reason;
@@ -593,20 +618,24 @@ static void write_counts(const char *path)
             continue;
         (void)status_of(f, &reason);
         mame_no += f->machine && !strcmp(reason, "mame_no");
-        if (f->machine)
+        if (f->machine == 5u)
+            f->kind ? sc_comps++ : sc_images++;
+        else if (f->machine)
             f->kind ? comps++ : images++;
         else
             f->kind ? sg_comps++ : sg_images++;
     }
     uint32_t entries = entries_sms + entries_gg;
-    if (entries - merged_sms_gg != images + comps || entries_sg - merged_sg != sg_images + sg_comps)
+    if (entries - merged_sms_gg != images + comps || entries_sg - merged_sg != sg_images + sg_comps ||
+        entries_sc - merged_sc != sc_images + sc_comps)
         fail("the record counts do not reconcile with the catalog identities");
     fprintf(stderr,
             "cartdb: ledger identities %" PRIu32 " = %" PRIu32 " entries - %" PRIu32
             " same-image aliases (%" PRIu32 " images + %" PRIu32
             " compound); SG-1000 excluded %" PRIu32 " entries (%" PRIu32 " images + %" PRIu32
-            " compound)\n",
-            images + comps, entries, merged_sms_gg, images, comps, entries_sg, sg_images, sg_comps);
+            " compound); SC-3000 %" PRIu32 " entries (%" PRIu32 " images + %" PRIu32 " compound)\n",
+            images + comps, entries, merged_sms_gg, images, comps, entries_sg, sg_images, sg_comps,
+            entries_sc, sc_images, sc_comps);
     if (!path)
         return;
     FILE *out = fopen(path, "wb");
@@ -614,10 +643,11 @@ static void write_counts(const char *path)
         fail("cannot open counts file");
     fprintf(out,
             "entries_sms %" PRIu32 "\nentries_gg %" PRIu32 "\nentries_sg %" PRIu32
-            "\nmerged_sms_gg %" PRIu32 "\nmerged_sg %" PRIu32 "\ncompound_sms_gg %" PRIu32
-            "\ncompound_sg %" PRIu32 "\nmame_no %" PRIu32 "\n",
-            entries_sms, entries_gg, entries_sg, merged_sms_gg, merged_sg, comps, sg_comps,
-            mame_no);
+            "\nentries_sc %" PRIu32 "\nmerged_sms_gg %" PRIu32 "\nmerged_sg %" PRIu32
+            "\nmerged_sc %" PRIu32 "\ncompound_sms_gg %" PRIu32 "\ncompound_sg %" PRIu32
+            "\ncompound_sc %" PRIu32 "\nmame_no %" PRIu32 "\n",
+            entries_sms, entries_gg, entries_sg, entries_sc, merged_sms_gg, merged_sg, merged_sc,
+            comps, sg_comps, sc_comps, mame_no);
     if (ferror(out) || fclose(out))
         fail("cannot write counts file");
 }

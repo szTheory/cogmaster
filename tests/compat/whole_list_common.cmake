@@ -15,6 +15,7 @@ fi==2 {
   split($0,t,"\t")
   if(t[2]=="sms" || t[2]=="gg") { cat[t[1]]=1; cmach[t[1]]=t[2]; ncat++; if(t[3]=="compound") compc++; else img++ }
   else if(t[2]=="sg") { cat[t[1]]=1; cmach[t[1]]="sg"; sg++; if(t[3]=="compound") sgc++ }
+  else if(t[2]=="sc") { scline++; if(t[3]=="compound") scc++ }
   next
 }
 FNR>1 {
@@ -24,20 +25,22 @@ FNR>1 {
   else bad("ledger id " id " is neither a fixture nor a catalog SHA-1")
 }
 END {
-  split("entries_sms entries_gg entries_sg merged_sms_gg merged_sg compound_sms_gg compound_sg", need, " ")
-  for(i=1;i<=7;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
+  split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg", need, " ")
+  for(i=1;i<=9;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
   for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else ncart++ }
   for(id in cat) if(!(id in lid)) bad("catalog identity " id " has no ledger row")
   want=pc["entries_sms"]+pc["entries_gg"]-pc["merged_sms_gg"]
   if(ncart!=want) bad("ledger cart identities " ncart " differ from the pin counts " want)
   want_sg=pc["entries_sg"]-pc["merged_sg"]
   if(nsg!=want_sg) bad("ledger SG-1000 identities " nsg " differ from the pin counts " want_sg)
+  want_sc=pc["entries_sc"]-pc["merged_sc"]
+  if(scline!=want_sc) bad("catalog SC-3000 identities " scline " differ from the pin counts " want_sc)
   if(ncat!=want) bad("catalog identities " ncat " differ from the pin counts " want)
   if(compc!=pc["compound_sms_gg"]) bad("catalog compound identities " compc " differ from the pin counts " pc["compound_sms_gg"])
   if(img!=want-pc["compound_sms_gg"]) bad("catalog images " img " differ from the pin counts " want-pc["compound_sms_gg"])
   if(sg!=pc["entries_sg"]-pc["merged_sg"] || sgc!=pc["compound_sg"]) bad("catalog SG-1000 lines " sg " (compound " sgc ") differ from the pin counts")
   if(rows*2>=8192) bad("ledger rows " rows " are not below half of the 8192 row cap")
-  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " fixture_rows=" nfx+0
+  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " sc3000=" scline " fixture_rows=" nfx+0
 }
 ]==])
 
@@ -110,7 +113,7 @@ END {
 set(wl_table_awk [==[
 function bad(m) { if(++errs<=3) print "catalog differs from src/cartdb.inc: " m }
 function num(k) { return match($0, "\\." k " = [0-9]+u") ? substr($0,RSTART+length(k)+4,RLENGTH-length(k)-5)+0 : -1 }
-BEGIN { split("unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom", x, " "); for(i=1;i<=11;i++) bn[i-1]=x[i]; mn[0]="sg"; mn[1]="sms"; mn[2]="gg"; mn[3]="sms"; split("pad lphaser paddle sports pad", pn, " ") }
+BEGIN { split("unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom", x, " "); for(i=1;i<=11;i++) bn[i-1]=x[i]; mn[0]="sg"; mn[1]="sms"; mn[2]="gg"; mn[3]="sms"; mn[5]="sc"; split("pad lphaser paddle sports pad", pn, " ") }
 FNR==1 { fi++ }
 fi==1 {
   if(match($0,/^\{[0-9]+u, [0-9]+u, "/)) { split($0,q,"\""); sn[substr($0,2)+0]=q[2]; next }
@@ -123,7 +126,7 @@ fi==1 {
   nfact++; next
 }
 {
-  split($0,t,"\t"); if((t[2]!="sms" && t[2]!="gg") || t[3]=="compound") next
+  split($0,t,"\t"); if((t[2]!="sms" && t[2]!="gg" && t[2]!="sc") || t[3]=="compound") next
   nchecked++; seen[t[1]]=1
   if(!(t[1] in fb)) bad("identity " t[1] " has no fact")
   else if(t[2]!=fm[t[1]] || t[3]!=fb[t[1]]) bad("identity " t[1] " is " t[2] " on " t[3] " but its fact is " fm[t[1]] " on " fb[t[1]])
