@@ -122,7 +122,7 @@ API and the state layout do not change.
 
 The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
 three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above;
-only its keyboard and the BASIC Level III, Music Editor, Multicart and Megacart boards remain
+only the BASIC Level III, Music Editor, Multicart and Megacart boards remain
 outside the model. The other three SG-1000 boards remain unsupported, below. Sources: preparation
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
@@ -130,6 +130,10 @@ PROVENANCE.
 An SC-3000 image is identified by its catalog hash, a valid ROM header, the two SC-3000 signatures or
 an exact 2 or 4 MiB body, in that order; the signature can select the machine for an unregistered
 headerless image that merely holds those bytes.
+
+The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one of eight keyboard
+rows and ports A and B return its twelve columns, with row 7 returning the two gamepads instead. The
+matrix, the ghosting model and the sources are in [hardware/keyboard.md](hardware/keyboard.md).
 
 ## Unsupported by design
 
@@ -172,11 +176,12 @@ API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_che
 `cogmaster_cheat_clear`. API 18 grows `cogmaster_cheat` to 16 bytes with a `kind` field and appends
 `COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
 API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
-API 20 appends `bios_size` to `cogmaster_info`.
+API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHINE_SC3000`; API 22
+appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
-`RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-19 and
-behaviour-28 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+`RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and
+behaviour-30 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.

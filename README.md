@@ -43,8 +43,8 @@ On other systems, download `cogmaster-libretro-<os>-<arch>.zip` from the
 
 cogmaster ships no BIOS and no game; bring a `.sms` or `.gg` file you own, no BIOS is needed.
 The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files. SG-1000 and SC-3000 images run on the same core,
-with the SC-3000's 2 KiB of work RAM and PAL SG-1000 timing; only the SC-3000's keyboard and the BASIC Level III,
-Music Editor, Multicart and Megacart boards are not emulated. A 512-byte copier prefix is stripped only
+with the SC-3000's 2 KiB of work RAM and PAL SG-1000 timing; the SC-3000 keyboard is modelled, and only the BASIC
+Level III, Music Editor, Multicart and Megacart boards are not emulated. A 512-byte copier prefix is stripped only
 when the file is 512 bytes past a multiple of 16 KiB, so a 24 KiB or 40 KiB SG-1000 file with one keeps it.
 To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); a dump of your own can also boot
 with no cartridge, and the real BIOS checks the cartridge header, so some games that run with the default lock up

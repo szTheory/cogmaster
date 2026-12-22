@@ -7,7 +7,8 @@ no floating point. It needs nothing from the C library beyond `memcpy`, `memmove
 This release loads a cartridge image and draws its Mode 4 background. With no image it runs the built-in test card.
 
 `cogmaster_set_input` accepts a size-tagged `cogmaster_input` with `size`, `p1`, `p2`, `pause`, `reset`,
-`start`, `port1`, `port2` and the signed axes `x1`, `y1`, `x2` and `y2`. It validates every field before storing
+`start`, `port1`, `port2`, the signed axes `x1`, `y1`, `x2` and `y2`, and the key matrix `keys`. It validates
+every field before storing
 anything. Buttons and devices replace what was pending; axes add to it, clamped, until a frame takes them, and a
 device change drops that port's waiting motion (see [controllers.md](controllers.md) "Input"). The call copies the
 smaller of the tag and its own size, whole fields only, and zeroes the rest. The two pad masks
@@ -15,12 +16,18 @@ contain six independent bits (Up, Down, Left, Right, button 1, button 2). Consol
 `COGMASTER_DEVICE_PAD` is zero, the default; `COGMASTER_DEVICE_NONE` is one and releases that port's pins;
 `COGMASTER_DEVICE_PADDLE` and `COGMASTER_DEVICE_SPORTS_PAD` read the axes, and a device the machine and region
 cannot take returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`.
+`keys` is three 32-bit words of an 8 by 12 matrix: bit `(row*12 + col)` set is the key at that cell pressed, rows
+0-6 are the SK-1100 keyboard and row 7 the controller pad, and the top 12 bits are reserved, where a set bit
+returns `COGMASTER_STATUS_ERR_ARGUMENT` and stores nothing. The keyboard is read on the SC-3000 and stored but
+ignored elsewhere, so one submission serves every machine.
 The native Game Gear has one local pad. Input latches before the next frame runs; identical submissions
 remain held levels. Pause queues an NMI only on a rising edge. A disconnected port releases its pins;
 reconnecting with Pause held requires release before another press can queue an NMI. Reset drives a
-level only on export SMS1; native GG Start drives its active-low level on `$00`. Opposing directions
+level only on export SMS1; native GG Start drives its active-low level on `$00`. The SC-3000's RESET key is
+the Z80 `/NMI` to `$0066`, queued on a rising edge and never a CPU reset. Opposing directions
 pass through independently. TR output directions override pad levels, with Japanese output echo low.
-The first input struct size is 32 bytes; the axes make it 48. Oversized zero tails follow the general size-tag rule.
+The first input struct size is 32 bytes; the axes make it 48 and the key matrix makes it 60. Oversized zero tails
+follow the general size-tag rule.
 
 The libretro adapter accepts `game.data` and `game.size` in memory, advertises
 `sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. The [API history](boards.md#api-history) and the
