@@ -464,13 +464,13 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 /* The memory-control latch, which every value a $3E write can reach: the Game
    Gear in native mode decodes $3E too, because the BIOS writes it to disable
    itself, so its value is not fixed by the hand-off. Its $05 keeps no status
-   flag. The SG-1000 decodes neither $3E nor $3F and has no glasses latch, so
-   its memory control, I/O control and glasses stay at the values the hand-off
-   and reset leave (MAME sg1000.cpp). */
+   flag. The SG-1000 family decodes neither $3E nor $3F and has no glasses
+   latch, so its memory control, I/O control and glasses stay at the values the
+   hand-off and reset leave (MAME sg1000.cpp). */
 static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__io *p = &m->io;
-    int sg = m->machine == COGMASTER_MACHINE_SG1000;
+    int sg = cogmaster__tms(m);
     uint8_t mem_ctrl = cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, 0u, UINT8_MAX);
     uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
@@ -487,7 +487,7 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
     cogmaster__sio_check(io, eye_frame == 0u || eye != 0u);
     cogmaster__sio_check(io, (m->machine != COGMASTER_MACHINE_GG && !sg) ||
                                  (eye == 0u && eye_frame == 0u));
-    /* The SG-1000's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
+    /* The SG-1000 family's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
     cogmaster__sio_check(io, !sg || mem_ctrl == 0xABu);
     cogmaster__sio_check(io, !sg || io_ctrl == 0xFFu);
     return audio_ctrl;

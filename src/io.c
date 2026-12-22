@@ -447,9 +447,11 @@ uint8_t cogmaster__io_in(cogmaster *m, uint16_t port)
         return fm_in(m, p);
     }
     /* The SG-1000's I/O chip answers only $DC-$DF with the two controller
-       ports; every other undecoded port is open bus (MAME sg1000.cpp). */
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
-        if (p >= 0xDCu && p <= 0xDFu) {
+       ports; every other undecoded port is open bus (MAME sg1000.cpp). The
+       SC-3000's $DC-$DF is its PPI, which this plan does not model yet, so
+       every port reads open bus there. */
+    if (cogmaster__tms(m)) {
+        if (m->machine == COGMASTER_MACHINE_SG1000 && p >= 0xDCu && p <= 0xDFu) {
             m->input_read = 1u;
             return (p & 1u) == 0u ? port_dc(m) : port_dd(m);
         }
@@ -485,9 +487,9 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
         fm_out(m, p, v);
         return;
     }
-    /* The SG-1000 decodes neither $3E/$3F nor an I/O chip: an undecoded
+    /* The SG-1000 family decodes neither $3E/$3F nor an I/O chip: an undecoded
        write, including $DC-$DF, latches nothing (MAME sg1000.cpp). */
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
+    if (cogmaster__tms(m)) {
         m->diag_stats.unmapped_writes++;
         return;
     }

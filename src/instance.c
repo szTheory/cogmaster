@@ -269,15 +269,15 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
                                                            machine == COGMASTER_MACHINE_SC3000))) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
-    /* The SG-1000 has no YM2413 even on a Japanese console. */
+    /* The SG-1000 family has no YM2413 even on a Japanese console. */
     uint32_t fm_unit = fm == COGMASTER_FM_ON ||
                        (fm == COGMASTER_FM_AUTO && region == COGMASTER_REGION_JAPAN &&
-                        machine != COGMASTER_MACHINE_GG && machine != COGMASTER_MACHINE_SG1000);
+                        machine != COGMASTER_MACHINE_GG && machine != COGMASTER_MACHINE_SG1000 &&
+                        machine != COGMASTER_MACHINE_SC3000);
     /* No Game Gear and no Japanese console was made for PAL (SMS-SYSTEM C6);
-       the SG-1000 is NTSC and PAL is refused on it. */
+       the SG-1000 family runs PAL at 50.16 Hz. */
     if (tv == COGMASTER_TV_PAL &&
-        (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000 ||
-         region == COGMASTER_REGION_JAPAN)) {
+        (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* An 8 KiB image on a Game Gear is the X-Terminator cheat device, which

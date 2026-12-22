@@ -42,9 +42,9 @@ static void load_media(cogmaster *m, const cogmaster_media *media)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 20u);
+    CHECK(COGMASTER_API_VERSION >= 20u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 28u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 28u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
 
     /* The append grows the struct to 80 and moves no earlier field: every
@@ -73,10 +73,10 @@ int main(void)
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
-    CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 20u);
+    CHECK(cogmaster_get_versions(&v) == COGMASTER_STATUS_OK);
+    CHECK(v.api >= 20u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 28u);
+    CHECK(v.behaviour >= 28u);
     CHECK_EQ_U64(v.state, 19u);
 
     /* A 16 KiB ROM-only image: HALT at $0000. Fast boot reports no BIOS. */

@@ -473,9 +473,11 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
-    /* An image the host runs as SG-1000 gets the RAM window its documented signature names, and
-       the window's size, before anything is allocated; two signatures at once are refused. */
-    if (p->machine_guess == COGMASTER_MACHINE_SG1000) {
+    /* An image the host runs as SG-1000 or SC-3000 gets the RAM window its documented signature
+       names, and the window's size, before anything is allocated; two signatures at once are
+       refused. */
+    if (p->machine_guess == COGMASTER_MACHINE_SG1000 ||
+        p->machine_guess == COGMASTER_MACHINE_SC3000) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
