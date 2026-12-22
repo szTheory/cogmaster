@@ -455,7 +455,8 @@ unclassified implementations and a numerator at or above one tenth of `src` C/H 
 `fixtures.registers` check compares the built fixture directory with `tests/built/expected.txt`, the `# built:`
 block in `tests/roms/manifest.txt` and the `tests/diag/expected.csv` names, so a new fixture must be registered
 in `tests/built/expected.txt` and in the `# built:` block, and any name the diagnostic CSV uses must also appear
-in `tests/built/expected.txt` (the CSV is a diagnostic subset, not a third full register). Run
+in `tests/built/expected.txt` (the CSV is a diagnostic subset, not a third full register). The one exception is
+`bios_gg_nocart`, a diagnostic case over the `bios_gg` fixture rather than a built image, which the check exempts. Run
 `cmake --workflow --preset ci` and `cmake --workflow --preset hygiene` after changing the inventory or helpers.
 Keep the existing fault diagnostics and negative controls when consolidating checks. Hosted RetroArch code,
 including any helper, stays under `tests/retroarch` so its independent 300-line check sees the whole driver.
