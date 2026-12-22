@@ -10,7 +10,71 @@ pads answer the standard SG-1000 layout instead of the keyboard columns.
 Sources: preparation SK1100-KEYBOARD sections 2 and 4; ares
 `ares/sg/ppi/ppi.cpp` at pin `9408cb43d494` (ISC); MAME
 `src/devices/bus/sg1000_exp/sk1100.cpp` at pin `1d7a454ed79e` (BSD-3);
+[SMS Power Keyboard](https://www.smspower.org/Development/Keyboard) and
 [SMS Power PPI](https://www.smspower.org/Development/PPI).
+
+## The 8 by 12 matrix
+
+Columns 0 to 7 are port A bits 0 to 7; columns 8 to 11 are port B bits 0 to 3.
+`·` marks a cell with no key, which reads 1. Row 3 column 8 is `-`, the minus
+key, a real cell and not an unused one.
+
+| Row | A0 | A1 | A2 | A3 | A4 | A5 | A6 | A7 | B0 | B1 | B2 | B3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | `1` | `Q` | `A` | `Z` | ED | `,` | `K` | `I` | `8` | · | · | · |
+| 1 | `2` | `W` | `S` | `X` | SPC | `.` | `L` | `O` | `9` | · | · | · |
+| 2 | `3` | `E` | `D` | `C` | HC | `/` | `;` | `P` | `0` | · | · | · |
+| 3 | `4` | `R` | `F` | `V` | ID | PI | `:` | `@` | `-` | · | · | · |
+| 4 | `5` | `T` | `G` | `B` | · | DA | `]` | `[` | `^` | · | · | · |
+| 5 | `6` | `Y` | `H` | `N` | · | LA | CR | · | YEN | · | · | FNC |
+| 6 | `7` | `U` | `J` | `M` | · | RA | UA | · | BRK | GRP | CTL | SHF |
+
+Rows 0 to 3 hold 9 keys each (36), row 4 has 8, row 5 has 8 and row 6 has 10,
+for 62 cells. The SC-3000H is sold as a 64-key keyboard; the two extra physical
+keys are RESET, which is outside the matrix, and the second Shift, which shares
+the one Shift cell. That breakdown is derived, not stated on the page.
+
+The core stores no per-cell table. A key is bit `(row*12 + col)` of the public
+`keys[3]` bitmap, and the read is a bitmap operation:
+
+    pressed(r,c) = keys[(r*12+c) >> 5] >> ((r*12+c) & 31) & 1
+
+With `P` the 12-bit pressed mask of the selected row (after ghosting), the two
+port bytes are:
+
+    PA = ~(P & $FF)                     // columns 0-7, active low
+    PB = ((~(P >> 8)) & $0F) | $70      // columns 8-11 on bits 0-3, $70 above
+
+With no keys `PA` is `$FF` and `PB` is `$7F`; with the minus key (row 3 column 8) held and row 3
+selected, `PA` is `$FF` and `PB` is `$7E`.
+
+## Ghosting
+
+Ghosting is modelled as a bipartite graph: rows 0 to 6 and columns 0 to 11 are
+19 nodes, each pressed key is an edge, and with row `R` driven low every column
+in `R`'s connected component reads low. The two rules SMS Power gives are the
+two edge directions of that graph: two keys in a row can make a key in another
+row sharing a column read pressed, and two keys in a column can do the same for
+a key in another column sharing a row. A three-key set such as `(0,0)`, `(0,1)`
+and `(1,0)` therefore makes column 1 read low when row 1 is driven, with no key
+of its own in that column at row 1.
+
+The masks are derived once per frame, right after the pending input is latched,
+and again after a state load. The work is bounded: 84 cell tests build the two
+masks and one breadth-first walk adds each of the 19 nodes at most once, so a
+ROM that polls `$DC` in a tight loop cannot make the model unbounded. The cache
+is derived and is never saved.
+
+Row 7 is a direct pad read, so the ghost graph covers rows 0 to 6 only. SMS
+Power says "The two joystick ports are affected by this behavior too"; a real
+pad press on row 7 is electrically in the same matrix, so a strict reading of
+the page would let keyboard keys ghost a pad bit. This model does not, and that
+is the one place it is narrower than the source.
+
+Ghosting is a **modelled choice with no oracle**: neither ares nor MAME models
+it, so no emulator parity test can catch a wrong model. The vectors in
+`io.sc3000_keyboard` are a derivation from this model, not a measurement, and
+the guide states it here rather than claiming a reference.
 
 ## Row 7: the gamepad row
 
@@ -29,7 +93,7 @@ Written as a closed form, with `p1` and `p2` the held bits of the two pads:
     PB = ((~p2 >> 2) & $0F) | $70
 
 A released pad pair reads `$FF` at `$DC` and `$7F` at `$DD`; every pad bit
-held reads `$00` and `$70`.
+held reads `$00` and `$70`. A held keyboard key never reaches this row.
 
 ## The boot row
 
@@ -42,7 +106,7 @@ SC-3000 observation. The choice is recorded here and in the project's
 DECISIONS register. A machine that powered up on row 0 would read keyboard
 columns, not pads, until software wrote `$07` to `$DE`.
 
-## What is modelled now, and what waits
+## The PPI
 
 The PPI is a four-byte state machine. `struct cogmaster__ppi` holds the control
 word and the three latches. Reset sets the control word to `$9B` (all four
@@ -63,7 +127,6 @@ leaving the directions and the rest of the latch alone. The control register rea
 `$FF`, which is ares' and SMS Power's model. MAME's generic 8255 returns the control word instead; that is a recorded disagreement, not a measurement,
 and the project follows ares and SMS Power.
 
-The keyboard matrix, the `keys[3]` input surface, the RESET key on the Z80
-`/NMI` line (handled at `$0066`) and state format 20 are the next keyboard step.
-Until the matrix lands, rows 0-6 read `$FF` on port A and `$7F` on port B, as a
-released row does.
+The matrix, the `keys[3]` input surface, the ghosting model, the RESET key on
+the Z80 `/NMI` line (handled at `$0066`) and state format 20 are all in place;
+the RESET key and the two hosts' key polling are the remaining keyboard steps.

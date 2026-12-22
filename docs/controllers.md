@@ -6,15 +6,18 @@ options in [runner.md](runner.md). Every timing below follows MAME and ares and 
 
 ## What each machine can hold
 
-| Controller | Master System, any region | Japanese Master System | Game Gear |
-|---|---|---|---|
-| Pad, or nothing | yes | yes | yes |
-| Sports Pad | yes | yes | no |
-| Paddle | no | yes | no |
-| Light Phaser | yes | yes | no |
+| Controller | Master System, any region | Japanese Master System | Game Gear | SC-3000 |
+|---|---|---|---|---|
+| Pad, or nothing | yes | yes | yes | yes |
+| Sports Pad | yes | yes | no | no |
+| Paddle | no | yes | no | no |
+| Light Phaser | yes | yes | no | no |
 
 Either port can hold any controller its machine allows. The Game Gear has its own keys and no ports to attach to,
-so it holds no Light Phaser; the Mark III is not a profile.
+so it holds no Light Phaser; the Mark III is not a profile. The SC-3000's keyboard row 7 has no TH line, so it takes
+only a pad or nothing, and an explicit non-pad choice is refused. The keyboard itself is not a controller device: it
+is read through the PPI matrix described in [hardware/keyboard.md](hardware/keyboard.md), not selected by
+`--port1`/`--port2`.
 
 ## Which controller a port gets
 
