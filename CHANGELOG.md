@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.2](https://github.com/szTheory/cogmaster/compare/v0.37.1...v0.37.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **v4.2:** read the replay's entry count instead of pinning it ([#165](https://github.com/szTheory/cogmaster/issues/165)) ([4244c07](https://github.com/szTheory/cogmaster/commit/4244c0728e34abff1345b0c3e890ee5ccaa1eecd))
+
 ## [0.37.1](https://github.com/szTheory/cogmaster/compare/v0.37.0...v0.37.1) (2026-12-22)
 
 
