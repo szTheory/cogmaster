@@ -451,7 +451,11 @@ When adding a repository check or a shared parser/judge helper, add its responsi
 `tests/policy/repository-checks.txt`. Keep check implementations in CMake script mode or POSIX sh and count
 shared helpers in full. Exclusions explain actual build, runtime or release operations individually; moving
 a check to another directory does not change its responsibility. The recurring `docs.budgets` check rejects
-unclassified implementations and a numerator at or above one tenth of `src` C/H physical lines. Run
+unclassified implementations and a numerator at or above one tenth of `src` C/H physical lines. The
+`fixtures.registers` check compares the built fixture directory with `tests/built/expected.txt`, the `# built:`
+block in `tests/roms/manifest.txt` and the `tests/diag/expected.csv` names, so a new fixture must be registered
+in `tests/built/expected.txt` and in the `# built:` block, and any name the diagnostic CSV uses must also appear
+in `tests/built/expected.txt` (the CSV is a diagnostic subset, not a third full register). Run
 `cmake --workflow --preset ci` and `cmake --workflow --preset hygiene` after changing the inventory or helpers.
 Keep the existing fault diagnostics and negative controls when consolidating checks. Hosted RetroArch code,
 including any helper, stays under `tests/retroarch` so its independent 300-line check sees the whole driver.

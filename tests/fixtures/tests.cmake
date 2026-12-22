@@ -1827,6 +1827,48 @@ endfunction()
 fixtures_sg_status_image()
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
+# Fault prevented: a fixture the build assembles but tests/built/expected.txt, the # built: block in
+# tests/roms/manifest.txt or the tests/diag/expected.csv names disagree about. The script compares both
+# ways and names the register that lost or gained an entry. A local rerun over a stale build directory
+# fails too, so clear it first: rm -rf build/<preset>/fixtures.
+cogmaster_add_test(NAME fixtures.registers
+  COMMAND ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+    ${COGMASTER_FIXTURES_DIR} ${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a register check that accepts a digest register missing a built image. The copy drops
+# the hello row from tests/built/expected.txt and the script must exit 1 naming that register.
+file(READ ${PROJECT_SOURCE_DIR}/tests/built/expected.txt fixtures_registers_expected)
+string(REGEX REPLACE "\nhello [^\n]*" "" fixtures_registers_expected "${fixtures_registers_expected}")
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/expected-without-hello.txt
+  CONTENT "${fixtures_registers_expected}" @ONLY NEWLINE_STYLE UNIX)
+set(fixtures_registers_cmd ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+  ${COGMASTER_FIXTURES_DIR} ${PROJECT_BINARY_DIR}/tests/expected-without-hello.txt
+  ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv)
+string(REPLACE ";" "$<SEMICOLON>" fixtures_registers_cmd "${fixtures_registers_cmd}")
+cogmaster_add_test(NAME fixtures.registers.control.expected
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${fixtures_registers_cmd}" -DCODE=1
+    "-DREGEX=fixture-registers: tests/built/expected\\.txt and the built fixtures differ"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a register check that accepts a manifest register missing a built image. The copy drops
+# the # built: hello line from tests/roms/manifest.txt and the script must exit 1 naming that register.
+file(READ ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt fixtures_registers_manifest)
+string(REGEX REPLACE "\n# built: hello" "" fixtures_registers_manifest "${fixtures_registers_manifest}")
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/manifest-without-hello.txt
+  CONTENT "${fixtures_registers_manifest}" @ONLY NEWLINE_STYLE UNIX)
+set(fixtures_registers_cmd ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+  ${COGMASTER_FIXTURES_DIR} ${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  ${PROJECT_BINARY_DIR}/tests/manifest-without-hello.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv)
+string(REPLACE ";" "$<SEMICOLON>" fixtures_registers_cmd "${fixtures_registers_cmd}")
+cogmaster_add_test(NAME fixtures.registers.control.manifest
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${fixtures_registers_cmd}" -DCODE=1
+    "-DREGEX=fixture-registers: tests/roms/manifest\\.txt and the built fixtures differ"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
   ${PROJECT_SOURCE_DIR}/runner/sha256.c)
 target_include_directories(cogmaster-test-lines PRIVATE ${PROJECT_SOURCE_DIR}/runner)
