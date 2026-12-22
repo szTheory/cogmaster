@@ -1,7 +1,8 @@
 /* The SG-1000 family memory map, the RAM-window boards and TMS9918A port decode through the bus,
    read through src/internal.h: cogmaster-test-sg-bus <case>. The 8 KiB Master System and Game Gear
    mirror and port decode are pinned by the bus, VDP and I/O tests, so this binary covers only the
-   SG-1000 family profiles (the 1 KiB SG-1000 and the 2 KiB SC-3000) and the SG-1000 board windows. */
+   SG-1000 family profiles (the 1 KiB SG-1000 and the 2 KiB SC-3000) and the SG-1000 board windows.
+ */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -481,8 +482,7 @@ static void test_sg_sc3000_ram(void)
     /* One write at $C000 answers at every $800 base, so all eight alias
        offset 0. */
     cogmaster__bus_write(m, 0xC000u, 0x5Au);
-    static const uint16_t bases[] = {0xC800u, 0xD000u, 0xD800u,
-                                     0xE000u, 0xE800u, 0xF000u, 0xF800u};
+    static const uint16_t bases[] = {0xC800u, 0xD000u, 0xD800u, 0xE000u, 0xE800u, 0xF000u, 0xF800u};
     for (size_t i = 0; i < sizeof bases / sizeof bases[0]; i++) {
         CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, bases[i]), 0x5A);
     }
@@ -519,10 +519,14 @@ int main(int argc, char **argv)
         void (*run)(void);
     } cases[] = {
         {"sg_codemasters", test_sg_codemasters},
-        {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
-        {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
-        {"sg_ram", test_sg_ram},           {"sg_sc3000_map", test_sg_sc3000_map},
-        {"sg_sc3000_ram", test_sg_sc3000_ram}, {"sg_tie", test_sg_tie},
+        {"sg_board", test_sg_board},
+        {"sg_dahjee_a", test_sg_dahjee_a},
+        {"sg_dahjee_b", test_sg_dahjee_b},
+        {"sg_ports", test_sg_ports},
+        {"sg_ram", test_sg_ram},
+        {"sg_sc3000_map", test_sg_sc3000_map},
+        {"sg_sc3000_ram", test_sg_sc3000_ram},
+        {"sg_tie", test_sg_tie},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: cogmaster-test-sg-bus <case>\n");

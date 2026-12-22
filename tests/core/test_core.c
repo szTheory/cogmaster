@@ -1423,8 +1423,8 @@ static void test_load_profiles(void)
         /* The SG-1000 family's PAL frame runs on the NTSC tick clock, so its
            rate is 3,579,545 / 71,364; a Master System PAL frame keeps
            13,300,856 / 267,615. */
-        int tms = info.machine == COGMASTER_MACHINE_SG1000 ||
-                  info.machine == COGMASTER_MACHINE_SC3000;
+        int tms =
+            info.machine == COGMASTER_MACHINE_SG1000 || info.machine == COGMASTER_MACHINE_SC3000;
         CHECK_EQ_U64(info.fps_num, pal ? (tms ? 3579545u : 13300856u) : 1640625u);
         CHECK_EQ_U64(info.fps_den, pal ? (tms ? 71364u : 267615u) : 27379u);
         run_frames(m, 1);

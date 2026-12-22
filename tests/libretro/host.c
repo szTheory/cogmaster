@@ -593,9 +593,9 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
                 return kb_reset != 0u ? 1 : 0;
             }
             static const unsigned btn[6] = {
-                RETRO_DEVICE_ID_JOYPAD_UP,    RETRO_DEVICE_ID_JOYPAD_DOWN,
-                RETRO_DEVICE_ID_JOYPAD_LEFT,  RETRO_DEVICE_ID_JOYPAD_RIGHT,
-                RETRO_DEVICE_ID_JOYPAD_B,     RETRO_DEVICE_ID_JOYPAD_A};
+                RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
+                RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+                RETRO_DEVICE_ID_JOYPAD_B,    RETRO_DEVICE_ID_JOYPAD_A};
             unsigned pad = port == 0u ? kb_p1 : kb_p2;
             for (int b = 0; b < 6; b++) {
                 if (id == (unsigned)btn[b]) {
@@ -1475,9 +1475,8 @@ static int sc3000_length_test(void)
 static int keyboard_test(void)
 {
     /* di; ld sp,$DFF0; ld a,$92; out ($DF),a; xor a; out ($DE),a; in a,($DC); ld ($C000),a; halt */
-    static const uint8_t code[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x92, 0xD3,
-                                   0xDF, 0xAF, 0xD3, 0xDE, 0xDB, 0xDC, 0x32,
-                                   0x00, 0xC0, 0x76};
+    static const uint8_t code[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x92, 0xD3, 0xDF, 0xAF,
+                                   0xD3, 0xDE, 0xDB, 0xDC, 0x32, 0x00, 0xC0, 0x76};
     static uint8_t image[2048];
     memset(image, 0x76, sizeof image);
     memcpy(image, code, sizeof code);
@@ -1674,7 +1673,7 @@ static int options_test(void)
     static const struct {
         const char *name;
         size_t ram;
-    } machines[] = {{"auto", 8192u}, {"sms2", 8192u},  {"sms1", 8192u},
+    } machines[] = {{"auto", 8192u}, {"sms2", 8192u},   {"sms1", 8192u},
                     {"gg", 8192u},   {"sg1000", 1024u}, {"sc3000", 2048u}};
     static uint8_t image[2048];
     memset(image, 0x76, sizeof image);

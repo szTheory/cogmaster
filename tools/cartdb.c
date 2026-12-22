@@ -20,9 +20,11 @@ struct fact {
 };
 static struct fact facts[CAP];
 static size_t count, compound;
-/* Software records per list (sms, gamegear, sg1000, sc3000) and same-image merges, for the reconciliation.
+/* Software records per list (sms, gamegear, sg1000, sc3000) and same-image merges, for the
+ * reconciliation.
  */
-static uint32_t entries_sms, entries_gg, entries_sg, entries_sc, merged_sms_gg, merged_sg, merged_sc;
+static uint32_t entries_sms, entries_gg, entries_sg, entries_sc, merged_sms_gg, merged_sg,
+    merged_sc;
 static char input[4194305];
 
 /* Every MAME slot value in the pinned lists, with a stable id that is never
@@ -626,7 +628,8 @@ static void write_counts(const char *path)
             f->kind ? sg_comps++ : sg_images++;
     }
     uint32_t entries = entries_sms + entries_gg;
-    if (entries - merged_sms_gg != images + comps || entries_sg - merged_sg != sg_images + sg_comps ||
+    if (entries - merged_sms_gg != images + comps ||
+        entries_sg - merged_sg != sg_images + sg_comps ||
         entries_sc - merged_sc != sc_images + sc_comps)
         fail("the record counts do not reconcile with the catalog identities");
     fprintf(stderr,

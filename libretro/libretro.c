@@ -900,8 +900,8 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
    Master System one of the 8, 128 or 256 KiB sizes; any other refusal logs one line that names the
    file and the size its machine expects, never the folder, and leaves the load on the fast boot: a
    frontend user cannot read an exit code. An SG-1000 or SC-3000 has no BIOS and is refused
-   before the folder is read. The image is only handed to the library, which copies it at once; nothing here
-   recognises or prints a digest. */
+   before the folder is read. The image is only handed to the library, which copies it at once;
+   nothing here recognises or prints a digest. */
 static uint8_t lr_bios_image[COGMASTER_BIOS_READ_CAP];
 
 static void lr_bios(cogmaster_media *media)
@@ -917,8 +917,7 @@ static void lr_bios(cogmaster_media *media)
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
-    if (media->machine == COGMASTER_MACHINE_SG1000 ||
-        media->machine == COGMASTER_MACHINE_SC3000) {
+    if (media->machine == COGMASTER_MACHINE_SG1000 || media->machine == COGMASTER_MACHINE_SC3000) {
         lr_log("an SG-1000 or SC-3000 has no BIOS support in this release; using fast boot");
         return;
     }
@@ -975,8 +974,7 @@ static void lr_apply_profile(cogmaster_media *media)
     if (lr_option("cogmaster_fm", "off"))
         media->fm = COGMASTER_FM_OFF;
     if (lr_option("cogmaster_fm", "on") && media->machine != COGMASTER_MACHINE_GG &&
-        media->machine != COGMASTER_MACHINE_SG1000 &&
-        media->machine != COGMASTER_MACHINE_SC3000)
+        media->machine != COGMASTER_MACHINE_SG1000 && media->machine != COGMASTER_MACHINE_SC3000)
         media->fm = COGMASTER_FM_ON;
 }
 

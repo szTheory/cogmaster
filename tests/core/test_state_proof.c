@@ -1790,10 +1790,26 @@ static void cost_case(const char *dir, const char *mode, uint32_t count)
     printf("state_cost bytes=%zu\n", size);
     /* The SG-1000 family's measured sizes beside the SMS 2's: 1 KiB of work
        RAM on the SG-1000 and 2 KiB on the SC-3000. */
-    const struct scenario sg = {"sg1000-testcard", NULL, COGMASTER_MACHINE_SG1000,
-                                COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
-    const struct scenario sc = {"sc3000-testcard", NULL, COGMASTER_MACHINE_SC3000,
-                                COGMASTER_REGION_AUTO, COGMASTER_TV_AUTO, KIND_PLAIN, 0, 0, 0, 0u};
+    const struct scenario sg = {"sg1000-testcard",
+                                NULL,
+                                COGMASTER_MACHINE_SG1000,
+                                COGMASTER_REGION_AUTO,
+                                COGMASTER_TV_AUTO,
+                                KIND_PLAIN,
+                                0,
+                                0,
+                                0,
+                                0u};
+    const struct scenario sc = {"sc3000-testcard",
+                                NULL,
+                                COGMASTER_MACHINE_SC3000,
+                                COGMASTER_REGION_AUTO,
+                                COGMASTER_TV_AUTO,
+                                KIND_PLAIN,
+                                0,
+                                0,
+                                0,
+                                0u};
     cogmaster *sgm = make_instance(&sg, NULL, 0u);
     cogmaster *scm = make_instance(&sc, NULL, 0u);
     if (sgm != NULL) {

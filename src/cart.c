@@ -356,8 +356,11 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
    src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
 static int sc3000_signature(const uint8_t *b, size_t body)
 {
-    if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN &&
-        memcmp(b + CART_SC_BASIC_SIG, "SC-3000 BASIC Level 3 ver 1" "." "0", CART_SC_BASIC_LEN) == 0) {
+    if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN && memcmp(b + CART_SC_BASIC_SIG,
+                                                                "SC-3000 BASIC Level 3 ver 1"
+                                                                "."
+                                                                "0",
+                                                                CART_SC_BASIC_LEN) == 0) {
         return 1;
     }
     return body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&

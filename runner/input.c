@@ -55,7 +55,8 @@ static int input_keys(const char *p, uint32_t keys[3])
         if (v < 0) {
             return 0;
         }
-        /* The first five digits fill word 2 (20 bits), the next eight word 1, the last eight word 0. */
+        /* The first five digits fill word 2 (20 bits), the next eight word 1, the last eight word
+         * 0. */
         size_t w = i < 5u ? 2u : (i < 13u ? 1u : 0u);
         word[w] = word[w] << 4 | (uint32_t)v;
     }

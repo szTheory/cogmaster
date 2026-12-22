@@ -371,9 +371,12 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"poison", test_poison}, {"exact_malloc", test_exact_malloc},
-    {"tags", test_tags},     {"refusals", test_refusals},
-    {"range", test_range},   {"outputs", test_outputs},
+    {"poison", test_poison},
+    {"exact_malloc", test_exact_malloc},
+    {"tags", test_tags},
+    {"refusals", test_refusals},
+    {"range", test_range},
+    {"outputs", test_outputs},
     {"keyboard_ignored", test_keyboard_ignored},
 };
 

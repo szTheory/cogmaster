@@ -27,17 +27,17 @@
 #define WORK_FRAMES 64
 
 /* The 62 matrix cells in row-major order (docs/hardware/keyboard.md). Row 3 column 8 is the minus
-   key; the unused cells (row 4 column 4, row 5 columns 4 and 7, row 6 columns 4 and 7) are absent. */
+   key; the unused cells (row 4 column 4, row 5 columns 4 and 7, row 6 columns 4 and 7) are absent.
+ */
 static const struct {
     unsigned row, col;
 } cells[62] = {
-    {0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}, {0, 7}, {0, 8},
-    {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7}, {1, 8},
-    {2, 0}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 5}, {2, 6}, {2, 7}, {2, 8},
-    {3, 0}, {3, 1}, {3, 2}, {3, 3}, {3, 4}, {3, 5}, {3, 6}, {3, 7}, {3, 8},
-    {4, 0}, {4, 1}, {4, 2}, {4, 3}, {4, 5}, {4, 6}, {4, 7}, {4, 8},
-    {5, 0}, {5, 1}, {5, 2}, {5, 3}, {5, 5}, {5, 6}, {5, 8}, {5, 11},
-    {6, 0}, {6, 1}, {6, 2}, {6, 3}, {6, 5}, {6, 6}, {6, 8}, {6, 9}, {6, 10}, {6, 11},
+    {0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5},  {0, 6},  {0, 7},  {0, 8}, {1, 0}, {1, 1},
+    {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7},  {1, 8},  {2, 0},  {2, 1}, {2, 2}, {2, 3},
+    {2, 4}, {2, 5}, {2, 6}, {2, 7}, {2, 8}, {3, 0},  {3, 1},  {3, 2},  {3, 3}, {3, 4}, {3, 5},
+    {3, 6}, {3, 7}, {3, 8}, {4, 0}, {4, 1}, {4, 2},  {4, 3},  {4, 5},  {4, 6}, {4, 7}, {4, 8},
+    {5, 0}, {5, 1}, {5, 2}, {5, 3}, {5, 5}, {5, 6},  {5, 8},  {5, 11}, {6, 0}, {6, 1}, {6, 2},
+    {6, 3}, {6, 5}, {6, 6}, {6, 8}, {6, 9}, {6, 10}, {6, 11},
 };
 
 struct frame {
@@ -243,7 +243,8 @@ static void compute(const struct frame *script, int sc3000, struct expected *ex)
     for (unsigned id = 0x20u; id <= 0x24u; id++) {
         ex->present[id] = 1;
     }
-    /* Records 25-28: row 7 pads, row 7 ignoring a held key, the ghosting pattern and its control. */
+    /* Records 25-28: row 7 pads, row 7 ignoring a held key, the ghosting pattern and its control.
+     */
     ex->value[0x25] = pair_read(sc3000, &script[0], 7u);
     ex->value[0x26] = pair_read(sc3000, &script[1], 7u);
     ex->value[0x27] = pair_read(sc3000, &script[62], 1u);
@@ -332,9 +333,12 @@ static int split(char *line, char sep, char **fields, int max)
 
 static int hexval(char c)
 {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
     return -1;
 }
 
