@@ -127,6 +127,10 @@ outside the model. The other three SG-1000 boards remain unsupported, below. Sou
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
 
+An SC-3000 image is identified by its catalog hash, a valid ROM header, the two SC-3000 signatures or
+an exact 2 or 4 MiB body, in that order; the signature can select the machine for an unregistered
+headerless image that merely holds those bytes.
+
 ## Unsupported by design
 
 A table row can name a cartridge this core does not run. The probe returns the unsupported-board status with

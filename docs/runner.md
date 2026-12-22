@@ -70,7 +70,7 @@ cogmaster-run --help | --version
 | Option | Meaning |
 |---|---|
 | `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
-| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
+| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then an exact 2 or 4 MiB body, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
 | `--video-mode NAME` | `auto`, `sms` or `gg`; video selection is independent of the machine profile. |
@@ -96,6 +96,15 @@ cogmaster-run --help | --version
 
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
+
+`--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
+header, then the SC-3000 signature; if none of those decides, an exact 2 or 4 MiB body is the SC-3000's
+Multicart or Megacart, and only then does the `.gg`, `.sg` or `.sc` name choose. The length rule outranks
+the name, so a 2 MiB file called `.gg` runs as an SC-3000. The signature is a plain heuristic, not an
+SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
+ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
+and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
+therefore loses 6 KiB of work RAM, with no message.
 
 `--boot` and `--bios` are described in [bios.md](bios.md).
 
