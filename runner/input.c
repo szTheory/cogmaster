@@ -40,9 +40,34 @@ static int input_axis(const char *line, size_t at, const char *name, int32_t *ou
     return 1;
 }
 
+/* Parses " keys=" and exactly 21 hex digits at p: 84 bits, row-major and most significant first,
+   so digit 0 is bits 83-80 and digit 20 is bits 3-0. Word 2 holds bits 64-83, so its top twelve
+   bits stay 0 and the reserved tail is never set. Returns 0 for any other bytes. */
+static int input_keys(const char *p, uint32_t keys[3])
+{
+    if (memcmp(p, " keys=", 6u) != 0) {
+        return 0;
+    }
+    p += 6;
+    uint32_t word[3] = {0u, 0u, 0u};
+    for (size_t i = 0u; i < 21u; i++) {
+        int v = input_hex(p[i]);
+        if (v < 0) {
+            return 0;
+        }
+        /* The first five digits fill word 2 (20 bits), the next eight word 1, the last eight word 0. */
+        size_t w = i < 5u ? 2u : (i < 13u ? 1u : 0u);
+        word[w] = word[w] << 4 | (uint32_t)v;
+    }
+    keys[0] = word[0];
+    keys[1] = word[1];
+    keys[2] = word[2];
+    return 1;
+}
+
 int cogmaster__input_read(FILE *f, cogmaster_input *out)
 {
-    char line[96];
+    char line[128];
     size_t n = 0u;
     int ch;
     while ((ch = fgetc(f)) != EOF) {
@@ -66,7 +91,9 @@ int cogmaster__input_read(FILE *f, cogmaster_input *out)
     } else if (!feof(f)) {
         return 2;
     }
-    if ((n != 35u && n != 75u) || memcmp(line, "p1=", 3u) != 0 ||
+    int has_axes = n == 75u || n == 102u;
+    int has_keys = n == 62u || n == 102u;
+    if ((n != 35u && n != 62u && n != 75u && n != 102u) || memcmp(line, "p1=", 3u) != 0 ||
         memcmp(line + 5u, " p2=", 4u) != 0 || memcmp(line + 11u, " pause=", 7u) != 0 ||
         memcmp(line + 19u, " reset=", 7u) != 0 || memcmp(line + 27u, " start=", 7u) != 0) {
         return 2;
@@ -80,9 +107,12 @@ int cogmaster__input_read(FILE *f, cogmaster_input *out)
     }
     cogmaster_input in = {0};
     in.size = sizeof in;
-    if (n == 75u &&
+    if (has_axes &&
         (!input_axis(line, 35u, "x1", &in.x1) || !input_axis(line, 45u, "y1", &in.y1) ||
          !input_axis(line, 55u, "x2", &in.x2) || !input_axis(line, 65u, "y2", &in.y2))) {
+        return 2;
+    }
+    if (has_keys && !input_keys(line + (has_axes ? 75u : 35u), in.keys)) {
         return 2;
     }
     in.p1 = (uint32_t)(a * 16 + b);

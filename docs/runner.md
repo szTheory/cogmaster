@@ -50,9 +50,17 @@ controller. Deltas apply once per frame, so the same digits in two records are t
 are in the digest the `--expect` line prints, so a delta script is told apart from the same buttons without
 motion.
 
+A record may also carry the keyboard as an optional last field: ` keys=` and exactly 21 hexadecimal digits,
+84 bits, row-major and most significant first, so the last digit is bits 3-0 and bit `(row*12 + col)` is one
+matrix cell. With the four axes the line is 102 bytes; without them, 62. The five base fields are required on
+every record; `keys=` is optional and, when present, the last field. A line is 35, 62, 75 or 102 bytes and
+nothing between, and the 35- and 75-byte forms mean no key is held. A 20- or 22-digit field, a non-hex digit, a
+`keys=` field that is not last, or any other length exits 2 before frame 1. Keys are stored and ignored on a
+machine with no keyboard.
+
 Record 1 applies before frame 1. For example, released, `p1=10`, `p1=10`, released means the first press
-is visible to CPU reads in frame 2, remains held in frame 3, and releases in frame 4. All five fields are
-required on every record. Pause is edge-triggered by the core; Reset and native Game Gear Start are levels.
+is visible to CPU reads in frame 2, remains held in frame 3, and releases in frame 4. Pause is edge-triggered
+by the core; Reset and native Game Gear Start are levels.
 
 ## Synopsis
 

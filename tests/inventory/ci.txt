@@ -822,6 +822,7 @@ runner.input	portable,runner
 runner.input.axes_device	portable,runner
 runner.input.axes_equivalent	portable,runner
 runner.input.axes_grammar	portable,runner
+runner.input.keys_grammar	portable,runner
 runner.lag	portable,runner
 runner.load.machine_auto	portable,runner
 runner.load.region	portable,runner

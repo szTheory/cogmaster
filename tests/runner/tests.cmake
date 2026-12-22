@@ -627,6 +627,63 @@ if(CMAKE_SCRIPT_MODE_FILE)
     write_bytes("${OUT}" CRLF "${base} x1=+32767 y1=-32767 x2=-32767 y2=+32767\n")
     file(APPEND "${OUT}" "${good}")
     expect_exit(0 "frame 2 sha256" --frames 2 --port1 sports --port2 sports --input ${OUT} --hash)
+  elseif(CASE STREQUAL "keys_grammar")
+    # The keys= field: an optional last field of 21 hex digits, 84 bits row-major and most
+    # significant first. 62 bytes without axes, 102 with them; 35 and 75 stay no-keys.
+    set(base "p1=00 p2=00 pause=0 reset=0 start=0")
+    set(axes " x1=+00000 y1=+00000 x2=+00000 y2=+00000")
+    set(none " keys=000000000000000000000")
+    write_bytes("${OUT}.k62" UNIX "${base}${none}\n")
+    write_bytes("${OUT}.k102" UNIX "${base}${axes}${none}\n")
+    expect_exit(0 "frame 1 sha256" --frames 1 --input ${OUT}.k62 --hash)
+    expect_exit(0 "frame 1 sha256" --frames 1 --port1 sports --port2 sports
+      --input ${OUT}.k102 --hash)
+    # A 20- or 22-digit field, a non-hex digit, a keys field that is not last, and a 103-byte
+    # line are all exit 2 before frame 1.
+    set(bad "")
+    list(APPEND bad "${base} keys=00000000000000000000\n")
+    list(APPEND bad "${base} keys=0000000000000000000000\n")
+    list(APPEND bad "${base} keys=00000000000000000000g\n")
+    list(APPEND bad "${base} keys=000000000000000000000${axes}\n")
+    list(APPEND bad "${base}${axes}${none}0\n")
+    list(APPEND bad "${base}${axes} keys=00000000000000000000\n")
+    foreach(body IN LISTS bad)
+      write_bytes("${OUT}.bad" UNIX "${body}")
+      expect_exit(2 "^cogmaster-run: input file error[^\n]*\n$" --frames 1 --input ${OUT}.bad
+        --hash)
+    endforeach()
+    # The digits are most significant first: the rightmost digit is bit 0 (row 0 col 0) and the
+    # leftmost is bit 83. A 2 KiB SC-3000 image selects row 0 and reads port A into $C001, so bit 0
+    # gives $FE while a leftmost digit 8 (bit 83, not in row 0) leaves $FF. The code is di; ld
+    # sp,$DFF0; ld a,$92; out ($DF),a; xor a; out ($DE),a; in a,($DC); ld ($C001),a; halt, padded
+    # with HALT to 2 KiB.
+    set(code "")
+    foreach(hex IN ITEMS F3 31 F0 DF 3E 92 D3 DF AF D3 DE DB DC 32 01 C0 76)
+      math(EXPR dec "0x${hex}" OUTPUT_FORMAT DECIMAL)
+      string(ASCII ${dec} ch)
+      string(APPEND code "${ch}")
+    endforeach()
+    string(ASCII 118 halt)
+    string(REPEAT "${halt}" 2031 filler)
+    file(WRITE "${OUT}.sg" "${code}${filler}")
+    write_bytes("${OUT}.expect0" UNIX "ram@1:$C001=FE\n")
+    write_bytes("${OUT}.expect83" UNIX "ram@1:$C001=FF\n")
+    write_bytes("${OUT}.k0" UNIX "${base} keys=000000000000000000001\n")
+    write_bytes("${OUT}.k83" UNIX "${base} keys=800000000000000000000\n")
+    expect_exit(0 "kind=1 frame=1 address=C001 pass" --machine sc3000 --frames 1
+      --input ${OUT}.k0 --expect ${OUT}.expect0 ${OUT}.sg)
+    expect_exit(0 "kind=1 frame=1 address=C001 pass" --machine sc3000 --frames 1
+      --input ${OUT}.k83 --expect ${OUT}.expect83 ${OUT}.sg)
+    # A non-SC machine stores and ignores the keys: a 62-byte line with keys set hashes exactly as
+    # the 35-byte line on the same profile.
+    write_bytes("${OUT}.plain" UNIX "${base}\n")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sms --input ${OUT}.k62 --hash
+      RESULT_VARIABLE keys_rc OUTPUT_VARIABLE keys_out ERROR_VARIABLE keys_out)
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sms --input ${OUT}.plain --hash
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_out)
+    if(NOT keys_rc STREQUAL "0" OR NOT plain_rc STREQUAL "0" OR NOT keys_out STREQUAL plain_out)
+      message(FATAL_ERROR "keys on a non-SC machine: ${keys_rc}/${plain_rc}\n${keys_out}\n${plain_out}")
+    endif()
   elseif(CASE STREQUAL "axes_device")
     # Motion on a port whose resolved device takes none is exit 2 before frame 1, naming both.
     set(base "p1=00 p2=00 pause=0 reset=0 start=0")
@@ -2382,6 +2439,13 @@ foreach(axes_case IN ITEMS axes_grammar axes_device axes_equivalent)
       -DOUT=${PROJECT_BINARY_DIR}/tests/${axes_case}.expect -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 30)
 endforeach()
+# Fault prevented: a keys field of the wrong length, a non-hex digit, a field that is not last or a
+# line of the wrong length being accepted, or a 21-digit vector decoded least significant first.
+# Timeout: 30 s floor; one small ROM and a handful of short runs.
+cogmaster_add_test(NAME runner.input.keys_grammar
+  COMMAND ${runner_check} -DCASE=keys_grammar
+    -DOUT=${PROJECT_BINARY_DIR}/tests/keys_grammar.expect -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 30)
 foreach(eyes_case IN ITEMS line probe)
   cogmaster_add_test(NAME runner.eyes.${eyes_case}
     COMMAND ${runner_check} -DCASE=eyes_${eyes_case}
