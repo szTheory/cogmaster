@@ -17,7 +17,8 @@ Either port can hold any controller its machine allows. The Game Gear has its ow
 so it holds no Light Phaser; the Mark III is not a profile. The SC-3000's keyboard row 7 has no TH line, so it takes
 only a pad or nothing, and an explicit non-pad choice is refused. The keyboard itself is not a controller device: it
 is read through the PPI matrix described in [hardware/keyboard.md](hardware/keyboard.md), not selected by
-`--port1`/`--port2`.
+`--port1`/`--port2`. A key bitmap handed to a machine with no keyboard is stored and ignored, never refused,
+so a host can poll the keyboard unconditionally.
 
 ## Which controller a port gets
 

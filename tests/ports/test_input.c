@@ -72,6 +72,23 @@ static cogmaster *make(int loaded)
     return m;
 }
 
+/* An unloaded instance of `machine` with the 1 KiB image loaded into it. */
+static cogmaster *make_machine(uint32_t machine)
+{
+    cogmaster *m = make(0);
+    memset(image, 0x76, sizeof image);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = machine;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_NTSC;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
 /* A full-size object, tag as given, every byte from `from` on poisoned. */
 static cogmaster_input poisoned(uint32_t tag, size_t from)
 {
@@ -279,6 +296,31 @@ static void test_range(void)
     cogmaster_destroy(m);
 }
 
+/* A key bitmap handed to a machine with no keyboard is stored and ignored,
+   never refused, so a host can poll the keyboard unconditionally: the pads
+   answer unchanged and no key is read. */
+static void test_keyboard_ignored(void)
+{
+    static const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_SG1000};
+    for (size_t k = 0; k < sizeof machines / sizeof machines[0]; k++) {
+        cogmaster *m = make_machine(machines[k]);
+        cogmaster_input in = poisoned(0u, sizeof in);
+        in.size = (uint32_t)sizeof in;
+        in.keys[0] = 0x00000001u; /* row 0 column 0 */
+        in.keys[1] = 1u << 12;    /* row 3 column 8, the minus key */
+        CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->pending_input.keys[0], 0x00000001u);
+        CHECK_EQ_U64(m->pending_input.keys[1], 1u << 12);
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->input.keys[0], 0x00000001u);
+        CHECK_EQ_U64(m->input.keys[1], 1u << 12);
+        /* The pad path is unchanged: released pads read $FF at $DC and $DD. */
+        CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+        CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0xFF);
+        cogmaster_destroy(m);
+    }
+}
+
 /* A block of exactly `size` bytes with a poisoned pad after it, so a write
    past the requested size shows on every lane and not only under the
    address sanitizer. The exact block is checked by that lane. */
@@ -331,6 +373,7 @@ static const struct {
     {"poison", test_poison}, {"exact_malloc", test_exact_malloc},
     {"tags", test_tags},     {"refusals", test_refusals},
     {"range", test_range},   {"outputs", test_outputs},
+    {"keyboard_ignored", test_keyboard_ignored},
 };
 
 int main(int argc, char **argv)

@@ -656,6 +656,7 @@ ports.gun.seen_expiry	portable,ports
 ports.gun.th_toggle	portable,ports
 ports.gun.walk	portable,ports
 ports.input.exact_malloc	portable,ports
+ports.input.keyboard_ignored	portable,ports
 ports.input.outputs	portable,ports
 ports.input.poison	portable,ports
 ports.input.range	portable,ports

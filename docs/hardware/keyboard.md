@@ -127,6 +127,22 @@ leaving the directions and the rest of the latch alone. The control register rea
 `$FF`, which is ares' and SMS Power's model. MAME's generic 8255 returns the control word instead; that is a recorded disagreement, not a measurement,
 and the project follows ares and SMS Power.
 
+## RESET and pause
+
+RESET is not a matrix cell: it is a separate key wired to the Z80 `/NMI` line.
+On the SC-3000 the core queues one NMI to `$0066` on each 0 to 1 edge of the
+host's RESET level. The edge is computed at the frame boundary from the pending
+level against the input already latched, so a held key counts once; releasing
+and pressing again counts once more. RESET is never a CPU reset: the machine,
+the PPI latches and the work RAM keep their contents, so a keyboard title can
+restart itself without losing the console. The edge is a flag the Z80 already
+saves, so a pending RESET rides a saved state and runs on the instance it is
+loaded into.
+
+The SC-3000 has no Pause button. The pause pair is forced to 0 on the console,
+so a host that polls a Pause key cannot leave the VDP paused; on the Master
+System and the Game Gear the pause edge is unchanged.
+
 The matrix, the `keys[3]` input surface, the ghosting model, the RESET key on
 the Z80 `/NMI` line (handled at `$0066`) and state format 20 are all in place;
-the RESET key and the two hosts' key polling are the remaining keyboard steps.
+the two hosts' key polling is the remaining keyboard step.
