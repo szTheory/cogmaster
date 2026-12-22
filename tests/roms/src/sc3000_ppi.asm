@@ -15,7 +15,7 @@
 ; the same 12 bits are the standard SG-1000 pad layout. Port A is pad 1 bits
 ; 0-5 and pad 2 Up/Down in bits 6-7; port B is pad 2 Left/Right/TL/TR in bits
 ; 0-3 with $70 above them; port C and the control register read $FF. A write
-; latches nothing in phase 53.
+; stores the row latch.
 ;
 ; Mailbox records, value low byte $DC then high byte $DD unless noted:
 ;   01        frame 1, before any $DE write (the boot row)
@@ -23,7 +23,7 @@
 ;   08-0D     frames 8-13, one pad 2 bit held (Up to TR)
 ;   0E        frame 14, every pad bit held
 ;   10        frame 14, after $DE = 0: $DE low then $DF high
-;   0F        frame 15, released
+;   0F        frame 15, row 0 with no keys pressed
 ; ROM id 12.
 .MEMORYMAP
 DEFAULTSLOT 0
@@ -77,7 +77,8 @@ sweep_loop:
 
     ; Frame 14: every pad bit held. Read the pair as id $0E, then write
     ; $DE = 0 and read port C and the control register as id $10. The write
-    ; comes after the boot-row read and latches nothing in phase 53.
+    ; comes after the boot-row read and stores the row latch: $DE = 0 selects
+    ; row 0.
     call read_pair
     ld a,$0E
     call mb_record
