@@ -1074,6 +1074,17 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT hash_sg STREQUAL hash_sc)
       message(FATAL_ERROR "game.sg and game.sc hashed different frames: ${hash_sg} != ${hash_sc}")
     endif()
+  elseif(CASE STREQUAL "load_sc3000")
+    # --machine sc3000 selects the 2 KiB work-RAM profile: the owned sc3000_ram fixture's last
+    # record reads the byte left at $C000 on the SC-3000 and the $B1 written at $C400 on the
+    # 1 KiB SG-1000 control, so a value mapped to the wrong profile fails while both exit 0. A
+    # plain 2 KiB image also runs clean under the name.
+    expect_exit(0 "0B=0017 flags=1" --frames 20 --mailbox --machine sc3000 ${FIXTURES}/sc3000_ram.sg)
+    expect_exit(0 "0B=00B1 flags=1" --frames 20 --mailbox --machine sg1000 ${FIXTURES}/sc3000_ram.sg)
+    string(ASCII 118 halt)
+    string(REPEAT "a" 2047 padding)
+    write_bytes("${OUT}/halt2k.sg" UNIX "${halt}${padding}")
+    expect_exit(0 "^$" --frames 1 --machine sc3000 "${OUT}/halt2k.sg")
   elseif(CASE STREQUAL "probe_sc3000")
     # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
     # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
@@ -2835,6 +2846,16 @@ cogmaster_add_test(NAME runner.load.sg1000
   COMMAND ${runner_check} -DCASE=load_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: --machine sc3000 mapped to the SG-1000's 1 KiB profile or dropped from the
+# parser, so a host asking for the SC-3000 silently gets another machine.
+# Timeout: 10 s floor; two 20-frame mailbox runs of the fixture and one 1-frame HALT run.
+if(COGMASTER_FIXTURES)
+  cogmaster_add_test(NAME runner.load.sc3000
+    COMMAND ${runner_check} -DCASE=load_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
+      -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
+endif()
 
 # Fault prevented: a machine and region no console had, or a board the core
 # cannot run, reported as a failure instead of a refusal.
