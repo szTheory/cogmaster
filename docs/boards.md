@@ -120,8 +120,9 @@ ten-byte signature make the Castle and Dahjee A probes far harder to spoof than 
 report `COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG1000`, so the public board list, the
 API and the state layout do not change.
 
-The SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not modelled. The other three
-SG-1000 boards remain unsupported, below. Sources: preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and
+The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz; only
+its keyboard and the Megacart mappers remain outside the model. The other three SG-1000 boards
+remain unsupported, below. Sources: preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and
 MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE.
 
 ## Unsupported by design
@@ -197,7 +198,8 @@ In explicit SMS video mode Start instead raises the edge-detected Pause NMI.
 System II), `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_GG` (2), or
 `COGMASTER_MACHINE_SMS1` (3, the 315-5124 VDP), or
 `COGMASTER_MACHINE_SG1000` (4, the TMS9918A), or `COGMASTER_MACHINE_SC3000`
-(5, the same TMS9918A with 2 KiB of work RAM). SMS1 uses the console boot and
+(5, the same TMS9918A with 2 KiB of work RAM, no BIOS, no `$3E`/`$3F` and the SG-1000 family's PAL
+rule). SMS1 uses the console boot and
 port rules with address masks described in [video](hardware/video.md). The
 SG-1000 family has no BIOS or FM unit: a BIOS, FM on or Game Gear video on
 either returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SC-3000's 8255 PPI
@@ -208,7 +210,8 @@ mappers are not modelled.
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game
 Gear and no Japanese console was made for PAL, so `COGMASTER_TV_PAL` with either returns
-`COGMASTER_STATUS_ERR_PROFILE_REJECTED`; the SG-1000 is NTSC only, so PAL with it is refused too.
+`COGMASTER_STATUS_ERR_PROFILE_REJECTED`; an SG-1000 or SC-3000 takes PAL on export only, at 313 lines
+and 50.1589737 Hz.
 
 The libretro adapter reports the completed field geometry and notifies changes during
 `retro_run`, continuing delivery if the frontend rejects the notification. Conversion

@@ -176,23 +176,29 @@ be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front
 of 16 KiB the first 512 bytes are a copier's header and are skipped. The library copies the rest into one buffer
 from your allocator, padded with `$FF` to a multiple of 16 KiB, so you may free your copy once `load` returns.
 The library guesses the cartridge's board from the image (see [Probing an image](boards.md#probing-an-image)) and maps it
-at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000, mirrored through `$FFFF`); an image on
+at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000 and 2 KiB on the SC-3000, mirrored through `$FFFF`); an image on
 no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
 add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
 are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,
-`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take a 1,024-byte Game Gear image or an 8,192, 131,072 or 262,144-byte
+`$AB` at `$C000` on the Master System, and stack pointer 0 with no `$AB` on the SG-1000 family, program counter 0. A BIOS in `cogmaster_media` boots from it instead: `bios` and `bios_size` take a 1,024-byte Game Gear image or an 8,192, 131,072 or 262,144-byte
 Master System image, are read only when the size tag covers `bios_size`, and are both set or both zero
 (`COGMASTER_STATUS_ERR_ARGUMENT`). A size that does not belong to the machine returns
-`COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; only the SG-1000 returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
+`COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; only the SG-1000 family returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
 destroy, and keeps it across a reset; a state saved under one boot mode or BIOS is refused by another. See the BIOS
 guide, `docs/bios.md`. Each `load` restarts the frame count and clears the fault record.
 
 `cogmaster_run_frame` runs one frame: 262 lines, 179,208 ticks of the 315/88 MHz × 3 (about 10,738,636 Hz) tick clock, on NTSC, and
-313 lines, 214,092 ticks of the 10,640,684.8 Hz (53,203,424 / 5) clock, on PAL. The CPU runs whole instructions,
+313 lines, 214,092 ticks on PAL. A Master System PAL frame runs on the 10,640,684.8 Hz (53,203,424 / 5) clock, 49.70146 Hz;
+an SG-1000 or SC-3000 PAL frame keeps the 10,738,635 Hz family crystal and runs at 50.1589737 Hz (3,579,545 / 71,364). The CPU runs whole instructions,
 so a frame stops at the first instruction boundary at or after its end, at most 69 ticks late, and the next frame
 ends one frame length after this one should have: the frames never drift. If `out`, a
 `cogmaster_run_result`, is not NULL it receives `stop`, always `COGMASTER_STOP_FRAME` in this release, and
 `overshoot_ticks`, the ticks run past the frame's end (always 0 for the test card).
+
+The PAL SG-1000 and SC-3000 model is MAME's: `TOTAL_VERT_PAL 313` in `tms9928a.h` and
+`TMS9929A(..., 10.738635_MHz_XTAL)` in `sg1000.cpp` at the pin in PROVENANCE. It is
+emulator-decided rather than document-decided, and two sources disagree: the docs.rs TMS9929A data
+sheet gives a 10.6875 MHz crystal, and ares wraps its PAL SG field at 262 lines. Neither is followed.
 
 The Master System's Pause button reaches the CPU as on the console: a press raises the CPU's non-maskable interrupt
 at the start of the frame's last line, tick 611 of line 260 on NTSC and of line 311 on PAL, wherever in the frame it
@@ -235,8 +241,8 @@ it copies the smaller of `capacity` and what is pending, in sample frames, into 
 `channels` and `dropped`. A sample frame is one `int16_t` when `channels` is 1 (the Master System) and a left
 and right pair when it is 2 (the Game Gear, in either video mode). Set `size` to `sizeof(cogmaster_audio)`.
 
-Every NTSC frame holds 801 or 802 sample frames and every PAL frame 965 or 966, never padded. After F frames the
-total is floor(F × 3,504,512 / 4,375) on NTSC and floor(F × 685,094,400 / 709,379) on PAL. Frames you do not
+Every NTSC frame holds 801 or 802 sample frames, every Master System PAL frame 965 or 966 and every SG-1000 or SC-3000 PAL frame 956 or 957, never padded. After F frames the
+total is floor(F × 3,504,512 / 4,375) on NTSC, floor(F × 685,094,400 / 709,379) on a Master System PAL and floor(F × 4,186,688 / 4,375) on an SG-1000 or SC-3000 PAL. Frames you do not
 take before the next `cogmaster_run_frame` are lost and counted in `dropped`, the total since load or POWER
 reset. Before the first frame after a load, `written` is 0.
 
@@ -340,19 +346,19 @@ Persistent cartridge RAM has its own calls; see [saves.md](saves.md).
 
 `cogmaster_get_info` fills a `cogmaster_info` for the loaded machine, so a host need not hard-code it:
 
-| Field | Master System | Game Gear | SG-1000 |
-|---|---|---|---|
-| `machine` | `COGMASTER_MACHINE_SMS2` | `COGMASTER_MACHINE_GG` | `COGMASTER_MACHINE_SG1000` |
-| `crop_w`, `crop_h` | 256, 192 | 160, 144 | 256, 192 |
-| `field_w`, `field_h` | 256, 192 | 256, 192 | 256, 192 |
-| `max_w`, `max_h` | 256, 240 | 256, 240 | 256, 240 |
-| `fps_num`, `fps_den` | 1,640,625 / 27,379 (about 59.92 Hz); on PAL 13,300,856 / 267,615 (about 49.70 Hz) | 1,640,625 / 27,379 | 1,640,625 / 27,379 |
-| `par_num`, `par_den` | 8 / 7 | 6 / 5 | 8 / 7 |
-| `region` | the loaded region: `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN` | the same | the same |
-| `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` | `COGMASTER_TV_NTSC` |
-| `audio_channels` | 1 | 2 | 1 |
-| `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
-| `bios_size` | 0 under fast boot, else the image size: 8,192, 131,072 or 262,144 | 0 under fast boot, else 1,024 | 0 (a BIOS is refused) |
+| Field | Master System | Game Gear | SG-1000 | SC-3000 |
+|---|---|---|---|---|
+| `machine` | `COGMASTER_MACHINE_SMS2` | `COGMASTER_MACHINE_GG` | `COGMASTER_MACHINE_SG1000` | `COGMASTER_MACHINE_SC3000` |
+| `crop_w`, `crop_h` | 256, 192 | 160, 144 | 256, 192 | 256, 192 |
+| `field_w`, `field_h` | 256, 192 | 256, 192 | 256, 192 | 256, 192 |
+| `max_w`, `max_h` | 256, 240 | 256, 240 | 256, 240 | 256, 240 |
+| `fps_num`, `fps_den` | 1,640,625 / 27,379 (about 59.92 Hz); on PAL 13,300,856 / 267,615 (about 49.70 Hz) | 1,640,625 / 27,379 | 1,640,625 / 27,379; on PAL 3,579,545 / 71,364 (about 50.16 Hz) | 1,640,625 / 27,379; on PAL 3,579,545 / 71,364 (about 50.16 Hz) |
+| `par_num`, `par_den` | 8 / 7 | 6 / 5 | 8 / 7 | 8 / 7 |
+| `region` | the loaded region: `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN` | the same | the same | the same |
+| `tv` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | `COGMASTER_TV_NTSC` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` | the loaded video standard: `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL` |
+| `audio_channels` | 1 | 2 | 1 | 1 |
+| `fm` | `COGMASTER_FM_ON` or `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` | `COGMASTER_FM_OFF` |
+| `bios_size` | 0 under fast boot, else the image size: 8,192, 131,072 or 262,144 | 0 under fast boot, else 1,024 | 0 (a BIOS is refused) | 0 (a BIOS is refused) |
 
 `region` and `tv` are never AUTO: they report what `load` resolved. The pixel aspect ratio is reported, never
 applied. `max_w` × `max_h` sizes a buffer for any frame.
@@ -370,7 +376,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_NO_MEMORY` | 3 | `alloc` returned NULL in `cogmaster_create` (`*out` is left as it was) or in `cogmaster_load` |
 | `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` | 4 | `pitch_bytes` is below `w × 2` for the rectangle requested |
 | `COGMASTER_STATUS_ERR_NO_CONTENT` | 5 | `cogmaster_run_frame`, `cogmaster_get_frame`, `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace` or `cogmaster_reset` before a successful `cogmaster_load` |
-| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` with PAL, FM on, a BIOS or Game Gear video |
+| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` or `COGMASTER_MACHINE_SC3000` with FM on, a BIOS or Game Gear video |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
@@ -378,7 +384,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 | `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
-| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 profile is refused for every kind; a Pro Action Replay or X-Terminator add is admitted inside `$C000`-`$DFFF` work RAM |
+| `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 family profile is refused for every kind; a Pro Action Replay or X-Terminator add is admitted inside `$C000`-`$DFFF` work RAM |
 
 | Function | Can return |
 |---|---|
