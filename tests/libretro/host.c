@@ -29,6 +29,7 @@
 #include "../check.h"
 #include "cogmaster.h"
 #include "libretro.h"
+#include "keyboard.h"
 #include "palette.h"
 #include "sha256.h"
 #include "../fixtures/play.h"
@@ -371,6 +372,12 @@ static int content_gg;
 /* The keyboard mode: the frontend reports the matrix's row 0 col 0 key (RETROK_1) as down on the
    keyboard device, so a poll that reaches the PPI is proved while no pad is attached. */
 static int keyboard_mode;
+/* The fixture leg: the assembled sc3000_keyboard.sg is driven through the frontend keyboard, joypad
+   and Select interfaces one frame at a time, so the fixture's mailbox must match the runner's. */
+static int kb_fixture_mode;
+static unsigned kb_keys[8];
+static int kb_key_count;
+static unsigned kb_p1, kb_p2, kb_reset;
 static unsigned descriptors_calls, controllers_calls;
 static unsigned options_calls;
 static const char *option_machine, *option_mode, *option_region, *option_aspect, *option_view,
@@ -572,6 +579,33 @@ static void RETRO_CALLCONV on_poll(void)
 
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    if (kb_fixture_mode) {
+        if (device == RETRO_DEVICE_KEYBOARD && port == 0u && index == 0u) {
+            for (int i = 0; i < kb_key_count; i++) {
+                if (id == (unsigned)kb_keys[i]) {
+                    return 1;
+                }
+            }
+            return 0;
+        }
+        if (device == RETRO_DEVICE_JOYPAD && index == 0u) {
+            if (id == (unsigned)RETRO_DEVICE_ID_JOYPAD_SELECT) {
+                return kb_reset != 0u ? 1 : 0;
+            }
+            static const unsigned btn[6] = {
+                RETRO_DEVICE_ID_JOYPAD_UP,    RETRO_DEVICE_ID_JOYPAD_DOWN,
+                RETRO_DEVICE_ID_JOYPAD_LEFT,  RETRO_DEVICE_ID_JOYPAD_RIGHT,
+                RETRO_DEVICE_ID_JOYPAD_B,     RETRO_DEVICE_ID_JOYPAD_A};
+            unsigned pad = port == 0u ? kb_p1 : kb_p2;
+            for (int b = 0; b < 6; b++) {
+                if (id == (unsigned)btn[b]) {
+                    return (int16_t)((pad >> b) & 1u);
+                }
+            }
+            return 0;
+        }
+        return 0;
+    }
     if (keyboard_mode && port == 0u && device == RETRO_DEVICE_KEYBOARD && index == 0u &&
         id == (unsigned)RETROK_1) {
         return 1;
@@ -1489,6 +1523,150 @@ static int keyboard_test(void)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* The fixture leg: the same assembled sc3000_keyboard.sg the runner's mailbox test judges is loaded
+   through the frontend, its 68-frame script supplied through the keyboard device (the 62 cells one
+   key per frame, then the ghosting pattern and its control), the pads on frame 1 and Select on the
+   RESET frames. Every record of the resulting mailbox must equal the oracle-validated CSV row, so
+   the fixture's protocol is reachable through the libretro host as well as the runner. */
+static void kb_set_frame(unsigned f)
+{
+    kb_key_count = 0;
+    kb_p1 = 0u;
+    kb_p2 = 0u;
+    kb_reset = 0u;
+    if (f == 1u) {
+        kb_p1 = 0x21u;
+        kb_p2 = 0x0Cu;
+    }
+    if ((f >= 11u && f <= 16u) || (f >= 35u && f <= 40u)) {
+        kb_reset = 1u;
+    }
+    if (f <= 62u) {
+        kb_keys[kb_key_count++] = lr_keyboard[f - 1u].retrok;
+    } else if (f == 63u) {
+        kb_keys[kb_key_count++] = lr_keyboard[0].retrok;
+        kb_keys[kb_key_count++] = lr_keyboard[9].retrok;
+        kb_keys[kb_key_count++] = lr_keyboard[1].retrok;
+    } else if (f == 64u) {
+        kb_keys[kb_key_count++] = lr_keyboard[9].retrok;
+    }
+}
+
+/* Reads the sc3000 rows of the CSV into value[id]; returns 1 when the file opens. */
+static int kb_csv(const char *path, unsigned *value, int *present)
+{
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        return 0;
+    }
+    char line[1024];
+    if (fgets(line, sizeof line, f) == NULL) {
+        fclose(f);
+        return 0;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "sc3000_keyboard,", 16u) != 0) {
+            continue;
+        }
+        char *p = line + 16;
+        char *c1 = strchr(p, ',');
+        if (c1 == NULL) {
+            continue;
+        }
+        *c1 = '\0';
+        unsigned id = (unsigned)strtoul(p, NULL, 16);
+        char *prof = c1 + 1;
+        if (strncmp(prof, "sc3000,", 7u) != 0) {
+            continue;
+        }
+        char *exp = prof + 7;
+        char *c2 = strchr(exp, ',');
+        if (c2 != NULL) {
+            *c2 = '\0';
+        }
+        if (id <= 0x2Cu) {
+            value[id] = (unsigned)strtoul(exp, NULL, 16);
+            present[id] = 1;
+        }
+    }
+    fclose(f);
+    return 1;
+}
+
+static int keyboard_fixture(const char *image_path, const char *csv_path)
+{
+    static uint8_t image[32768];
+    FILE *file = fopen(image_path, "rb");
+    if (file == NULL) {
+        fprintf(stderr, "keyboard: cannot open %s\n", image_path);
+        return 1;
+    }
+    if (fread(image, 1u, sizeof image, file) != sizeof image) {
+        fprintf(stderr, "keyboard: %s is not 32 KiB\n", image_path);
+        fclose(file);
+        return 1;
+    }
+    fclose(file);
+    unsigned value[0x2D] = {0};
+    int present[0x2D] = {0};
+    if (!kb_csv(csv_path, value, present)) {
+        fprintf(stderr, "keyboard: cannot read %s\n", csv_path);
+        return 1;
+    }
+    option_machine = "sc3000";
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    p_set_controller_port_device(0u, RETRO_DEVICE_JOYPAD);
+    p_set_controller_port_device(1u, RETRO_DEVICE_JOYPAD);
+    struct retro_game_info game = {0};
+    game.path = "game.sg";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        kb_fixture_mode = 1;
+        for (unsigned f = 1u; f <= 68u; f++) {
+            kb_set_frame(f);
+            (void)run_one();
+        }
+        kb_fixture_mode = 0;
+        const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            const uint8_t *mb = ram + 0x100u;
+            CHECK(memcmp(mb, "CMDG", 4u) == 0);
+            CHECK_EQ_HEX(mb[5], 0x00u);
+            CHECK_EQ_HEX(mb[7], 26u);
+            unsigned count = mb[6];
+            CHECK_EQ_U64(count, 44u);
+            for (unsigned r = 0u; r < count && r < 60u; r++) {
+                const uint8_t *rec = mb + 0x10u + 4u * r;
+                unsigned id = rec[0];
+                unsigned val = rec[2] | (unsigned)rec[3] << 8;
+                if (id > 0x2Cu || !present[id]) {
+                    fprintf(stderr, "keyboard: record %02X has no csv row\n", id);
+                    check_failures++;
+                    continue;
+                }
+                if (val != value[id]) {
+                    fprintf(stderr, "keyboard: record %02X=%04X expected %04X\n", id, val,
+                            value[id]);
+                    check_failures++;
+                }
+            }
+        }
+        p_unload_game();
+    }
+    p_deinit();
+    option_machine = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
 /* The machine option resolves to a console whose work RAM is the profile's: auto/sms2/sms1/gg are
    8 KiB, sg1000 is 1 KiB and sc3000 is 2 KiB. The value list is asserted once, at registration. */
 static int options_test(void)
@@ -2113,14 +2291,15 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if (argc == 3 && strcmp(argv[2], "keyboard") == 0) {
+    if (argc == 5 && strcmp(argv[2], "keyboard") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
         int rc = missing != NULL ? 1 : keyboard_test();
+        int fixture = missing != NULL ? 1 : keyboard_fixture(argv[3], argv[4]);
         module_close();
-        return rc;
+        return rc || fixture;
     }
     if (argc == 3 && strcmp(argv[2], "options") == 0) {
         if (!module_open(argv[1])) {

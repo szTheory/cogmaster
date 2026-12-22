@@ -454,6 +454,7 @@ if(TARGET cogmaster_libretro)
     # Timeout: 10 s floor; two 2 KiB loads and four frames.
     cogmaster_add_test(NAME libretro.host.keyboard
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> keyboard
+        ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
       LABELS libretro portable TIMEOUT 10)
     # Fault prevented: a machine option missing a profile or resolving to the wrong work-RAM size,
     # so a console the loader supports is unreachable or sized wrong from the frontend.
