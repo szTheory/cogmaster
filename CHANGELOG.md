@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/szTheory/cogmaster/compare/v0.36.1...v0.37.0) (2026-12-22)
+
+
+### Features
+
+* **v4.2:** the SC-3000 runs ([#161](https://github.com/szTheory/cogmaster/issues/161)) ([ea9b1d8](https://github.com/szTheory/cogmaster/commit/ea9b1d838283b24a5d9da5de314742ad81f0e2d7))
+
 ## [0.36.1](https://github.com/szTheory/cogmaster/compare/v0.36.0...v0.36.1) (2026-12-21)
 
 
