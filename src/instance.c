@@ -221,13 +221,17 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     case COGMASTER_MACHINE_SG1000:
         machine = COGMASTER_MACHINE_SG1000;
         break;
+    case COGMASTER_MACHINE_SC3000:
+        machine = COGMASTER_MACHINE_SC3000;
+        break;
     default:
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* A BIOS belongs to a machine: a 1 KiB image only on the Game Gear, and the 8, 128 and 256 KiB
-       images only on a Master System. The SG-1000 profile has no BIOS at all. The universal size
-       gate above ran first, so a size neither machine accepts is already refused. */
-    if (has_bios && machine == COGMASTER_MACHINE_SG1000) {
+       images only on a Master System. The SG-1000 family (SG-1000 and SC-3000) has no BIOS at all.
+       The universal size gate above ran first, so a size neither machine accepts is already
+       refused. */
+    if (has_bios && (machine == COGMASTER_MACHINE_SG1000 || machine == COGMASTER_MACHINE_SC3000)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     if (has_bios && (machine == COGMASTER_MACHINE_GG) != (bios_size == COGMASTER__BIOS_SIZE_GG)) {
@@ -261,7 +265,8 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
        A size tag at or below the previous struct reads fm as AUTO. */
     uint32_t fm = tagged_field(media, COGMASTER__FIRST_SIZE_MEDIA, offsetof(cogmaster_media, fm));
     if (fm > COGMASTER_FM_ON || (fm == COGMASTER_FM_ON && (machine == COGMASTER_MACHINE_GG ||
-                                                           machine == COGMASTER_MACHINE_SG1000))) {
+                                                           machine == COGMASTER_MACHINE_SG1000 ||
+                                                           machine == COGMASTER_MACHINE_SC3000))) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* The SG-1000 has no YM2413 even on a Japanese console. */
@@ -325,11 +330,20 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     m->tv = tv;
     m->fm_unit = fm_unit;
     m->fm_mask = fm_unit ? 3u : 0u; /* plain data: a unit alone would keep bit 0 only */
-    /* The SG-1000 has 1 KiB of work RAM mirrored through $FFFF (SMS-SYSTEM
-       section 3); every other profile keeps 8 KiB and its existing mirror. */
-    int sg = machine == COGMASTER_MACHINE_SG1000;
-    m->ram_mask = sg ? 0x3FFu : COGMASTER__RAM_SIZE - 1u;
-    m->ram_length = sg ? 0x400u : COGMASTER__RAM_SIZE;
+    /* The SG-1000 has 1 KiB of work RAM mirrored through $FFFF and the SC-3000
+       2 KiB mirrored every 2 KiB (SMS-SYSTEM section 3; MAME sg1000.cpp
+       sc3000_map); every other profile keeps 8 KiB and its existing mirror. */
+    uint32_t ram_mask = COGMASTER__RAM_SIZE - 1u;
+    uint32_t ram_length = COGMASTER__RAM_SIZE;
+    if (machine == COGMASTER_MACHINE_SG1000) {
+        ram_mask = 0x3FFu;
+        ram_length = 0x400u;
+    } else if (machine == COGMASTER_MACHINE_SC3000) {
+        ram_mask = 0x7FFu;
+        ram_length = 0x800u;
+    }
+    m->ram_mask = ram_mask;
+    m->ram_length = ram_length;
     /* Host input is not machine state: a successful load clears the table, while a
        refused load returns above and preserves it. */
     cogmaster__cheat_reset(m);

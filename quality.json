@@ -14,8 +14,8 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 986,
-    "tests.wasm32": 916
+    "tests.ci": 987,
+    "tests.wasm32": 917
   },
   "reasons": [
     {
@@ -64,11 +64,11 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 52's cross-register check landed: tests/inventory/ci.txt holds 986 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 52 added the fixtures.registers cross-register check and its two mutation controls (fixtures.registers.control.expected and fixtures.registers.control.manifest)."
+      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's API 21 twin landed: tests/inventory/ci.txt holds 987 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21."
     },
     {
       "key": "tests.wasm32",
-      "reason": "Measured 2026-12-21 from the fresh inventory after Phase 52's cross-register check landed: tests/inventory/wasm32.txt holds 916 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 52 added the fixtures.registers cross-register check and its two mutation controls (fixtures.registers.control.expected and fixtures.registers.control.manifest)."
+      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's API 21 twin landed: tests/inventory/wasm32.txt holds 917 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21."
     }
   ]
 }

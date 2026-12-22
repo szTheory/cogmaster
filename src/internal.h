@@ -541,7 +541,8 @@ struct cogmaster__profile {
    so a hot path costs one compare rather than building the whole struct. */
 static inline int cogmaster__tms(const cogmaster *m)
 {
-    return m->machine == COGMASTER_MACHINE_SG1000;
+    return m->machine == COGMASTER_MACHINE_SG1000 ||
+           m->machine == COGMASTER_MACHINE_SC3000;
 }
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {

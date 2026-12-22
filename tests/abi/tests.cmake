@@ -262,3 +262,11 @@ target_link_libraries(cogmaster-test-api-v20 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v20)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v20 COMMAND cogmaster-test-api-v20 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: API 21's machine value going unpinned, so a host cannot tell
+# an SC-3000 load from an SG-1000 one and the 2 KiB window goes unasserted.
+add_executable(cogmaster-test-api-v21 ${PROJECT_SOURCE_DIR}/tests/api/v21.c)
+target_link_libraries(cogmaster-test-api-v21 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v21)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v21 COMMAND cogmaster-test-api-v21 LABELS abi portable TIMEOUT 10)

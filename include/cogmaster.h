@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 20
+#define COGMASTER_API_VERSION 21
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 28
+#define COGMASTER_BEHAVIOUR_REVISION 29
 #define COGMASTER_STATE_FORMAT_VERSION 19
 
 typedef uint32_t cogmaster_status;
@@ -51,6 +51,7 @@ typedef struct cogmaster_battery {
 #define COGMASTER_MACHINE_GG 2u
 #define COGMASTER_MACHINE_SMS1 3u
 #define COGMASTER_MACHINE_SG1000 4u
+#define COGMASTER_MACHINE_SC3000 5u /* 2 KiB of work RAM, no BIOS */
 
 #define COGMASTER_REGION_AUTO 0u
 #define COGMASTER_REGION_EXPORT 1u
