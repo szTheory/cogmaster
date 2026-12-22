@@ -767,6 +767,7 @@ static const struct {
     {"diagnose_counters", test_diagnose_counters},
     {"pad_pins", test_pad_pins},
     {"pause_history", test_pause_history},
+    {"reset_history", test_reset_history},
     {"lag_decode", test_lag_decode},
     {"decode_mirrors", test_decode_mirrors},
     {"gg_cart_write", test_gg_cart_write},

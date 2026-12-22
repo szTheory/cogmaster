@@ -14,8 +14,8 @@
     "compat.fm_judged": 2,
     "compat.judged_pass": 9,
     "compat.pal_judged": 1,
-    "tests.ci": 1003,
-    "tests.wasm32": 931
+    "tests.ci": 1004,
+    "tests.wasm32": 932
   },
   "reasons": [
     {
@@ -64,11 +64,11 @@
     },
     {
       "key": "tests.ci",
-      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 PAL (machine, tv) cadence landed: tests/inventory/ci.txt holds 1003 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_pal, core.state.sc3000_size, fixtures.sc3000_ppi.control, fixtures.sc3000_ppi.mailbox, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox, io.sc3000_ppi, libretro.host.sc3000, libretro.host.sc3000_length and runner.probe.sc3000; its code-review fix round added bus.sg.codemasters and runner.load.sc3000. Phase 54's writable PPI added io.sc3000_keyboard, and its key surface added abi.api_v22."
+      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 PAL (machine, tv) cadence landed: tests/inventory/ci.txt holds 1003 non-comment lines, the exact set the ci, dev and ci-msvc presets register. The floor is that count because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_pal, core.state.sc3000_size, fixtures.sc3000_ppi.control, fixtures.sc3000_ppi.mailbox, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox, io.sc3000_ppi, libretro.host.sc3000, libretro.host.sc3000_length and runner.probe.sc3000; its code-review fix round added bus.sg.codemasters and runner.load.sc3000. Phase 54's writable PPI added io.sc3000_keyboard, its key surface added abi.api_v22, and its RESET edge added io.reset_history."
     },
     {
       "key": "tests.wasm32",
-      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 PAL (machine, tv) cadence landed: tests/inventory/wasm32.txt holds 931 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_pal, core.state.sc3000_size, fixtures.sc3000_ppi.control, fixtures.sc3000_ppi.mailbox, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox, io.sc3000_ppi and runner.probe.sc3000; its code-review fix round added bus.sg.codemasters and runner.load.sc3000. Phase 54's writable PPI added io.sc3000_keyboard, and its key surface added abi.api_v22."
+      "reason": "Measured 2026-12-22 from the fresh inventory after Phase 53's SC-3000 PAL (machine, tv) cadence landed: tests/inventory/wasm32.txt holds 931 non-comment lines, the ci list without the libretro tests a WASI build cannot run. The floor is that count rather than a rate or a buffer because configure already fails when registration differs from the inventory, so a lower floor would only hide a deleted test. Phase 53 added abi.api_v21, bus.sg.sc3000_map, bus.sg.sc3000_ram, core.state.sc3000_pal, core.state.sc3000_size, fixtures.sc3000_ppi.control, fixtures.sc3000_ppi.mailbox, fixtures.sc3000_ram.control, fixtures.sc3000_ram.mailbox, io.sc3000_ppi and runner.probe.sc3000; its code-review fix round added bus.sg.codemasters and runner.load.sc3000. Phase 54's writable PPI added io.sc3000_keyboard, its key surface added abi.api_v22, and its RESET edge added io.reset_history."
     }
   ]
 }

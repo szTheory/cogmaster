@@ -46,6 +46,18 @@ cogmaster_status cogmaster_run_frame(cogmaster *m, cogmaster_run_result *out)
     uint32_t old_pause =
         m->input.pause |
         (m->machine == COGMASTER_MACHINE_GG && !cogmaster__native_gg(m) ? m->input.start : 0u);
+    /* The SC-3000 has no Pause button, so the pause pair is forced to 0 and the
+       console's VDP can never be left paused. Its RESET key is a separate key on
+       the Z80 /NMI line, not a matrix cell: one NMI to $0066 per 0->1 edge, never
+       a CPU reset, computed from the pending level against the latched one before
+       the copy below (preparation SK1100-KEYBOARD section 4). */
+    if (m->machine == COGMASTER_MACHINE_SC3000) {
+        pause = 0u;
+        old_pause = 0u;
+        if (m->pending_input.reset && !m->input.reset) {
+            m->z80.nmi_pending = 1u;
+        }
+    }
     /* A disconnected source releases pins. A held reconnect is remembered
        without queuing an edge, so release is required before a new press.
        The two saved absolute records carry all arming history. */

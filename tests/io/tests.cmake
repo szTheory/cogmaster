@@ -15,7 +15,7 @@ cogmaster_warnings(cogmaster-test-io)
 # io.sc3000_ppi: row 7 is the boot row, the pads answer $DC/$DD, and a write
 # latches the selected row; io.sc3000_keyboard proves the writable PPI's reset,
 # nibble readback, latches and control read.
-foreach(case IN ITEMS absolute_input diagnose_counters pad_pins pause_history lag_decode port3e port3f_region port_dc_dd sc3000_ppi sc3000_keyboard gg_cart_write gg_ports gg_sms_mode open_bus decode_mirrors)
+foreach(case IN ITEMS absolute_input diagnose_counters pad_pins pause_history reset_history lag_decode port3e port3f_region port_dc_dd sc3000_ppi sc3000_keyboard gg_cart_write gg_ports gg_sms_mode open_bus decode_mirrors)
   # Timeout: 10 s floor; 2 x 0.00 s, slowest of 2 runs, run 39376644025, provisional.
   cogmaster_add_test(NAME io.${case} COMMAND cogmaster-test-io ${case}
     LABELS io portable TIMEOUT 10)
