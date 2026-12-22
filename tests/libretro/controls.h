@@ -12,6 +12,10 @@ static uint32_t control_late_press;
 static int16_t RETRO_CALLCONV control_input(unsigned port, unsigned device, unsigned index,
                                             unsigned id)
 {
+    /* The keyboard is its own host device, polled independently of the ports: not a pad id here. */
+    if (device == RETRO_DEVICE_KEYBOARD) {
+        return 0;
+    }
     CHECK_EQ_U64(device, RETRO_DEVICE_JOYPAD);
     CHECK_EQ_U64(index, 0u);
     CHECK(port < 2u && id < 16u);
@@ -223,6 +227,10 @@ typedef void (*dev_script)(unsigned step);
 /* What a frontend serves: base device ids only, and any other device value is noted. */
 static int16_t RETRO_CALLCONV dev_input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    /* The keyboard is a separate host device, not a port device: no pad, mouse or stick bit. */
+    if (device == RETRO_DEVICE_KEYBOARD) {
+        return 0;
+    }
     if (port < 2u && device == RETRO_DEVICE_JOYPAD && index == 0u && id < 16u) {
         dev_polled[port] |= id == RETRO_DEVICE_ID_JOYPAD_UP ? 1u : 0u;
         return (int16_t)DEV_BIT(dev_in.pad[port], id);

@@ -26,6 +26,11 @@ static unsigned gun_asked[2][2][32]; /* per port: [0] control pad ids, [1] light
 /* What a frontend serves for a port that carries a light gun or a control pad. */
 static int16_t RETRO_CALLCONV gun_input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    /* The keyboard is its own host device, polled with RETROK_* ids, so it never reaches the port
+       checks below. */
+    if (device == RETRO_DEVICE_KEYBOARD) {
+        return 0;
+    }
     if (port >= 2u || id >= 32u) {
         CHECK(0);
         return 0;
