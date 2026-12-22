@@ -341,6 +341,9 @@ static int hexval(char c)
 static int decode_keys(const char *hex, uint32_t keys[3])
 {
     uint32_t word[3] = {0u, 0u, 0u};
+    if (strlen(hex) != 21u) {
+        return 0;
+    }
     for (unsigned i = 0; i < 21u; i++) {
         int v = hexval(hex[i]);
         if (v < 0) {

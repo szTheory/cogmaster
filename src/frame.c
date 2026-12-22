@@ -37,8 +37,9 @@ cogmaster_status cogmaster_run_frame(cogmaster *m, cogmaster_run_result *out)
         return COGMASTER_STATUS_ERR_NO_CONTENT;
     }
     uint32_t overshoot = 0u;
-    /* Absolute host levels latch once at the frame boundary; only a Pause
-       rising edge queues the console NMI (SMS-CARTRIDGES section 3). */
+    /* Absolute host levels latch once at the frame boundary; a Pause rising
+       edge queues the console NMI (SMS-CARTRIDGES section 3), and the SC-3000
+       RESET edge queues the same /NMI. */
     uint32_t pause =
         m->pending_input.pause |
         (m->machine == COGMASTER_MACHINE_GG && !cogmaster__native_gg(m) ? m->pending_input.start

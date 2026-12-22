@@ -85,7 +85,9 @@ model reuses the pin function rather than a second pad decoder:
   2 Up and Down. A pressed bit reads 0.
 - `$DD` bits 0-3 are pad 2 Left, Right, TL and TR; bits 4-7 read 1, 1, 1 and
   the cassette input, so `$DD` answers `$70` above the pad bits.
-- `$DE` (port C) and `$DF` (the control register) read `$FF`.
+- `$DE` (port C) reads `$FF` while port C is an input (the boot `$9B`); under `$92` both
+  C nibbles are outputs and `$DE` reads the row latch. `$DF` (the control register) always
+  reads `$FF`.
 
 Written as a closed form, with `p1` and `p2` the held bits of the two pads:
 

@@ -115,8 +115,9 @@ static void test_poison(void)
     CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
     CHECK(pending_axes_zero(m));
     CHECK_EQ_U64(m->pending_input.p1, 5u);
-    /* The same bytes with the full tag are read as axes, and 0x7F7F7F7F is
-       out of range: the poison is visible. */
+    /* The same bytes with the full tag are read as axes and as the reserved
+       key bits of keys[2] (0x7F7F7F7F sets bits above 83): the poison is
+       visible either way. */
     in.size = (uint32_t)sizeof in;
     CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_ERR_ARGUMENT);
     cogmaster_destroy(m);
