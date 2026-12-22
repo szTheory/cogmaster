@@ -81,13 +81,16 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
         if (addr < SEGA_FIXED) {
             return m->cart.rom[addr];
         }
-        if (slot == 2u && (p->ctrl & SEGA_RAM_ON) != 0u) {
+        /* A family profile drops the board's cartridge RAM, so the register can
+           name a window that was never allocated; a guest or a re-sealed state
+           must read the ROM, never NULL. */
+        if (slot == 2u && (p->ctrl & SEGA_RAM_ON) != 0u && m->cart.ram_size != 0u) {
             uint32_t base = (p->ctrl & SEGA_RAM_BANK) != 0u ? 0x4000u : 0u;
             return m->cart.ram[(base | (addr & SLOT_MASK)) & (m->cart.ram_size - 1u)];
         }
         return rom_at(m, p->bank[slot], addr);
     case COGMASTER__BOARD_CODEMASTERS:
-        if (addr >= CM_RAM_BASE && (p->ctrl & CM_RAM_ON) != 0u) {
+        if (addr >= CM_RAM_BASE && (p->ctrl & CM_RAM_ON) != 0u && m->cart.ram_size != 0u) {
             return m->cart.ram[addr & (m->cart.ram_size - 1u)];
         }
         return rom_at(m, p->bank[slot], addr);
@@ -126,7 +129,7 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
                 p->bank[addr - 0xFFFDu] =
                     bank_write(m, addr, (uint32_t)v + shift[p->ctrl & SEGA_SHIFT]);
             }
-        } else if (addr >= 0x8000u && (p->ctrl & SEGA_RAM_ON) != 0u) {
+        } else if (addr >= 0x8000u && (p->ctrl & SEGA_RAM_ON) != 0u && m->cart.ram_size != 0u) {
             uint32_t base = (p->ctrl & SEGA_RAM_BANK) != 0u ? 0x4000u : 0u;
             cogmaster__battery_write(m, (base | (addr & SLOT_MASK)) & (m->cart.ram_size - 1u), v);
         }
@@ -142,7 +145,8 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
                 p->ctrl = v & CM_RAM_ON;
             }
             p->bank[slot] = bank_write(m, addr, slot == 1u ? v & 0x7Fu : v);
-        } else if (addr >= CM_RAM_BASE && addr < 0xC000u && (p->ctrl & CM_RAM_ON) != 0u) {
+        } else if (addr >= CM_RAM_BASE && addr < 0xC000u && (p->ctrl & CM_RAM_ON) != 0u &&
+                   m->cart.ram_size != 0u) {
             cogmaster__battery_write(m, addr & (m->cart.ram_size - 1u), v);
         }
         /* Any other write below $C000 is a write to ROM and changes nothing. */

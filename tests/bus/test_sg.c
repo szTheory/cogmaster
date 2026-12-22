@@ -220,6 +220,38 @@ static void test_sg_board(void)
     cogmaster_destroy(m);
 }
 
+/* A 32 KiB body carrying the Codemasters header at $7FE0: two 16 KiB pages, a
+   BCD year of 93, a complementary checksum word pair and $7FEF zero. The body
+   is $FF, so a ROM read is distinguishable from an open-bus value. */
+static void make_codemasters_image(void)
+{
+    memset(board_image, 0xFF, sizeof board_image);
+    board_image[0x7FE0] = 2u;
+    board_image[0x7FE3] = 0x93u;
+    memset(board_image + 0x7FE6, 0, 4u);
+    board_image[0x7FEF] = 0u;
+}
+
+/* A Codemasters-header image on an SG-1000-family profile keeps no cartridge
+   RAM: the family's board RAM is the RAM window, and the window here is none.
+   A $4000 write that enables the $A000 window must therefore leave the read to
+   the ROM bank and drop the $A000 write, never index the NULL buffer. */
+static void test_sg_codemasters(void)
+{
+    make_codemasters_image();
+    for (uint32_t sc = 0u; sc < 2u; sc++) {
+        cogmaster *m = sc != 0u ? load_sc_image(board_image, sizeof board_image)
+                                : load_sg_image(board_image, sizeof board_image);
+        CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_CODEMASTERS);
+        CHECK_EQ_U64(m->cart.ram_size, 0u);
+        cogmaster__bus_write(m, 0x4000u, 0x80u);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 0xFF);
+        cogmaster__bus_write(m, 0xA000u, 0x5Au);
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 0xFF);
+        cogmaster_destroy(m);
+    }
+}
+
 /* count LD (nn),A stores beginning at $0100 with target nn, at instruction boundaries. */
 static void put_stores_n(uint16_t target, uint32_t count)
 {
@@ -486,6 +518,7 @@ int main(int argc, char **argv)
         const char *name;
         void (*run)(void);
     } cases[] = {
+        {"sg_codemasters", test_sg_codemasters},
         {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
         {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
         {"sg_ram", test_sg_ram},           {"sg_sc3000_map", test_sg_sc3000_map},
