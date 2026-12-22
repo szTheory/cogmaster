@@ -841,6 +841,41 @@ static void bios_pages_leg(void)
     cogmaster_destroy(large_src);
 }
 
+/* The keyboard matrix rides the state: the three key words of both input
+   records round-trip byte-identically, and the derived ghost cache reads the
+   same row masks on the loaded instance, rebuilt from the restored keys rather
+   than carried in the blob. */
+static void keys_round_trip(void)
+{
+    cogmaster *a = make(COGMASTER_MACHINE_SC3000);
+    cogmaster_input in;
+    memset(&in, 0, sizeof in);
+    in.size = (uint32_t)sizeof in;
+    /* (0,0), (1,0) and (1,8) in word 0, the minus key (3,8) in word 1 and
+       (5,10) in word 2, all real cells below the reserved tail. */
+    in.keys[0] = (1u << 0) | (1u << 12) | (1u << 20);
+    in.keys[1] = 1u << 12;
+    in.keys[2] = 1u << 6;
+    CHECK_EQ_U64(cogmaster_set_input(a, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(a, NULL), COGMASTER_STATUS_OK);
+    size_t size = save(a, good);
+    cogmaster *b = make(COGMASTER_MACHINE_SC3000);
+    if (size != 0u) {
+        CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
+        for (size_t i = 0u; i < 3u; i++) {
+            CHECK_EQ_U64(a->input.keys[i], b->input.keys[i]);
+            CHECK_EQ_U64(a->pending_input.keys[i], b->pending_input.keys[i]);
+        }
+        CHECK_EQ_U64(b->input.keys[0], (1u << 0) | (1u << 12) | (1u << 20));
+        CHECK(memcmp(a->ppi_ghost, b->ppi_ghost, sizeof a->ppi_ghost) == 0);
+        /* A second load is identical: the rebuild is idempotent. */
+        CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
+        CHECK(memcmp(a->ppi_ghost, b->ppi_ghost, sizeof a->ppi_ghost) == 0);
+    }
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
 /* save, load into a fresh instance of the same profile, save again: the two
    states are equal byte for byte, on NTSC and PAL and in both regions. */
 static void test_round_trip(void)
@@ -851,6 +886,7 @@ static void test_round_trip(void)
     reject_other_profile();
     bios_pages_leg();
     io_round_trip();
+    keys_round_trip();
     const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG,
                                  COGMASTER_MACHINE_SG1000};
     const uint32_t frames[] = {0u, 1u, 60u};
@@ -2117,7 +2153,7 @@ static void test_legacy_sprite_bounds(void)
    path allocates. */
 static void test_public_roundtrip(void)
 {
-    /* The exact format-18 blob size of a fresh test-card Master System 2,
+    /* The exact format-20 blob size of a fresh test-card Master System 2,
        re-derived only if the format changes. */
     cogmaster *pinned = make(COGMASTER_MACHINE_SMS2);
     CHECK_EQ_U64(cogmaster_state_size(pinned), STATE_TESTCARD_SMS2_SIZE);
@@ -2172,15 +2208,33 @@ static void test_public_roundtrip(void)
     CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
     compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
 
-    /* A real format-18 blob is 66 bytes shorter (no ram_length, no reserved
-       tail) and carries the old format-plus-behaviour pair. Its format is
-       checked before its length, so it is a version error, not a size error. */
-    if (size > 66u) {
-        size_t old_size = size - 66u;
+    /* A real format-18 blob is 94 bytes shorter (no ram_length, no reserved
+       tail, no PPI bytes, no key words) and carries a pair two formats behind
+       this one. Its format is checked before its length, so it is a version
+       error, not a size error. */
+    if (size > 94u) {
+        size_t old_size = size - 94u;
         memcpy(bad, good, old_size);
         put_le(bad + 8u, 18u, 2u);  /* format_version, header offset 8 */
         put_le(bad + 16u, 19u, 4u); /* behaviour_revision, header offset 16 */
         CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size), COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+
+    /* A real format-19 blob is 28 bytes shorter (no PPI bytes, no key words)
+       and carries the previous pair. The header's format check runs before its
+       length and the checksum, so a resealed blob is a version error and the
+       refused load changes nothing. */
+    if (size > 28u) {
+        size_t old_size = size - 28u;
+        memcpy(bad, good, old_size);
+        put_le(bad + 8u, 19u, 2u);  /* format_version, header offset 8 */
+        put_le(bad + 16u, 29u, 4u); /* behaviour_revision, header offset 16 */
+        cogmaster__state_seal(bad, old_size);
+        size_t target_size = save(a, before);
+        if (target_size == size) {
+            expect_refused("format 19", COGMASTER_STATUS_ERR_STATE_VERSION, a, old_size,
+                           target_size);
+        }
     }
 
     cogmaster_destroy(a);
