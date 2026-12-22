@@ -1109,6 +1109,9 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     state_io(&io, m, (uint32_t)size);
     /* The derived bus flag is not saved: recompute it from the restored port $3E. */
     cogmaster__bus_decode(m);
+    /* The ghost cache is derived and not saved either: rebuild it from the restored keys, so a read
+       on the frame a state lands never sees a stale mask. */
+    cogmaster__ppi_frame(m);
     /* The cheat table is host input and is never serialized, but both write
        kinds own work-RAM bytes: re-apply every active entry now, after the
        restored $3E decides whether work RAM is selected, so a load, a rewind or

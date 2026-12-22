@@ -490,6 +490,10 @@ struct cogmaster {
     uint32_t render_x; /* next unrendered dot of render_line */
     cogmaster_input pending_input, input;
     uint8_t input_read;
+    /* The keyboard matrix's ghosted column masks for rows 0-6, derived from input.keys once per
+       frame and after a state load; never saved (a derived cache). Bit c set means column c reads
+       low when row r is driven low, directly or through the bipartite ghosting path. */
+    uint16_t ppi_ghost[7];
     struct cogmaster__gun_stats gun_stats;   /* counters the cost tests read; never saved */
     struct cogmaster__diag_stats diag_stats; /* the diagnostic write counter; never saved */
     /* The controllers the matched table row names, per port, as COGMASTER_DEVICE_* values. They
@@ -1031,6 +1035,9 @@ uint8_t cogmaster__ports_pins(const cogmaster *m, uint32_t port, uint64_t tick);
    from the latches and, on keyboard row 7, the pads. Read pure; a write stores the latch. */
 uint8_t cogmaster__ppi_read(const cogmaster *m, uint32_t port);
 void cogmaster__ppi_write(cogmaster *m, uint32_t port, uint8_t value);
+/* Rebuild the derived ghost cache from input.keys: called at the frame boundary after the pending
+   input is latched and again after a state load, never per read. Bounded to the 19-node graph. */
+void cogmaster__ppi_frame(cogmaster *m);
 /* TH of a port changed to the wire level (0 or 1) at tick: a Sports Pad steps its read sequence;
    every other device ignores it. Called only on a change, so a port's edges alternate. */
 void cogmaster__ports_th(cogmaster *m, uint32_t port, uint32_t wire, uint64_t tick);

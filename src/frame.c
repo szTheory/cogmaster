@@ -55,6 +55,9 @@ cogmaster_status cogmaster_run_frame(cogmaster *m, cogmaster_run_result *out)
     }
     cogmaster__ports_frame(m);
     m->input = m->pending_input;
+    /* The keyboard's ghost masks are derived, never saved: rebuild them from the latched keys now,
+       once per frame, so an I/O-polling loop cannot multiply the cost. */
+    cogmaster__ppi_frame(m);
     m->input_read = 0u;
     m->io.glasses_frame = m->io.glasses;
     /* The frame origin is the frame-interrupt tick this file's bus module defines as

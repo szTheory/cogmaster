@@ -17,29 +17,94 @@
    is the bit set/reset form that moves one C bit without touching the
    directions or the rest of the latch. Only machine reset re-applies
    $9B/$FF. MAME's generic 8255 returns the control word on a control read;
-   that is the recorded outlier (docs/hardware/keyboard.md and DECISIONS). */
+   that is the recorded outlier (docs/hardware/keyboard.md and DECISIONS).
+
+   Rows 0-6 are the SK-1100 keyboard matrix, 8 rows by 12 columns; row 3
+   column 8 is the minus key, a real cell. The read is a bitmap,
+   pressed(r,c) = keys[(r*12+c)>>5] >> ((r*12+c)&31) & 1, ghosted through the
+   bipartite model in cogmaster__ppi_frame. */
 #include "internal.h"
 
-/* The pin function on row 7: the two pad bytes the SG-1000 gives. Rows 0-6
-   are the keyboard matrix, which the next keyboard step adds; until then they
-   read $FF on port A and $7F on port B, as a released row does. */
+/* The pin function on a keyboard row. Rows 0-6 are the SK-1100 matrix: the
+   cached ghost mask says which columns read low, columns 0-7 on port A and
+   columns 8-11 on port B bits 0-3 with $70 above them. Row 3 column 8 is the
+   minus key, a real cell (SMS Power Keyboard, re-fetched 2026-12-22). Row 7
+   bypasses the matrix: it is the two pad bytes the SG-1000 gives, so a keyboard
+   key never leaks into the pad row. */
 static uint8_t ppi_pin_a(const cogmaster *m, uint32_t row)
 {
-    if (row != 7u) {
-        return 0xFFu;
+    if (row == 7u) {
+        uint8_t a = cogmaster__ports_pins(m, 0u, m->ticks);
+        uint8_t b = cogmaster__ports_pins(m, 1u, m->ticks);
+        return (uint8_t)(a | ((b & 3u) << 6));
     }
-    uint8_t a = cogmaster__ports_pins(m, 0u, m->ticks);
-    uint8_t b = cogmaster__ports_pins(m, 1u, m->ticks);
-    return (uint8_t)(a | ((b & 3u) << 6));
+    uint32_t mask = m->ppi_ghost[row];
+    return (uint8_t)~(mask & 0xFFu);
 }
 
 static uint8_t ppi_pin_b(const cogmaster *m, uint32_t row)
 {
-    if (row != 7u) {
-        return 0x7Fu;
+    if (row == 7u) {
+        uint8_t b = cogmaster__ports_pins(m, 1u, m->ticks);
+        return (uint8_t)(((b >> 2) & 0x0Fu) | 0x70u);
     }
-    uint8_t b = cogmaster__ports_pins(m, 1u, m->ticks);
-    return (uint8_t)(((b >> 2) & 0x0Fu) | 0x70u);
+    uint32_t mask = m->ppi_ghost[row];
+    return (uint8_t)(((~(mask >> 8)) & 0x0Fu) | 0x70u);
+}
+
+/* Rebuild the ghost cache once per frame and after a load. Rows 0-6 and columns
+   0-11 are the 19 nodes of a bipartite graph, each pressed key an edge; with
+   row R driven low every column in R's component reads low (SMS Power PPI, the
+   two rules). The direct row mask seeds the walk, so a row with no keys stores
+   0. The work is bounded: 84 cell tests build the two masks and one BFS adds
+   each of the 19 nodes at most once, so a hostile ROM cannot make it unbounded.
+   Row 7 is a direct pad read and is deliberately outside the graph, the one
+   place this model is narrower than the source (a modelled choice, no oracle:
+   neither ares nor MAME models ghosting). */
+void cogmaster__ppi_frame(cogmaster *m)
+{
+    uint16_t rowmask[7] = {0};
+    uint16_t colmask[12] = {0};
+    for (uint32_t r = 0u; r < 7u; r++) {
+        for (uint32_t c = 0u; c < 12u; c++) {
+            uint32_t bit = r * 12u + c;
+            if (((m->input.keys[bit >> 5] >> (bit & 31u)) & 1u) != 0u) {
+                rowmask[r] |= (uint16_t)(1u << c);
+                colmask[c] |= (uint16_t)(1u << r);
+            }
+        }
+    }
+    for (uint32_t r = 0u; r < 7u; r++) {
+        /* Node ids: rows 0-6 and columns 7-18. Each node joins the queue once. */
+        uint32_t queue[19];
+        uint32_t head = 0u, tail = 0u;
+        uint16_t rows = (uint16_t)(1u << r);
+        uint16_t cols = 0u;
+        queue[tail++] = r;
+        while (head < tail) {
+            uint32_t node = queue[head++];
+            if (node < 7u) {
+                uint16_t add = rowmask[node];
+                uint16_t fresh = (uint16_t)(add & (uint16_t)~cols);
+                cols |= add;
+                for (uint32_t c = 0u; c < 12u; c++) {
+                    if ((fresh & (uint16_t)(1u << c)) != 0u) {
+                        queue[tail++] = 7u + c;
+                    }
+                }
+            } else {
+                uint16_t add = colmask[node - 7u];
+                uint16_t fresh = (uint16_t)(add & (uint16_t)~rows);
+                rows |= add;
+                for (uint32_t rr = 0u; rr < 7u; rr++) {
+                    if ((fresh & (uint16_t)(1u << rr)) != 0u) {
+                        queue[tail++] = rr;
+                    }
+                }
+            }
+        }
+        m->ppi_ghost[r] = cols;
+    }
 }
 
 uint8_t cogmaster__ppi_read(const cogmaster *m, uint32_t port)

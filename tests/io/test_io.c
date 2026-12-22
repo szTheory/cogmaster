@@ -264,9 +264,10 @@ static void test_sc3000_ppi(void)
     cogmaster_destroy(m);
 }
 
-/* The writable PPI's worked vectors V1-V5, on a fresh SC-3000 through the
-   bus (ares I8255 at pin 9408cb43d494; the model is src/ppi.c). They are a
-   derivation from the model, not a measurement. */
+/* The writable PPI's and the keyboard matrix's worked vectors V1-V8, on a
+   fresh SC-3000 through the bus (ares I8255 at pin 9408cb43d494; the matrix
+   and ghosting model are src/ppi.c). They are a derivation from the model, not
+   a measurement. */
 static void test_sc3000_keyboard(void)
 {
     cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
@@ -325,6 +326,60 @@ static void test_sc3000_keyboard(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x02);
     cogmaster__bus_out(m, 0xDFu, 0x02u); /* clear C bit 1 */
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+
+    /* V6: row 3 column 8 is the minus key, a real cell. Bit 3*12+8 = 44 is
+       keys[1] bit 12. Row 3 reads $FF/$7E; row 4, which does not carry it,
+       reads $FF/$7F. */
+    in.keys[0] = 0u;
+    in.keys[1] = 1u << 12;
+    in.keys[2] = 0u;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x03u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7E);
+    cogmaster__bus_out(m, 0xDEu, 0x04u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+
+    /* V7: row 7 bypasses the matrix. The same held key is invisible ($FF/$7F,
+       released pads); with p1 = $21 and p2 = $0C the pads answer $DE/$7C. */
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    in.p1 = 0x21u; /* Up and TR */
+    in.p2 = 0x0Cu; /* Left and Right */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xDE);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7C);
+
+    /* V8: ghosting. With (0,0), (0,1) and (1,0) held (keys[0] = $1003), row 1
+       reads $FC/$7F: column 0 is low through its own edge and column 1 is
+       reachable through row 0, so it reads low with no key of its own. The
+       one-key controls: only (1,0) -> $FE, and only (0,0) with row 1 selected
+       -> $FF (a lone key cannot ghost into another row). */
+    in.p1 = 0u;
+    in.p2 = 0u;
+    in.keys[0] = 0x00001003u;
+    in.keys[1] = 0u;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFC);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    in.keys[0] = 1u << 12; /* only (1,0) */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFE);
+    in.keys[0] = 1u; /* only (0,0) */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
 
     /* Every write above reached the PPI, so none counted unmapped. */
     CHECK_EQ_U64(m->diag_stats.unmapped_writes, unmapped);
