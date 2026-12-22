@@ -69,7 +69,8 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
                refused by a window: the write answers the window first, so the
                byte lands in the window's own buffer rather than being shadowed,
                while the public load path can produce a window only on an
-               SG-1000 profile, which the profile check above already refuses.
+               SG-1000 family profile, which the profile check above already
+               refuses.
                This window branch therefore defends the injected-test state
                rather than distinguishing a public load path. */
             return COGMASTER__CHEAT_ERR_ADDRESS;

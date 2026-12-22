@@ -175,8 +175,8 @@ The `HOSTS-AND-INTEGRATION.md` §7 Cheats row states the same route and the tabl
 
 Two address bounds apply to a Game Genie code, and they differ. The decoder accepts addresses in `$0000-$DFFF` as a
 model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
-SG-1000 profile at every address for all three kinds, and a Game Genie add also refuses an SG RAM-window image outright,
-at every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
+SG-1000 family profile at every address for all three kinds, and a Game Genie add also refuses an SG RAM-window
+image outright, at every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
 real cartridge byte to substitute. A Pro Action Replay add has one bound: the address must lie inside
