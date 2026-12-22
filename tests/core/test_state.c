@@ -2327,6 +2327,68 @@ static void test_sc3000_size(void)
     cogmaster_destroy(sc);
 }
 
+/* A PAL SC-3000 runs the NTSC audio constants, so its saved cadence phase is
+   below the NTSC modulus (39,375), not the SMS PAL modulus (2,128,137). The
+   state round-trips at that modulus, and a saved phase at the NTSC modulus is
+   refused: the state's modulus agrees with synth_rate's choice. */
+static void test_sc3000_pal(void)
+{
+    static uint8_t image[2048];
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    cogmaster_config cfg = make_config();
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = (uint32_t)sizeof image;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_PAL;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->tv, COGMASTER_TV_PAL);
+    run_frames(m, 2u);
+    /* The NTSC pair, not the SMS PAL pair: after two frames the phase is
+       36,009, below the NTSC modulus and far below the SMS PAL one. */
+    CHECK(m->synth.phase < COGMASTER__AUDIO_MOD_NTSC);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 64u && size <= BUF);
+    if (size <= 64u || size > BUF) {
+        cogmaster_destroy(m);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(m, good, size), COGMASTER_STATUS_OK);
+
+    cogmaster *target = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &target), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_load(target, &media), COGMASTER_STATUS_OK);
+    run_frames(target, 1u);
+    CHECK_EQ_U64(cogmaster_state_load(target, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(target->synth.phase, m->synth.phase);
+    CHECK(target->synth.phase < COGMASTER__AUDIO_MOD_NTSC);
+
+    /* Recapture the target's bytes so the refusal control can show it is
+       unchanged, then set the saved phase to the NTSC modulus. */
+    size_t target_size = save(target, before);
+    CHECK_EQ_U64(target_size, size);
+    if (target_size == size) {
+        size_t n = record(m);
+        const struct cogmaster__state_field *phase = field(n, "synth_phase");
+        if (phase != NULL) {
+            CHECK_EQ_U64(phase->max, COGMASTER__AUDIO_MOD_NTSC - 1u);
+            memcpy(bad, good, size);
+            put_le(bad + phase->offset, COGMASTER__AUDIO_MOD_NTSC, phase->width);
+            cogmaster__state_seal(bad, size);
+            expect_refused("sc3000 pal phase at the NTSC modulus",
+                           COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
+        }
+    }
+    cogmaster_destroy(target);
+    cogmaster_destroy(m);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -2345,6 +2407,7 @@ static const struct {
     {"state.record_sweep", test_record_sweep},
     {"state.rejects_header", test_rejects_header},
     {"state.round_trip", test_round_trip},
+    {"state.sc3000_pal", test_sc3000_pal},
     {"state.sc3000_size", test_sc3000_size},
     {"state.system_ram_persist", test_system_ram_persist},
 };

@@ -174,6 +174,7 @@ core.state.resave_equal	core,portable
 core.state.rewind	core,portable
 core.state.round_trip	core,portable
 core.state.runahead	core,portable
+core.state.sc3000_pal	core,portable
 core.state.sc3000_size	core,portable
 core.state.system_ram_persist	core,portable
 core.state.trace_cleared	core,portable
