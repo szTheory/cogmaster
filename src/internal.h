@@ -219,6 +219,17 @@ struct cogmaster__eeprom {
     uint8_t flags;
 };
 
+/* The SC-3000's 8255 PPI at $DC-$DF: the control word and the three port latches (ares
+   component/io/i8255/i8255.cpp at pin 9408cb43d494). Reset is control $9B and every latch $FF, so
+   row = c & 7 is 7 and the pads answer before any write. The control byte holds the four direction
+   bits (4, 3, 1, 0) and the group modes (6, 5, 2), which are stored but treated as mode 0. */
+struct cogmaster__ppi {
+    uint8_t control;
+    uint8_t a;
+    uint8_t b;
+    uint8_t c;
+};
+
 /* The I/O chip's ports as the CPU last wrote them (SMS-SYSTEM section 4). */
 struct cogmaster__io {
     uint8_t mem_ctrl; /* $3E: active-low enables, b6 cartridge, b4 work RAM, b2 I/O chip */
@@ -231,6 +242,7 @@ struct cogmaster__io {
        it. */
     uint8_t glasses;
     uint8_t glasses_frame;
+    struct cogmaster__ppi ppi; /* the SC-3000's 8255 PPI; reset on every machine, read only on 5 */
 };
 
 /* The 3-D glasses adapter snoops writes to $FFF8-$FFFB: bit 0 clear opens the right shutter, set
@@ -1012,10 +1024,10 @@ void cogmaster__io_sensor_edge(cogmaster *m, uint32_t port, uint32_t lit, uint32
 /* The six pins a port's device drives (b0-b3 D0-D3, b4 TL, b5 TR), 0 = low.
    Port is 0 or 1. Pure. */
 uint8_t cogmaster__ports_pins(const cogmaster *m, uint32_t port, uint64_t tick);
-/* The SC-3000's 8255 PPI read at $DC-$DF: port A, port B, port C and the
-   control register, answered from the pads on keyboard row 7 (the boot row).
-   Pure and stateless; a write to these ports latches nothing in phase 53. */
+/* The SC-3000's 8255 PPI at $DC-$DF: port A, port B, port C and the control register, answered
+   from the latches and, on keyboard row 7, the pads. Read pure; a write stores the latch. */
 uint8_t cogmaster__ppi_read(const cogmaster *m, uint32_t port);
+void cogmaster__ppi_write(cogmaster *m, uint32_t port, uint8_t value);
 /* TH of a port changed to the wire level (0 or 1) at tick: a Sports Pad steps its read sequence;
    every other device ignores it. Called only on a change, so a port's edges alternate. */
 void cogmaster__ports_th(cogmaster *m, uint32_t port, uint32_t wire, uint64_t tick);

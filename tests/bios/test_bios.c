@@ -1451,7 +1451,7 @@ static void test_hostile(void)
 #define EQ_MAX_FIELDS 220000u
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
-#define EQ_COMPARED_NAMES 89u
+#define EQ_COMPARED_NAMES 93u
 #define EQ_EXCLUDED_NAMES 68u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
@@ -1538,6 +1538,10 @@ static const char *const eq_compared[] = {
     "io_glasses",
     "io_glasses_frame",
     "io_mem_ctrl",
+    "io_ppi_a",
+    "io_ppi_b",
+    "io_ppi_c",
+    "io_ppi_control",
     "machine",
     "magic",
     "mapper_bank",

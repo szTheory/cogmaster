@@ -186,10 +186,12 @@ static void test_port_dc_dd(void)
 
 /* The SC-3000's 8255 PPI at $DC-$DF (ares sg/ppi/ppi.cpp at pin
    9408cb43d494; MAME src/devices/bus/sg1000_exp/sk1100.cpp at pin
-   1d7a454ed79e; preparation SK1100-KEYBOARD section 4). The C latch powers up
-   $FF, so row 7 is the boot row: $DC is pins1 | ((pins2 & 3) << 6), $DD is
-   ((pins2 >> 2) & $0F) | $70, and $DE/$DF read $FF. Every read sets
-   input_read and a write latches nothing. The SG-1000 keeps its old bytes. */
+   1d7a454ed79e; preparation SK1100-KEYBOARD section 4). Reset is control
+   $9B and the latches $FF, so row 7 is the boot row: $DC is pins1 |
+   ((pins2 & 3) << 6), $DD is ((pins2 >> 2) & $0F) | $70, and $DE/$DF read
+   $FF. Every read sets input_read. A write stores the latch; $DF = $92 makes
+   both C nibbles outputs, so $DE then reads the row latch. The SG-1000 keeps
+   its old bytes and still counts the write unmapped. */
 static void test_sc3000_ppi(void)
 {
     cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
@@ -226,21 +228,26 @@ static void test_sc3000_ppi(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
 
-    /* A write to $DC-$DF counts as unmapped and changes no byte read back. */
+    /* A write to $DC-$DF stores the latch and counts nothing unmapped. The
+       four zero writes leave control at $9B and row 0; $92 then makes both C
+       nibbles outputs, and $DE = $07 selects the pad row, which still reads
+       the all-pressed pads. */
     uint32_t before = m->diag_stats.unmapped_writes;
     cogmaster__bus_out(m, 0xDCu, 0x00u);
     cogmaster__bus_out(m, 0xDDu, 0x00u);
     cogmaster__bus_out(m, 0xDEu, 0x00u);
     cogmaster__bus_out(m, 0xDFu, 0x00u);
-    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 4u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
-    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
-    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x07);
     cogmaster_destroy(m);
 
     /* The SG-1000 reads the old bytes: $DD carries the TH bits and $DE/$DF
-       answer the port bytes rather than $FF. */
+       answer the port bytes rather than $FF, and the write still counts
+       unmapped. */
     m = load(COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
     CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
@@ -248,6 +255,79 @@ static void test_sc3000_ppi(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0xF0);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xF0);
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0xDCu, 0x00u);
+    cogmaster__bus_out(m, 0xDDu, 0x00u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    cogmaster__bus_out(m, 0xDFu, 0x00u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 4u);
+    cogmaster_destroy(m);
+}
+
+/* The writable PPI's worked vectors V1-V5, on a fresh SC-3000 through the
+   bus (ares I8255 at pin 9408cb43d494; the model is src/ppi.c). They are a
+   derivation from the model, not a measurement. */
+static void test_sc3000_keyboard(void)
+{
+    cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    cogmaster_input in = {0};
+    in.size = sizeof in;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    uint32_t unmapped = m->diag_stats.unmapped_writes;
+
+    /* V1: reset is control $9B and latches $FF, so row 7 answers the pads;
+       the control register reads $FF even after a non-$FF control write. */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+
+    /* V2: port C readback is nibble-wise from the direction bits. */
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x05u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x05);
+    cogmaster__bus_out(m, 0xDFu, 0x93u); /* C upper out, C lower in */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x0F);
+    cogmaster__bus_out(m, 0xDFu, 0x98u); /* C upper in, C lower out */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xF5);
+
+    /* V3: $9B re-applies the directions without clearing the latch. */
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x05);
+
+    /* V4: a write stores the A/B latch even in input mode. */
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    cogmaster__bus_out(m, 0xDCu, 0x12u);
+    cogmaster__bus_out(m, 0xDDu, 0x34u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x80u); /* all four groups output */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x12);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x34);
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    cogmaster__bus_out(m, 0xDFu, 0x80u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x12);
+
+    /* V5: the control bit set/reset form moves one C bit and the row. */
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+    cogmaster__bus_out(m, 0xDFu, 0x03u); /* set C bit 1 */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x02);
+    cogmaster__bus_out(m, 0xDFu, 0x02u); /* clear C bit 1 */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+
+    /* Every write above reached the PPI, so none counted unmapped. */
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, unmapped);
     cogmaster_destroy(m);
 }
 
@@ -642,6 +722,7 @@ static const struct {
     {"port3f_region", test_port3f_region},
     {"port_dc_dd", test_port_dc_dd},
     {"sc3000_ppi", test_sc3000_ppi},
+    {"sc3000_keyboard", test_sc3000_keyboard},
 };
 
 int main(int argc, char **argv)

@@ -70,7 +70,7 @@ _Static_assert(sizeof(struct cogmaster__bus) == 32u, "bus changed: update bus_io
 _Static_assert(sizeof(struct cogmaster__vdp) == 16520u, "vdp changed: update vdp_io");
 _Static_assert(sizeof(struct cogmaster__mapper) == 12u, "mapper changed: update mapper_io");
 _Static_assert(sizeof(struct cogmaster__eeprom) == 8u, "eeprom changed: update eeprom_io");
-_Static_assert(sizeof(struct cogmaster__io) == 11u, "io changed: update io_io");
+_Static_assert(sizeof(struct cogmaster__io) == 15u, "io changed: update io_io");
 /* The saved synth fields are the ring, integrator, DC estimate, head, levels,
    gained levels and the cadence phase. The trace counters, the stats and the
    PCM the host has not taken are its queue and counters, not state, so a new
@@ -484,6 +484,12 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
        Game Gear never records one. */
     uint8_t eye = cogmaster__sio_u8(io, "io_glasses", &p->glasses, 0u, 2u);
     uint8_t eye_frame = cogmaster__sio_u8(io, "io_glasses_frame", &p->glasses_frame, 0u, 2u);
+    /* The SC-3000's PPI: the control word and the three latches, saved on every machine because
+       io_io runs for every machine; a non-TMS profile only ever holds the reset values. */
+    cogmaster__sio_u8(io, "io_ppi_control", &p->ppi.control, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_a", &p->ppi.a, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_b", &p->ppi.b, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_c", &p->ppi.c, 0u, UINT8_MAX);
     cogmaster__sio_check(io, eye_frame == 0u || eye != 0u);
     cogmaster__sio_check(io, (m->machine != COGMASTER_MACHINE_GG && !sg) ||
                                  (eye == 0u && eye_frame == 0u));
