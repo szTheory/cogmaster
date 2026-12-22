@@ -1827,6 +1827,26 @@ function(fixtures_sc3000_image)
   set(fixtures_images ${fixtures_images} PARENT_SCOPE)
 endfunction()
 fixtures_sc3000_image()
+# The headerless SC-3000 PPI fixture: one 32 KiB image with no TMR SEGA header, assembled from
+# sc3000_ppi.asm with the shared mailbox. It builds as .sg so the two extension globs stay
+# untouched; the mailbox runs name the machine, so the same bytes are the SC-3000 proof and the
+# SG-1000 control.
+function(fixtures_sc3000_ppi_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sc3000_ppi.link)
+  file(READ ${fixtures_src}/sc3000_ppi.link sc3000_ppi_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.link CONTENT "${sc3000_ppi_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.o sc3000_ppi.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_ppi.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_ppi.asm ${fixtures_src}/sc3000_ppi.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_ppi_image()
 # The headerless SG-1000 status fixture: one 32 KiB image with no TMR SEGA header, assembled from
 # status_bits.asm with the shared mailbox. The .sg extension selects the machine.
 function(fixtures_sg_status_image)
@@ -2772,6 +2792,55 @@ cogmaster_add_test(NAME fixtures.sc3000_ram.control
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/sc3000_ram.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# The sc3000_ppi fixture reads the pair once a frame. This script walks one pad bit at a time on
+# port 1 (frames 2-7) then port 2 (frames 8-13), holds every bit on frame 14 and releases on frame
+# 15; frames 16-30 are released. Every line is the runner's full 35-byte form; a shorter line exits
+# 2. Written with Unix line ends on every host.
+set(sc3000_ppi_body "")
+set(sc3000_ppi_p1 01 02 04 08 10 20)
+set(sc3000_ppi_p2 01 02 04 08 10 20)
+foreach(frame RANGE 1 30)
+  set(p1 00)
+  set(p2 00)
+  if(frame GREATER 1 AND frame LESS 8)
+    math(EXPR index "${frame} - 2")
+    list(GET sc3000_ppi_p1 ${index} p1)
+  elseif(frame GREATER 7 AND frame LESS 14)
+    math(EXPR index "${frame} - 8")
+    list(GET sc3000_ppi_p2 ${index} p2)
+  elseif(frame EQUAL 14)
+    set(p1 3F)
+    set(p2 3F)
+  endif()
+  string(APPEND sc3000_ppi_body "p1=${p1} p2=${p2} pause=0 reset=0 start=0\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+  CONTENT "${sc3000_ppi_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: an SC-3000 whose $DC-$DF answers open bus or the SG-1000 pad bytes, a boot row
+# that is not 7 so the pads are unreadable before a $DE write, a port A/B mapping that drops or
+# swaps a pad bit, or a write that latches state. The walking-one sweep, the all-pressed and
+# released steps, the boot-row read and the port C/control read are judged against the closed-form
+# rows in tests/diag/expected.csv. The same bytes run as SG-1000 read the old $DC/$DD bytes and
+# disagree, including $DE/$DF answering the port bytes.
+# Timeout: 20 s floor; 2 x 0.05 s, two 30-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_ppi.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ppi -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=30 -DWANT_RECORDS=16
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ppi.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.sc3000_ppi.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ppi -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=30 -DWANT_RECORDS=16
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ppi.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
