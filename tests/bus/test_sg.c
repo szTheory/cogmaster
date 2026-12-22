@@ -429,6 +429,57 @@ static void test_sg_sc3000_map(void)
     cogmaster_destroy(m);
 }
 
+/* The SC-3000's 2 KiB of work RAM: every $800 base aliases offset 0, the
+   second KiB at $C400-$C7FF is distinct, the host pointer exposes all 2,048
+   bytes, and the 1 KiB SG-1000 control masks $C400 and $CC00 to offset 0. */
+static void test_sg_sc3000_ram(void)
+{
+    memset(sc_image, 0, sizeof sc_image);
+    sc_image[0] = 0x76u;
+    cogmaster *m = load_sc_image(sc_image, sizeof sc_image);
+    CHECK_EQ_U64(m->ram_length, 0x800u);
+    CHECK_EQ_HEX(m->ram_mask, 0x7FFu);
+
+    uint8_t *host = NULL;
+    size_t host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK(host != NULL);
+    CHECK_EQ_U64(host_len, 2048u);
+
+    /* One write at $C000 answers at every $800 base, so all eight alias
+       offset 0. */
+    cogmaster__bus_write(m, 0xC000u, 0x5Au);
+    static const uint16_t bases[] = {0xC800u, 0xD000u, 0xD800u,
+                                     0xE000u, 0xE800u, 0xF000u, 0xF800u};
+    for (size_t i = 0; i < sizeof bases / sizeof bases[0]; i++) {
+        CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, bases[i]), 0x5A);
+    }
+
+    /* $C400 is the second KiB's first byte: it does not alias $C000, and
+       $CC00 (offset $400 through the mirror) reads it back. */
+    cogmaster__bus_write(m, 0xC400u, 0xA5u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0x5A);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC400u), 0xA5);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xCC00u), 0xA5);
+    cogmaster_destroy(m);
+
+    /* The 1 KiB SG-1000 control: $C400 and $CC00 both mask to offset 0, so
+       neither sees a second KiB. */
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u;
+    m = load_sg_image(image, sizeof image);
+    CHECK_EQ_U64(m->ram_length, 1024u);
+    host = NULL;
+    host_len = 0u;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &host, &host_len), COGMASTER_STATUS_OK);
+    CHECK(host != NULL);
+    CHECK_EQ_U64(host_len, 1024u);
+    cogmaster__bus_write(m, 0xC400u, 0xB1u);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0xB1);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xCC00u), 0xB1);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -438,7 +489,7 @@ int main(int argc, char **argv)
         {"sg_board", test_sg_board},       {"sg_dahjee_a", test_sg_dahjee_a},
         {"sg_dahjee_b", test_sg_dahjee_b}, {"sg_ports", test_sg_ports},
         {"sg_ram", test_sg_ram},           {"sg_sc3000_map", test_sg_sc3000_map},
-        {"sg_tie", test_sg_tie},
+        {"sg_sc3000_ram", test_sg_sc3000_ram}, {"sg_tie", test_sg_tie},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: cogmaster-test-sg-bus <case>\n");
