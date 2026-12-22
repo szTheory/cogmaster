@@ -88,6 +88,14 @@ uint32_t cogmaster__auto_machine(const char *path, const uint8_t *image, size_t 
     if (info.machine_guess != COGMASTER_MACHINE_AUTO) {
         return info.machine_guess;
     }
+    /* The SC-3000's own Multicart and Megacart are exactly 2 or 4 MiB (MAME
+       src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause).
+       The body length, not the file's, so a copier header does not hide them;
+       the library's 1 MiB cap refuses the load with its existing size error. */
+    size_t body = n % 16384u == COPIER_HEADER ? n - COPIER_HEADER : n;
+    if (body == 2097152u || body == 4194304u) {
+        return COGMASTER_MACHINE_SC3000;
+    }
     /* A no-content boot has no path: the probe above already refused the NULL image and left the
        zeroed machine guess, so the extensions are only read when there is a path to read. */
     if (path != NULL && cogmaster__has_extension(path, ".gg")) {
@@ -216,6 +224,7 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
     print_field("rom_size_code", info.rom_size_code, header);
     printf("machine_guess=%s\n", machine == COGMASTER_MACHINE_GG       ? "gg"
                                  : machine == COGMASTER_MACHINE_SG1000 ? "sg1000"
+                                 : machine == COGMASTER_MACHINE_SC3000 ? "sc3000"
                                                                        : "sms");
     printf("region_guess=%s\n", info.region_guess == COGMASTER_REGION_JAPAN ? "ntsc-j" : "ntsc-u");
     printf("mapper_guess=%s\n", cogmaster__board_name(info.board));

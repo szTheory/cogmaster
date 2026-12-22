@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(num "([0-9]+|none)")
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
-      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000)\n"
+      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
       "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
@@ -1036,6 +1036,45 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     # --machine sg1000 selects the machine by name, whatever the file extension says.
     expect_exit(0 "^$" --frames 1 --machine sg1000 "${OUT}/game.img")
+    # The .sc name is a fallback, never a blind flip: the same image under .sg and .sc hashes the
+    # same frame.
+    set(hash_sg "")
+    set(hash_sc "")
+    foreach(name IN ITEMS game.sg game.sc)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --hash "${OUT}/${name}"
+        RESULT_VARIABLE hash_rc OUTPUT_VARIABLE hash_out ERROR_VARIABLE hash_out)
+      if(NOT hash_rc STREQUAL "0" OR NOT hash_out MATCHES "^frame 1 sha256 ([0-9a-f]+)\n$")
+        message(FATAL_ERROR "--frames 1 --hash ${name}: exit ${hash_rc}\n${hash_out}")
+      endif()
+      if(name STREQUAL "game.sg")
+        set(hash_sg "${CMAKE_MATCH_1}")
+      else()
+        set(hash_sc "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    if(NOT hash_sg STREQUAL hash_sc)
+      message(FATAL_ERROR "game.sg and game.sc hashed different frames: ${hash_sg} != ${hash_sc}")
+    endif()
+  elseif(CASE STREQUAL "probe_sc3000")
+    # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
+    # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
+    # machine: the body length selects the console, and the library's 1 MiB cap then refuses the
+    # load with its size error rather than running it as a Master System cartridge.
+    file(MAKE_DIRECTORY "${OUT}")
+    set(sc_image "${OUT}/sc3000-2m.sc")
+    string(REPEAT "0" 16384 chunk)
+    file(WRITE "${sc_image}" "${chunk}")
+    foreach(i RANGE 1 127)
+      file(APPEND "${sc_image}" "${chunk}")
+    endforeach()
+    probe("${sc_image}")
+    if(NOT rc STREQUAL "77")
+      message(FATAL_ERROR "--probe of a 2 MiB body: expected exit 77, got ${rc}\n${out}${err}")
+    endif()
+    expect_probe_form("${out}")
+    expect_key("${out}" size 2097152)
+    expect_key("${out}" machine_guess sc3000)
+    expect_exit(77 "unsupported: an image of 2097152 bytes" --frames 1 "${sc_image}")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -2729,6 +2768,14 @@ cogmaster_add_test(NAME runner.probe.keys
   COMMAND ${runner_check} -DCASE=probe_keys -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
+# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, or a
+# 2 MiB image loaded past the 1 MiB cap instead of refused with the size error.
+# Timeout: 10 s floor; one 2 MiB file written and two runs that load nothing.
+cogmaster_add_test(NAME runner.probe.sc3000
+  COMMAND ${runner_check} -DCASE=probe_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 10)
+
 # Fault prevented: a SHA-1 or MD5 that is wrong for some lengths, so the
 # printed md5 is not the RetroAchievements hash and the sha1 matches no
 # database entry.
@@ -2760,8 +2807,8 @@ cogmaster_add_test(NAME runner.refuse.size
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SG-1000 image run as a Master System cartridge, or a file extension
-# choosing the machine the probe does not name.
+# Fault prevented: an SG-1000 image run as a Master System cartridge, a file extension choosing
+# the machine the probe does not name, or a `.sc` name flipping an SG-1000 image to another frame.
 # Timeout: 10 s floor; 2 x 0.01 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME runner.load.sg1000
   COMMAND ${runner_check} -DCASE=load_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests

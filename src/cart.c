@@ -29,6 +29,13 @@
 #define CART_RAM_SG 8192u
 #define CART_RAM_SG_OTHELLO 2048u
 #define CART_RAM_EEPROM 128u
+/* The SC-3000's own content: the BASIC Level 3 cartridge carries its 29 ASCII
+   bytes at $6A20, and the Music Editor "PIANO" or "music" at $0841 (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+#define CART_SC_BASIC_SIG 0x6A20u
+#define CART_SC_BASIC_LEN 29u
+#define CART_SC_MUSIC_SIG 0x0841u
+#define CART_SC_MUSIC_LEN 5u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
    (SMS-CARTRIDGES section 1.1). The magic is the ASCII text the BIOS
@@ -344,6 +351,20 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
 }
 
+/* The SC-3000's two signatures, each read only when the body reaches the end of
+   the bytes it names. ASCII bytes, compared as they are (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+static int sc3000_signature(const uint8_t *b, size_t body)
+{
+    if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN &&
+        memcmp(b + CART_SC_BASIC_SIG, "SC-3000 BASIC Level 3 ver 1.0", CART_SC_BASIC_LEN) == 0) {
+        return 1;
+    }
+    return body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&
+           (memcmp(b + CART_SC_MUSIC_SIG, "PIANO", CART_SC_MUSIC_LEN) == 0 ||
+            memcmp(b + CART_SC_MUSIC_SIG, "music", CART_SC_MUSIC_LEN) == 0);
+}
+
 cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_cart_info *out)
 {
     memset(out, 0, sizeof *out);
@@ -365,6 +386,15 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
         return cogmaster__cart_fact_to_info(fact, out);
+    }
+    /* A table row or a valid ROM header named the machine first, so a signature
+       can only decide an image nothing else identified. */
+    if (out->machine_guess == COGMASTER_MACHINE_AUTO && sc3000_signature(b, body)) {
+        out->machine_guess = COGMASTER_MACHINE_SC3000;
+        out->board = COGMASTER__BOARD_ROM_ONLY;
+        out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+        out->video_mode = COGMASTER_VIDEO_SMS;
+        return COGMASTER_STATUS_OK;
     }
     return guess_board(b, body, out);
 }

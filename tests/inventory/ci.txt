@@ -828,6 +828,7 @@ runner.png_unreached	portable,runner
 runner.probe.digests	portable,runner
 runner.probe.headerless	portable,runner
 runner.probe.keys	portable,runner
+runner.probe.sc3000	portable,runner
 runner.probe.unsupported	portable,runner
 runner.refuse.profile	portable,runner
 runner.refuse.size	portable,runner
