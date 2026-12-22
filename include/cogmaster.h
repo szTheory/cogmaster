@@ -313,10 +313,10 @@ cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capa
 /* Restores a state of exactly size bytes; a refused state changes nothing. */
 cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
 /* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
-   Game Gear, 1 KiB on the SG-1000, or the 8 KiB cartridge RAM on an SG-1000
-   Dahjee B board, which replaces that window and mirrors through it.
-   ERR_NO_CONTENT with *data NULL and *length 0 before a load; the pointer is
-   stable across loads and resets. */
+   Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, or the 8 KiB
+   cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and
+   mirrors through it. ERR_NO_CONTENT with *data NULL and *length 0 before a
+   load; the pointer is stable across loads and resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with
@@ -324,7 +324,7 @@ uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* a
    address can never be patched: for a Game Genie code, at or above $C000, at
    or above the image size on a board that cannot bank, or an SG RAM-window
    image; a Pro Action Replay or X-Terminator code is admitted only inside
-   $C000-$DFFF; an SG-1000 profile is refused for every kind. A work-RAM kind
+   $C000-$DFFF; an SG-1000 family profile is refused for every kind. A work-RAM kind
    refuses a compare. A refused add changes nothing. A successful
    cogmaster_load clears the table; a refused load and both reset kinds
    preserve it. */
