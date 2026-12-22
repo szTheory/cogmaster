@@ -1807,6 +1807,69 @@ fixtures_sg_board_image(sg_board_dahjee_a V_SG_BOARD_DAHJEE_A=1)
 fixtures_sg_board_image(sg_board_dahjee_b V_SG_BOARD_DAHJEE_B=1)
 fixtures_sg_board_image(sg_board_scan V_SG_BOARD_SCAN=1)
 fixtures_sg_board_image(sg_board_tie V_SG_BOARD_TIE=1)
+# The headerless SC-3000 work-RAM mirror fixture: one 32 KiB image with no TMR SEGA header,
+# assembled from sc3000_ram.asm with the shared mailbox. It builds as .sg so the two extension
+# globs stay untouched; the mailbox runs name the machine, so the same bytes are the SC-3000
+# proof and the SG-1000 control.
+function(fixtures_sc3000_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sc3000_ram.link)
+  file(READ ${fixtures_src}/sc3000_ram.link sc3000_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_ram.link CONTENT "${sc3000_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_ram.o sc3000_ram.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_ram.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_ram.asm ${fixtures_src}/sc3000_ram.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_image()
+# The headerless SC-3000 PPI fixture: one 32 KiB image with no TMR SEGA header, assembled from
+# sc3000_ppi.asm with the shared mailbox. It builds as .sg so the two extension globs stay
+# untouched; the mailbox runs name the machine, so the same bytes are the SC-3000 proof and the
+# SG-1000 control.
+function(fixtures_sc3000_ppi_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sc3000_ppi.link)
+  file(READ ${fixtures_src}/sc3000_ppi.link sc3000_ppi_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.link CONTENT "${sc3000_ppi_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_ppi.o sc3000_ppi.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_ppi.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_ppi.asm ${fixtures_src}/sc3000_ppi.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_ppi_image()
+# The headerless SC-3000 keyboard fixture: one 32 KiB image with no TMR SEGA header, assembled from
+# sc3000_keyboard.asm with the shared mailbox. It builds as .sg so the two extension globs stay
+# untouched; the mailbox runs name the machine, so the same bytes are the SC-3000 proof and the
+# SG-1000 control.
+function(fixtures_sc3000_keyboard_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/sc3000_keyboard.link)
+  file(READ ${fixtures_src}/sc3000_keyboard.link sc3000_keyboard_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.link
+    CONTENT "${sc3000_keyboard_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.o
+      sc3000_keyboard.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_keyboard.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_keyboard.asm ${fixtures_src}/sc3000_keyboard.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_keyboard_image()
 # The headerless SG-1000 status fixture: one 32 KiB image with no TMR SEGA header, assembled from
 # status_bits.asm with the shared mailbox. The .sg extension selects the machine.
 function(fixtures_sg_status_image)
@@ -1827,6 +1890,48 @@ endfunction()
 fixtures_sg_status_image()
 add_custom_target(cogmaster-fixtures ALL DEPENDS ${fixtures_images})
 
+# Fault prevented: a fixture the build assembles but tests/built/expected.txt, the # built: block in
+# tests/roms/manifest.txt or the tests/diag/expected.csv names disagree about. The script compares both
+# ways and names the register that lost or gained an entry. A local rerun over a stale build directory
+# fails too, so clear it first: rm -rf build/<preset>/fixtures.
+cogmaster_add_test(NAME fixtures.registers
+  COMMAND ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+    ${COGMASTER_FIXTURES_DIR} ${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a register check that accepts a digest register missing a built image. The copy drops
+# the hello row from tests/built/expected.txt and the script must exit 1 naming that register.
+file(READ ${PROJECT_SOURCE_DIR}/tests/built/expected.txt fixtures_registers_expected)
+string(REGEX REPLACE "\nhello [^\n]*" "" fixtures_registers_expected "${fixtures_registers_expected}")
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/expected-without-hello.txt
+  CONTENT "${fixtures_registers_expected}" @ONLY NEWLINE_STYLE UNIX)
+set(fixtures_registers_cmd ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+  ${COGMASTER_FIXTURES_DIR} ${PROJECT_BINARY_DIR}/tests/expected-without-hello.txt
+  ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv)
+string(REPLACE ";" "$<SEMICOLON>" fixtures_registers_cmd "${fixtures_registers_cmd}")
+cogmaster_add_test(NAME fixtures.registers.control.expected
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${fixtures_registers_cmd}" -DCODE=1
+    "-DREGEX=fixture-registers: tests/built/expected\\.txt and the built fixtures differ"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: a register check that accepts a manifest register missing a built image. The copy drops
+# the # built: hello line from tests/roms/manifest.txt and the script must exit 1 naming that register.
+file(READ ${PROJECT_SOURCE_DIR}/tests/roms/manifest.txt fixtures_registers_manifest)
+string(REGEX REPLACE "\n# built: hello" "" fixtures_registers_manifest "${fixtures_registers_manifest}")
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/manifest-without-hello.txt
+  CONTENT "${fixtures_registers_manifest}" @ONLY NEWLINE_STYLE UNIX)
+set(fixtures_registers_cmd ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/fixture-registers.sh
+  ${COGMASTER_FIXTURES_DIR} ${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  ${PROJECT_BINARY_DIR}/tests/manifest-without-hello.txt ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv)
+string(REPLACE ";" "$<SEMICOLON>" fixtures_registers_cmd "${fixtures_registers_cmd}")
+cogmaster_add_test(NAME fixtures.registers.control.manifest
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${fixtures_registers_cmd}" -DCODE=1
+    "-DREGEX=fixture-registers: tests/roms/manifest\\.txt and the built fixtures differ"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 add_executable(cogmaster-test-lines ${CMAKE_CURRENT_LIST_DIR}/lines.c
   ${PROJECT_SOURCE_DIR}/runner/sha256.c)
 target_include_directories(cogmaster-test-lines PRIVATE ${PROJECT_SOURCE_DIR}/runner)
@@ -1846,6 +1951,21 @@ add_executable(cogmaster-test-legacy-fixture ${CMAKE_CURRENT_LIST_DIR}/legacy.c
 target_include_directories(cogmaster-test-legacy-fixture PRIVATE ${PROJECT_SOURCE_DIR}/runner)
 target_link_libraries(cogmaster-test-legacy-fixture PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-legacy-fixture)
+
+# The closed-form keyboard oracle: the 62-cell matrix and the PPI/ghost model written independently
+# of src/ppi.c (no internal.h, no src/ppi.c), so a wrong core cannot pass itself.
+add_executable(cogmaster-test-keyboard-fixture ${CMAKE_CURRENT_LIST_DIR}/keyboard.c)
+target_link_libraries(cogmaster-test-keyboard-fixture PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-keyboard-fixture)
+
+# Fault prevented: an oracle that disagrees with the model, which would make every comparison
+# against it a comparison with a wrong answer, and a sc3000_keyboard CSV row typed by hand instead
+# of computed by the model. literals checks every row of both machines against the model.
+# Timeout: 10 s floor; no run.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.oracle
+  COMMAND cogmaster-test-keyboard-fixture - - - literals
+    ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: guest-only rendering regressions across both TV standards and every height.
 foreach(tv IN ITEMS ntsc pal)
@@ -2690,6 +2810,230 @@ foreach(spec IN ITEMS sms1:sms1 sms2:sms gg_sms:gg)
       -DOUT=${fixtures_out}/legacy_sprites.${legacy_profile}.txt -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
+
+# Fault prevented: an SC-3000 whose work RAM is 1 KiB, split or mirrored on the wrong period,
+# measured by the guest but never judged. The eight bases, the aliased base 0 and the second
+# KiB's first byte are judged against the closed-form rows in tests/diag/expected.csv. The same
+# bytes run as SG-1000, whose every address masks to offset 0, so the control reads $B1 at $C000
+# where the SC-3000 reads the last aliased byte: a core that answers 2 KiB to the SG-1000 fails.
+# Timeout: 20 s floor; 2 x 0.05 s, two 20-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_ram.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ram -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=20 -DWANT_RECORDS=11
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ram.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.sc3000_ram.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ram -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=20 -DWANT_RECORDS=11
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ram.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# The sc3000_ppi fixture reads the pair once a frame. This script walks one pad bit at a time on
+# port 1 (frames 2-7) then port 2 (frames 8-13), holds every bit on frame 14 and releases on frame
+# 15; frames 16-30 are released. Every line is the runner's full 35-byte form; a shorter line exits
+# 2. Written with Unix line ends on every host.
+set(sc3000_ppi_body "")
+set(sc3000_ppi_p1 01 02 04 08 10 20)
+set(sc3000_ppi_p2 01 02 04 08 10 20)
+foreach(frame RANGE 1 30)
+  set(p1 00)
+  set(p2 00)
+  if(frame GREATER 1 AND frame LESS 8)
+    math(EXPR index "${frame} - 2")
+    list(GET sc3000_ppi_p1 ${index} p1)
+  elseif(frame GREATER 7 AND frame LESS 14)
+    math(EXPR index "${frame} - 8")
+    list(GET sc3000_ppi_p2 ${index} p2)
+  elseif(frame EQUAL 14)
+    set(p1 3F)
+    set(p2 3F)
+  endif()
+  string(APPEND sc3000_ppi_body "p1=${p1} p2=${p2} pause=0 reset=0 start=0\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+  CONTENT "${sc3000_ppi_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: an SC-3000 whose $DC-$DF answers open bus or the SG-1000 pad bytes, a boot row
+# that is not 7 so the pads are unreadable before a $DE write, a port A/B mapping that drops or
+# swaps a pad bit, or a write that latches state. The walking-one sweep, the all-pressed and
+# released steps, the boot-row read and the port C/control read are judged against the closed-form
+# rows in tests/diag/expected.csv. The same bytes run as SG-1000 read the old $DC/$DD bytes and
+# disagree, including $DE/$DF answering the port bytes.
+# Timeout: 20 s floor; 2 x 0.05 s, two 30-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_ppi.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ppi -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=30 -DWANT_RECORDS=16
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ppi.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.sc3000_ppi.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ppi -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=30 -DWANT_RECORDS=16
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_ppi.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ppi.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ppi.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# The sc3000_keyboard fixture presses the 62 matrix cells one key per frame (frames 1-62), then the
+# ghosting pattern (frame 63) and its one-key control (64); frames 11-16 and 35-40 hold RESET so the
+# $0066 count is 1 at frame 12, 1 at 16 and 2 at 36. The pads are $21/$0C on frame 1 only. Frames
+# 65-68 are spare for the shared mailbox CRC, which spends about three frames of the run.
+# keyboard_keys_hex turns a set of matrix bits into the runner's 21-hex-digit keys= field.
+function(keyboard_keys_hex bits out)
+  set(w0 0)
+  set(w1 0)
+  set(w2 0)
+  foreach(bit IN LISTS bits)
+    if(bit LESS 32)
+      math(EXPR w0 "${w0} | (1 << ${bit})")
+    elseif(bit LESS 64)
+      math(EXPR s "${bit} - 32")
+      math(EXPR w1 "${w1} | (1 << ${s})")
+    else()
+      math(EXPR s "${bit} - 64")
+      math(EXPR w2 "${w2} | (1 << ${s})")
+    endif()
+  endforeach()
+  set(digits "0123456789ABCDEF")
+  set(hex "")
+  foreach(shift IN ITEMS 16 12 8 4 0)
+    math(EXPR nib "(${w2} >> ${shift}) & 0xF")
+    string(SUBSTRING "${digits}" ${nib} 1 ch)
+    string(APPEND hex "${ch}")
+  endforeach()
+  foreach(word IN ITEMS ${w1} ${w0})
+    foreach(shift IN ITEMS 28 24 20 16 12 8 4 0)
+      math(EXPR nib "(${word} >> ${shift}) & 0xF")
+      string(SUBSTRING "${digits}" ${nib} 1 ch)
+      string(APPEND hex "${ch}")
+    endforeach()
+  endforeach()
+  set(${out} "${hex}" PARENT_SCOPE)
+endfunction()
+
+# The 62 cells in the order the fixture presses them (rows 0-3 columns 0-8, row 4 columns 0-3 and
+# 5-8, row 5 columns 0-3, 5, 6, 8 and 11, row 6 columns 0-3, 5, 6, 8, 9, 10 and 11).
+set(keyboard_cell_bits "")
+foreach(r RANGE 0 3)
+  foreach(c RANGE 0 8)
+    math(EXPR b "${r} * 12 + ${c}")
+    list(APPEND keyboard_cell_bits ${b})
+  endforeach()
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 7 8)
+  math(EXPR b "4 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 8 11)
+  math(EXPR b "5 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 8 9 10 11)
+  math(EXPR b "6 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+list(LENGTH keyboard_cell_bits keyboard_cell_count)
+if(NOT keyboard_cell_count EQUAL 62)
+  message(FATAL_ERROR "sc3000_keyboard: ${keyboard_cell_count} cells, expected 62")
+endif()
+
+# PERTURB holds cell 5 instead of cell 4 on frame 5, so the scan records a different observation
+# and the judge must fail with "outside its row".
+function(keyboard_script out perturb)
+  set(body "")
+  foreach(frame RANGE 1 68)
+    set(p1 00)
+    set(p2 00)
+    set(reset 0)
+    if(frame EQUAL 1)
+      set(p1 21)
+      set(p2 0C)
+    endif()
+    if((frame GREATER 10 AND frame LESS 17) OR (frame GREATER 34 AND frame LESS 41))
+      set(reset 1)
+    endif()
+    set(bits "")
+    if(frame LESS 63)
+      math(EXPR idx "${frame} - 1")
+      if(perturb AND frame EQUAL 5)
+        math(EXPR idx "${idx} + 1")
+      endif()
+      list(GET keyboard_cell_bits ${idx} bit)
+      list(APPEND bits ${bit})
+    elseif(frame EQUAL 63)
+      list(APPEND bits 0 12 1)
+    elseif(frame EQUAL 64)
+      list(APPEND bits 12)
+    endif()
+    keyboard_keys_hex("${bits}" keys)
+    string(APPEND body "p1=${p1} p2=${p2} pause=0 reset=${reset} start=0 keys=${keys}\n")
+  endforeach()
+  set(${out} "${body}" PARENT_SCOPE)
+endfunction()
+keyboard_script(keyboard_body FALSE)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+  CONTENT "${keyboard_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: an SC-3000 keyboard scan that answers the wrong cell, a minus key that is not row
+# 3 column 8, a row 7 that leaks a matrix key into the pads, a PPI readback that is not nibble-wise,
+# a ghosted cell that does not read low, or a RESET that resets the CPU or the PPI. Every record is
+# judged against the closed-form rows in tests/diag/expected.csv. The same bytes run as SG-1000 read
+# the old $DC/$DD pad bytes and disagree throughout.
+# Timeout: 30 s floor; 2 x 0.05 s, two 68-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=68 -DWANT_RECORDS=44
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_keyboard.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=68 -DWANT_RECORDS=44
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_keyboard.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+# Fault prevented: the image's mailbox disagreeing with the independent model when both run the same
+# script, so the two expressions of the protocol cannot both be wrong in the same way.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.compare
+  COMMAND cogmaster-test-keyboard-fixture ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg - - compare
+    ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+  LABELS fixtures portable TIMEOUT 10)
+# Fault prevented: a judge that accepts a mailbox whose cell observations do not match the CSV. The
+# script's frame 5 holds a different cell, so the scan records a different observation and the judge
+# must fail with "outside its row".
+keyboard_script(keyboard_body_bad TRUE)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
+  CONTENT "${keyboard_body_bad}" NEWLINE_STYLE UNIX @ONLY)
+# The command is built out here rather than from fixtures_mailbox: it is run one
+# level deeper, inside expect_fail.cmake, so the emulator list must be the
+# '|'-joined fixtures_inner_emulator. The outer form carries a $<SEMICOLON>,
+# which a second list expansion splits into separate arguments and leaves a
+# cross lane with no preopened directory, so the runner cannot read the image.
+set(keyboard_bad_cmd ${CMAKE_COMMAND} -DCASE=mailbox
+  -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_inner_emulator}"
+  -DJUDGE=${PROJECT_SOURCE_DIR}/tests/cmake/mailbox.cmake -DNAME=sc3000_keyboard
+  -DMACHINE=sc3000 -DPROFILE=sc3000 -DFRAMES=68 -DWANT_RECORDS=44
+  -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+  -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  -DOUT=${fixtures_out}/sc3000_keyboard.bad.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" keyboard_bad_cmd "${keyboard_bad_cmd}")
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.control.cell
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${keyboard_bad_cmd}" -DCODE=1
+    "-DREGEX=outside its row" -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 30)
 
 # Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
 # assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program

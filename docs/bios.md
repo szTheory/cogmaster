@@ -65,9 +65,10 @@ System. The path is never built from the game's file name or from an option stri
 Gear with a usable `bios.gg` starts its cartridge through that 1,024-byte BIOS, which shows the license screen, writes
 `$3E` with bit 3 set and hands off to the cartridge; the BIOS answers `$0000`-`$03FF` until then. With no content,
 the machine, region, video mode and FM options resolve the profile the BIOS runs on exactly as they do for a
-cartridge. When a loaded BIOS meets an option its machine cannot take, a Game Gear video mode on a Master System
-or PAL on a Game Gear, the region, TV, video mode and FM return to automatic and the BIOS still boots, in the
-machine's own video mode; the machine option stands and the load does not fail over an option.
+cartridge. On a no-content load, when a loaded BIOS meets an option its machine cannot take (a Game Gear video
+mode on a Master System, or PAL on a Game Gear), the region, TV, video mode and FM return to automatic and the
+BIOS still boots in the machine's own video mode; the machine option stands and the load does not fail over an
+option; a content load keeps the refusal.
 
 Every refusal, an absent folder or file or a file whose size does not belong to the resolved machine, gives the
 ordinary fast boot and one warning in RetroArch's log that names the file and never the folder; a Game Gear with no
@@ -98,12 +99,12 @@ image answers `$0000`-`$1FFF`; a 1 KiB Game Gear image answers `$0000`-`$03FF`; 
 `$0000`-`$BFFF`, with `$0000`-`$03FF` fixed to bank 0 and `$0400`-`$3FFF`, `$4000`-`$7FFF` and `$8000`-`$BFFF`
 selected by the page registers `$FFFD`, `$FFFE` and `$FFFF` (SMS-SYSTEM section 6).
 
-On a full-size image the three page registers power on to 0, 1 and 2, masked to the image's 8 or 16 pages, and a write
-is masked the same way. They apply only while the BIOS is enabled, the image is full-size and the cartridge is off, so
-a cartridge's own mapper writes are unchanged. A real image never writes them; the built-in game is far larger than
-the 8 KiB of work RAM, so it runs from BIOS space (SMS-SYSTEM section 6).
+On a full-size image the three page registers power-on and both resets restore 0, 1 and 2, masked to the image's 8
+or 16 pages, and a write is masked the same way. They apply only while the BIOS is enabled, the image is full-size
+and the cartridge is off, so a cartridge's own mapper writes are unchanged. A cartridge never writes them; the
+built-in game runs from BIOS space and pages its own code (SMS-SYSTEM section 6).
 
-| Machine | Cartridge and BIOS both on, `$0000`-`$1FFF` | Only one on | Neither on |
+| Machine | Cartridge and BIOS both on, `$0000`-`$1FFF` for an 8 KiB image, `$0000`-`$BFFF` for a full-size image | Only one on | Neither on |
 |---|---|---|---|
 | Master System (SMS1, any region) | the cartridge wins | the one that is on | nothing drives the bus |
 | Master System II (SMS2) | the two ANDed | the one that is on | nothing drives the bus |

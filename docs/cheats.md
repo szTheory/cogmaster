@@ -45,8 +45,8 @@ A refused value produces a stable token and the token is never an echo of the ty
 - an address above `$DFFF`;
 - a malformed or over-long string.
 
-An add refuses a full table. An SG-1000 profile is refused at every address for every kind; a Game Genie add also
-refuses an SG RAM-window image outright at every address.
+An add refuses a full table. An SG-1000 family profile is refused at every address for every kind; a Game Genie
+add also refuses an SG RAM-window image outright at every address.
 
 ## The decode
 
@@ -91,17 +91,18 @@ rule as a model that reproduces every published example rather than as a stateme
 
 For a Game Genie code, two address bounds apply, and they differ. The decoder accepts addresses in `$0000-$DFFF` as
 a model bound: the format can encode `$E000-$FFFF`, but the model refuses it as out of range. An add refuses an
-SG-1000 profile at every address for every kind; a Game Genie add also refuses an SG RAM-window image outright, at
-every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
+SG-1000 family profile at every address for every kind; a Game Genie add also refuses an SG RAM-window image
+outright, at every address. On the Master System and Game Gear it accepts only an address below `$C000`, and on a board that
 cannot bank it also requires the address below the cartridge size. Both are model bounds: work RAM answers at
 `$C000` and up before the mapper, and a non-banking board pads above the image with `$FF`, so a code there has no
 real cartridge byte to substitute. [The hosted Cheats section](hosted.md#cheats) gives the route, the four reasons
 memory descriptors are rejected, and both bounds in full.
 
 A Pro Action Replay add has one bound: the address must lie inside `$C000-$DFFF`, the work RAM the console answers
-before the mapper. An address outside it is refused at decode, and an SG-1000 profile is refused at every address.
+before the mapper. An address outside it is refused at decode, and an SG-1000 family profile is refused at every
+address.
 
-An X-Terminator add shares that bound: the address must lie inside `$C000-$DFFF`, and an SG-1000 profile is
+An X-Terminator add shares that bound: the address must lie inside `$C000-$DFFF`, and an SG-1000 family profile is
 refused at every address.
 
 ## When a Pro Action Replay byte is written

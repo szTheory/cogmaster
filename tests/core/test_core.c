@@ -433,7 +433,11 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 28 accepts a 1 KiB Game Gear BIOS and splits the Game Gear's
+    /* Revision 30 reads the public keyboard matrix on the SC-3000, so the same
+       inputs now produce a different picture there; revision 29 adds the
+       SC-3000 machine profile (2 KiB of work RAM, no
+       BIOS, header, $3E/$3F or mapper); revision 28 accepts a 1 KiB Game Gear
+       BIOS and splits the Game Gear's
        $0000-$BFFF map on $3E bit 3; revision 27 answered the full-size BIOS
        window and its $FFFD-$FFFF page registers; revision 26 answered an
        enabled but empty card or expansion
@@ -445,7 +449,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 28u);
+    CHECK_EQ_U64(v.behaviour, 30u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
@@ -454,7 +458,7 @@ static void test_profile_rejected(void)
 {
     cogmaster *m = make(COGMASTER_MACHINE_GG);
     run_frames(m, 1);
-    static const uint32_t bad[] = {5u, 0xFFFFFFFFu};
+    static const uint32_t bad[] = {6u, 0xFFFFFFFFu};
     for (size_t i = 0; i < 2u; i++) {
         cogmaster_media media = make_media(bad[i]);
         CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
@@ -1203,7 +1207,7 @@ static void test_load_rejected_unchanged(void)
         size_t base = bases[r % 3u];
         size_t delta = (size_t)((r >> 8) % 33u);
         size_t n = base + delta >= 16u ? base + delta - 16u : delta;
-        uint32_t machine = (r >> 24) % 4u == 0u ? (uint32_t)(r >> 32) : (uint32_t)((r >> 40) % 5u);
+        uint32_t machine = (r >> 24) % 4u == 0u ? (uint32_t)(r >> 32) : (uint32_t)((r >> 40) % 6u);
         uint64_t r2 = splitmix64(&seed);
         uint32_t region = r2 % 8u == 0u ? (uint32_t)(r2 >> 32) : (uint32_t)((r2 >> 8) % 4u);
         uint32_t tv = (r2 >> 16) % 8u == 0u ? (uint32_t)(r2 >> 24) : (uint32_t)((r2 >> 20) % 4u);
@@ -1212,12 +1216,11 @@ static void test_load_rejected_unchanged(void)
         size_t body = (n & (PAGE - 1u)) == 512u ? n - 512u : n;
         if (n < IMAGE_MIN || body > 1048576u) {
             want = COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
-        } else if (machine > COGMASTER_MACHINE_SG1000 || region > COGMASTER_REGION_JAPAN ||
+        } else if (machine > COGMASTER_MACHINE_SC3000 || region > COGMASTER_REGION_JAPAN ||
                    tv > COGMASTER_TV_PAL) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         } else if (tv == COGMASTER_TV_PAL &&
-                   (machine == COGMASTER_MACHINE_GG || machine == COGMASTER_MACHINE_SG1000 ||
-                    region == COGMASTER_REGION_JAPAN)) {
+                   (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         }
         memcpy(instance_before, m, sizeof instance_before);
@@ -1385,7 +1388,13 @@ static void test_load_profiles(void)
          COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
         {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC, COGMASTER_STATUS_OK,
          COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
-        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL,
+        {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_JAPAN, COGMASTER_TV_PAL,
          COGMASTER_STATUS_ERR_PROFILE_REJECTED, 0u, 0u},
     };
     cogmaster *m = make(COGMASTER_MACHINE_SMS2);
@@ -1411,8 +1420,13 @@ static void test_load_profiles(void)
         CHECK_EQ_U64(info.region, rows[i].want_region);
         CHECK_EQ_U64(info.tv, rows[i].want_tv);
         int pal = rows[i].want_tv == COGMASTER_TV_PAL;
-        CHECK_EQ_U64(info.fps_num, pal ? 13300856u : 1640625u);
-        CHECK_EQ_U64(info.fps_den, pal ? 267615u : 27379u);
+        /* The SG-1000 family's PAL frame runs on the NTSC tick clock, so its
+           rate is 3,579,545 / 71,364; a Master System PAL frame keeps
+           13,300,856 / 267,615. */
+        int tms =
+            info.machine == COGMASTER_MACHINE_SG1000 || info.machine == COGMASTER_MACHINE_SC3000;
+        CHECK_EQ_U64(info.fps_num, pal ? (tms ? 3579545u : 13300856u) : 1640625u);
+        CHECK_EQ_U64(info.fps_den, pal ? (tms ? 71364u : 267615u) : 27379u);
         run_frames(m, 1);
         CHECK_EQ_U64(m->ticks, pal ? 214092u : 179208u);
     }

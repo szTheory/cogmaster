@@ -104,6 +104,13 @@ jobs:
           { gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" \
               --jq '.[] | .filename, (.previous_filename // empty)' || echo '(listing failed)'; } \
             > "$RUNNER_TEMP/changed.txt"
+          # A listing cut short of the API's changed-file count is unreadable
+          # too: append the sentinel the title check fails closed on. A rename
+          # emits two lines, so the line count over-counts files and can hide a
+          # short listing; the files API also caps at 3000, where the count
+          # cannot show the cut, so fail closed at the cap as well.
+          [ "$(wc -l < "$RUNNER_TEMP/changed.txt")" -ge "$CHANGED" ] || echo '(listing failed)' >> "$RUNNER_TEMP/changed.txt"
+          [ "${CHANGED:-3000}" -lt 3000 ] || echo '(listing failed)' >> "$RUNNER_TEMP/changed.txt"
           sh "$RUNNER_TEMP/gate/classify-changes.sh" "$CHANGED" < "$RUNNER_TEMP/changed.txt" |
             tee -a "$GITHUB_OUTPUT"
       # Fault prevented: a malformed squash title, or a source-touching pull

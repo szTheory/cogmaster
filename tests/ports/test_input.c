@@ -2,10 +2,10 @@
    <case>. A caller built against an older header passes a smaller struct
    with its size tag; the core must read exactly that many whole fields and
    not one byte more. The poison cases fill the bytes just past the tag with
-   0x7F, which is out of range as an axis, so a read past the tag shows as a
-   stored value or a refusal. The exact-size cases hand over a heap block of
-   precisely the caller's size; the address-sanitizer lane flags any read or
-   write past it. */
+   0x7F, which is out of range as an axis and sets the reserved key bits, so a
+   read past the tag shows as a stored value or a refusal. The exact-size cases
+   hand over a heap block of precisely the caller's size; the address-sanitizer
+   lane flags any read or write past it. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +72,23 @@ static cogmaster *make(int loaded)
     return m;
 }
 
+/* An unloaded instance of `machine` with the 1 KiB image loaded into it. */
+static cogmaster *make_machine(uint32_t machine)
+{
+    cogmaster *m = make(0);
+    memset(image, 0x76, sizeof image);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.machine = machine;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_NTSC;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
 /* A full-size object, tag as given, every byte from `from` on poisoned. */
 static cogmaster_input poisoned(uint32_t tag, size_t from)
 {
@@ -98,8 +115,9 @@ static void test_poison(void)
     CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
     CHECK(pending_axes_zero(m));
     CHECK_EQ_U64(m->pending_input.p1, 5u);
-    /* The same bytes with the full tag are read as axes, and 0x7F7F7F7F is
-       out of range: the poison is visible. */
+    /* The same bytes with the full tag are read as axes and as the reserved
+       key bits of keys[2] (0x7F7F7F7F sets bits above 83): the poison is
+       visible either way. */
     in.size = (uint32_t)sizeof in;
     CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_ERR_ARGUMENT);
     cogmaster_destroy(m);
@@ -158,7 +176,9 @@ static void test_tags(void)
                  COGMASTER_STATUS_ERR_STRUCT_SIZE);
     free(big);
     /* Tags between the first size and ours copy whole fields only. Axis y1
-       out of range is read from tag 40 on, and y2 from tag 48. */
+       out of range is read from tag 40 on, and y2 from tag 48; the key words
+       are copied from tag 48 on and stay zero here, so the reserved-bit check
+       never fires. */
     for (uint32_t t = FIRST_SIZE; t < sizeof in; t++) {
         /* One axis out of range, the rest zero. */
         cogmaster_input obj = poisoned(0u, sizeof obj);
@@ -228,6 +248,9 @@ static void test_refusals(void)
     in.x2 = 32768;
     refuse(m, &in, COGMASTER_STATUS_ERR_ARGUMENT);
     in = good;
+    in.keys[2] = 1u << 20;
+    refuse(m, &in, COGMASTER_STATUS_ERR_ARGUMENT);
+    in = good;
     in.size = 31u;
     refuse(m, &in, COGMASTER_STATUS_ERR_STRUCT_SIZE);
     in = good;
@@ -272,6 +295,31 @@ static void test_range(void)
         }
     }
     cogmaster_destroy(m);
+}
+
+/* A key bitmap handed to a machine with no keyboard is stored and ignored,
+   never refused, so a host can poll the keyboard unconditionally: the pads
+   answer unchanged and no key is read. */
+static void test_keyboard_ignored(void)
+{
+    static const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_SG1000};
+    for (size_t k = 0; k < sizeof machines / sizeof machines[0]; k++) {
+        cogmaster *m = make_machine(machines[k]);
+        cogmaster_input in = poisoned(0u, sizeof in);
+        in.size = (uint32_t)sizeof in;
+        in.keys[0] = 0x00000001u; /* row 0 column 0 */
+        in.keys[1] = 1u << 12;    /* row 3 column 8, the minus key */
+        CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->pending_input.keys[0], 0x00000001u);
+        CHECK_EQ_U64(m->pending_input.keys[1], 1u << 12);
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->input.keys[0], 0x00000001u);
+        CHECK_EQ_U64(m->input.keys[1], 1u << 12);
+        /* The pad path is unchanged: released pads read $FF at $DC and $DD. */
+        CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+        CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0xFF);
+        cogmaster_destroy(m);
+    }
 }
 
 /* A block of exactly `size` bytes with a poisoned pad after it, so a write
@@ -323,9 +371,13 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"poison", test_poison}, {"exact_malloc", test_exact_malloc},
-    {"tags", test_tags},     {"refusals", test_refusals},
-    {"range", test_range},   {"outputs", test_outputs},
+    {"poison", test_poison},
+    {"exact_malloc", test_exact_malloc},
+    {"tags", test_tags},
+    {"refusals", test_refusals},
+    {"range", test_range},
+    {"outputs", test_outputs},
+    {"keyboard_ignored", test_keyboard_ignored},
 };
 
 int main(int argc, char **argv)

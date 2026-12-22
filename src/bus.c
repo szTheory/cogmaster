@@ -379,10 +379,10 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
         if (ram_on) {
             m->ram[addr & m->ram_mask] = v;
         }
-        /* On the SG-1000 all of $C000-$FFFF is RAM: no Sega mapper and no
-           3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
+        /* On the SG-1000 family all of $C000-$FFFF is RAM: no Sega mapper and
+           no 3-D glasses register answer, and $3E is not decoded (SMS-SYSTEM
            section 4; MAME sg1000.cpp). */
-        if (m->machine == COGMASTER_MACHINE_SG1000) {
+        if (cogmaster__tms(m)) {
             return;
         }
         /* A full-size BIOS pages $0400-$BFFF through $FFFD-$FFFF, masked to its
@@ -417,10 +417,10 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
 static int vdp_port(const cogmaster *m, uint16_t port)
 {
     uint32_t p = port & 0xFFu;
-    /* The SG-1000's TMS9918A answers $80-$BF with A0 selecting the data or
-       control port; it has no $40/$41 beam counters and no $3E/$3F
+    /* The SG-1000 family's TMS9918A answers $80-$BF with A0 selecting the data
+       or control port; it has no $40/$41 beam counters and no $3E/$3F
        (SMS-VDP section 2.1; MAME sg1000.cpp). */
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
+    if (cogmaster__tms(m)) {
         if ((p & 0xC0u) != 0x80u) {
             return -1;
         }

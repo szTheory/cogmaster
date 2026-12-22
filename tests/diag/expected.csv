@@ -528,3 +528,145 @@ bios_paged_256,3E:page15_slot1,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $
 bios_paged_256,3F:page15_slot2,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
 bios_paged_256,40:mask,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
 bios_paged_256,41:first_kib,*,A5,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
+sc3000_ram,01:base_c000_read,sc3000,0010,derived,preparation SC3000-MACHINE section 4 and MAME sg1000.cpp map(0xc000,0xc7ff).mirror(0x3800) at pin 1d7a454ed79e: the byte written at $C000 reads back
+sc3000_ram,02:base_c800_read,sc3000,0011,derived,preparation SC3000-MACHINE section 4: $C800 aliases $C000 through the 2 KiB mirror, so the second base's own byte reads back
+sc3000_ram,03:base_d000_read,sc3000,0012,derived,preparation SC3000-MACHINE section 4: $D000 aliases $C000
+sc3000_ram,04:base_d800_read,sc3000,0013,derived,preparation SC3000-MACHINE section 4: $D800 aliases $C000
+sc3000_ram,05:base_e000_read,sc3000,0014,derived,preparation SC3000-MACHINE section 4: $E000 aliases $C000
+sc3000_ram,06:base_e800_read,sc3000,0015,derived,preparation SC3000-MACHINE section 4: $E800 aliases $C000
+sc3000_ram,07:base_f000_read,sc3000,0016,derived,preparation SC3000-MACHINE section 4: $F000 aliases $C000
+sc3000_ram,08:base_f800_read,sc3000,0017,derived,preparation SC3000-MACHINE section 4: $F800 aliases $C000
+sc3000_ram,09:base0_after_last_write,sc3000,0017,derived,preparation SC3000-MACHINE section 4: all eight bases are one 2 KiB array, so $C000 after the last write holds the byte written at $F800
+sc3000_ram,0A:second_kib_c400_via_cc00,sc3000,00B1,derived,preparation SC3000-MACHINE section 4: $C400 is the second KiB's first byte, so $CC00 (offset $400) reads it back
+sc3000_ram,0B:base0_second_kib_isolated,sc3000,0017,derived,preparation SC3000-MACHINE section 4: $C400 is offset $400, so the write leaves $C000 holding the last aliased byte
+sc3000_ram,01:base_c000_read,sg1000-control,0010,derived,the 1 KiB SG-1000 ram_mask 0x3FF: every base masks to offset 0, so the byte written at $C000 reads back
+sc3000_ram,02:base_c800_read,sg1000-control,0011,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $C800 masks to offset 0
+sc3000_ram,03:base_d000_read,sg1000-control,0012,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $D000 masks to offset 0
+sc3000_ram,04:base_d800_read,sg1000-control,0013,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $D800 masks to offset 0
+sc3000_ram,05:base_e000_read,sg1000-control,0014,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $E000 masks to offset 0
+sc3000_ram,06:base_e800_read,sg1000-control,0015,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $E800 masks to offset 0
+sc3000_ram,07:base_f000_read,sg1000-control,0016,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $F000 masks to offset 0
+sc3000_ram,08:base_f800_read,sg1000-control,0017,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $F800 masks to offset 0
+sc3000_ram,09:base0_after_last_write,sg1000-control,0017,derived,the 1 KiB SG-1000 ram_mask 0x3FF: every base is offset 0, so $C000 holds the byte written at $F800
+sc3000_ram,0A:second_kib_c400_via_cc00,sg1000-control,00B1,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $CC00 masks to offset 0, so it reads the byte written at $C400
+sc3000_ram,0B:base0_second_kib_isolated,sg1000-control,00B1,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $C400 and $C000 are both offset 0, so the second-KiB write lands at $C000
+sc3000_ppi,01:boot_row_before_write,sc3000,7FFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). the C latch powers up $FF so row 7 answers before any $DE write. released pads give PA $FF and PB $7F
+sc3000_ppi,02:p1_up,sc3000,7FFE,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,03:p1_down,sc3000,7FFD,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,04:p1_left,sc3000,7FFB,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,05:p1_right,sc3000,7FF7,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,06:p1_tl,sc3000,7FEF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,07:p1_tr,sc3000,7FDF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 1 bit held
+sc3000_ppi,08:p2_up,sc3000,7FBF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Up and Down land in PA bits 6-7
+sc3000_ppi,09:p2_down,sc3000,7F7F,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Up and Down land in PA bits 6-7
+sc3000_ppi,0A:p2_left,sc3000,7EFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Left Right TL and TR land in PB bits 0-3
+sc3000_ppi,0B:p2_right,sc3000,7DFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Left Right TL and TR land in PB bits 0-3
+sc3000_ppi,0C:p2_tl,sc3000,7BFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Left Right TL and TR land in PB bits 0-3
+sc3000_ppi,0D:p2_tr,sc3000,77FF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). one pad 2 bit held. Left Right TL and TR land in PB bits 0-3
+sc3000_ppi,0E:all_pressed,sc3000,7000,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). every pad bit held. PA is $00 and PB is $70
+sc3000_ppi,0F:released,sc3000,7FFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). row 0 with no keys pressed. PA is $FF and PB is $7F
+sc3000_ppi,10:port_c_and_control_ff,sc3000,FFFF,derived,preparation SK1100-KEYBOARD section 4 and ares sg/ppi at pin 9408cb43d494. PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70. row = PA | (PB << 8). after $DE = 0 the latch is 0 (row 0) but control $9B makes port C an input, so port C and the control register read $FF
+sc3000_ppi,01:boot_row_before_write,sg1000-control,FFFF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. released pads read $FF and $FF
+sc3000_ppi,02:p1_up,sg1000-control,FFFE,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,03:p1_down,sg1000-control,FFFD,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,04:p1_left,sg1000-control,FFFB,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,05:p1_right,sg1000-control,FFF7,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,06:p1_tl,sg1000-control,FFEF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,07:p1_tr,sg1000-control,FFDF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 1 bit held
+sc3000_ppi,08:p2_up,sg1000-control,FFBF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,09:p2_down,sg1000-control,FF7F,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,0A:p2_left,sg1000-control,FEFF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,0B:p2_right,sg1000-control,FDFF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,0C:p2_tl,sg1000-control,FBFF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,0D:p2_tr,sg1000-control,F7FF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. one pad 2 bit held
+sc3000_ppi,0E:all_pressed,sg1000-control,F000,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. every pad bit held reads PA $00 and $DD $F0 rather than the PPI $70
+sc3000_ppi,0F:released,sg1000-control,FFFF,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. released pads read $FF and $FF rather than the PPI $FF and $7F
+sc3000_ppi,10:port_c_and_control_ff,sg1000-control,F000,derived,SMS-SYSTEM section 4. the SG-1000 answers $DC and $DD from the pads with TH pulled high so $DD sets bit 7. $DE and $DF answer the $DC and $DD port bytes so the all-pressed frame reads $00 and $F0 rather than $FF
+sc3000_keyboard,01:cells_00_01,sc3000,0100,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,02:cells_02_03,sc3000,0302,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,03:cells_04_05,sc3000,0504,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,04:cells_06_07,sc3000,0706,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,05:cells_08_09,sc3000,1008,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,06:cells_10_11,sc3000,1211,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,07:cells_12_13,sc3000,1413,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,08:cells_14_15,sc3000,1615,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,09:cells_16_17,sc3000,1817,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0A:cells_18_19,sc3000,2120,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0B:cells_20_21,sc3000,2322,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0C:cells_22_23,sc3000,2524,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0D:cells_24_25,sc3000,2726,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0E:cells_26_27,sc3000,3028,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,0F:cells_28_29,sc3000,3231,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,10:cells_30_31,sc3000,3433,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,11:cells_32_33,sc3000,3635,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,12:cells_34_35,sc3000,3837,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,13:cells_36_37,sc3000,4140,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,14:cells_38_39,sc3000,4342,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,15:cells_40_41,sc3000,4645,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,16:cells_42_43,sc3000,4847,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,17:cells_44_45,sc3000,5150,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,18:cells_46_47,sc3000,5352,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,19:cells_48_49,sc3000,5655,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1A:cells_50_51,sc3000,5B58,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1B:cells_52_53,sc3000,6160,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1C:cells_54_55,sc3000,6362,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1D:cells_56_57,sc3000,6665,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1E:cells_58_59,sc3000,6968,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,1F:cells_60_61,sc3000,6B6A,derived,the 62-cell table in docs/hardware/keyboard.md read one key per frame. record k packs observations 2k-2 and 2k-1 as (row << 4) | col low byte first and a frame with zero or two low cells records $FF
+sc3000_keyboard,20:ppi_control_after_92,sc3000,00FF,derived,the 8255 rules in docs/hardware/keyboard.md: control $92 makes A and B inputs and C both nibbles output so $DF reads $FF
+sc3000_keyboard,21:ppi_port_c_latch_92,sc3000,0005,derived,control $92 makes C both nibbles output so $DE returns the latch $05
+sc3000_keyboard,22:ppi_port_c_lower_input_93,sc3000,000F,derived,control $93 makes C lower input and upper output so $DE reads $0F
+sc3000_keyboard,23:ppi_port_c_upper_input_98,sc3000,00F5,derived,control $98 makes C upper input and lower output so $DE reads $F5
+sc3000_keyboard,24:ppi_port_c_all_input_9b,sc3000,00FF,derived,control $9B makes C all input so $DE reads $FF
+sc3000_keyboard,25:row7_pads,sc3000,7CDE,derived,row 7 is the two pads (docs/hardware/keyboard.md): PA = (~p1 & $3F) | ((~p2 & 3) << 6) and PB = ((~p2 >> 2) & $0F) | $70 with p1=$21 and p2=$0C
+sc3000_keyboard,26:row7_ignores_matrix,sc3000,7FFF,derived,row 7 bypasses the matrix so a held key never reaches the pads. released pads read $FF and $7F
+sc3000_keyboard,27:ghosting_pattern,sc3000,7FFC,derived,the bipartite ghosting model in docs/hardware/keyboard.md (a modelled choice with no oracle): (0,0) (1,0) and (0,1) make columns 0 and 1 read low on row 1
+sc3000_keyboard,28:ghosting_control,sc3000,7FFE,derived,the one-key control for the ghosting model: only (1,0) makes column 0 read low on row 1
+sc3000_keyboard,29:reset_count_frame12,sc3000,0001,derived,RESET is the Z80 /NMI to $0066 once per 0->1 edge (docs/hardware/keyboard.md). the count at frame 12 is 1
+sc3000_keyboard,2A:reset_count_frame16,sc3000,0001,derived,the $0066 count at frame 16 is still 1 because the first press is held
+sc3000_keyboard,2B:reset_count_frame36,sc3000,0002,derived,the $0066 count at frame 36 is 2 after a release and a second press
+sc3000_keyboard,2C:reset_keeps_ppi,sc3000,44CB,derived,RESET is not a PPI reset: the four port reads XOR-folded across the press are unchanged
+sc3000_keyboard,01:cells_00_01,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,02:cells_02_03,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,03:cells_04_05,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,04:cells_06_07,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,05:cells_08_09,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,06:cells_10_11,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,07:cells_12_13,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,08:cells_14_15,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,09:cells_16_17,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0A:cells_18_19,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0B:cells_20_21,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0C:cells_22_23,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0D:cells_24_25,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0E:cells_26_27,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,0F:cells_28_29,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,10:cells_30_31,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,11:cells_32_33,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,12:cells_34_35,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,13:cells_36_37,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,14:cells_38_39,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,15:cells_40_41,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,16:cells_42_43,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,17:cells_44_45,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,18:cells_46_47,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,19:cells_48_49,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1A:cells_50_51,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1B:cells_52_53,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1C:cells_54_55,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1D:cells_56_57,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1E:cells_58_59,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,1F:cells_60_61,sg1000-control,FFFF,derived,the same image as SG-1000 answers $DC and $DD from the pads with TH pulled high so every row reads the same bytes and the scan records $FF
+sc3000_keyboard,20:ppi_control_after_92,sg1000-control,00FC,derived,the SG-1000 answers $DF with the $DD port byte. with p1=$21 and p2=$0C it reads $FC
+sc3000_keyboard,21:ppi_port_c_latch_92,sg1000-control,00DE,derived,the SG-1000 answers $DE with the $DC port byte $DE
+sc3000_keyboard,22:ppi_port_c_lower_input_93,sg1000-control,00DE,derived,the SG-1000 latches no control so $DE still reads the $DC port byte $DE
+sc3000_keyboard,23:ppi_port_c_upper_input_98,sg1000-control,00DE,derived,the SG-1000 latches no control so $DE still reads the $DC port byte $DE
+sc3000_keyboard,24:ppi_port_c_all_input_9b,sg1000-control,00DE,derived,the SG-1000 latches no control so $DE still reads the $DC port byte $DE
+sc3000_keyboard,25:row7_pads,sg1000-control,FCDE,derived,the SG-1000 reads the same pad bytes at $DC and $DD and $DD sets bit 7 so the pair is $FCDE
+sc3000_keyboard,26:row7_ignores_matrix,sg1000-control,FFFF,derived,released pads read $FF at both SG-1000 ports
+sc3000_keyboard,27:ghosting_pattern,sg1000-control,FFFF,derived,the SG-1000 has no PPI matrix so the ghosting frame reads the released pads
+sc3000_keyboard,28:ghosting_control,sg1000-control,FFFF,derived,the SG-1000 reads the released pads at the ghosting control frame
+sc3000_keyboard,29:reset_count_frame12,sg1000-control,0000,derived,the SG-1000 ignores the reset bit so the $0066 count stays 0
+sc3000_keyboard,2A:reset_count_frame16,sg1000-control,0000,derived,the SG-1000 ignores the reset bit so the $0066 count stays 0
+sc3000_keyboard,2B:reset_count_frame36,sg1000-control,0000,derived,the SG-1000 ignores the reset bit so the $0066 count stays 0
+sc3000_keyboard,2C:reset_keeps_ppi,sg1000-control,0000,derived,the SG-1000 latches nothing and reads released pads so the fold is 0

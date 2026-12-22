@@ -29,6 +29,13 @@
 #define CART_RAM_SG 8192u
 #define CART_RAM_SG_OTHELLO 2048u
 #define CART_RAM_EEPROM 128u
+/* The SC-3000's own content: the BASIC Level 3 cartridge carries its 29 ASCII
+   bytes at $6A20, and the Music Editor "PIANO" or "music" at $0841 (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+#define CART_SC_BASIC_SIG 0x6A20u
+#define CART_SC_BASIC_LEN 29u
+#define CART_SC_MUSIC_SIG 0x0841u
+#define CART_SC_MUSIC_LEN 5u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
    (SMS-CARTRIDGES section 1.1). The magic is the ASCII text the BIOS
@@ -344,6 +351,23 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
 }
 
+/* The SC-3000's two signatures, each read only when the body reaches the end of
+   the bytes it names. ASCII bytes, compared as they are (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+static int sc3000_signature(const uint8_t *b, size_t body)
+{
+    if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN && memcmp(b + CART_SC_BASIC_SIG,
+                                                                "SC-3000 BASIC Level 3 ver 1"
+                                                                "."
+                                                                "0",
+                                                                CART_SC_BASIC_LEN) == 0) {
+        return 1;
+    }
+    return body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&
+           (memcmp(b + CART_SC_MUSIC_SIG, "PIANO", CART_SC_MUSIC_LEN) == 0 ||
+            memcmp(b + CART_SC_MUSIC_SIG, "music", CART_SC_MUSIC_LEN) == 0);
+}
+
 cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_cart_info *out)
 {
     memset(out, 0, sizeof *out);
@@ -365,6 +389,15 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
         return cogmaster__cart_fact_to_info(fact, out);
+    }
+    /* A table row or a valid ROM header named the machine first, so a signature
+       can only decide an image nothing else identified. */
+    if (out->machine_guess == COGMASTER_MACHINE_AUTO && sc3000_signature(b, body)) {
+        out->machine_guess = COGMASTER_MACHINE_SC3000;
+        out->board = COGMASTER__BOARD_ROM_ONLY;
+        out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+        out->video_mode = COGMASTER_VIDEO_SMS;
+        return COGMASTER_STATUS_OK;
     }
     return guess_board(b, body, out);
 }
@@ -421,6 +454,24 @@ static uint32_t sg_window_slot(uint32_t slot)
     }
 }
 
+/* The window kind a table row names. The four sourced SG-1000 boards sit on the ROM-only board and
+   are selected by their slot (6 Castle, 7 Dahjee A, 8 Dahjee B, 10 Othello); the catalog writes the
+   SG-1000 machine as 0. An SC-3000 row carries no slot yet (the mapper phase owns its boards), so a
+   row that declares the 2 KiB window names Othello. */
+uint32_t cogmaster__sg_window_row(const struct cogmaster__cart_fact *fact)
+{
+    if (fact->board != COGMASTER_BOARD_ROM_ONLY ||
+        (fact->machine != 0u && fact->machine != COGMASTER_MACHINE_SC3000)) {
+        return COGMASTER__SG_WINDOW_NONE;
+    }
+    uint32_t kind = sg_window_slot(fact->slot);
+    if (kind == COGMASTER__SG_WINDOW_NONE && fact->machine == COGMASTER_MACHINE_SC3000 &&
+        fact->ram_bytes == CART_RAM_SG_OTHELLO) {
+        kind = COGMASTER__SG_WINDOW_OTHELLO;
+    }
+    return kind;
+}
+
 /* The window kind an image gets. The hash path runs first: an image the table names is selected by
    its row alone and is never probed, so Othello (which has no signature) is reachable and a
    registered plain image cannot be mistaken for a board. With no table row the documented
@@ -430,9 +481,7 @@ static uint32_t cogmaster__sg_window(const uint8_t *b, size_t body)
 {
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
-        return fact->machine == 0u && fact->board == COGMASTER_BOARD_ROM_ONLY
-                   ? sg_window_slot(fact->slot)
-                   : COGMASTER__SG_WINDOW_NONE;
+        return cogmaster__sg_window_row(fact);
     }
     uint32_t kind = COGMASTER__SG_WINDOW_NONE;
     uint32_t matches = 0u;
@@ -473,9 +522,11 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
-    /* An image the host runs as SG-1000 gets the RAM window its documented signature names, and
-       the window's size, before anything is allocated; two signatures at once are refused. */
-    if (p->machine_guess == COGMASTER_MACHINE_SG1000) {
+    /* An image the host runs as SG-1000 or SC-3000 gets the RAM window its documented signature
+       names, and the window's size, before anything is allocated; two signatures at once are
+       refused. */
+    if (p->machine_guess == COGMASTER_MACHINE_SG1000 ||
+        p->machine_guess == COGMASTER_MACHINE_SC3000) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

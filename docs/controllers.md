@@ -6,15 +6,19 @@ options in [runner.md](runner.md). Every timing below follows MAME and ares and 
 
 ## What each machine can hold
 
-| Controller | Master System, any region | Japanese Master System | Game Gear |
-|---|---|---|---|
-| Pad, or nothing | yes | yes | yes |
-| Sports Pad | yes | yes | no |
-| Paddle | no | yes | no |
-| Light Phaser | yes | yes | no |
+| Controller | Master System, any region | Japanese Master System | Game Gear | SC-3000 |
+|---|---|---|---|---|
+| Pad, or nothing | yes | yes | yes | yes |
+| Sports Pad | yes | yes | no | no |
+| Paddle | no | yes | no | no |
+| Light Phaser | yes | yes | no | no |
 
 Either port can hold any controller its machine allows. The Game Gear has its own keys and no ports to attach to,
-so it holds no Light Phaser; the Mark III is not a profile.
+so it holds no Light Phaser; the Mark III is not a profile. The SC-3000's keyboard row 7 has no TH line, so it takes
+only a pad or nothing, and an explicit non-pad choice is refused. The keyboard itself is not a controller device: it
+is read through the PPI matrix described in [hardware/keyboard.md](hardware/keyboard.md), not selected by
+`--port1`/`--port2`. A key bitmap handed to a machine with no keyboard is stored and ignored, never refused,
+so a host can poll the keyboard unconditionally.
 
 ## Which controller a port gets
 
@@ -59,6 +63,15 @@ soft reset and a power reset keep it, as they keep a Sports Pad's waiting motion
 
 A caller built against the 32-byte `cogmaster_input` of API versions 1 to 11 stays valid: the call copies the
 smaller of the caller's size and its own, whole fields only, and zeroes the rest.
+
+`cogmaster_input` also carries the keyboard as `keys[3]`, a 7 by 12 bitmap: bit `(row*12 + col)` set means that
+matrix cell is pressed, for rows 0 to 6, and bits 84 to 95 are reserved and refused. The runner's script line
+carries it as an optional last ` keys=` field of 21 hex digits; the libretro core polls the frontend's keyboard
+device once a frame, separately from the joypad ports, so a key reaches the core while a port holds nothing.
+Both hosts send the primary key column only. A key bitmap handed to a machine with no keyboard is stored and
+ignored, never refused. A frontend with direct keyboard input needs RetroArch's **Game Focus** (Scroll Lock by
+default); without it the frontend's own hotkeys capture the keys and the core never sees them, so the guest
+appears to ignore the keyboard.
 
 ## Sports Pad
 

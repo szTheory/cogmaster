@@ -29,6 +29,7 @@
 #include "../check.h"
 #include "cogmaster.h"
 #include "libretro.h"
+#include "keyboard.h"
 #include "palette.h"
 #include "sha256.h"
 #include "../fixtures/play.h"
@@ -368,6 +369,15 @@ static unsigned batch_nonzero;
 static unsigned content_frame, poll_calls;
 static int content_mode;
 static int content_gg;
+/* The keyboard mode: the frontend reports the matrix's row 0 col 0 key (RETROK_1) as down on the
+   keyboard device, so a poll that reaches the PPI is proved while no pad is attached. */
+static int keyboard_mode;
+/* The fixture leg: the assembled sc3000_keyboard.sg is driven through the frontend keyboard, joypad
+   and Select interfaces one frame at a time, so the fixture's mailbox must match the runner's. */
+static int kb_fixture_mode;
+static unsigned kb_keys[8];
+static int kb_key_count;
+static unsigned kb_p1, kb_p2, kb_reset;
 static unsigned descriptors_calls, controllers_calls;
 static unsigned options_calls;
 static const char *option_machine, *option_mode, *option_region, *option_aspect, *option_view,
@@ -384,6 +394,32 @@ static const char *option_boot = "fast";
 static bool option_update, running;
 static unsigned geometry_calls;
 static struct retro_game_geometry notified;
+/* The options mode: the machine option's values are asserted at registration and each machine is
+   loaded for its work-RAM size. Set only by the options case, so no other case pays for it. */
+static int options_mode;
+
+static void check_string(const char *what, const char *got, const char *want);
+
+/* The machine option is complete and in order: the six values, so a profile cannot ship without a
+   way to select it or with a value the loader cannot resolve. */
+static void check_machine_options(const struct retro_core_option_v2_definition *defs)
+{
+    static const char *const want[6] = {"auto", "sms2", "sms1", "gg", "sg1000", "sc3000"};
+    const struct retro_core_option_v2_definition *machine = NULL;
+    for (const struct retro_core_option_v2_definition *d = defs; d->key != NULL; d++) {
+        if (strcmp(d->key, "cogmaster_machine") == 0) {
+            machine = d;
+        }
+    }
+    CHECK(machine != NULL);
+    if (machine == NULL) {
+        return;
+    }
+    for (unsigned i = 0u; i < 6u; i++) {
+        check_string("machine option value", machine->values[i].value, want[i]);
+    }
+    CHECK(machine->values[6].value == NULL);
+}
 
 static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt, ...)
 {
@@ -453,6 +489,9 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         const struct retro_core_options_v2 *options = data;
         CHECK(options->definitions != NULL);
         options_calls++;
+        if (options_mode) {
+            check_machine_options(options->definitions);
+        }
         return true;
     }
     if (cmd == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
@@ -540,6 +579,37 @@ static void RETRO_CALLCONV on_poll(void)
 
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    if (kb_fixture_mode) {
+        if (device == RETRO_DEVICE_KEYBOARD && port == 0u && index == 0u) {
+            for (int i = 0; i < kb_key_count; i++) {
+                if (id == (unsigned)kb_keys[i]) {
+                    return 1;
+                }
+            }
+            return 0;
+        }
+        if (device == RETRO_DEVICE_JOYPAD && index == 0u) {
+            if (id == (unsigned)RETRO_DEVICE_ID_JOYPAD_SELECT) {
+                return kb_reset != 0u ? 1 : 0;
+            }
+            static const unsigned btn[6] = {
+                RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
+                RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+                RETRO_DEVICE_ID_JOYPAD_B,    RETRO_DEVICE_ID_JOYPAD_A};
+            unsigned pad = port == 0u ? kb_p1 : kb_p2;
+            for (int b = 0; b < 6; b++) {
+                if (id == (unsigned)btn[b]) {
+                    return (int16_t)((pad >> b) & 1u);
+                }
+            }
+            return 0;
+        }
+        return 0;
+    }
+    if (keyboard_mode && port == 0u && device == RETRO_DEVICE_KEYBOARD && index == 0u &&
+        id == (unsigned)RETROK_1) {
+        return 1;
+    }
     if (content_mode && port == 0u && device == RETRO_DEVICE_JOYPAD && index == 0u &&
         id == (unsigned)(content_gg ? RETRO_DEVICE_ID_JOYPAD_START : RETRO_DEVICE_ID_JOYPAD_B)) {
         CHECK_EQ_U64(poll_calls, content_frame);
@@ -1341,6 +1411,301 @@ static int sgboard_test(const char *path, const char *frames, const char *digest
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* The adapter's SC-3000 selection: the machine option selects the console, a 2 KiB HALT image
+   loads with 2 KiB of work RAM, and a BIOS present in the system folder is never attached (the
+   adapter asks no folder at all), so the load stays on the fast boot. */
+static int sc3000_test(const char *dir)
+{
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    option_machine = "sc3000";
+    option_boot = "bios";
+    system_dir = dir;
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sms";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 2048u);
+        CHECK_EQ_U64(system_dir_calls, 0u);
+        CHECK(log_lines != 0u);
+        CHECK(strstr(last_log, "SC-3000 has no BIOS support") != NULL);
+        p_unload_game();
+    }
+    p_deinit();
+    option_machine = NULL;
+    option_boot = "fast";
+    system_dir = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
+/* The adapter's 2/4 MiB length rule: an image the probe refuses for its size logs the one fixed
+   SC-3000 line and fails the load, so the cap refusal is observable and never silent. */
+static int sc3000_length_test(void)
+{
+    static uint8_t image[2097152];
+    memset(image, 0, sizeof image);
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sc";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(!loaded);
+    CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
+    CHECK(strstr(last_log, "1 MiB loader cap") != NULL);
+    p_deinit();
+    return check_failures == 0 ? 0 : 1;
+}
+
+/* The keyboard poll reaches the PPI while no joypad is attached: an SC-3000 image selects row 0
+   and reads port A into work RAM. With the keyboard device reporting row 0 col 0 down the byte is
+   $FE; with nothing pressed it is $FF, so the poll is independent of the port devices. */
+static int keyboard_test(void)
+{
+    /* di; ld sp,$DFF0; ld a,$92; out ($DF),a; xor a; out ($DE),a; in a,($DC); ld ($C000),a; halt */
+    static const uint8_t code[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x92, 0xD3, 0xDF, 0xAF,
+                                   0xD3, 0xDE, 0xDB, 0xDC, 0x32, 0x00, 0xC0, 0x76};
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    memcpy(image, code, sizeof code);
+    option_machine = "sc3000";
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    struct retro_game_info game = {0};
+    game.path = "game.sms";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        keyboard_mode = 1;
+        (void)run_one();
+        (void)run_one();
+        if (ram != NULL) {
+            CHECK_EQ_HEX(ram[0], 0xFEu);
+        }
+        keyboard_mode = 0;
+        p_unload_game();
+        loaded = p_load_game(&game);
+        CHECK(loaded);
+        if (loaded) {
+            ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+            CHECK(ram != NULL);
+            (void)run_one();
+            (void)run_one();
+            if (ram != NULL) {
+                CHECK_EQ_HEX(ram[0], 0xFFu);
+            }
+            p_unload_game();
+        }
+    }
+    p_deinit();
+    option_machine = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
+/* The fixture leg: the same assembled sc3000_keyboard.sg the runner's mailbox test judges is loaded
+   through the frontend, its 68-frame script supplied through the keyboard device (the 62 cells one
+   key per frame, then the ghosting pattern and its control), the pads on frame 1 and Select on the
+   RESET frames. Every record of the resulting mailbox must equal the oracle-validated CSV row, so
+   the fixture's protocol is reachable through the libretro host as well as the runner. */
+static void kb_set_frame(unsigned f)
+{
+    kb_key_count = 0;
+    kb_p1 = 0u;
+    kb_p2 = 0u;
+    kb_reset = 0u;
+    if (f == 1u) {
+        kb_p1 = 0x21u;
+        kb_p2 = 0x0Cu;
+    }
+    if ((f >= 11u && f <= 16u) || (f >= 35u && f <= 40u)) {
+        kb_reset = 1u;
+    }
+    if (f <= 62u) {
+        kb_keys[kb_key_count++] = lr_keyboard[f - 1u].retrok;
+    } else if (f == 63u) {
+        kb_keys[kb_key_count++] = lr_keyboard[0].retrok;
+        kb_keys[kb_key_count++] = lr_keyboard[9].retrok;
+        kb_keys[kb_key_count++] = lr_keyboard[1].retrok;
+    } else if (f == 64u) {
+        kb_keys[kb_key_count++] = lr_keyboard[9].retrok;
+    }
+}
+
+/* Reads the sc3000 rows of the CSV into value[id]; returns 1 when the file opens. */
+static int kb_csv(const char *path, unsigned *value, int *present)
+{
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        return 0;
+    }
+    char line[1024];
+    if (fgets(line, sizeof line, f) == NULL) {
+        fclose(f);
+        return 0;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "sc3000_keyboard,", 16u) != 0) {
+            continue;
+        }
+        char *p = line + 16;
+        char *c1 = strchr(p, ',');
+        if (c1 == NULL) {
+            continue;
+        }
+        *c1 = '\0';
+        unsigned id = (unsigned)strtoul(p, NULL, 16);
+        char *prof = c1 + 1;
+        if (strncmp(prof, "sc3000,", 7u) != 0) {
+            continue;
+        }
+        char *exp = prof + 7;
+        char *c2 = strchr(exp, ',');
+        if (c2 != NULL) {
+            *c2 = '\0';
+        }
+        if (id <= 0x2Cu) {
+            value[id] = (unsigned)strtoul(exp, NULL, 16);
+            present[id] = 1;
+        }
+    }
+    fclose(f);
+    return 1;
+}
+
+static int keyboard_fixture(const char *image_path, const char *csv_path)
+{
+    static uint8_t image[32768];
+    FILE *file = fopen(image_path, "rb");
+    if (file == NULL) {
+        fprintf(stderr, "keyboard: cannot open %s\n", image_path);
+        return 1;
+    }
+    if (fread(image, 1u, sizeof image, file) != sizeof image) {
+        fprintf(stderr, "keyboard: %s is not 32 KiB\n", image_path);
+        fclose(file);
+        return 1;
+    }
+    fclose(file);
+    unsigned value[0x2D] = {0};
+    int present[0x2D] = {0};
+    if (!kb_csv(csv_path, value, present)) {
+        fprintf(stderr, "keyboard: cannot read %s\n", csv_path);
+        return 1;
+    }
+    option_machine = "sc3000";
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    p_set_controller_port_device(0u, RETRO_DEVICE_JOYPAD);
+    p_set_controller_port_device(1u, RETRO_DEVICE_JOYPAD);
+    struct retro_game_info game = {0};
+    game.path = "game.sg";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        kb_fixture_mode = 1;
+        for (unsigned f = 1u; f <= 68u; f++) {
+            kb_set_frame(f);
+            (void)run_one();
+        }
+        kb_fixture_mode = 0;
+        const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            const uint8_t *mb = ram + 0x100u;
+            CHECK(memcmp(mb, "CMDG", 4u) == 0);
+            CHECK_EQ_HEX(mb[5], 0x00u);
+            CHECK_EQ_HEX(mb[7], 26u);
+            unsigned count = mb[6];
+            CHECK_EQ_U64(count, 44u);
+            for (unsigned r = 0u; r < count && r < 60u; r++) {
+                const uint8_t *rec = mb + 0x10u + 4u * r;
+                unsigned id = rec[0];
+                unsigned val = rec[2] | (unsigned)rec[3] << 8;
+                if (id > 0x2Cu || !present[id]) {
+                    fprintf(stderr, "keyboard: record %02X has no csv row\n", id);
+                    check_failures++;
+                    continue;
+                }
+                if (val != value[id]) {
+                    fprintf(stderr, "keyboard: record %02X=%04X expected %04X\n", id, val,
+                            value[id]);
+                    check_failures++;
+                }
+            }
+        }
+        p_unload_game();
+    }
+    p_deinit();
+    option_machine = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
+/* The machine option resolves to a console whose work RAM is the profile's: auto/sms2/sms1/gg are
+   8 KiB, sg1000 is 1 KiB and sc3000 is 2 KiB. The value list is asserted once, at registration. */
+static int options_test(void)
+{
+    static const struct {
+        const char *name;
+        size_t ram;
+    } machines[] = {{"auto", 8192u}, {"sms2", 8192u},   {"sms1", 8192u},
+                    {"gg", 8192u},   {"sg1000", 1024u}, {"sc3000", 2048u}};
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    options_mode = 1;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    int ok = 1;
+    for (size_t i = 0u; i < sizeof machines / sizeof machines[0]; i++) {
+        option_machine = machines[i].name;
+        struct retro_game_info game = {0};
+        game.path = "game.sms";
+        game.data = image;
+        game.size = sizeof image;
+        bool loaded = p_load_game(&game);
+        CHECK(loaded);
+        if (loaded) {
+            CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), machines[i].ram);
+            p_unload_game();
+        } else {
+            ok = 0;
+        }
+    }
+    p_deinit();
+    option_machine = NULL;
+    options_mode = 0;
+    return ok && check_failures == 0 ? 0 : 1;
+}
+
 /* ---- the oracle mode: a foreign core, its own options, its own pixels ---- */
 
 /* A released third-party core answers its own option keys and delivers its own
@@ -1904,6 +2269,43 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sgboard_test(argv[3], argv[4], argv[5]);
+        module_close();
+        return rc;
+    }
+    if (argc == 4 && strcmp(argv[2], "sc3000") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : sc3000_test(argv[3]);
+        module_close();
+        return rc;
+    }
+    if (argc == 3 && strcmp(argv[2], "sc3000_length") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : sc3000_length_test();
+        module_close();
+        return rc;
+    }
+    if (argc == 5 && strcmp(argv[2], "keyboard") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : keyboard_test();
+        int fixture = missing != NULL ? 1 : keyboard_fixture(argv[3], argv[4]);
+        module_close();
+        return rc || fixture;
+    }
+    if (argc == 3 && strcmp(argv[2], "options") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : options_test();
         module_close();
         return rc;
     }

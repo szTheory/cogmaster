@@ -44,7 +44,7 @@ function(standin dir)
     "${id6}\tsg\tsega\t-\tSix\texcluded\t-\t${tail}\n"
     "${id7}\tsg\tcompound\tsg1000/seven\tSeven\texcluded\t-\t${tail}\n")
   file(WRITE "${dir}/counts.txt"
-    "entries_sms 3\nentries_gg 2\nentries_sg 2\nmerged_sms_gg 0\nmerged_sg 0\ncompound_sms_gg 1\ncompound_sg 1\nmame_no 1\n")
+    "entries_sms 3\nentries_gg 2\nentries_sg 2\nentries_sc 0\nmerged_sms_gg 0\nmerged_sg 0\nmerged_sc 0\ncompound_sms_gg 1\ncompound_sg 1\nmame_no 1\n")
   file(WRITE "${dir}/empty.csv" "id,title,machine,region,tv,mapper,predicate,status,evidence,date\n")
   # Table lines in the form of src/cartdb.inc: the 20 SHA-1 bytes, then the board and machine numbers.
   set(table "")

@@ -219,6 +219,17 @@ struct cogmaster__eeprom {
     uint8_t flags;
 };
 
+/* The SC-3000's 8255 PPI at $DC-$DF: the control word and the three port latches (ares
+   component/io/i8255/i8255.cpp at pin 9408cb43d494). Reset is control $9B and every latch $FF, so
+   row = c & 7 is 7 and the pads answer before any write. The control byte holds the four direction
+   bits (4, 3, 1, 0) and the group modes (6, 5, 2), which are stored but treated as mode 0. */
+struct cogmaster__ppi {
+    uint8_t control;
+    uint8_t a;
+    uint8_t b;
+    uint8_t c;
+};
+
 /* The I/O chip's ports as the CPU last wrote them (SMS-SYSTEM section 4). */
 struct cogmaster__io {
     uint8_t mem_ctrl; /* $3E: active-low enables, b6 cartridge, b4 work RAM, b2 I/O chip */
@@ -231,6 +242,7 @@ struct cogmaster__io {
        it. */
     uint8_t glasses;
     uint8_t glasses_frame;
+    struct cogmaster__ppi ppi; /* the SC-3000's 8255 PPI; reset on every machine, read only on 5 */
 };
 
 /* The 3-D glasses adapter snoops writes to $FFF8-$FFFB: bit 0 clear opens the right shutter, set
@@ -325,7 +337,10 @@ static inline int cogmaster__bios_size_ok(size_t n)
    9,600 / 709,379 (PAL) with the modulus tripled for three ticks a cycle
    (SMS-AUDIO section 1). Exact, so every frame is 801 or 802 samples (965 or
    966 on PAL) and F frames total floor(F x 3,504,512 / 4,375) (PAL
-   floor(F x 685,094,400 / 709,379)). */
+   floor(F x 685,094,400 / 709,379)). The PAL pair is the Master System's; the
+   SG-1000 family's PAL frame keeps the NTSC tick clock and so uses the NTSC
+   pair (956 or 957 samples a frame, F frames total
+   floor(F x 4,186,688 / 4,375)). */
 #define COGMASTER__AUDIO_INC_NTSC 176u
 #define COGMASTER__AUDIO_MOD_NTSC 39375u
 #define COGMASTER__AUDIO_INC_PAL 9600u
@@ -475,6 +490,10 @@ struct cogmaster {
     uint32_t render_x; /* next unrendered dot of render_line */
     cogmaster_input pending_input, input;
     uint8_t input_read;
+    /* The keyboard matrix's ghosted column masks for rows 0-6, derived from input.keys once per
+       frame and after a state load; never saved (a derived cache). Bit c set means column c reads
+       low when row r is driven low, directly or through the bipartite ghosting path. */
+    uint16_t ppi_ghost[7];
     struct cogmaster__gun_stats gun_stats;   /* counters the cost tests read; never saved */
     struct cogmaster__diag_stats diag_stats; /* the diagnostic write counter; never saved */
     /* The controllers the matched table row names, per port, as COGMASTER_DEVICE_* values. They
@@ -541,7 +560,7 @@ struct cogmaster__profile {
    so a hot path costs one compare rather than building the whole struct. */
 static inline int cogmaster__tms(const cogmaster *m)
 {
-    return m->machine == COGMASTER_MACHINE_SG1000;
+    return m->machine == COGMASTER_MACHINE_SG1000 || m->machine == COGMASTER_MACHINE_SC3000;
 }
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {
@@ -678,7 +697,7 @@ _Static_assert(offsetof(cogmaster_run_result, lagged) == 12, "run_result.lagged"
 _Static_assert(offsetof(cogmaster_run_result, display_enabled) == 16, "run_result.display_enabled");
 _Static_assert(offsetof(cogmaster_run_result, glasses) == 20, "run_result.glasses");
 _Static_assert(sizeof(cogmaster_run_result) == 24, "run_result size");
-_Static_assert(sizeof(cogmaster_input) == 48, "input size");
+_Static_assert(sizeof(cogmaster_input) == 60, "input size");
 _Static_assert(offsetof(cogmaster_input, p1) == 4, "input.p1");
 _Static_assert(offsetof(cogmaster_input, p2) == 8, "input.p2");
 _Static_assert(offsetof(cogmaster_input, pause) == 12, "input.pause");
@@ -690,6 +709,9 @@ _Static_assert(offsetof(cogmaster_input, x1) == 32, "input.x1");
 _Static_assert(offsetof(cogmaster_input, y1) == 36, "input.y1");
 _Static_assert(offsetof(cogmaster_input, x2) == 40, "input.x2");
 _Static_assert(offsetof(cogmaster_input, y2) == 44, "input.y2");
+_Static_assert(offsetof(cogmaster_input, keys) == 48, "input.keys");
+_Static_assert(offsetof(cogmaster_input, keys[1]) == 52, "input.keys[1]");
+_Static_assert(offsetof(cogmaster_input, keys[2]) == 56, "input.keys[2]");
 
 _Static_assert(offsetof(cogmaster_fault, size) == 0, "fault.size");
 _Static_assert(offsetof(cogmaster_fault, present) == 4, "fault.present");
@@ -926,6 +948,11 @@ void cogmaster__cart_scan(const uint8_t *b, size_t body, struct cogmaster__scan 
 cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t n,
                                       const cogmaster_cart_info *p, struct cogmaster__cart *out);
 
+/* The SG-1000 RAM window a catalog row names: its slot on the ROM-only board for
+   either SG-1000-family machine, or the 2 KiB window an SC-3000 row declares. */
+struct cogmaster__cart_fact;
+uint32_t cogmaster__sg_window_row(const struct cogmaster__cart_fact *fact);
+
 /* Frees the instance's image, if any, and installs c (which may be empty). */
 void cogmaster__cart_install(cogmaster *m, const struct cogmaster__cart *c);
 
@@ -1003,6 +1030,13 @@ void cogmaster__io_sensor_edge(cogmaster *m, uint32_t port, uint32_t lit, uint32
 /* The six pins a port's device drives (b0-b3 D0-D3, b4 TL, b5 TR), 0 = low.
    Port is 0 or 1. Pure. */
 uint8_t cogmaster__ports_pins(const cogmaster *m, uint32_t port, uint64_t tick);
+/* The SC-3000's 8255 PPI at $DC-$DF: port A, port B, port C and the control register, answered
+   from the latches and, on keyboard row 7, the pads. Read pure; a write stores the latch. */
+uint8_t cogmaster__ppi_read(const cogmaster *m, uint32_t port);
+void cogmaster__ppi_write(cogmaster *m, uint32_t port, uint8_t value);
+/* Rebuild the derived ghost cache from input.keys: called at the frame boundary after the pending
+   input is latched and again after a state load, never per read. Bounded to the 19-node graph. */
+void cogmaster__ppi_frame(cogmaster *m);
 /* TH of a port changed to the wire level (0 or 1) at tick: a Sports Pad steps its read sequence;
    every other device ignores it. Called only on a change, so a port's edges alternate. */
 void cogmaster__ports_th(cogmaster *m, uint32_t port, uint32_t wire, uint64_t tick);

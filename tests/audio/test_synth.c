@@ -104,10 +104,10 @@ static uint64_t expected_total(uint64_t frames, uint64_t num, uint64_t den)
 
 /* Every frame holds short or short + 1 sample frames and the running total
    after each frame is on the exact formula, with the long frames counted. */
-static void cadence_run(uint32_t tv, uint32_t shortest, uint64_t num, uint64_t den,
-                        uint32_t long_frames)
+static void cadence_run(uint32_t machine, uint32_t tv, uint32_t shortest, uint64_t num,
+                        uint64_t den, uint32_t long_frames)
 {
-    cogmaster *m = make(COGMASTER_MACHINE_SMS2, tv, COGMASTER_VIDEO_SMS);
+    cogmaster *m = make(machine, tv, COGMASTER_VIDEO_SMS);
     uint64_t total = 0u;
     uint32_t longs = 0u, bad = 0u, off_formula = 0u;
     for (uint32_t f = 1u; f <= FRAMES; f++) {
@@ -123,10 +123,36 @@ static void cadence_run(uint32_t tv, uint32_t shortest, uint64_t num, uint64_t d
     cogmaster_destroy(m);
 }
 
+/* The PAL-SMS cadence is 965 or 966 samples a frame with 766 long frames over
+   1,000. An SG-1000 or SC-3000 PAL frame runs on the NTSC tick clock, so it is
+   956 or 957 with 957 long frames: a TV-only selector that gave the family the
+   SMS row would match neither count. */
+static void cadence_control(uint32_t machine, uint32_t tv)
+{
+    enum { SMS_SHORTEST = 965u, SMS_LONG_FRAMES = 766u, FAMILY_LONG = 957u };
+    cogmaster *m = make(machine, tv, COGMASTER_VIDEO_SMS);
+    uint32_t sms_short = 0u, sms_long = 0u, family_long = 0u;
+    for (uint32_t f = 1u; f <= FRAMES; f++) {
+        uint32_t n = take_frame(m);
+        sms_short += n == SMS_SHORTEST;
+        sms_long += n == SMS_SHORTEST + 1u;
+        family_long += n == FAMILY_LONG;
+    }
+    CHECK_EQ_U64(sms_short, 0u);
+    CHECK_EQ_U64(sms_long, 0u);
+    CHECK_EQ_U64(family_long, FAMILY_LONG);
+    CHECK(family_long != SMS_LONG_FRAMES);
+    cogmaster_destroy(m);
+}
+
 static void test_cadence(void)
 {
-    cadence_run(COGMASTER_TV_NTSC, 801u, 3504512u, 4375u, 31u);
-    cadence_run(COGMASTER_TV_PAL, 965u, 685094400u, 709379u, 766u);
+    cadence_run(COGMASTER_MACHINE_SMS2, COGMASTER_TV_NTSC, 801u, 3504512u, 4375u, 31u);
+    cadence_run(COGMASTER_MACHINE_SMS2, COGMASTER_TV_PAL, 965u, 685094400u, 709379u, 766u);
+    cadence_run(COGMASTER_MACHINE_SC3000, COGMASTER_TV_PAL, 956u, 4186688u, 4375u, 957u);
+    cadence_run(COGMASTER_MACHINE_SG1000, COGMASTER_TV_PAL, 956u, 4186688u, 4375u, 957u);
+    cadence_control(COGMASTER_MACHINE_SC3000, COGMASTER_TV_PAL);
+    cadence_control(COGMASTER_MACHINE_SG1000, COGMASTER_TV_PAL);
 }
 
 /* Nothing before the first frame; a zero capacity needs no buffer; two

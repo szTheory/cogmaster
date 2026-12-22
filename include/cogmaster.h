@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 20
+#define COGMASTER_API_VERSION 22
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 28
-#define COGMASTER_STATE_FORMAT_VERSION 19
+#define COGMASTER_BEHAVIOUR_REVISION 30
+#define COGMASTER_STATE_FORMAT_VERSION 20
 
 typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_OK 0u
@@ -51,6 +51,7 @@ typedef struct cogmaster_battery {
 #define COGMASTER_MACHINE_GG 2u
 #define COGMASTER_MACHINE_SMS1 3u
 #define COGMASTER_MACHINE_SG1000 4u
+#define COGMASTER_MACHINE_SC3000 5u /* 2 KiB of work RAM, no BIOS */
 
 #define COGMASTER_REGION_AUTO 0u
 #define COGMASTER_REGION_EXPORT 1u
@@ -226,6 +227,10 @@ typedef struct cogmaster_input {
     uint32_t pause, reset, start;
     uint32_t port1, port2;
     int32_t x1, y1, x2, y2; /* axis deltas per port; a phaser port: absolute aim, 0 0 none */
+    /* The keyboard matrix, 7 rows of 12 columns: bit (row*12 + col) set is the
+       key pressed. Rows 0-6 are the SK-1100 matrix and row 7 is the controller
+       pad; bits 84-95 are reserved and a set one is refused. */
+    uint32_t keys[3];
 } cogmaster_input;
 
 typedef struct cogmaster_fault {
@@ -312,10 +317,10 @@ cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capa
 /* Restores a state of exactly size bytes; a refused state changes nothing. */
 cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
 /* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
-   Game Gear, 1 KiB on the SG-1000, or the 8 KiB cartridge RAM on an SG-1000
-   Dahjee B board, which replaces that window and mirrors through it.
-   ERR_NO_CONTENT with *data NULL and *length 0 before a load; the pointer is
-   stable across loads and resets. */
+   Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, or the 8 KiB
+   cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and
+   mirrors through it. ERR_NO_CONTENT with *data NULL and *length 0 before a
+   load; the pointer is stable across loads and resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with
@@ -323,7 +328,7 @@ uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* a
    address can never be patched: for a Game Genie code, at or above $C000, at
    or above the image size on a board that cannot bank, or an SG RAM-window
    image; a Pro Action Replay or X-Terminator code is admitted only inside
-   $C000-$DFFF; an SG-1000 profile is refused for every kind. A work-RAM kind
+   $C000-$DFFF; an SG-1000 family profile is refused for every kind. A work-RAM kind
    refuses a compare. A refused add changes nothing. A successful
    cogmaster_load clears the table; a refused load and both reset kinds
    preserve it. */

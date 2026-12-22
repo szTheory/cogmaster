@@ -10,20 +10,20 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     /* The Z80 after /RESET: PC, I, R, IFF1, IFF2 and IM 0; AF $FFFF; the
        other pairs are left 0 by convention. The Master System and Game Gear
        BIOSes leave SP at $DFF0 in interrupt mode 1 after their di; im 1; the
-       SG-1000 has no interrupt-mode change and stays at IM 0. */
+       SG-1000 family has no interrupt-mode change and stays at IM 0. */
     memset(z, 0, sizeof *z);
     if (!cogmaster__tms(m)) {
         z->im = 1u;
     }
     z->reg[COGMASTER__Z80_A] = 0xFFu;
     z->reg[COGMASTER__Z80_F] = 0xFFu;
-    z->sp = m->machine == COGMASTER_MACHINE_SG1000 ? 0x0000u : 0xDFF0u;
+    z->sp = cogmaster__tms(m) ? 0x0000u : 0xDFF0u;
     if (power) {
         memset(m->ram, 0, sizeof m->ram);
     }
     /* The Master System BIOS stores its last port $3E value, $AB, at $C000;
        whether the Game Gear BIOS does is unverified, so it is left alone,
-       and the SG-1000 has no $3E latch or hand-off byte. */
+       and the SG-1000 family has no $3E latch or hand-off byte. */
     if (m->machine == COGMASTER_MACHINE_SMS1 || m->machine == COGMASTER_MACHINE_SMS2) {
         m->ram[0] = 0xABu;
     }

@@ -27,7 +27,7 @@ cogmaster_warnings(cogmaster-test-ports-input)
 
 # Fault prevented: a caller built against the 32-byte struct is read past its end when the struct grows,
 # or a hostile axis escapes validation.
-foreach(case IN ITEMS poison exact_malloc tags refusals range outputs)
+foreach(case IN ITEMS poison exact_malloc tags refusals range outputs keyboard_ignored)
   # Timeout: 20 s floor; 2 x 0.33 s, slowest of 1 run, run 42973268415.
   cogmaster_add_test(NAME ports.input.${case} COMMAND cogmaster-test-ports-input ${case}
     LABELS ports portable TIMEOUT 20)

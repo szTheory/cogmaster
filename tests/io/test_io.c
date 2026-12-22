@@ -184,6 +184,208 @@ static void test_port_dc_dd(void)
     }
 }
 
+/* The SC-3000's 8255 PPI at $DC-$DF (ares sg/ppi/ppi.cpp at pin
+   9408cb43d494; MAME src/devices/bus/sg1000_exp/sk1100.cpp at pin
+   1d7a454ed79e; preparation SK1100-KEYBOARD section 4). Reset is control
+   $9B and the latches $FF, so row 7 is the boot row: $DC is pins1 |
+   ((pins2 & 3) << 6), $DD is ((pins2 >> 2) & $0F) | $70, and $DE/$DF read
+   $FF. Every read sets input_read. A write stores the latch; $DF = $92 makes
+   both C nibbles outputs, so $DE then reads the row latch. The SG-1000 keeps
+   its old bytes and still counts the write unmapped. */
+static void test_sc3000_ppi(void)
+{
+    cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    cogmaster_input in = {0};
+    in.size = sizeof in;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+
+    /* Released: port A $FF and port B $7F, and every read is an input read. */
+    static const uint8_t released[4] = {0xFFu, 0x7Fu, 0xFFu, 0xFFu};
+    for (uint32_t p = 0u; p < 4u; p++) {
+        m->input_read = 0u;
+        CHECK_EQ_HEX(cogmaster__bus_in(m, (uint16_t)(0xDCu + p)), released[p]);
+        CHECK_EQ_U64(m->input_read, 1u);
+    }
+
+    /* A held bit on each pad walks the closed form. */
+    in.p1 = 0x21u; /* Up and TR */
+    in.p2 = 0x0Cu; /* Left and Right */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    uint32_t p1pins = ~in.p1 & 0x3Fu;
+    uint32_t p2pins = ~in.p2 & 0x3Fu;
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), (uint8_t)(p1pins | ((p2pins & 3u) << 6)));
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), (uint8_t)(((p2pins >> 2) & 0x0Fu) | 0x70u));
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+
+    /* All pressed: port A $00 and port B $70. */
+    in.p1 = 0x3Fu;
+    in.p2 = 0x3Fu;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
+
+    /* A write to $DC-$DF stores the latch and counts nothing unmapped. The
+       four zero writes leave control at $9B and row 0; $92 then makes both C
+       nibbles outputs, and $DE = $07 selects the pad row, which still reads
+       the all-pressed pads. */
+    uint32_t before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0xDCu, 0x00u);
+    cogmaster__bus_out(m, 0xDDu, 0x00u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    cogmaster__bus_out(m, 0xDFu, 0x00u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x70);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x07);
+    cogmaster_destroy(m);
+
+    /* The SG-1000 reads the old bytes: $DD carries the TH bits and $DE/$DF
+       answer the port bytes rather than $FF, and the write still counts
+       unmapped. */
+    m = load(COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0xF0);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xF0);
+    before = m->diag_stats.unmapped_writes;
+    cogmaster__bus_out(m, 0xDCu, 0x00u);
+    cogmaster__bus_out(m, 0xDDu, 0x00u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    cogmaster__bus_out(m, 0xDFu, 0x00u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before + 4u);
+    cogmaster_destroy(m);
+}
+
+/* The writable PPI's and the keyboard matrix's worked vectors V1-V8, on a
+   fresh SC-3000 through the bus (ares I8255 at pin 9408cb43d494; the matrix
+   and ghosting model are src/ppi.c). They are a derivation from the model, not
+   a measurement. */
+static void test_sc3000_keyboard(void)
+{
+    cogmaster *m = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    cogmaster_input in = {0};
+    in.size = sizeof in;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    uint32_t unmapped = m->diag_stats.unmapped_writes;
+
+    /* V1: reset is control $9B and latches $FF, so row 7 answers the pads;
+       the control register reads $FF even after a non-$FF control write. */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDFu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+
+    /* V2: port C readback is nibble-wise from the direction bits. */
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x05u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x05);
+    cogmaster__bus_out(m, 0xDFu, 0x93u); /* C upper out, C lower in */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x0F);
+    cogmaster__bus_out(m, 0xDFu, 0x98u); /* C upper in, C lower out */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xF5);
+
+    /* V3: $9B re-applies the directions without clearing the latch. */
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x05);
+
+    /* V4: a write stores the A/B latch even in input mode. */
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    cogmaster__bus_out(m, 0xDCu, 0x12u);
+    cogmaster__bus_out(m, 0xDDu, 0x34u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    cogmaster__bus_out(m, 0xDFu, 0x80u); /* all four groups output */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x12);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x34);
+    cogmaster__bus_out(m, 0xDFu, 0x9Bu);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    cogmaster__bus_out(m, 0xDFu, 0x80u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0x12);
+
+    /* V5: the control bit set/reset form moves one C bit and the row. */
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x00u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+    cogmaster__bus_out(m, 0xDFu, 0x03u); /* set C bit 1 */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x02);
+    cogmaster__bus_out(m, 0xDFu, 0x02u); /* clear C bit 1 */
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDEu), 0x00);
+
+    /* V6: row 3 column 8 is the minus key, a real cell. Bit 3*12+8 = 44 is
+       keys[1] bit 12. Row 3 reads $FF/$7E; row 4, which does not carry it,
+       reads $FF/$7F. */
+    in.keys[0] = 0u;
+    in.keys[1] = 1u << 12;
+    in.keys[2] = 0u;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDFu, 0x92u);
+    cogmaster__bus_out(m, 0xDEu, 0x03u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7E);
+    cogmaster__bus_out(m, 0xDEu, 0x04u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+
+    /* V7: row 7 bypasses the matrix. The same held key is invisible ($FF/$7F,
+       released pads); with p1 = $21 and p2 = $0C the pads answer $DE/$7C. */
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    in.p1 = 0x21u; /* Up and TR */
+    in.p2 = 0x0Cu; /* Left and Right */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x07u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xDE);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7C);
+
+    /* V8: ghosting. With (0,0), (0,1) and (1,0) held (keys[0] = $1003), row 1
+       reads $FC/$7F: column 0 is low through its own edge and column 1 is
+       reachable through row 0, so it reads low with no key of its own. The
+       one-key controls: only (1,0) -> $FE, and only (0,0) with row 1 selected
+       -> $FF (a lone key cannot ghost into another row). */
+    in.p1 = 0u;
+    in.p2 = 0u;
+    in.keys[0] = 0x00001003u;
+    in.keys[1] = 0u;
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFC);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDDu), 0x7F);
+    in.keys[0] = 1u << 12; /* only (1,0) */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFE);
+    in.keys[0] = 1u; /* only (0,0) */
+    CHECK_EQ_U64(cogmaster_set_input(m, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    cogmaster__bus_out(m, 0xDEu, 0x01u);
+    CHECK_EQ_HEX(cogmaster__bus_in(m, 0xDCu), 0xFF);
+
+    /* Every write above reached the PPI, so none counted unmapped. */
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, unmapped);
+    cogmaster_destroy(m);
+}
+
 /* Game Gear $00: b7 Start released, b6 0 on a Japanese unit, b5 0 for
    NTSC, the only standard it was made for ($C0 at power-on, SMS-SYSTEM
    section 8). $01-$06 power on as $7F $FF $00 $FF $00 $FF; the link and
@@ -565,6 +767,7 @@ static const struct {
     {"diagnose_counters", test_diagnose_counters},
     {"pad_pins", test_pad_pins},
     {"pause_history", test_pause_history},
+    {"reset_history", test_reset_history},
     {"lag_decode", test_lag_decode},
     {"decode_mirrors", test_decode_mirrors},
     {"gg_cart_write", test_gg_cart_write},
@@ -574,6 +777,8 @@ static const struct {
     {"port3e", test_port3e},
     {"port3f_region", test_port3f_region},
     {"port_dc_dd", test_port_dc_dd},
+    {"sc3000_ppi", test_sc3000_ppi},
+    {"sc3000_keyboard", test_sc3000_keyboard},
 };
 
 int main(int argc, char **argv)

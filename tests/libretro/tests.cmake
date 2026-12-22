@@ -37,12 +37,12 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(${var} ${${var}} PARENT_SCOPE)
   endfunction()
   # One leg: the module under the host with a boot option, a region option and a system folder must
-  # deliver digest, ask for the folder calls times and log lines lines holding word. An optional
-  # tenth argument sets the Game Gear mode option; it is automatic when a leg names none.
+  # deliver digest, ask for the folder calls times and log lines lines holding word.
+  # An optional ninth argument sets the Game Gear mode option; it is automatic when a leg names none.
   function(leg cart digest boot region dir calls lines word)
     set(gg_mode auto)
-    if(ARGC GREATER 9)
-      set(gg_mode ${ARGV9})
+    if(ARGC GREATER 8)
+      set(gg_mode ${ARGV8})
     endif()
     execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} bios ${cart} ${K} ${digest} ${boot} ${region}
         "${dir}" ${calls} ${lines} "${word}" ${gg_mode}
@@ -183,6 +183,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   # refused and falls back with one line.
   leg("${GG_CART}" ${bios_gg} bios auto "${OUT}/gg" 1 0 -)
   leg(@nocontent-gg ${bios_gg_nocart} bios auto "${OUT}/gg" 1 0 -)
+  # PAL on a Game Gear is an option its machine cannot take, so the retry drops it and the BIOS boots
+  # in NTSC, matching the automatic digest with one folder call and no log line.
+  leg(@nocontent-gg ${bios_gg_nocart} bios pal "${OUT}/gg" 1 0 -)
   leg("${GG_CART}" ${fast_gg} bios auto "${OUT}/gg_short" 1 1 "${file_gg}")
   # The owned synthetic pair in the folder: the fixture cartridge through the fixture BIOS shows the
   # runner's license-screen frame at the license frame, with one folder call and no log line.
@@ -424,6 +427,41 @@ if(TARGET cogmaster_libretro)
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 60)
     set_tests_properties(libretro.host.sgboard.self_test PROPERTIES DEPENDS libretro.host.sgboard)
+    # A system folder holding a valid export BIOS, for the SC-3000 leg: the adapter must never read
+    # it, because an SC-3000 has no BIOS. The file name is the built .info's, never typed here.
+    file(STRINGS ${PROJECT_SOURCE_DIR}/libretro/cogmaster_libretro.info.in sc_firmware
+      REGEX "^firmware0_path = ")
+    string(REGEX REPLACE "^[^\"]*\"([^\"]*)\"$" "\\1" sc_bios_name "${sc_firmware}")
+    file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/libretro-sc3000-bios)
+    string(REPEAT "a" 8192 sc_bios_bytes)
+    file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/libretro-sc3000-bios/${sc_bios_name}
+      CONTENT "${sc_bios_bytes}" NEWLINE_STYLE UNIX @ONLY)
+    # Fault prevented: the sc3000 option not selecting the console, or a BIOS attached to an
+    # SC-3000, which has none.
+    # Timeout: 10 s floor; one 2 KiB load and no frames.
+    cogmaster_add_test(NAME libretro.host.sc3000
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000
+        ${PROJECT_BINARY_DIR}/tests/libretro-sc3000-bios
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a 2 or 4 MiB SC-3000 image failing the load with no word naming why, so the
+    # length rule and the cap refusal are invisible to the frontend user.
+    # Timeout: 10 s floor; one 2 MiB image refused before any of it is read.
+    cogmaster_add_test(NAME libretro.host.sc3000_length
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000_length
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the keyboard poll gated on a joypad port, or a RETROK_* map that never
+    # reaches the PPI, so a key is unreachable on a console whose ports hold nothing.
+    # Timeout: 10 s floor; two 2 KiB loads and four frames.
+    cogmaster_add_test(NAME libretro.host.keyboard
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> keyboard
+        ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a machine option missing a profile or resolving to the wrong work-RAM size,
+    # so a console the loader supports is unreachable or sized wrong from the frontend.
+    # Timeout: 10 s floor; six 2 KiB loads and no frames.
+    cogmaster_add_test(NAME libretro.host.options
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> options
+      LABELS libretro portable TIMEOUT 10)
     # Fault prevented: a foreign core's frame is not the core's own picture, because the oracle
     # digest is taken over a different byte stream than the runner's --hash. The runner's frame-60
     # digest of boot_to_play.sms is fed in as the expected value and the oracle mode must print it,

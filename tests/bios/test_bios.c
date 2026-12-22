@@ -1451,7 +1451,7 @@ static void test_hostile(void)
 #define EQ_MAX_FIELDS 220000u
 #define EQ_STEP_BOUND 40000u
 #define EQ_SHORT_BOUND 1000u
-#define EQ_COMPARED_NAMES 89u
+#define EQ_COMPARED_NAMES 99u
 #define EQ_EXCLUDED_NAMES 68u
 #define EQ_REQUIRED_NAMES 16u
 #define EQ_WINDOW_FIRST 0x100u
@@ -1524,6 +1524,9 @@ static const char *const eq_compared[] = {
     "fm_unit",
     "format_version",
     "header_size",
+    "input_keys_0",
+    "input_keys_1",
+    "input_keys_2",
     "input_p1",
     "input_p2",
     "input_pause",
@@ -1538,11 +1541,18 @@ static const char *const eq_compared[] = {
     "io_glasses",
     "io_glasses_frame",
     "io_mem_ctrl",
+    "io_ppi_a",
+    "io_ppi_b",
+    "io_ppi_c",
+    "io_ppi_control",
     "machine",
     "magic",
     "mapper_bank",
     "mapper_board",
     "mapper_ctrl",
+    "pending_keys_0",
+    "pending_keys_1",
+    "pending_keys_2",
     "pending_x1",
     "pending_x2",
     "pending_y1",

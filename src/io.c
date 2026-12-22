@@ -94,7 +94,7 @@ cogmaster_status cogmaster_set_input(cogmaster *m, const cogmaster_input *in)
     if (local.p1 > 63u || local.p2 > 63u || local.pause > 1u || local.reset > 1u ||
         local.start > 1u || local.port1 > COGMASTER__DEVICE_LAST ||
         local.port2 > COGMASTER__DEVICE_LAST || !axis_ok(local.x1) || !axis_ok(local.y1) ||
-        !axis_ok(local.x2) || !axis_ok(local.y2)) {
+        !axis_ok(local.x2) || !axis_ok(local.y2) || (local.keys[2] & 0xFFF00000u) != 0u) {
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
     /* A device this profile cannot take is refused whole: nothing below has run. */
@@ -174,6 +174,13 @@ void cogmaster__io_reset(cogmaster *m)
     }
     io->glasses = COGMASTER_GLASSES_NONE;
     io->glasses_frame = COGMASTER_GLASSES_NONE;
+    /* The SC-3000's PPI powers up with control $9B (all direction groups inputs) and every latch
+       $FF, so row 7 is the boot row and the pads answer before any $DE write (ares I8255 at pin
+       9408cb43d494). The block is reset on every machine; only machine 5 reads it. */
+    io->ppi.control = 0x9Bu;
+    io->ppi.a = 0xFFu;
+    io->ppi.b = 0xFFu;
+    io->ppi.c = 0xFFu;
     /* The device blocks start clean, the stored edge included: the tick count restarts at 0, so
        an edge from before would be in its future. The pending motion is not touched. */
     memset(m->ports, 0, sizeof m->ports);
@@ -447,10 +454,15 @@ uint8_t cogmaster__io_in(cogmaster *m, uint16_t port)
         return fm_in(m, p);
     }
     /* The SG-1000's I/O chip answers only $DC-$DF with the two controller
-       ports; every other undecoded port is open bus (MAME sg1000.cpp). */
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
+       ports; every other undecoded port is open bus (MAME sg1000.cpp). The
+       SC-3000's $DC-$DF is its 8255 PPI, whose boot row 7 answers the same
+       pads through port A and port B. */
+    if (cogmaster__tms(m)) {
         if (p >= 0xDCu && p <= 0xDFu) {
             m->input_read = 1u;
+            if (m->machine == COGMASTER_MACHINE_SC3000) {
+                return cogmaster__ppi_read(m, p);
+            }
             return (p & 1u) == 0u ? port_dc(m) : port_dd(m);
         }
         return cogmaster__io_open_bus(m);
@@ -485,9 +497,14 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
         fm_out(m, p, v);
         return;
     }
-    /* The SG-1000 decodes neither $3E/$3F nor an I/O chip: an undecoded
-       write, including $DC-$DF, latches nothing (MAME sg1000.cpp). */
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
+    /* The SG-1000 family decodes neither $3E/$3F nor an I/O chip: an undecoded
+       write, including $DC-$DF, latches nothing (MAME sg1000.cpp). The
+       SC-3000's $DC-$DF is its 8255 PPI, which stores every write. */
+    if (cogmaster__tms(m)) {
+        if (m->machine == COGMASTER_MACHINE_SC3000 && p >= 0xDCu && p <= 0xDFu) {
+            cogmaster__ppi_write(m, p, v);
+            return;
+        }
         m->diag_stats.unmapped_writes++;
         return;
     }

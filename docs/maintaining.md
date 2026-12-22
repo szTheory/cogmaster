@@ -216,9 +216,10 @@ its own pull request and waits for review.
 
 `.github/workflows/dependabot-automerge.yml` runs on `pull_request` only, never checks code out, and acts only
 for `dependabot[bot]`. It enables squash auto-merge for the `minor-and-patch` group and for a single update whose
-old and new versions share a non-zero major; any other title is left for review, and the log says why. It refuses an
-open draft, a pull request that is not yet `MERGEABLE`, and a conflicting one, and the request is bound to the
-inspected head with `--match-head-commit`; the re-read of `autoMergeRequest` is the evidence. A required check
+old and new versions share a non-zero major; any other title is left for review, and the log says why.
+It waits a bounded time for the mergeability to settle, then refuses an open draft, a pull request that is not yet
+`MERGEABLE`, and a conflicting one, and the request is bound to the inspected head with `--match-head-commit`; the
+re-read of `autoMergeRequest` is the evidence. A required check
 still has to pass before the merge. It reuses the release App key and client ID described above, so the owner has
 nothing to set up. `policy.dependabot` fails a group that holds majors or is renamed, and a workflow that uses a
 privileged trigger or a checkout.
@@ -303,6 +304,93 @@ line per difference and exits 1 if there was any (`no drift on <repository>` oth
 and after changing anything on the repository's settings page. Change a setting in the script, not by hand, then
 apply it.
 
+## Negative controls
+
+A check that cannot fail proves nothing, so each repository check has a self test that feeds it a known fault.
+`tests/cmake/expect_fail.cmake` runs a command and passes only when it exits with the expected code and its output
+matches the expected message; a crash or a missing file does not count as the expected failure.
+
+| Self test | Fault fed to the check |
+|---|---|
+| `abi.undefined.self_test` | A library that calls `abort`. |
+| `abi.globals.self_test` | A library with a writable file-scope counter. |
+| `abi.api_version.self_test` | A copy of the header with one extra function and no API version bump. |
+| `abi.nofp_fixture` | On the `nofp` lane, one `double` division, which must fail to compile with GCC's own diagnostic. |
+| `docs.api_names.self_test` | A header declaring a call its guide omits, beside a guide naming a call the header lacks. |
+| `runner.hash.self_test` | The Master System card's hash checked against the Game Gear pin. |
+| `runner.hashes_compare.count.self_test` | Fewer `hashes.txt` files than required. |
+| `runner.hashes_compare.byte.self_test` | Two `hashes.txt` files one byte apart. |
+| `libretro.info_claims.self_test` | An `.info` file claiming a capability no test covers. |
+| `policy.no_skip.self_test` | A test file that sets a skip property. |
+| `release.archive_contents.self_test` | A libretro zip without `THIRD-PARTY-NOTICES.md`. |
+| `release.floor.self_test` | An impossible floor for the leg's system. |
+| `release.single_version_source.self_test` | A repository whose second tracked file repeats its version. |
+| `hygiene.tree.self_test` | An untracked file holding a home directory path. |
+| `hygiene.no_float.self_test` | Six floating-point lines beside two that only look like them. |
+| `hygiene.timeout_comments.self_test` | Five timeouts that are bare, a guess, provisional, under twice their run or a floor under 5 minutes. |
+| `policy.digest.releases_write` | A digest job that writes a release while the releases job grants only `contents: read`. |
+| `policy.pins.self_test` | A pins row whose digest does not match its file; `fetch-pin.sh` must stop before touching the destination. |
+| `policy.title.self_test` | The title `Phase 1: A test frame in RetroArch`. |
+| `policy.publish_set.self_test` | 17 of the 18 release zips; `publish.sh prepare` must name the missing one. |
+| `policy.ci_required.self_test` | A copy of `ci.yml` whose roll-up ignores `heavy`, so a skipped build would pass. |
+| `policy.ci_required.key_set` | A copy of `ci.yml` whose roll-up program no longer names `build`. |
+| `policy.gate_base_copy.self_test` | A copy of `ci.yml` with the hygiene overlay's pull-request guard removed. |
+| `policy.permissions_union.*` | A new `ci.yml` job asking a permission `release-ci` does not grant, or a `release-ci` granting less than `ci.yml`. |
+| `policy.action_pins.self_test` | An action referenced by a tag. |
+| `policy.e2e_budget.self_test` | Two files totaling 301 lines under the RetroArch test budget. |
+| `policy.firmware_scan.*` | A zip holding a file with an injected SHA-1, a copier-headered member, a cartdb or manifest row, an empty directory and a zero-row table fail; a clean zip, a loose headered file and a misaligned `00` hex match pass. |
+| `policy.firmware_window.*`, `hygiene.byte_run.*` | A planted 32-byte window fails (also in a C array, a non-ASCII file name, a libretro module and a release zip), a 31-byte one passes; an unreadable target, a zip that will not open, an unusable or empty dump directory fail; 300 byte literals fail, 255 pass. |
+| `cart.generator.catalog` | A bidi, control-byte, leading `=` or invalid title, a pin without its licence, and a count that is only a claim. |
+| `compat.reasons` | A catalog reason the vocabulary lacks or has retired; a vocabulary that drifts from the slots with no board. |
+| `compat.whole_list.count` | One identity removed from the ledger, a typed count one low, an id the catalog lacks. |
+| `compat.whole_list.fresh` | A catalog line deleted, an `unknown` hand-flipped to `unsupported`, a stale derived field. |
+| `compat.whole_list.fresh.self_test` | The four faults above fed to the freshness check, which must name each. |
+| `compat.whole_list.reason` | An empty or unlisted reason, `unsupported` on a supported board, `pass` on a board with none, a catalog line unlike its fact, or a fact with no line. |
+| `compat.whole_list.runnable` | A seeded profile the core refuses (a Game Gear with a paddle exits 77). |
+| `compat.hardening` | A title that spoofs direction, hides characters or opens as a formula; a markdown title that becomes a link; 8,193 rows. |
+| `compat.page_bound` | A page bounded only because today's ledger is small. |
+| `compat.page_bound.self_test` | A copy with its caps raised, which must exceed the page budget. |
+| `compat.exit` | A ledger no parser reads, an `unsupported` row with no reason, a fixture `fail`, a floor that drops, a flag that stays or goes against the rows. |
+| `compat.exit.self_test` | A met verdict nobody has taken, a tie that passes both ways, 19 passes, 20 fixture or compound passes. |
+| `policy.claims_scoped` | An over-claim in the README, the `.info` or the page, a planning label (`v2.0`) in user text, a leftover of the removed status label. |
+| `policy.claims_scoped.self_test` | One tree per fault above, beside a passing flag-absent tree. |
+| `docs.budgets.ratio_equal` | One physical check line against ten core lines, including unterminated final lines. |
+| `docs.budgets.unclassified` | A checker omitted from the responsibility inventory. |
+| `docs.budgets.policy_unclassified` | A `tests/policy/*.cmake` helper omitted from `tests/policy/repository-checks.txt`. |
+| `docs.budgets.helper` | An additional counted compatibility helper exceeds an otherwise passing ratio. |
+| `docs.budgets.helper_unclassified` | An unclassified compatibility parser helper beside a classified checker. |
+
+The window controls run only in the Linux `hygiene` lane; `local.firmware_window_scan` runs in the `library` preset and says it compared nothing when no dump is set. The window scan misses base64, decimal lists, XOR, compression, `xxd` and `hexdump -C` layouts and a dump kept as a zip. A nested archive in a release zip is not re-extracted (`release.archive_contents` pins each member set); a padded dump of the same BIOS passes the release scan and only the window scan catches it.
+
+`docs.budgets.ratio_below` supplies the passing boundary: one check line against eleven core lines. Both `ci`
+and `hygiene` execute these cases and `docs.budgets`; the equality and omission cases require the intended
+nonzero status and diagnostic. The hosted-size negative control totals two files, including a nested helper
+whose last line has no newline, to prove the complete helper tree counts.
+
+`tests/policy/repository-checks.txt` classifies every implementation under `tests/cmake`, `scripts`, `cmake`,
+`.githooks`, `tests/policy/*.cmake` and the `tests/compat` parsers by responsibility. The `check` rows include
+the complete shared CMake/POSIX scanner, core ABI, JUnit, inventory, negative-control and hook helpers. Every
+physical line counts, including comments, blanks and an unterminated last line. Their sum multiplied by ten must
+be strictly less than the physical C/H lines under `src`; neither rounding nor an exemption for an older checker
+applies. Unclassified code fails first, so new compatibility parser and judge scripts cannot silently escape the
+numerator.
+
+Build/bootstrap operations, remote administration and release publication, fixture execution, packaged-output
+integration tests and the CI job router have individual reasons for exclusion in that file. The archive/floor
+tests still execute their positive and negative cases in `ci-release`; their responsibility is installed
+deliverable contents and loader compatibility. Registration and fixture construction are test cases rather
+than checker implementations. Core ABI policy and every shared assertion helper remain counted in full.
+`repository.cmake` dispatches the source policy checks to one POSIX scanner; established test names identify
+their faults. `policy.e2e_budget` counts every file under `tests/retroarch` and its shared pixel oracle
+`tests/fixtures/play.h`, at most 300 lines. Its shared-helper control rejects 280 driver plus 21 oracle lines.
+
+The `perf.gate.*` tests feed the instructions-per-frame comparison its edge cases: identical, exactly +1.00 %,
++1.01 %, an allowed exception, unstable bases, no base and a missing measurement. `policy.publish_ref` and
+`policy.publish_signer` show that a release verifies only from `refs/heads/main` and only as signed by
+`release.yml`, using logging `gh` and `curl` stubs.
+
+The controller path's tests and what each guards are listed in [controllers.md](controllers.md#tests).
+
 ## Quality ceilings and floors
 
 `quality.json` holds the measured limits: ceilings `docs.max_bytes`, `size.zip.library`, `size.zip.runner`,
@@ -322,13 +410,13 @@ has no `quality.json` passes. Tightening needs no reason.
 
 ## Pinned downloads
 
-Cartridge metadata comes only from the three per-file CC0 MAME hash lists at
-`1d7a454ed79e97d35d2a9f127ac029ead94711d6`. Fetch the `mame-sms`, `mame-gamegear` and `mame-sg1000`
-rows with `scripts/fetch-pin.sh`, then, from the repository root, run
+Cartridge metadata comes only from the four per-file CC0 MAME hash lists at
+`1d7a454ed79e97d35d2a9f127ac029ead94711d6`. Fetch the `mame-sms`, `mame-gamegear`, `mame-sg1000` and
+`mame-sc3000` rows with `scripts/fetch-pin.sh`, then, from the repository root, run
 
 ```
 cogmaster-cartdb --pin <commit> --catalog tests/compat/catalog.tsv --counts tests/compat/pin-counts.txt \
-  sms.xml gamegear.xml sg1000.xml --fixture tests/cart/fixture_facts.txt > src/cartdb.inc
+  sms.xml gamegear.xml sg1000.xml sc3000_cart.xml --fixture tests/cart/fixture_facts.txt > src/cartdb.inc
 ```
 
 The run writes `src/cartdb.inc` to stdout, the catalog and counts to the named files, and prints the reconciliation. A pin bump regenerates all three in one run; the tests check them against each other, not the lists, so `cmp` them. `--pin` is required and is
@@ -340,7 +428,7 @@ Every slot in the lists maps through the slot table in `tools/cartdb.c` to a boa
 stated reason; that table is the one place that maps a slot to a board. A slot the table does not name fails
 the run, and `--list-slots` prints the names. Stderr prints one `cartdb: slot` line per slot with its seen and
 emitted counts. Compound or incomplete records are counted as seen and not emitted: they get a catalog line, not a table row. The pinned
-conversion has 1,677 candidates (the four owned fixtures included) and 21 compound records.
+conversion has 1,707 candidates (the eight owned fixtures included) and 21 compound records.
 
 A row is a binary SHA-1 with fixed-width facts and no title. Titles live in `tests/compat/catalog.tsv`
 (ten tab-separated fields, the title fifth; public records only), which `scripts/compat-update.sh` reads. Identical
@@ -363,7 +451,12 @@ When adding a repository check or a shared parser/judge helper, add its responsi
 `tests/policy/repository-checks.txt`. Keep check implementations in CMake script mode or POSIX sh and count
 shared helpers in full. Exclusions explain actual build, runtime or release operations individually; moving
 a check to another directory does not change its responsibility. The recurring `docs.budgets` check rejects
-unclassified implementations and a numerator at or above one tenth of `src` C/H physical lines. Run
+unclassified implementations and a numerator at or above one tenth of `src` C/H physical lines. The
+`fixtures.registers` check compares the built fixture directory with `tests/built/expected.txt`, the `# built:`
+block in `tests/roms/manifest.txt` and the `tests/diag/expected.csv` names, so a new fixture must be registered
+in `tests/built/expected.txt` and in the `# built:` block, and any name the diagnostic CSV uses must also appear
+in `tests/built/expected.txt` (the CSV is a diagnostic subset, not a third full register). The one exception is
+`bios_gg_nocart`, a diagnostic case over the `bios_gg` fixture rather than a built image, which the check exempts. Run
 `cmake --workflow --preset ci` and `cmake --workflow --preset hygiene` after changing the inventory or helpers.
 Keep the existing fault diagnostics and negative controls when consolidating checks. Hosted RetroArch code,
 including any helper, stays under `tests/retroarch` so its independent 300-line check sees the whole driver.

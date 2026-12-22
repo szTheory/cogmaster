@@ -42,8 +42,9 @@ On other systems, download `cogmaster-libretro-<os>-<arch>.zip` from the
 ## Play a game
 
 cogmaster ships no BIOS and no game; bring a `.sms` or `.gg` file you own, no BIOS is needed.
-The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files. SG-1000 images run on the same core; the
-SC-3000's 2 KiB RAM and keyboard, PAL SG-1000 and the Megacart mappers are not emulated. A 512-byte copier prefix is stripped only
+The same steps take `.sg` and `.sc` SG-1000 and SC-3000 files. SG-1000 and SC-3000 images run on the same core,
+with the SC-3000's 2 KiB of work RAM and PAL SG-1000 timing; the SC-3000 keyboard is modelled, and only the BASIC
+Level III, Music Editor, Multicart and Megacart boards are not emulated. A 512-byte copier prefix is stripped only
 when the file is 512 bytes past a multiple of 16 KiB, so a 24 KiB or 40 KiB SG-1000 file with one keeps it.
 To start through a BIOS dump of your own instead, see [docs/bios.md](docs/bios.md); a dump of your own can also boot
 with no cartridge, and the real BIOS checks the cartridge header, so some games that run with the default lock up
@@ -51,7 +52,7 @@ under it. A built-in-game BIOS image of 128 or 256 KiB boots the same way.
 
 In RetroArch: Main Menu → Load Core → **Sega - MS/GG (cogmaster)**, then Load Content and pick your file. Start
 Core with no content shows the built-in test card instead, unless the Boot option is `BIOS`, which boots the named
-BIOS; [docs/runner.md](docs/runner.md#test-card) explains what each part of it checks.
+BIOS; [docs/test-card.md](docs/test-card.md) explains what each part of it checks.
 
 On a Master System, RetroPad Start is the console's Pause button and RetroPad Select is Console Reset; on a Game
 Gear, RetroPad Start is Start and Select is not wired.
@@ -85,7 +86,7 @@ bin/cogmaster-run --frames 60 --hash
 
 ## Documentation
 
-- [docs/runner.md](docs/runner.md): `cogmaster-run` options, output, exit statuses and the test card.
+- [docs/runner.md](docs/runner.md): `cogmaster-run` options, output and exit statuses; the test card is in [docs/test-card.md](docs/test-card.md).
 - [docs/bios.md](docs/bios.md): starting through a BIOS dump of your own, in the runner and in RetroArch.
 - [docs/controllers.md](docs/controllers.md): Sports Pad, Paddle, Light Phaser and 3-D glasses titles, and the controller options.
 - [docs/cheats.md](docs/cheats.md): Game Gear Game Genie, Pro Action Replay and X-Terminator codes, the accepted forms and the limits.

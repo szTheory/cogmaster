@@ -857,11 +857,21 @@ static const struct cover_allow cover_allowlist[] = {
     {offsetof(struct cogmaster, cart), sizeof(struct cogmaster__cart),
      "the cartridge pointer, size, pages, board and generation: media or host-visible"},
     {offsetof(struct cogmaster, mem_slow), 1u, "the derived slow-read flag"},
+    {offsetof(struct cogmaster, mem_slow) + 1u,
+     offsetof(struct cogmaster, ports) - offsetof(struct cogmaster, mem_slow) - 1u,
+     "padding before the controller port blocks' alignment"},
     {offsetof(struct cogmaster, pending_input), 4u, "the caller's size tag"},
     {offsetof(struct cogmaster, input), 4u, "the caller's size tag"},
-    {offsetof(struct cogmaster, input_read),
-     offsetof(struct cogmaster, gun_stats) - offsetof(struct cogmaster, input_read),
-     "input_read and the alignment before the cost stats"},
+    {offsetof(struct cogmaster, input_read), 1u, "input_read"},
+    {offsetof(struct cogmaster, input_read) + 1u,
+     offsetof(struct cogmaster, ppi_ghost) - offsetof(struct cogmaster, input_read) - 1u,
+     "padding before the ghost cache's alignment"},
+    {offsetof(struct cogmaster, ppi_ghost), sizeof(((struct cogmaster *)0)->ppi_ghost),
+     "the derived ghost cache: never saved, recomputed each frame and after a load"},
+    {offsetof(struct cogmaster, ppi_ghost) + sizeof(((struct cogmaster *)0)->ppi_ghost),
+     offsetof(struct cogmaster, gun_stats) - offsetof(struct cogmaster, ppi_ghost) -
+         sizeof(((struct cogmaster *)0)->ppi_ghost),
+     "padding before the cost stats"},
     {offsetof(struct cogmaster, gun_stats), sizeof(struct cogmaster__gun_stats),
      "the sensor cost counters, never saved"},
     {offsetof(struct cogmaster, diag_stats), sizeof(struct cogmaster__diag_stats),
@@ -1778,6 +1788,38 @@ static void cost_case(const char *dir, const char *mode, uint32_t count)
     size_t size = cogmaster_state_size(m);
     CHECK_EQ_U64(size, STATE_TESTCARD_SMS2_SIZE);
     printf("state_cost bytes=%zu\n", size);
+    /* The SG-1000 family's measured sizes beside the SMS 2's: 1 KiB of work
+       RAM on the SG-1000 and 2 KiB on the SC-3000. */
+    const struct scenario sg = {"sg1000-testcard",
+                                NULL,
+                                COGMASTER_MACHINE_SG1000,
+                                COGMASTER_REGION_AUTO,
+                                COGMASTER_TV_AUTO,
+                                KIND_PLAIN,
+                                0,
+                                0,
+                                0,
+                                0u};
+    const struct scenario sc = {"sc3000-testcard",
+                                NULL,
+                                COGMASTER_MACHINE_SC3000,
+                                COGMASTER_REGION_AUTO,
+                                COGMASTER_TV_AUTO,
+                                KIND_PLAIN,
+                                0,
+                                0,
+                                0,
+                                0u};
+    cogmaster *sgm = make_instance(&sg, NULL, 0u);
+    cogmaster *scm = make_instance(&sc, NULL, 0u);
+    if (sgm != NULL) {
+        CHECK_EQ_U64(cogmaster_state_size(sgm), STATE_TESTCARD_SG1000_SIZE);
+    }
+    if (scm != NULL) {
+        CHECK_EQ_U64(cogmaster_state_size(scm), STATE_TESTCARD_SC3000_SIZE);
+    }
+    cogmaster_destroy(sgm);
+    cogmaster_destroy(scm);
     uint64_t save_ns = 0u;
     uint64_t load_ns = 0u;
     uint64_t start = cogmaster__clock_ns();
@@ -1851,7 +1893,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* A load changes no registration: the code still substitutes and a save
        after the load still equals A. */
@@ -1887,7 +1929,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
     CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(m->cheats.xt_count, 1u);
 
@@ -1897,7 +1939,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_load(m, state_buf, size), COGMASTER_STATUS_OK);
     CHECK_EQ_HEX(ram[0x0300], xt.data); /* xt-load-no-frame */
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* Clear the table and reload A so the PAR comparisons below start from
        the unpatched state A: the XT re-apply now changes the restored byte,
@@ -1926,7 +1968,7 @@ static void cheat_not_saved(const char *dir)
     CHECK_EQ_U64(cogmaster_state_save(m, control_buf, PROOF_BUF), COGMASTER_STATUS_OK);
     CHECK(memcmp(state_buf, control_buf, size) == 0);
     CHECK_EQ_U64(cogmaster_state_size(m), size);
-    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 19u);
+    CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     /* A load re-applies the entry with no frame in between. The second save
        writes control_buf, so state_buf still holds A for the comparison below,

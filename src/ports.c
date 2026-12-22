@@ -160,7 +160,8 @@ void cogmaster__ports_frame(cogmaster *m)
    Japanese console alone (MAME sms_ctrl/paddle.cpp notes: a Japanese release only, and no pin 7
    for the export protocol). The Light Phaser plugs into either port of any Master System region.
    The Game Gear has no controller ports to attach any of them to (it has no TH pins here, and MAME
-   models a Game Gear gun only as a to-do). */
+   models a Game Gear gun only as a to-do). The SC-3000 has no TH line on its keyboard row 7 (the
+   pads read as the plain six-pin layout), so it takes only a pad or nothing. */
 int cogmaster__device_ok(const cogmaster *m, uint32_t device)
 {
     switch (device) {
@@ -169,9 +170,10 @@ int cogmaster__device_ok(const cogmaster *m, uint32_t device)
         return 1;
     case COGMASTER_DEVICE_SPORTS_PAD:
     case COGMASTER_DEVICE_LIGHT_PHASER:
-        return m->machine != COGMASTER_MACHINE_GG;
+        return m->machine != COGMASTER_MACHINE_GG && m->machine != COGMASTER_MACHINE_SC3000;
     case COGMASTER_DEVICE_PADDLE:
-        return m->machine != COGMASTER_MACHINE_GG && m->region == COGMASTER_REGION_JAPAN;
+        return m->machine != COGMASTER_MACHINE_GG && m->machine != COGMASTER_MACHINE_SC3000 &&
+               m->region == COGMASTER_REGION_JAPAN;
     default:
         return 0;
     }

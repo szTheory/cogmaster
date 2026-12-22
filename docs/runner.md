@@ -6,12 +6,13 @@ frame times. Scripts and CI use it
 to check that a build produces the expected picture. It can also describe a cartridge file without running it
 (see [Probe](#probe)).
 
-With no file, a run shows the built-in test card (see [Test card](#test-card)) unless `--boot bios` is given, which
+With no file, a run shows the built-in test card (see [Test card](test-card.md)) unless `--boot bios` is given, which
 boots the named BIOS instead (see [bios.md](bios.md)). Content uses the Mode 4
 background and sprite renderer, and the sound chips run and are heard through `--hash-audio` (see [Sound
 hashes](#sound-hashes)).
 
-`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1; `--machine sg1000` selects the SG-1000.
+`--machine sms` keeps the SMS2 profile; `--machine sms1` selects SMS1; `--machine sg1000` selects the SG-1000;
+`--machine sc3000` selects the SC-3000.
 `--video-mode auto|sms|gg` selects video independently of the machine.
 AUTO uses native video on GG and SMS video on SMS. GG video on either SMS
 profile exits 77; unknown mode names exit 2. The existing sms/gg defaults
@@ -49,9 +50,17 @@ controller. Deltas apply once per frame, so the same digits in two records are t
 are in the digest the `--expect` line prints, so a delta script is told apart from the same buttons without
 motion.
 
+A record may also carry the keyboard as an optional last field: ` keys=` and exactly 21 hexadecimal digits,
+84 bits, row-major and most significant first, so the last digit is bits 3-0 and bit `(row*12 + col)` is one
+matrix cell. With the four axes the line is 102 bytes; without them, 62. The five base fields are required on
+every record; `keys=` is optional and, when present, the last field. A line is 35, 62, 75 or 102 bytes and
+nothing between, and the 35- and 75-byte forms mean no key is held. A 20- or 22-digit field, a non-hex digit, a
+`keys=` field that is not last, or any other length exits 2 before frame 1. Keys are stored and ignored on a
+machine with no keyboard.
+
 Record 1 applies before frame 1. For example, released, `p1=10`, `p1=10`, released means the first press
-is visible to CPU reads in frame 2, remains held in frame 3, and releases in frame 4. All five fields are
-required on every record. Pause is edge-triggered by the core; Reset and native Game Gear Start are levels.
+is visible to CPU reads in frame 2, remains held in frame 3, and releases in frame 4. Pause is edge-triggered
+by the core; Reset and native Game Gear Start are levels.
 
 ## Synopsis
 
@@ -68,8 +77,8 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear or SG-1000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
-| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000. `auto` uses the public probe's hash metadata/header facts, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
+| `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then an exact 2 or 4 MiB body, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
 | `--video-mode NAME` | `auto`, `sms` or `gg`; video selection is independent of the machine profile. |
@@ -96,6 +105,16 @@ cogmaster-run --help | --version
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
 
+`--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
+header, then the SC-3000 signature; if none of those decides, an exact 2 or 4 MiB body is the SC-3000's
+Multicart or Megacart, and only then does the `.gg`, `.sg` or `.sc` name choose. The length rule outranks
+the name, so a 2 MiB file called `.gg` is identified as SC-3000 content; its load is then refused
+by the 1 MiB cap until the mapper phase. The signature is a plain heuristic, not an
+SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
+ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
+and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
+therefore loses 6 KiB of work RAM, with no message.
+
 `--boot` and `--bios` are described in [bios.md](bios.md).
 
 The accepted forms, the decode and the limits are in [the cheats guide](cheats.md).
@@ -114,7 +133,7 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 - a BIOS asked for with `--boot bios` that is absent (no `--bios`, or no file at that path), whose size is not 8,192,
   131,072 or 262,144 bytes on a Master System or 1,024 on a Game Gear (the message gives the size and, for a known
   dump of another size, its name), or whose size does not belong to the machine: a Game Gear refuses a Master System
-  size and a Master System refuses 1,024. An SG-1000 refuses any BIOS (`--machine sg1000`, or a `.sg`/`.sc` image
+  size and a Master System refuses 1,024. An SG-1000 or SC-3000 refuses any BIOS (`--machine sg1000` or `sc3000`, or a `.sg`/`.sc` image
   under `auto`). The messages never print the path.
 
 A file that cannot be read exits 1, a `--bios` path that is a directory or unreadable included; a `--bios` path that
@@ -192,7 +211,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `version` | the header's version number |
 | `region_code` | 3 Master System Japan, 4 Master System export, 5 Game Gear Japan, 6 Game Gear export, 7 Game Gear international |
 | `rom_size_code` | the header's size code, 0 to 15 |
-| `machine_guess` | `sms`, `gg` or `sg1000`: the machine `--machine auto` runs the file on |
+| `machine_guess` | `sms`, `gg`, `sg1000` or `sc3000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
 | `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
@@ -448,65 +467,5 @@ Errors and usage messages go to standard error. Standard output holds only the r
 
 ## Test card
 
-With no cartridge and no BIOS, every frame shows the same test card. Its elements are chosen so that a host showing
-the picture wrongly fails visibly. The core draws the card from a fixed rule for each pixel, never through the
-video chip model, so the card's hash stays the same as the emulation grows.
-
-### Colours
-
-All colours are RGB444 values, `0000BBBBGGGGRRRR`:
-
-| Name | Value |
-|---|---|
-| white | `0x0FFF` |
-| black | `0x0000` (also the backdrop) |
-| red | `0x000F` |
-| green | `0x00F0` |
-| blue | `0x0F00` |
-| magenta | `0x0F0F` (Game Gear surround only) |
-
-### Master System card
-
-The picture is 256×192, with x from 0 to 255 left to right and y from 0 to 191 top to bottom. For each pixel the
-first rule that matches decides the colour:
-
-1. **Corner block.** x < 8 and y < 8: white. An 8×8 block in the top-left corner only.
-2. **Frame.** x = 0, x = 255, y = 0 or y = 191: white. A one-pixel border on every edge of the picture.
-3. **Top band.** y < 32: red.
-4. **Bottom band.** y ≥ 161: green.
-5. **Checker.** x < 64: a one-pixel checkerboard, white where x + y is odd and black where it is even.
-6. **Right band.** x ≥ 193: blue.
-7. **Colour chart.** The rest, x 64 to 192 and y 32 to 160. Black one-pixel grid lines run every 16 pixels, at
-   x = 64, 80, …, 192 and y = 32, 48, …, 160. The 8×8 cells between them are 15×15 swatches. The swatch in
-   column c (0 to 7, left to right) and row r (0 to 7, top to bottom) has red level c mod 4, green level r mod 4,
-   and blue level 2 × (r div 4) + (c div 4). Each level from 0 to 3 is widened to four bits by repeating it, so the
-   levels are 0x0, 0x5, 0xA and 0xF. These are the console's 64 colours, each shown once.
-
-### Game Gear card
-
-The 160×144 picture sits at x 48 to 207 and y 24 to 167 of a 256×192 field. Coordinates below are inside the
-picture: u = x − 48 from 0 to 159 and v = y − 24 from 0 to 143. The first rule that matches decides the colour:
-
-0. **Surround.** Any field pixel outside the picture: magenta. A correct host never shows it.
-1. **Corner block.** u < 8 and v < 8: white.
-2. **Frame.** u = 0, u = 159, v = 0 or v = 143: white.
-3. **Top band.** v < 8: red.
-4. **Bottom band.** v ≥ 136: green.
-5. **Checker.** u < 16: a one-pixel checkerboard, white where u + v is odd.
-6. **Right band.** u ≥ 144: blue.
-7. **Colour chart.** The rest, u 16 to 143 and v 8 to 135, is 64×64 cells of 2×2 pixels. With cell column
-   cx = (u − 16) div 2 and cell row cy = (v − 8) div 2, the cell's red is cx mod 16 and its green is cy mod 16.
-   Its blue is 4 × (cy div 16) + (cx div 16). Red rises along each row and green down each column. Blue selects
-   one of 4×4 blocks of 16×16 cells. All 4,096 RGB444 colours appear, each once.
-
-### What each element diagnoses
-
-| Element | What a wrong picture shows | Fault |
-|---|---|---|
-| Corner block | The block appears in another corner | The picture is mirrored or flipped |
-| Red top, blue right | Red at the bottom, or blue on the left | A flip, as above. Blue on top with red on the right is a red/blue channel swap instead |
-| White frame | An edge of the border is missing or doubled | The host crops the picture or adds a line |
-| Magenta surround | Magenta appears at an edge (Game Gear) | The crop origin, width or height is wrong |
-| Edges and grid lines | Straight lines lean or step from row to row | The row pitch (bytes per row) is wrong |
-| Checker | Grey, soft or uneven pixels | Filtering, or scaling by a factor that is not a whole number |
-| Colour charts | Swatches or cells with the wrong or repeated colours | The bytes of each pixel are swapped, or a channel is truncated. Every value of every four-bit channel appears, so any byte-order mistake changes some colour |
+With no cartridge and no BIOS, every frame shows the same test card.
+[test-card.md](test-card.md) explains what each element checks.

@@ -169,7 +169,8 @@ void cogmaster__mapext_write(cogmaster *m, uint16_t addr, uint8_t v)
             }
         } else if (addr >= 0xFFFDu) {
             p->bank[addr - 0xFFFDu] = ext_page(m, addr, v);
-        } else if (addr == EEPROM_WINDOW && (p->ctrl & EEPROM_OPEN) != 0u) {
+        } else if (addr == EEPROM_WINDOW && (p->ctrl & EEPROM_OPEN) != 0u &&
+                   m->cart.ram_size != 0u) {
             if (cogmaster__eeprom_write(&m->eeprom, m->cart.ram, v) != 0u &&
                 cogmaster__battery_length(m) != 0u) {
                 m->cart.generation++;

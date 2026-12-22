@@ -32,10 +32,10 @@ void cogmaster__cheat_reset(cogmaster *m)
 
 /* Append a code of any of the three kinds, or refuse without changing
    anything: every check runs before the first write. The order is NULL/loaded,
-   the SG-1000 profile, capacity, kind validation, then the kind's own argument
-   and address rules, then the single write. The public wrapper never validates
-   kind; this entry point is where an unknown kind or a work-RAM compare becomes
-   ERR_ARGUMENT. */
+   the SG-1000 family profile, capacity, kind validation, then the kind's own
+   argument and address rules, then the single write. The public wrapper never
+   validates kind; this entry point is where an unknown kind or a work-RAM
+   compare becomes ERR_ARGUMENT. */
 uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_code *c,
                                    uint32_t kind)
 {
@@ -44,7 +44,7 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
     if (m == NULL || m->loaded == 0u || c == NULL) {
         return COGMASTER__CHEAT_ERR_NO_CONTENT;
     }
-    if (m->machine == COGMASTER_MACHINE_SG1000) {
+    if (cogmaster__tms(m)) {
         return COGMASTER__CHEAT_ERR_PROFILE_REFUSED;
     }
     if (m->cheats.count >= COGMASTER_CHEAT_MAX) {
@@ -69,7 +69,8 @@ uint32_t cogmaster__cheat_add_kind(cogmaster *m, const struct cogmaster__cheat_c
                refused by a window: the write answers the window first, so the
                byte lands in the window's own buffer rather than being shadowed,
                while the public load path can produce a window only on an
-               SG-1000 profile, which the profile check above already refuses.
+               SG-1000 family profile, which the profile check above already
+               refuses.
                This window branch therefore defends the injected-test state
                rather than distinguishing a public load path. */
             return COGMASTER__CHEAT_ERR_ADDRESS;

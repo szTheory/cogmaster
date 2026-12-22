@@ -98,8 +98,10 @@ static void test_pause_history(void)
     CHECK_EQ_U64(cogmaster__state_load(b, state, n), COGMASTER_STATUS_OK);
     input_frame(b, &in);
     CHECK_EQ_U64(b->ram[0x100], 2u);
-    /* Corrupt each serialized input/lag field, reseal, and prove refusal
-       does not partially apply any state, including pending input. */
+    /* Corrupt each serialized input/lag field at its most significant byte,
+       reseal, and prove refusal does not partially apply any state, including
+       pending input. A field whose every value is in range (a key word with
+       all 32 matrix cells used) has no corrupt byte to try. */
     size_t count = cogmaster__state_record(b, NULL, 0u);
     struct cogmaster__state_field *fields = malloc(count * sizeof *fields);
     CHECK(fields != NULL);
@@ -108,8 +110,9 @@ static void test_pause_history(void)
         static uint8_t snapshot[sizeof(struct cogmaster)];
         memcpy(snapshot, b, sizeof *b);
         for (size_t k = 0u; k < count; k++) {
-            if (strncmp(fields[k].name, "input_", 6u) == 0) {
-                size_t off = fields[k].offset;
+            if (strncmp(fields[k].name, "input_", 6u) == 0 &&
+                fields[k].max != (uint64_t)UINT32_MAX) {
+                size_t off = fields[k].offset + fields[k].width - 1u;
                 uint8_t old = state[off];
                 state[off] = 255u;
                 cogmaster__state_seal(state, n);
@@ -126,6 +129,80 @@ static void test_pause_history(void)
     CHECK_EQ_U64(cogmaster_set_input(b, &in), COGMASTER_STATUS_ERR_ARGUMENT);
     CHECK_EQ_U64(cogmaster_run_frame(b, NULL), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(b->ram[0x100], 2u);
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
+}
+
+/* The keyboard's RESET key on the SC-3000 is one Z80 /NMI to $0066 per 0->1
+   edge, never a CPU reset; pause is ignored on the console. A pending edge
+   rides the saved state. */
+static void test_reset_history(void)
+{
+    cogmaster *a = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    /* A guest NMI handler increments work RAM then returns. */
+    static const uint8_t handler[] = {0x21u, 0x00u, 0xC1u, 0x34u, 0xEDu, 0x45u};
+    for (uint32_t k = 0u; k < sizeof handler; k++) {
+        a->cart.rom[0x66u + k] = handler[k];
+    }
+    cogmaster_input in = {0};
+    in.size = sizeof in;
+    input_frame(a, &in);
+    CHECK_EQ_U64(a->ram[0x100], 0u);
+
+    /* The four PPI bytes are byte-identical across a RESET press: RESET is a
+       keyboard key, not a pad. */
+    uint8_t ppi[4];
+    for (uint32_t p = 0u; p < 4u; p++) {
+        ppi[p] = cogmaster__bus_in(a, (uint16_t)(0xDCu + p));
+    }
+
+    /* Held for two frames: one edge, one handler run. */
+    in.reset = 1u;
+    input_frame(a, &in);
+    input_frame(a, &in);
+    CHECK_EQ_U64(a->ram[0x100], 1u);
+    for (uint32_t p = 0u; p < 4u; p++) {
+        CHECK_EQ_HEX(cogmaster__bus_in(a, (uint16_t)(0xDCu + p)), ppi[p]);
+    }
+
+    /* Held across four frames still counts once. */
+    input_frame(a, &in);
+    input_frame(a, &in);
+    CHECK_EQ_U64(a->ram[0x100], 1u);
+
+    /* Pause is ignored on the SC-3000: the level changes nothing and the VDP
+       stays unpaused. */
+    in.pause = 1u;
+    input_frame(a, &in);
+    input_frame(a, &in);
+    CHECK_EQ_U64(a->ram[0x100], 1u);
+    CHECK_EQ_U64(a->vdp.pause, 0u);
+    in.pause = 0u;
+
+    /* Release and press again: a second edge. */
+    in.reset = 0u;
+    input_frame(a, &in);
+    in.reset = 1u;
+    input_frame(a, &in);
+    CHECK_EQ_U64(a->ram[0x100], 2u);
+
+    /* A pending edge rides the saved state: save with RESET held and not yet
+       consumed, load into a second instance, and the handler runs once there. */
+    cogmaster *b = load(COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC);
+    for (uint32_t k = 0u; k < sizeof handler; k++) {
+        b->cart.rom[0x66u + k] = handler[k];
+    }
+    in.reset = 0u;
+    input_frame(a, &in);
+    in.reset = 1u;
+    CHECK_EQ_U64(cogmaster_set_input(a, &in), COGMASTER_STATUS_OK);
+    static uint8_t state[400000];
+    size_t n = cogmaster__state_size(a);
+    CHECK(n <= sizeof state);
+    CHECK_EQ_U64(cogmaster__state_save(a, state, sizeof state), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster__state_load(b, state, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(b, NULL), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(b->ram[0x100], 3u);
     cogmaster_destroy(a);
     cogmaster_destroy(b);
 }

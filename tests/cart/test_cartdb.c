@@ -3,6 +3,7 @@
 #include "cogmaster.h"
 #include "../check.h"
 #include "cartdb.h"
+#include "internal.h"
 
 static uint8_t image[32768];
 static void *allocate(void *u, size_t n)
@@ -35,10 +36,14 @@ static const struct cogmaster__cart_fact *find_hex(const char *hex)
    Hi-Com pages 32 KiB; Korean no-bank is 8 KiB banks up to 48 KiB; no mapper
    is at most 48 KiB. The Sega and Codemasters boards need no 8 KiB multiple:
    17 Game Gear rows on the Sega board measure 514313 to 524282 bytes on the
-   pinned data. Every row is at most 1 MiB. */
+   pinned data. Every row except the three large SC-3000 rows is at most 1 MiB. */
 static int row_fits(const struct cogmaster__cart_fact *row)
 {
     uint32_t n = row->bytes;
+    /* The SC-3000 list's two Multicarts and one Megacart are 2 MiB and 4 MiB on the ROM-only
+       board until the mapper phase owns those boards; the library's 1 MiB cap refuses them. */
+    if (row->machine == COGMASTER_MACHINE_SC3000)
+        return n <= 4194304u;
     if (n > 1048576u)
         return 0;
     switch (row->board) {
@@ -195,6 +200,37 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(window.machine_guess, COGMASTER_MACHINE_SG1000);
         CHECK_EQ_U64(window.board, COGMASTER_BOARD_ROM_ONLY);
         CHECK_EQ_U64(window.board_source, COGMASTER_BOARD_SOURCE_DB);
+    }
+    /* The SC-3000 list's three 2 KiB window rows keep the Othello window even though the converter
+       leaves their slot feature out of the slot table; every other SC-3000 row maps none. The
+       SG-1000 othello row still maps the window by its slot, and another machine or board none. */
+    {
+        uint32_t othello_rows = 0u;
+        for (size_t i = 0;; i++) {
+            const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
+            if (row == NULL)
+                break;
+            if (row->machine != COGMASTER_MACHINE_SC3000)
+                continue;
+            uint32_t kind = cogmaster__sg_window_row(row);
+            if (row->ram_bytes == 2048u) {
+                CHECK_EQ_U64(kind, COGMASTER__SG_WINDOW_OTHELLO);
+                othello_rows++;
+            } else {
+                CHECK_EQ_U64(kind, COGMASTER__SG_WINDOW_NONE);
+            }
+        }
+        CHECK_EQ_U64(othello_rows, 3u);
+        struct cogmaster__cart_fact row = {0};
+        row.board = COGMASTER_BOARD_ROM_ONLY;
+        row.slot = 10u;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_OTHELLO);
+        row.machine = COGMASTER_MACHINE_SMS2;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_NONE);
+        row.machine = COGMASTER_MACHINE_SC3000;
+        row.board = COGMASTER_BOARD_SEGA;
+        row.ram_bytes = 2048u;
+        CHECK_EQ_U64(cogmaster__sg_window_row(&row), COGMASTER__SG_WINDOW_NONE);
     }
     /* Fault prevented: a Sega Master System or Game Gear row of board 0 that the loader would run,
        so a boot result would be recorded for a cartridge the core refuses. Every public row of
@@ -362,12 +398,12 @@ int main(int argc, char **argv)
     /* Row counts from the pinned lists: EEPROM, battery, and the controller defaults. */
     CHECK_EQ_U64(per_persistence[2], 71u);
     CHECK_EQ_U64(per_persistence[3], 0u);
-    CHECK_EQ_U64(per_ctrl1[0], 1641u);
+    CHECK_EQ_U64(per_ctrl1[0], 1671u);
     CHECK_EQ_U64(per_ctrl1[1], 13u);
     CHECK_EQ_U64(per_ctrl1[2], 5u);
     CHECK_EQ_U64(per_ctrl1[3], 4u);
     CHECK_EQ_U64(per_ctrl1[4], 1u);
-    CHECK_EQ_U64(per_ctrl2[0], 1658u);
+    CHECK_EQ_U64(per_ctrl2[0], 1688u);
     CHECK_EQ_U64(per_ctrl2[1], 1u);
     CHECK_EQ_U64(per_ctrl2[2], 1u);
     CHECK_EQ_U64(per_ctrl2[3], 4u);

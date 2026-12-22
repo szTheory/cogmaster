@@ -1,7 +1,7 @@
 /* The internal state visitor over the instance (ARCHITECTURE section 7).
 
    Layout. A 64-byte header, then the body:
-     header  magic, format version 19, header size, total size, behaviour
+     header  magic, format version 20, header size, total size, behaviour
              revision, API version, profile (machine, region, TV and video
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
@@ -11,7 +11,8 @@
              sprite slot carries attr before cram, so the fields after vram are
              the appended tail and cram, vram and every later offset moved when
              state format 17 landed. Then a u16 ram_length and exactly that
-             many work-RAM bytes (1 KiB on the SG-1000, 8 KiB otherwise), the
+             many work-RAM bytes (1 KiB on the SG-1000, 2 KiB on the SC-3000,
+             8 KiB otherwise), the
              board, the mapper registers, on the Sega EEPROM board the chip's
              command state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
@@ -70,7 +71,7 @@ _Static_assert(sizeof(struct cogmaster__bus) == 32u, "bus changed: update bus_io
 _Static_assert(sizeof(struct cogmaster__vdp) == 16520u, "vdp changed: update vdp_io");
 _Static_assert(sizeof(struct cogmaster__mapper) == 12u, "mapper changed: update mapper_io");
 _Static_assert(sizeof(struct cogmaster__eeprom) == 8u, "eeprom changed: update eeprom_io");
-_Static_assert(sizeof(struct cogmaster__io) == 11u, "io changed: update io_io");
+_Static_assert(sizeof(struct cogmaster__io) == 15u, "io changed: update io_io");
 /* The saved synth fields are the ring, integrator, DC estimate, head, levels,
    gained levels and the cadence phase. The trace counters, the stats and the
    PCM the host has not taken are its queue and counters, not state, so a new
@@ -464,13 +465,13 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 /* The memory-control latch, which every value a $3E write can reach: the Game
    Gear in native mode decodes $3E too, because the BIOS writes it to disable
    itself, so its value is not fixed by the hand-off. Its $05 keeps no status
-   flag. The SG-1000 decodes neither $3E nor $3F and has no glasses latch, so
-   its memory control, I/O control and glasses stay at the values the hand-off
-   and reset leave (MAME sg1000.cpp). */
+   flag. The SG-1000 family decodes neither $3E nor $3F and has no glasses
+   latch, so its memory control, I/O control and glasses stay at the values the
+   hand-off and reset leave (MAME sg1000.cpp). */
 static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__io *p = &m->io;
-    int sg = m->machine == COGMASTER_MACHINE_SG1000;
+    int sg = cogmaster__tms(m);
     uint8_t mem_ctrl = cogmaster__sio_u8(io, "io_mem_ctrl", &p->mem_ctrl, 0u, UINT8_MAX);
     uint8_t io_ctrl = cogmaster__sio_u8(io, "io_ctrl", &p->io_ctrl, 0u, UINT8_MAX);
     for (uint32_t i = 0; i < 6u; i++) {
@@ -484,10 +485,16 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
        Game Gear never records one. */
     uint8_t eye = cogmaster__sio_u8(io, "io_glasses", &p->glasses, 0u, 2u);
     uint8_t eye_frame = cogmaster__sio_u8(io, "io_glasses_frame", &p->glasses_frame, 0u, 2u);
+    /* The SC-3000's PPI: the control word and the three latches, saved on every machine because
+       io_io runs for every machine; a non-TMS profile only ever holds the reset values. */
+    cogmaster__sio_u8(io, "io_ppi_control", &p->ppi.control, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_a", &p->ppi.a, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_b", &p->ppi.b, 0u, UINT8_MAX);
+    cogmaster__sio_u8(io, "io_ppi_c", &p->ppi.c, 0u, UINT8_MAX);
     cogmaster__sio_check(io, eye_frame == 0u || eye != 0u);
     cogmaster__sio_check(io, (m->machine != COGMASTER_MACHINE_GG && !sg) ||
                                  (eye == 0u && eye_frame == 0u));
-    /* The SG-1000's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
+    /* The SG-1000 family's undecoded $3E/$3F leave the hand-off's $AB and reset's $FF in place. */
     cogmaster__sio_check(io, !sg || mem_ctrl == 0xABu);
     cogmaster__sio_check(io, !sg || io_ctrl == 0xFFu);
     return audio_ctrl;
@@ -508,7 +515,8 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels[2])
 {
     struct cogmaster__synth *s = &m->synth;
-    uint32_t mod = m->tv == COGMASTER_TV_PAL ? COGMASTER__AUDIO_MOD_PAL : COGMASTER__AUDIO_MOD_NTSC;
+    uint32_t mod = (m->tv == COGMASTER_TV_PAL && !cogmaster__tms(m)) ? COGMASTER__AUDIO_MOD_PAL
+                                                                     : COGMASTER__AUDIO_MOD_NTSC;
     cogmaster__sio_u32(io, "synth_phase", &s->phase, 0u, mod - 1u);
     if (io->mode == COGMASTER__SIO_APPLY) {
         memset(s->ring, 0, sizeof s->ring);
@@ -874,6 +882,14 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
         device[i][0] = cogmaster__sio_u32(io, "input_port1", &p->port1, 0u, COGMASTER__DEVICE_LAST);
         device[i][1] = cogmaster__sio_u32(io, "input_port2", &p->port2, 0u, COGMASTER__DEVICE_LAST);
     }
+    /* The keyboard matrix: three words per input record, 84 bits used and the
+       top 12 of word 2 reserved (refused by cogmaster_set_input). */
+    cogmaster__sio_u32(io, "pending_keys_0", &m->pending_input.keys[0], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "pending_keys_1", &m->pending_input.keys[1], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "pending_keys_2", &m->pending_input.keys[2], 0u, 0x000FFFFFu);
+    cogmaster__sio_u32(io, "input_keys_0", &m->input.keys[0], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "input_keys_1", &m->input.keys[1], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "input_keys_2", &m->input.keys[2], 0u, 0x000FFFFFu);
     ports_io(io, m, time, device, height);
     cogmaster__sio_u8(io, "input_read", &m->input_read, 0u, 1u);
     uint32_t line =
@@ -911,7 +927,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     /* The 64-byte reserved tail ends the body so no later appended field moves
        an existing offset. It now carries the three BIOS page registers, one
        byte each, so a saved built-in-game boot restores the exact window it
-       saved without a format bump: format 19 and the 293,576-byte size stay,
+       saved without a format bump: format 20 and the 293,604-byte size stay,
        and the whole-state CRC authenticates every tail byte. The cross-field
        rule runs on the visitor's decoded bytes, since VALIDATE precedes APPLY;
        the 61 zero bytes keep the tail at 64. */
@@ -1094,6 +1110,9 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     state_io(&io, m, (uint32_t)size);
     /* The derived bus flag is not saved: recompute it from the restored port $3E. */
     cogmaster__bus_decode(m);
+    /* The ghost cache is derived and not saved either: rebuild it from the restored keys, so a read
+       on the frame a state lands never sees a stale mask. */
+    cogmaster__ppi_frame(m);
     /* The cheat table is host input and is never serialized, but both write
        kinds own work-RAM bytes: re-apply every active entry now, after the
        restored $3E decides whether work RAM is selected, so a load, a rewind or

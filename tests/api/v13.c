@@ -25,7 +25,7 @@ int main(void)
     CHECK_EQ_U64(COGMASTER_DEVICE_SPORTS_PAD, 3u);
     CHECK_EQ_U64(COGMASTER_DEVICE_LIGHT_PHASER, 4u);
 
-    CHECK_EQ_U64(sizeof(cogmaster_input), 48u);
+    CHECK_EQ_U64(sizeof(cogmaster_input), 60u);
     CHECK_EQ_U64(offsetof(cogmaster_input, x1), 32u);
     CHECK_EQ_U64(offsetof(cogmaster_input, y1), 36u);
     CHECK_EQ_U64(offsetof(cogmaster_input, x2), 40u);

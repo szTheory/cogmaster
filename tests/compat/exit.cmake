@@ -16,6 +16,7 @@ set(exit_catalog_awk [==[
 BEGIN { FS = "\t"; print "set(exit_tokens \"\")" }
 {
   if($2=="sg") { nsg++; if($3=="compound") csg++; next }
+  if($2=="sc") { nsc++; if($3=="compound") csc++; next }
   if($2!="sms" && $2!="gg") next
   n[$2]++
   if($3=="compound") cmp++
@@ -23,7 +24,7 @@ BEGIN { FS = "\t"; print "set(exit_tokens \"\")" }
   if($7=="mame_no") nmame++
   if(($6=="unsupported" || $6=="skipped") && $7 ~ /^[a-z0-9_]+$/ && !($7 in tok)) { tok[$7]=1; print "list(APPEND exit_tokens " $7 ")" }
 }
-END { printf "set(exit_counts_text \"entries_sms %d\\nentries_gg %d\\nentries_sg %d\\nmerged_sms_gg 0\\nmerged_sg 0\\ncompound_sms_gg %d\\ncompound_sg %d\\nmame_no %d\\n\")\n", n["sms"], n["gg"], nsg, cmp, csg, nmame }
+END { printf "set(exit_counts_text \"entries_sms %d\\nentries_gg %d\\nentries_sg %d\\nentries_sc %d\\nmerged_sms_gg 0\\nmerged_sg 0\\nmerged_sc 0\\ncompound_sms_gg %d\\ncompound_sg %d\\ncompound_sc %d\\nmame_no %d\\n\")\n", n["sms"], n["gg"], nsg, nsc, cmp, csg, csc, nmame }
 ]==])
 
 # One run ends at its first fault: the macro records the status and the message of the caller and returns from the caller.
@@ -322,7 +323,7 @@ if(CASE STREQUAL "self_test")
   endforeach()
   string(APPEND catalog_text "${compound_id}\tsms\tcompound\tsms/four\tCart 21\tskipped\tmulti_chip\t${tail}\n")
   file(WRITE "${work}/catalog.tsv" "${catalog_text}")
-  file(WRITE "${work}/counts.txt" "entries_sms 21\nentries_gg 0\nentries_sg 0\nmerged_sms_gg 0\nmerged_sg 0\ncompound_sms_gg 1\ncompound_sg 0\nmame_no 0\n")
+  file(WRITE "${work}/counts.txt" "entries_sms 21\nentries_gg 0\nentries_sg 0\nentries_sc 0\nmerged_sms_gg 0\nmerged_sg 0\nmerged_sc 0\ncompound_sms_gg 1\ncompound_sg 0\ncompound_sc 0\nmame_no 0\n")
   # A catalog whose twenty compound entries are not skipped, so only the rule on judged rows can keep them out of the count.
   set(compound_catalog "")
   foreach(n RANGE 1 20)

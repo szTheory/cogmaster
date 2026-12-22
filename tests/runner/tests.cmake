@@ -51,7 +51,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(num "([0-9]+|none)")
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
-      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000)\n"
+      "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
       "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
@@ -627,6 +627,63 @@ if(CMAKE_SCRIPT_MODE_FILE)
     write_bytes("${OUT}" CRLF "${base} x1=+32767 y1=-32767 x2=-32767 y2=+32767\n")
     file(APPEND "${OUT}" "${good}")
     expect_exit(0 "frame 2 sha256" --frames 2 --port1 sports --port2 sports --input ${OUT} --hash)
+  elseif(CASE STREQUAL "keys_grammar")
+    # The keys= field: an optional last field of 21 hex digits, 84 bits row-major and most
+    # significant first. 62 bytes without axes, 102 with them; 35 and 75 stay no-keys.
+    set(base "p1=00 p2=00 pause=0 reset=0 start=0")
+    set(axes " x1=+00000 y1=+00000 x2=+00000 y2=+00000")
+    set(none " keys=000000000000000000000")
+    write_bytes("${OUT}.k62" UNIX "${base}${none}\n")
+    write_bytes("${OUT}.k102" UNIX "${base}${axes}${none}\n")
+    expect_exit(0 "frame 1 sha256" --frames 1 --input ${OUT}.k62 --hash)
+    expect_exit(0 "frame 1 sha256" --frames 1 --port1 sports --port2 sports
+      --input ${OUT}.k102 --hash)
+    # A 20- or 22-digit field, a non-hex digit, a keys field that is not last, and a 103-byte
+    # line are all exit 2 before frame 1.
+    set(bad "")
+    list(APPEND bad "${base} keys=00000000000000000000\n")
+    list(APPEND bad "${base} keys=0000000000000000000000\n")
+    list(APPEND bad "${base} keys=00000000000000000000g\n")
+    list(APPEND bad "${base} keys=000000000000000000000${axes}\n")
+    list(APPEND bad "${base}${axes}${none}0\n")
+    list(APPEND bad "${base}${axes} keys=00000000000000000000\n")
+    foreach(body IN LISTS bad)
+      write_bytes("${OUT}.bad" UNIX "${body}")
+      expect_exit(2 "^cogmaster-run: input file error[^\n]*\n$" --frames 1 --input ${OUT}.bad
+        --hash)
+    endforeach()
+    # The digits are most significant first: the rightmost digit is bit 0 (row 0 col 0) and the
+    # leftmost is bit 83. A 2 KiB SC-3000 image selects row 0 and reads port A into $C001, so bit 0
+    # gives $FE while a leftmost digit 8 (bit 83, not in row 0) leaves $FF. The code is di; ld
+    # sp,$DFF0; ld a,$92; out ($DF),a; xor a; out ($DE),a; in a,($DC); ld ($C001),a; halt, padded
+    # with HALT to 2 KiB.
+    set(code "")
+    foreach(hex IN ITEMS F3 31 F0 DF 3E 92 D3 DF AF D3 DE DB DC 32 01 C0 76)
+      math(EXPR dec "0x${hex}" OUTPUT_FORMAT DECIMAL)
+      string(ASCII ${dec} ch)
+      string(APPEND code "${ch}")
+    endforeach()
+    string(ASCII 118 halt)
+    string(REPEAT "${halt}" 2031 filler)
+    file(WRITE "${OUT}.sg" "${code}${filler}")
+    write_bytes("${OUT}.expect0" UNIX "ram@1:$C001=FE\n")
+    write_bytes("${OUT}.expect83" UNIX "ram@1:$C001=FF\n")
+    write_bytes("${OUT}.k0" UNIX "${base} keys=000000000000000000001\n")
+    write_bytes("${OUT}.k83" UNIX "${base} keys=800000000000000000000\n")
+    expect_exit(0 "kind=1 frame=1 address=C001 pass" --machine sc3000 --frames 1
+      --input ${OUT}.k0 --expect ${OUT}.expect0 ${OUT}.sg)
+    expect_exit(0 "kind=1 frame=1 address=C001 pass" --machine sc3000 --frames 1
+      --input ${OUT}.k83 --expect ${OUT}.expect83 ${OUT}.sg)
+    # A non-SC machine stores and ignores the keys: a 62-byte line with keys set hashes exactly as
+    # the 35-byte line on the same profile.
+    write_bytes("${OUT}.plain" UNIX "${base}\n")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sms --input ${OUT}.k62 --hash
+      RESULT_VARIABLE keys_rc OUTPUT_VARIABLE keys_out ERROR_VARIABLE keys_out)
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sms --input ${OUT}.plain --hash
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_out)
+    if(NOT keys_rc STREQUAL "0" OR NOT plain_rc STREQUAL "0" OR NOT keys_out STREQUAL plain_out)
+      message(FATAL_ERROR "keys on a non-SC machine: ${keys_rc}/${plain_rc}\n${keys_out}\n${plain_out}")
+    endif()
   elseif(CASE STREQUAL "axes_device")
     # Motion on a port whose resolved device takes none is exit 2 before frame 1, naming both.
     set(base "p1=00 p2=00 pause=0 reset=0 start=0")
@@ -951,6 +1008,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # A bad checksum is reported, not refused.
     probe(${SEEDS}/header-export-128k-bad.sms)
     expect_key("${out}" checksum_ok 0)
+    # The Music Editor signature at $0841 names the SC-3000 with no header and no table row, while
+    # an image with neither a signature nor a header still reads as the SG-1000 from its name. Both
+    # are key assertions, so a changed label fails with its key named.
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "0" 2113 sig_before)
+    string(REPEAT "0" 30650 sig_after)
+    write_bytes("${OUT}/sc3000-signature.sms" UNIX "${sig_before}PIANO${sig_after}")
+    probe("${OUT}/sc3000-signature.sms")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a signature image: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_key("${out}" machine_guess sc3000)
+    string(REPEAT "0" 32768 plain_body)
+    write_bytes("${OUT}/plain.sg" UNIX "${plain_body}")
+    probe("${OUT}/plain.sg")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a plain SG image: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_key("${out}" machine_guess sg1000)
   elseif(CASE STREQUAL "probe_digests")
     # The digest code against the RFC vectors, then the runner's lines
     # against CMake's own digests of the same file.
@@ -1036,6 +1112,56 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     # --machine sg1000 selects the machine by name, whatever the file extension says.
     expect_exit(0 "^$" --frames 1 --machine sg1000 "${OUT}/game.img")
+    # The .sc name is a fallback, never a blind flip: the same image under .sg and .sc hashes the
+    # same frame.
+    set(hash_sg "")
+    set(hash_sc "")
+    foreach(name IN ITEMS game.sg game.sc)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --hash "${OUT}/${name}"
+        RESULT_VARIABLE hash_rc OUTPUT_VARIABLE hash_out ERROR_VARIABLE hash_out)
+      if(NOT hash_rc STREQUAL "0" OR NOT hash_out MATCHES "^frame 1 sha256 ([0-9a-f]+)\n$")
+        message(FATAL_ERROR "--frames 1 --hash ${name}: exit ${hash_rc}\n${hash_out}")
+      endif()
+      if(name STREQUAL "game.sg")
+        set(hash_sg "${CMAKE_MATCH_1}")
+      else()
+        set(hash_sc "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    if(NOT hash_sg STREQUAL hash_sc)
+      message(FATAL_ERROR "game.sg and game.sc hashed different frames: ${hash_sg} != ${hash_sc}")
+    endif()
+  elseif(CASE STREQUAL "load_sc3000")
+    # --machine sc3000 selects the 2 KiB work-RAM profile: the owned sc3000_ram fixture's last
+    # record reads the byte left at $C000 on the SC-3000 and the $B1 written at $C400 on the
+    # 1 KiB SG-1000 control, so a value mapped to the wrong profile fails while both exit 0. A
+    # plain 2 KiB image also runs clean under the name.
+    expect_exit(0 "0B=0017 flags=1" --frames 20 --mailbox --machine sc3000 ${FIXTURES}/sc3000_ram.sg)
+    expect_exit(0 "0B=00B1 flags=1" --frames 20 --mailbox --machine sg1000 ${FIXTURES}/sc3000_ram.sg)
+    string(ASCII 118 halt)
+    string(REPEAT "a" 2047 padding)
+    write_bytes("${OUT}/halt2k.sg" UNIX "${halt}${padding}")
+    expect_exit(0 "^$" --frames 1 --machine sc3000 "${OUT}/halt2k.sg")
+  elseif(CASE STREQUAL "probe_sc3000")
+    # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
+    # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
+    # machine: the body length selects the console, and the library's 1 MiB cap then refuses the
+    # load with its size error rather than running it as a Master System cartridge.
+    file(MAKE_DIRECTORY "${OUT}")
+    set(sc_image "${OUT}/sc3000-2m.sc")
+    string(REPEAT "0" 16384 chunk)
+    file(WRITE "${sc_image}" "${chunk}")
+    foreach(i RANGE 1 127)
+      file(APPEND "${sc_image}" "${chunk}")
+    endforeach()
+    probe("${sc_image}")
+    if(NOT rc STREQUAL "77")
+      message(FATAL_ERROR "--probe of a 2 MiB body: expected exit 77, got ${rc}\n${out}${err}")
+    endif()
+    expect_probe_form("${out}")
+    expect_key("${out}" size 2097152)
+    expect_key("${out}" machine_guess sc3000)
+    expect_exit(77 "unsupported: an image of 2097152 bytes" --frames 1 "${sc_image}")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -1690,6 +1816,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
+      expect_exit(77 "BIOS cannot start an SG-1000 or SC-3000" --frames 1 --boot bios --bios ${bios} --machine sc3000 ${cart})
       file(COPY_FILE "${cart}" "${OUT}/bios.sg")
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} "${OUT}/bios.sg")
       # Control: the Game Gear image does run without a BIOS, so it is the BIOS the refusal is about.
@@ -2312,6 +2439,13 @@ foreach(axes_case IN ITEMS axes_grammar axes_device axes_equivalent)
       -DOUT=${PROJECT_BINARY_DIR}/tests/${axes_case}.expect -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS portable runner TIMEOUT 30)
 endforeach()
+# Fault prevented: a keys field of the wrong length, a non-hex digit, a field that is not last or a
+# line of the wrong length being accepted, or a 21-digit vector decoded least significant first.
+# Timeout: 30 s floor; one small ROM and a handful of short runs.
+cogmaster_add_test(NAME runner.input.keys_grammar
+  COMMAND ${runner_check} -DCASE=keys_grammar
+    -DOUT=${PROJECT_BINARY_DIR}/tests/keys_grammar.expect -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 30)
 foreach(eyes_case IN ITEMS line probe)
   cogmaster_add_test(NAME runner.eyes.${eyes_case}
     COMMAND ${runner_check} -DCASE=eyes_${eyes_case}
@@ -2722,11 +2856,20 @@ cogmaster_add_test(NAME runner.version
   LABELS portable runner TIMEOUT 30)
 
 # Fault prevented: a --probe report that drops, reorders or reformats a key,
-# misreads the header, or guesses the wrong board, so a script parsing it
+# misreads the header, guesses the wrong board or machine, so a script parsing it
 # reads the wrong field.
 # Timeout: 10 s floor; 2 x 0.02 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME runner.probe.keys
-  COMMAND ${runner_check} -DCASE=probe_keys -P ${CMAKE_CURRENT_LIST_FILE}
+  COMMAND ${runner_check} -DCASE=probe_keys -DOUT=${PROJECT_BINARY_DIR}/tests
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, or a
+# 2 MiB image loaded past the 1 MiB cap instead of refused with the size error.
+# Timeout: 10 s floor; one 2 MiB file written and two runs that load nothing.
+cogmaster_add_test(NAME runner.probe.sc3000
+  COMMAND ${runner_check} -DCASE=probe_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
 # Fault prevented: a SHA-1 or MD5 that is wrong for some lengths, so the
@@ -2760,13 +2903,23 @@ cogmaster_add_test(NAME runner.refuse.size
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SG-1000 image run as a Master System cartridge, or a file extension
-# choosing the machine the probe does not name.
+# Fault prevented: an SG-1000 image run as a Master System cartridge, a file extension choosing
+# the machine the probe does not name, or a `.sc` name flipping an SG-1000 image to another frame.
 # Timeout: 10 s floor; 2 x 0.01 s, slowest of 2 runs, run 39376644025, provisional.
 cogmaster_add_test(NAME runner.load.sg1000
   COMMAND ${runner_check} -DCASE=load_sg1000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: --machine sc3000 mapped to the SG-1000's 1 KiB profile or dropped from the
+# parser, so a host asking for the SC-3000 silently gets another machine.
+# Timeout: 10 s floor; two 20-frame mailbox runs of the fixture and one 1-frame HALT run.
+if(COGMASTER_FIXTURES)
+  cogmaster_add_test(NAME runner.load.sc3000
+    COMMAND ${runner_check} -DCASE=load_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
+      -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+    LABELS portable runner TIMEOUT 10)
+endif()
 
 # Fault prevented: a machine and region no console had, or a board the core
 # cannot run, reported as a failure instead of a refusal.

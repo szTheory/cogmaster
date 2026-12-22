@@ -20,6 +20,7 @@
 #include "eyes.h"
 #include "decode.h"
 #include "libretro.h"
+#include "keyboard.h"
 #include "palette.h"
 
 /* The library renders at 48 kHz only. */
@@ -383,6 +384,15 @@ unsigned retro_api_version(void)
     return RETRO_API_VERSION;
 }
 
+/* Whether a content size is the SC-3000's own Multicart or Megacart: exactly 2 or
+   4 MiB, measured on the body after a 512-byte copier header (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+static int lr_sc3000_length(size_t size)
+{
+    size_t body = size % 16384u == 512u ? size - 512u : size;
+    return body == 2097152u || body == 4194304u;
+}
+
 /* Whether a content path ends in ext, case-insensitively. The frontend may give
    in-memory content with no path. */
 static int lr_has_extension(const char *path, const char *ext)
@@ -532,7 +542,26 @@ static uint32_t lr_phaser(unsigned port, uint32_t pad)
     return ((pad >> 4 | pad >> 5 | lr_mouse_button(port, RETRO_DEVICE_ID_MOUSE_LEFT)) & 1u) << 4;
 }
 
-static void lr_input(void)
+/* The SK-1100 keyboard, polled once a frame on the frontend's keyboard device, independent of the
+   joypad devices: a key reaches the core while a port holds no pad. Guarded only by the input
+   callbacks. The map is rows 0-6, so a pressed cell's bit stays below 84 and the reserved tail is
+   never set. */
+static void lr_keys(uint32_t keys[3])
+{
+    keys[0] = keys[1] = keys[2] = 0u;
+    if (input_poll_cb == NULL || input_state_cb == NULL) {
+        return;
+    }
+    for (size_t i = 0u; i < sizeof lr_keyboard / sizeof lr_keyboard[0]; i++) {
+        const struct lr_key *key = &lr_keyboard[i];
+        if (input_state_cb(0u, RETRO_DEVICE_KEYBOARD, 0u, key->retrok) != 0) {
+            unsigned bit = key->row * 12u + key->col;
+            keys[bit >> 5] |= 1u << (bit & 31u);
+        }
+    }
+}
+
+static void lr_input(const uint32_t keys[3])
 {
     static const unsigned buttons[6] = {RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN,
                                         RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
@@ -580,6 +609,9 @@ static void lr_input(void)
     in.y1 = axis[0][1];
     in.x2 = axis[1][0];
     in.y2 = axis[1][1];
+    in.keys[0] = keys[0];
+    in.keys[1] = keys[1];
+    in.keys[2] = keys[2];
     if (info.machine == COGMASTER_MACHINE_GG) {
         in.start = lr_console(RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_LIGHTGUN_START);
     } else {
@@ -719,7 +751,11 @@ void retro_run(void)
         input_poll_cb();
     }
     if (loaded) {
-        lr_input();
+        uint32_t keys[3];
+        /* The keyboard is polled once a frame, outside the per-port loop: a key must reach the
+           core whether or not a port carries a joypad. */
+        lr_keys(keys);
+        lr_input(keys);
     }
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;
@@ -863,9 +899,9 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
    file), with no name falling back to another. A Game Gear takes only a 1024-byte image and a
    Master System one of the 8, 128 or 256 KiB sizes; any other refusal logs one line that names the
    file and the size its machine expects, never the folder, and leaves the load on the fast boot: a
-   frontend user cannot read an exit code. An SG-1000 has no BIOS and is refused before the folder
-   is read. The image is only handed to the library, which copies it at once; nothing here
-   recognises or prints a digest. */
+   frontend user cannot read an exit code. An SG-1000 or SC-3000 has no BIOS and is refused
+   before the folder is read. The image is only handed to the library, which copies it at once;
+   nothing here recognises or prints a digest. */
 static uint8_t lr_bios_image[COGMASTER_BIOS_READ_CAP];
 
 static void lr_bios(cogmaster_media *media)
@@ -881,8 +917,8 @@ static void lr_bios(cogmaster_media *media)
     size_t n = 0u;
     int rc = COGMASTER_BIOS_READ_ABSENT;
 
-    if (media->machine == COGMASTER_MACHINE_SG1000) {
-        lr_log("an SG-1000 has no BIOS support in this release; using fast boot");
+    if (media->machine == COGMASTER_MACHINE_SG1000 || media->machine == COGMASTER_MACHINE_SC3000) {
+        lr_log("an SG-1000 or SC-3000 has no BIOS support in this release; using fast boot");
         return;
     }
     if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) && dir != NULL &&
@@ -914,6 +950,8 @@ static void lr_apply_profile(cogmaster_media *media)
         media->machine = COGMASTER_MACHINE_GG;
     if (lr_option("cogmaster_machine", "sg1000"))
         media->machine = COGMASTER_MACHINE_SG1000;
+    if (lr_option("cogmaster_machine", "sc3000"))
+        media->machine = COGMASTER_MACHINE_SC3000;
     if (lr_option("cogmaster_gg_mode", "sms"))
         media->video_mode = COGMASTER_VIDEO_SMS;
     if (lr_option("cogmaster_gg_mode", "gg"))
@@ -931,12 +969,12 @@ static void lr_apply_profile(cogmaster_media *media)
         media->region = COGMASTER_REGION_JAPAN;
     }
     /* Automatic attaches the FM unit on Japanese content only; Off never does. On forces it
-       on a Master System, and on a Game Gear, which has none, stays automatic so the content
-       still loads. */
+       on a Master System, and on a Game Gear or an SG-1000 family console, which have none,
+       stays automatic so the content still loads. */
     if (lr_option("cogmaster_fm", "off"))
         media->fm = COGMASTER_FM_OFF;
     if (lr_option("cogmaster_fm", "on") && media->machine != COGMASTER_MACHINE_GG &&
-        media->machine != COGMASTER_MACHINE_SG1000)
+        media->machine != COGMASTER_MACHINE_SG1000 && media->machine != COGMASTER_MACHINE_SC3000)
         media->fm = COGMASTER_FM_ON;
 }
 
@@ -974,6 +1012,12 @@ bool retro_load_game(const struct retro_game_info *game)
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
         if (cogmaster_probe(game->data, game->size, &cart) != COGMASTER_STATUS_OK) {
+            /* The probe's size gate refuses a body over 1 MiB before any header is read, so a
+               length match here is the SC-3000's own content and the load fails on the cap,
+               never on a coincidental length a 2 or 4 MiB SMS/GG header would have won. */
+            if (lr_sc3000_length(game->size)) {
+                lr_log("SC-3000 content identified; the 1 MiB loader cap refuses it");
+            }
             if (had) {
                 lr_log("cheat clear");
             }

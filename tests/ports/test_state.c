@@ -301,17 +301,16 @@ struct layout {
 static const struct {
     const char *name;
     int is_signed, fixed;
-} watched[] = {
-    {"machine", 0, 1},        {"region", 0, 1},        {"ticks", 0, 1},
-    {"pending_x1", 1, 0},     {"pending_y1", 1, 0},    {"pending_x2", 1, 0},
-    {"pending_y2", 1, 0},     {"active_x1", 1, 0},     {"active_y1", 1, 0},
-    {"active_x2", 1, 0},      {"active_y2", 1, 0},     {"port_edge", 0, 0},
-    {"port_acc", 1, 0},       {"port_val", 1, 0},      {"port_step", 0, 0},
-    {"port_pos", 0, 0},       {"io_glasses", 0, 0},    {"io_glasses_frame", 0, 0},
-    {"input_port1", 0, 0},    {"input_port2", 0, 0},   {"port_gun_ax", 0, 0},
-    {"port_gun_dot", 0, 0},   {"port_gun_ay", 0, 0},   {"port_gun_line", 0, 0},
-    {"port_gun_sense", 0, 0}, {"port_gun_scan", 0, 0}, {"vdp_height", 0, 1},
-};
+} watched[] = {{"machine", 0, 1},        {"region", 0, 1},        {"ticks", 0, 1},
+               {"pending_x1", 1, 0},     {"pending_y1", 1, 0},    {"pending_x2", 1, 0},
+               {"pending_y2", 1, 0},     {"active_x1", 1, 0},     {"active_y1", 1, 0},
+               {"active_x2", 1, 0},      {"active_y2", 1, 0},     {"port_edge", 0, 0},
+               {"port_acc", 1, 0},       {"port_val", 1, 0},      {"port_step", 0, 0},
+               {"port_pos", 0, 0},       {"io_glasses", 0, 0},    {"io_glasses_frame", 0, 0},
+               {"input_port1", 0, 0},    {"input_port2", 0, 0},   {"port_gun_ax", 0, 0},
+               {"port_gun_dot", 0, 0},   {"port_gun_ay", 0, 0},   {"port_gun_line", 0, 0},
+               {"port_gun_sense", 0, 0}, {"port_gun_scan", 0, 0}, {"vdp_height", 0, 1},
+               {"input_keys_0", 0, 0},   {"pending_keys_0", 0, 0}};
 #define WATCHED (sizeof watched / sizeof watched[0])
 
 static void build_layout(struct layout *L, size_t n)

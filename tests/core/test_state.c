@@ -97,7 +97,7 @@ static cogmaster *make_image(const uint8_t *img)
 
 /* A self-authored full-size BIOS image: every 16 KiB bank differs, and the
    first three bytes are di; jr -2 so the CPU runs from bank 0. No Sega byte. */
-#define BIOS_IMAGE_SIZE 131072u
+#define BIOS_IMAGE_SIZE 262144u
 static uint8_t bios_image[BIOS_IMAGE_SIZE];
 
 static void bios_image_fill(void)
@@ -468,16 +468,19 @@ static void sweep(cogmaster *src, cogmaster *target, int fm_only)
     CHECK(swept >= 30u);
     CHECK_EQ_U64(ram, 8192);
     static const char *const named[] = {
-        "z80_pc",          "z80_sp",      "z80_wz",        "z80_im",
-        "z80_idx",         "z80_halted",  "z80_int_line",  "z80_nmi_pending",
-        "bus_deadline",    "bus_at",      "bus_line",      "bus_t",
-        "vdp_reg",         "vdp_status",  "vdp_latch",     "vdp_code",
-        "vdp_addr",        "vdp_buffer",  "vdp_pause",     "vdp_cram",
-        "vdp_vram",        "machine",     "region",        "tv",
-        "io_mem_ctrl",     "io_ctrl",     "io_gg",         "bus_op_pc",
-        "bus_op",          "fm_unit",     "synth_phase",   "boot",
-        "bios_crc32",      "sprite_attr", "sprite_legacy", "sprite_size",
-        "vdp_fifth_index", "bios_page_0", "bios_page_1",   "bios_page_2"};
+        "z80_pc",          "z80_sp",         "z80_wz",         "z80_im",
+        "z80_idx",         "z80_halted",     "z80_int_line",   "z80_nmi_pending",
+        "bus_deadline",    "bus_at",         "bus_line",       "bus_t",
+        "vdp_reg",         "vdp_status",     "vdp_latch",      "vdp_code",
+        "vdp_addr",        "vdp_buffer",     "vdp_pause",      "vdp_cram",
+        "vdp_vram",        "machine",        "region",         "tv",
+        "io_mem_ctrl",     "io_ctrl",        "io_gg",          "bus_op_pc",
+        "bus_op",          "fm_unit",        "synth_phase",    "boot",
+        "bios_crc32",      "sprite_attr",    "sprite_legacy",  "sprite_size",
+        "vdp_fifth_index", "bios_page_0",    "bios_page_1",    "bios_page_2",
+        "io_ppi_control",  "io_ppi_a",       "io_ppi_b",       "io_ppi_c",
+        "pending_keys_0",  "pending_keys_1", "pending_keys_2", "input_keys_0",
+        "input_keys_1",    "input_keys_2"};
     for (size_t i = 0; i < sizeof named / sizeof named[0]; i++) {
         (void)field(n, named[i]);
     }
@@ -790,6 +793,89 @@ static void bios_pages_leg(void)
     }
     cogmaster_destroy(gg_target);
     cogmaster_destroy(gg_src);
+
+    /* A 256 KiB image has 16 pages, so 15 is the edge of the mask: page 15 in
+       every slot saves and loads, and each loaded window reads the bank the
+       saved instance showed. */
+    cogmaster *large_src = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 262144u);
+    large_src->bios.page[0] = large_src->bios.page[1] = large_src->bios.page[2] = 15u;
+    n = record(large_src);
+    size = save(large_src, good);
+    cogmaster *large_target = make_bios_with(COGMASTER_MACHINE_SMS2, bios_image, 262144u);
+    const struct cogmaster__state_field *large_page0 = field(n, "bios_page_0");
+    if (size != 0u) {
+        CHECK_EQ_U64(cogmaster__state_load(large_target, good, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster__state_size(large_target), size);
+        static const uint16_t window[3] = {0x0400u, 0x4000u, 0x8000u};
+        for (uint32_t slot = 0; slot < 3u; slot++) {
+            CHECK_EQ_U64(large_target->bios.page[slot], 15u);
+            CHECK_EQ_U64(cogmaster_peek(large_target, COGMASTER_SPACE_BUS, window[slot]),
+                         bios_image[(15u << 14) | (window[slot] & 0x3FFFu)]);
+        }
+        /* The same state saves again at the same size and pages. */
+        CHECK_EQ_U64(save(large_target, after), size);
+        CHECK_EQ_U64(large_target->bios.page[0], 15u);
+        CHECK_EQ_U64(large_target->bios.page[1], 15u);
+        CHECK_EQ_U64(large_target->bios.page[2], 15u);
+    }
+    /* A resealed copy with page 0 zeroed loads bank 0, so $0400 reads the
+       bank-0 byte: the loader applies the saved register. */
+    if (large_page0 != NULL && size != 0u) {
+        memcpy(bad, good, size);
+        put_le(bad + large_page0->offset, 0u, large_page0->width);
+        cogmaster__state_seal(bad, size);
+        CHECK_EQ_U64(cogmaster__state_load(large_target, bad, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(large_target->bios.page[0], 0u);
+        CHECK_EQ_U64(cogmaster_peek(large_target, COGMASTER_SPACE_BUS, 0x0400u), bios_image[0x400]);
+        CHECK(bios_image[0x400] != bios_image[(15u << 14) | (0x0400u & 0x3FFFu)]);
+    }
+    /* Page 16 is one past the 16-page mask: refused, and the instance keeps
+       the state it had. */
+    if (large_page0 != NULL && size != 0u) {
+        target_size = save(large_target, before);
+        memcpy(bad, good, size);
+        put_le(bad + large_page0->offset, 16u, large_page0->width);
+        cogmaster__state_seal(bad, size);
+        expect_refused("a 256 KiB state at page 16", COGMASTER_STATUS_ERR_STATE_CORRUPT,
+                       large_target, size, target_size);
+    }
+    cogmaster_destroy(large_target);
+    cogmaster_destroy(large_src);
+}
+
+/* The keyboard matrix rides the state: the three key words of both input
+   records round-trip byte-identically, and the derived ghost cache reads the
+   same row masks on the loaded instance, rebuilt from the restored keys rather
+   than carried in the blob. */
+static void keys_round_trip(void)
+{
+    cogmaster *a = make(COGMASTER_MACHINE_SC3000);
+    cogmaster_input in;
+    memset(&in, 0, sizeof in);
+    in.size = (uint32_t)sizeof in;
+    /* (0,0), (1,0) and (1,8) in word 0, the minus key (3,8) in word 1 and
+       (5,10) in word 2, all real cells below the reserved tail. */
+    in.keys[0] = (1u << 0) | (1u << 12) | (1u << 20);
+    in.keys[1] = 1u << 12;
+    in.keys[2] = 1u << 6;
+    CHECK_EQ_U64(cogmaster_set_input(a, &in), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_run_frame(a, NULL), COGMASTER_STATUS_OK);
+    size_t size = save(a, good);
+    cogmaster *b = make(COGMASTER_MACHINE_SC3000);
+    if (size != 0u) {
+        CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
+        for (size_t i = 0u; i < 3u; i++) {
+            CHECK_EQ_U64(a->input.keys[i], b->input.keys[i]);
+            CHECK_EQ_U64(a->pending_input.keys[i], b->pending_input.keys[i]);
+        }
+        CHECK_EQ_U64(b->input.keys[0], (1u << 0) | (1u << 12) | (1u << 20));
+        CHECK(memcmp(a->ppi_ghost, b->ppi_ghost, sizeof a->ppi_ghost) == 0);
+        /* A second load is identical: the rebuild is idempotent. */
+        CHECK_EQ_U64(cogmaster__state_load(b, good, size), COGMASTER_STATUS_OK);
+        CHECK(memcmp(a->ppi_ghost, b->ppi_ghost, sizeof a->ppi_ghost) == 0);
+    }
+    cogmaster_destroy(a);
+    cogmaster_destroy(b);
 }
 
 /* save, load into a fresh instance of the same profile, save again: the two
@@ -802,6 +888,7 @@ static void test_round_trip(void)
     reject_other_profile();
     bios_pages_leg();
     io_round_trip();
+    keys_round_trip();
     const uint32_t machines[] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG,
                                  COGMASTER_MACHINE_SG1000};
     const uint32_t frames[] = {0u, 1u, 60u};
@@ -1617,7 +1704,7 @@ static void test_error_changes_nothing(void)
                      COGMASTER_STATUS_ERR_ARGUMENT, m);
     media.image = NULL;
     media.image_size = 0u;
-    media.machine = 5u;
+    media.machine = 6u;
     expect_unchanged("load another machine", cogmaster_load(m, &media),
                      COGMASTER_STATUS_ERR_PROFILE_REJECTED, m);
 
@@ -1710,7 +1797,7 @@ static void test_error_changes_nothing(void)
                      COGMASTER_STATUS_ERR_NO_CONTENT, e);
     expect_untouched("reset before load", cogmaster_reset(e, COGMASTER_RESET_POWER),
                      COGMASTER_STATUS_ERR_NO_CONTENT, e);
-    media.machine = 5u;
+    media.machine = 6u;
     expect_untouched("load another machine before load", cogmaster_load(e, &media),
                      COGMASTER_STATUS_ERR_PROFILE_REJECTED, e);
     cogmaster_destroy(e);
@@ -2068,7 +2155,7 @@ static void test_legacy_sprite_bounds(void)
    path allocates. */
 static void test_public_roundtrip(void)
 {
-    /* The exact format-18 blob size of a fresh test-card Master System 2,
+    /* The exact format-20 blob size of a fresh test-card Master System 2,
        re-derived only if the format changes. */
     cogmaster *pinned = make(COGMASTER_MACHINE_SMS2);
     CHECK_EQ_U64(cogmaster_state_size(pinned), STATE_TESTCARD_SMS2_SIZE);
@@ -2123,15 +2210,33 @@ static void test_public_roundtrip(void)
     CHECK_EQ_U64(cogmaster_get_frame(b, &fb), COGMASTER_STATUS_OK);
     compare_pictures("public round trip", &fa, &fb, pixels, pixels_b);
 
-    /* A real format-18 blob is 66 bytes shorter (no ram_length, no reserved
-       tail) and carries the old format-plus-behaviour pair. Its format is
-       checked before its length, so it is a version error, not a size error. */
-    if (size > 66u) {
-        size_t old_size = size - 66u;
+    /* A real format-18 blob is 94 bytes shorter (no ram_length, no reserved
+       tail, no PPI bytes, no key words) and carries a pair two formats behind
+       this one. Its format is checked before its length, so it is a version
+       error, not a size error. */
+    if (size > 94u) {
+        size_t old_size = size - 94u;
         memcpy(bad, good, old_size);
         put_le(bad + 8u, 18u, 2u);  /* format_version, header offset 8 */
         put_le(bad + 16u, 19u, 4u); /* behaviour_revision, header offset 16 */
         CHECK_EQ_U64(cogmaster__state_load(a, bad, old_size), COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+
+    /* A real format-19 blob is 28 bytes shorter (no PPI bytes, no key words)
+       and carries the previous pair. The header's format check runs before its
+       length and the checksum, so a resealed blob is a version error and the
+       refused load changes nothing. */
+    if (size > 28u) {
+        size_t old_size = size - 28u;
+        memcpy(bad, good, old_size);
+        put_le(bad + 8u, 19u, 2u);  /* format_version, header offset 8 */
+        put_le(bad + 16u, 29u, 4u); /* behaviour_revision, header offset 16 */
+        cogmaster__state_seal(bad, old_size);
+        size_t target_size = save(a, before);
+        if (target_size == size) {
+            expect_refused("format 19", COGMASTER_STATUS_ERR_STATE_VERSION, a, old_size,
+                           target_size);
+        }
     }
 
     cogmaster_destroy(a);
@@ -2245,6 +2350,101 @@ static void test_system_ram_persist(void)
     cogmaster_destroy(m);
 }
 
+/* The SC-3000's 2 KiB state: the measured size is pinned, a 2 KiB blob loads
+   on another SC-3000, and a 1 KiB state and a 2 KiB state are each refused on
+   the other's instance (the header's machine-and-size cross-check). */
+static void test_sc3000_size(void)
+{
+    cogmaster *sc = make(COGMASTER_MACHINE_SC3000);
+    size_t sc_size = cogmaster_state_size(sc);
+    CHECK_EQ_U64(sc_size, STATE_TESTCARD_SC3000_SIZE);
+    CHECK(sc_size > 64u && sc_size <= BUF);
+    if (sc_size <= 64u || sc_size > BUF) {
+        cogmaster_destroy(sc);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(sc, good, sc_size), COGMASTER_STATUS_OK);
+
+    cogmaster *sc2 = make(COGMASTER_MACHINE_SC3000);
+    CHECK_EQ_U64(cogmaster_state_load(sc2, good, sc_size), COGMASTER_STATUS_OK);
+    cogmaster_destroy(sc2);
+
+    cogmaster *sg = make(COGMASTER_MACHINE_SG1000);
+    size_t sg_size = cogmaster_state_size(sg);
+    CHECK_EQ_U64(sg_size, STATE_TESTCARD_SG1000_SIZE);
+    CHECK_EQ_U64(cogmaster_state_load(sg, good, sc_size), COGMASTER_STATUS_ERR_STATE_SIZE);
+
+    CHECK(sg_size > 64u && sg_size <= BUF);
+    if (sg_size > 64u && sg_size <= BUF) {
+        CHECK_EQ_U64(cogmaster_state_save(sg, good, sg_size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(sc, good, sg_size), COGMASTER_STATUS_ERR_STATE_SIZE);
+    }
+    cogmaster_destroy(sg);
+    cogmaster_destroy(sc);
+}
+
+/* A PAL SC-3000 runs the NTSC audio constants, so its saved cadence phase is
+   below the NTSC modulus (39,375), not the SMS PAL modulus (2,128,137). The
+   state round-trips at that modulus, and a saved phase at the NTSC modulus is
+   refused: the state's modulus agrees with synth_rate's choice. */
+static void test_sc3000_pal(void)
+{
+    static uint8_t image[2048];
+    memset(image, 0, sizeof image);
+    image[0] = 0x76u; /* HALT */
+    cogmaster_config cfg = make_config();
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = image;
+    media.image_size = (uint32_t)sizeof image;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    media.region = COGMASTER_REGION_EXPORT;
+    media.tv = COGMASTER_TV_PAL;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->tv, COGMASTER_TV_PAL);
+    run_frames(m, 2u);
+    /* The NTSC pair, not the SMS PAL pair: after two frames the phase is
+       36,009, below the NTSC modulus and far below the SMS PAL one. */
+    CHECK(m->synth.phase < COGMASTER__AUDIO_MOD_NTSC);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 64u && size <= BUF);
+    if (size <= 64u || size > BUF) {
+        cogmaster_destroy(m);
+        return;
+    }
+    CHECK_EQ_U64(cogmaster_state_save(m, good, size), COGMASTER_STATUS_OK);
+
+    cogmaster *target = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &target), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_load(target, &media), COGMASTER_STATUS_OK);
+    run_frames(target, 1u);
+    CHECK_EQ_U64(cogmaster_state_load(target, good, size), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(target->synth.phase, m->synth.phase);
+    CHECK(target->synth.phase < COGMASTER__AUDIO_MOD_NTSC);
+
+    /* Recapture the target's bytes so the refusal control can show it is
+       unchanged, then set the saved phase to the NTSC modulus. */
+    size_t target_size = save(target, before);
+    CHECK_EQ_U64(target_size, size);
+    if (target_size == size) {
+        size_t n = record(m);
+        const struct cogmaster__state_field *phase = field(n, "synth_phase");
+        if (phase != NULL) {
+            CHECK_EQ_U64(phase->max, COGMASTER__AUDIO_MOD_NTSC - 1u);
+            memcpy(bad, good, size);
+            put_le(bad + phase->offset, COGMASTER__AUDIO_MOD_NTSC, phase->width);
+            cogmaster__state_seal(bad, size);
+            expect_refused("sc3000 pal phase at the NTSC modulus",
+                           COGMASTER_STATUS_ERR_STATE_CORRUPT, target, size, target_size);
+        }
+    }
+    cogmaster_destroy(target);
+    cogmaster_destroy(m);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -2263,6 +2463,8 @@ static const struct {
     {"state.record_sweep", test_record_sweep},
     {"state.rejects_header", test_rejects_header},
     {"state.round_trip", test_round_trip},
+    {"state.sc3000_pal", test_sc3000_pal},
+    {"state.sc3000_size", test_sc3000_size},
     {"state.system_ram_persist", test_system_ram_persist},
 };
 

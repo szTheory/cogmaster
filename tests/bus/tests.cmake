@@ -174,8 +174,11 @@ cogmaster_add_test(NAME core.cheat.reapply
 # glasses write reaching $FFF8-$FFFF, a $3E latch, a VDP data/control port at
 # $40/$41, or a $DC-$DF read answered by the open bus instead of a pad; or an
 # SG-1000 RAM-window board whose window is not answered before the mapper and
-# the work RAM.
-foreach(case IN ITEMS board dahjee_a dahjee_b ram ports tie)
+# the work RAM; or an SC-3000 whose $3E/$3F write latches a mapper register,
+# whose 2 KiB state is accepted by the 1 KiB SG-1000, or whose second KiB or
+# $800 mirror period is wrong; or a Codemasters cartridge on an SG-1000-family
+# profile dereferencing the cartridge RAM the family never allocates.
+foreach(case IN ITEMS board codemasters dahjee_a dahjee_b ram ports sc3000_map sc3000_ram tie)
   # Timeout: 10 s floor; a fixed handful of bus accesses, run once.
   cogmaster_add_test(NAME bus.sg.${case} COMMAND cogmaster-test-sg-bus sg_${case}
     LABELS bus portable TIMEOUT 10)
