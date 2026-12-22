@@ -91,12 +91,14 @@ int main(void)
     CHECK_EQ_U64(ram_length, 1024u);
     CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xC000u), 0u);
 
-    /* The console had no PAL switch, no FM unit, no BIOS and no Game Gear
-       video mode; each is refused and leaves the instance as it was. */
+    /* The console had no FM unit, no BIOS and no Game Gear video mode; each
+       is refused and leaves the instance as it was. API 21 lifted the PAL
+       refusal (PAL + EXPORT is the SC-3000's television); the v21 twin pins
+       the current refusal matrix. */
     static uint8_t bios[8192];
     CHECK_EQ_U64(load_sg(m, image, sizeof image, &media), COGMASTER_STATUS_OK);
     media.tv = COGMASTER_TV_PAL;
-    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(load_sg(m, image, sizeof image, &media), COGMASTER_STATUS_OK);
     media.fm = COGMASTER_FM_ON;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
