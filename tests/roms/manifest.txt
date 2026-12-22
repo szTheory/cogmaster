@@ -104,3 +104,4 @@ tests/vectors/z80/sst-sample.bin	https://github.com/SingleStepTests/z80	ebe1875d
 # built: vdp_timing_latch_control
 # built: sc3000_ram
 # built: sc3000_ppi
+# built: sc3000_keyboard

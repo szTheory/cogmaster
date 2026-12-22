@@ -1847,6 +1847,29 @@ function(fixtures_sc3000_ppi_image)
   set(fixtures_images ${fixtures_images} PARENT_SCOPE)
 endfunction()
 fixtures_sc3000_ppi_image()
+# The headerless SC-3000 keyboard fixture: one 32 KiB image with no TMR SEGA header, assembled from
+# sc3000_keyboard.asm with the shared mailbox. It builds as .sg so the two extension globs stay
+# untouched; the mailbox runs name the machine, so the same bytes are the SC-3000 proof and the
+# SG-1000 control.
+function(fixtures_sc3000_keyboard_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${fixtures_src}/sc3000_keyboard.link)
+  file(READ ${fixtures_src}/sc3000_keyboard.link sc3000_keyboard_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.link
+    CONTENT "${sc3000_keyboard_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.o
+      sc3000_keyboard.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_keyboard.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_keyboard.asm ${fixtures_src}/sc3000_keyboard.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_keyboard_image()
 # The headerless SG-1000 status fixture: one 32 KiB image with no TMR SEGA header, assembled from
 # status_bits.asm with the shared mailbox. The .sg extension selects the machine.
 function(fixtures_sg_status_image)
@@ -1928,6 +1951,21 @@ add_executable(cogmaster-test-legacy-fixture ${CMAKE_CURRENT_LIST_DIR}/legacy.c
 target_include_directories(cogmaster-test-legacy-fixture PRIVATE ${PROJECT_SOURCE_DIR}/runner)
 target_link_libraries(cogmaster-test-legacy-fixture PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-legacy-fixture)
+
+# The closed-form keyboard oracle: the 62-cell matrix and the PPI/ghost model written independently
+# of src/ppi.c (no internal.h, no src/ppi.c), so a wrong core cannot pass itself.
+add_executable(cogmaster-test-keyboard-fixture ${CMAKE_CURRENT_LIST_DIR}/keyboard.c)
+target_link_libraries(cogmaster-test-keyboard-fixture PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-keyboard-fixture)
+
+# Fault prevented: an oracle that disagrees with the model, which would make every comparison
+# against it a comparison with a wrong answer, and a sc3000_keyboard CSV row typed by hand instead
+# of computed by the model. literals checks every row of both machines against the model.
+# Timeout: 10 s floor; no run.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.oracle
+  COMMAND cogmaster-test-keyboard-fixture - - - literals
+    ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  LABELS fixtures portable TIMEOUT 10)
 
 # Fault prevented: guest-only rendering regressions across both TV standards and every height.
 foreach(tv IN ITEMS ntsc pal)
@@ -2843,6 +2881,126 @@ cogmaster_add_test(NAME fixtures.sc3000_ppi.control
     -DOUT=${fixtures_out}/sc3000_ppi.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# The sc3000_keyboard fixture presses the 62 matrix cells one key per frame (frames 1-62), then the
+# ghosting pattern (frame 63) and its one-key control (64); frames 11-16 and 35-40 hold RESET so the
+# $0066 count is 1 at frame 12, 1 at 16 and 2 at 36. The pads are $21/$0C on frame 1 only. Frames
+# 65-68 are spare for the shared mailbox CRC, which spends about three frames of the run.
+# keyboard_keys_hex turns a set of matrix bits into the runner's 21-hex-digit keys= field.
+function(keyboard_keys_hex bits out)
+  set(w0 0)
+  set(w1 0)
+  set(w2 0)
+  foreach(bit IN LISTS bits)
+    if(bit LESS 32)
+      math(EXPR w0 "${w0} | (1 << ${bit})")
+    elseif(bit LESS 64)
+      math(EXPR s "${bit} - 32")
+      math(EXPR w1 "${w1} | (1 << ${s})")
+    else()
+      math(EXPR s "${bit} - 64")
+      math(EXPR w2 "${w2} | (1 << ${s})")
+    endif()
+  endforeach()
+  set(digits "0123456789ABCDEF")
+  set(hex "")
+  foreach(shift IN ITEMS 16 12 8 4 0)
+    math(EXPR nib "(${w2} >> ${shift}) & 0xF")
+    string(SUBSTRING "${digits}" ${nib} 1 ch)
+    string(APPEND hex "${ch}")
+  endforeach()
+  foreach(word IN ITEMS ${w1} ${w0})
+    foreach(shift IN ITEMS 28 24 20 16 12 8 4 0)
+      math(EXPR nib "(${word} >> ${shift}) & 0xF")
+      string(SUBSTRING "${digits}" ${nib} 1 ch)
+      string(APPEND hex "${ch}")
+    endforeach()
+  endforeach()
+  set(${out} "${hex}" PARENT_SCOPE)
+endfunction()
+
+# The 62 cells in the order the fixture presses them (rows 0-3 columns 0-8, row 4 columns 0-3 and
+# 5-8, row 5 columns 0-3, 5, 6, 8 and 11, row 6 columns 0-3, 5, 6, 8, 9, 10 and 11).
+set(keyboard_cell_bits "")
+foreach(r RANGE 0 3)
+  foreach(c RANGE 0 8)
+    math(EXPR b "${r} * 12 + ${c}")
+    list(APPEND keyboard_cell_bits ${b})
+  endforeach()
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 7 8)
+  math(EXPR b "4 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 8 11)
+  math(EXPR b "5 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+foreach(c IN ITEMS 0 1 2 3 5 6 8 9 10 11)
+  math(EXPR b "6 * 12 + ${c}")
+  list(APPEND keyboard_cell_bits ${b})
+endforeach()
+list(LENGTH keyboard_cell_bits keyboard_cell_count)
+if(NOT keyboard_cell_count EQUAL 62)
+  message(FATAL_ERROR "sc3000_keyboard: ${keyboard_cell_count} cells, expected 62")
+endif()
+
+# PERTURB holds cell 5 instead of cell 4 on frame 5, so the scan records a different observation
+# and the judge must fail with "outside its row".
+function(keyboard_script out perturb)
+  set(body "")
+  foreach(frame RANGE 1 68)
+    set(p1 00)
+    set(p2 00)
+    set(reset 0)
+    if(frame EQUAL 1)
+      set(p1 21)
+      set(p2 0C)
+    endif()
+    if((frame GREATER 10 AND frame LESS 17) OR (frame GREATER 34 AND frame LESS 41))
+      set(reset 1)
+    endif()
+    set(bits "")
+    if(frame LESS 63)
+      math(EXPR idx "${frame} - 1")
+      if(perturb AND frame EQUAL 5)
+        math(EXPR idx "${idx} + 1")
+      endif()
+      list(GET keyboard_cell_bits ${idx} bit)
+      list(APPEND bits ${bit})
+    elseif(frame EQUAL 63)
+      list(APPEND bits 0 12 1)
+    elseif(frame EQUAL 64)
+      list(APPEND bits 12)
+    endif()
+    keyboard_keys_hex("${bits}" keys)
+    string(APPEND body "p1=${p1} p2=${p2} pause=0 reset=${reset} start=0 keys=${keys}\n")
+  endforeach()
+  set(${out} "${body}" PARENT_SCOPE)
+endfunction()
+keyboard_script(keyboard_body FALSE)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+  CONTENT "${keyboard_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: an SC-3000 keyboard scan that answers the wrong cell, a minus key that is not row
+# 3 column 8, a row 7 that leaks a matrix key into the pads, a PPI readback that is not nibble-wise,
+# a ghosted cell that does not read low, or a RESET that resets the CPU or the PPI. Every record is
+# judged against the closed-form rows in tests/diag/expected.csv. The same bytes run as SG-1000 read
+# the old $DC/$DD pad bytes and disagree throughout.
+# Timeout: 30 s floor; 2 x 0.05 s, two 68-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=68 -DWANT_RECORDS=44
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_keyboard.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+# Fault prevented: the image's mailbox disagreeing with the independent model when both run the same
+# script, so the two expressions of the protocol cannot both be wrong in the same way.
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.compare
+  COMMAND cogmaster-test-keyboard-fixture ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg - - compare
+    ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+  LABELS fixtures portable TIMEOUT 10)
 # Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
 # assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
 # than the one pinned.
