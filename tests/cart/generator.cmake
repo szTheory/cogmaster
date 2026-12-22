@@ -2,8 +2,8 @@
 # slot silently becoming board 0, and a slot count that hides excluded records.
 # Fault prevented: a table generated from lists other than the pinned ones, or a pin bump that left the table stale.
 if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "pin")
-  # The three MAME rows of the pins file must agree and the table's first line must name that commit.
-  file(STRINGS "${PINS}" rows REGEX "^mame-(sms|gamegear|sg1000) ")
+  # The four MAME rows of the pins file must agree and the table's first line must name that commit.
+  file(STRINGS "${PINS}" rows REGEX "^mame-(sms|gamegear|sg1000|sc3000) ")
   set(versions "")
   foreach(row IN LISTS rows)
     string(REGEX REPLACE "^[^ ]+ ([0-9a-f]+) .*$" "\\1" version "${row}")
@@ -12,7 +12,7 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "pin")
   list(LENGTH versions version_count)
   list(REMOVE_DUPLICATES versions)
   list(LENGTH versions distinct)
-  if(NOT version_count EQUAL 3 OR NOT distinct EQUAL 1)
+  if(NOT version_count EQUAL 4 OR NOT distinct EQUAL 1)
     message(FATAL_ERROR "table pin: the MAME rows of ${PINS} do not agree on one commit")
   endif()
   file(STRINGS "${TABLE}" header LIMIT_COUNT 1)
@@ -102,7 +102,7 @@ elseif(CMAKE_SCRIPT_MODE_FILE)
     message(FATAL_ERROR "catalog rows: ${line_count}: ${lines}")
   endif()
   foreach(line IN LISTS lines)
-    if(NOT line MATCHES "^[0-9a-f]+\t(sg|sms|gg)\t[a-z]+\t[^\t]+\t[^\t]+\t[a-z]+\t[a-z_-]+\t(japan|export)\t[a-z]+\t[a-z]+$")
+    if(NOT line MATCHES "^[0-9a-f]+\t(sg|sms|gg|sc)\t[a-z]+\t[^\t]+\t[^\t]+\t[a-z]+\t[a-z_-]+\t(japan|export)\t[a-z]+\t[a-z]+$")
       message(FATAL_ERROR "catalog line shape: ${line}")
     endif()
   endforeach()

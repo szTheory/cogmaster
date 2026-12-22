@@ -55,6 +55,9 @@ sha(h9 9)
 sha(ha a)
 sha(hb b)
 sha(hc c)
+sha(hd d)
+sha(he e)
+sha(hf f)
 rom(r1 32768 ${h1})
 rom(r2 32768 ${h2})
 rom(r3 32768 ${h3})
@@ -66,6 +69,9 @@ rom(r8 32768 ${h8})
 rom(r9 32768 ${h9})
 rom(ra 32768 ${ha})
 rom(rb 32768 ${hb})
+rom(rc 32768 ${hd})
+rom(rd 32768 ${he})
+rom(rf 32768 ${hf})
 record(plain plain "" "Plain" sms_cart "" "${r1}")
 record(notworking notworking "supported='no'" "Not working" sms_cart "" "${r2}")
 record(janggun janggun "" "Slot" sms_cart "<feature name='slot' value='janggun'/>" "${r3}")
@@ -88,8 +94,13 @@ file(WRITE "${OUT}/gamegear.xml" "<!-- license:CC0-1.0 --><softwarelist name='ga
 record(splain splain "" "SG plain" sg1000_cart "" "${rb}")
 set(smulti "<software name='smulti'><description>SG multi</description><part interface='sg1000_cart'><dataarea name='rom' size='32768'><rom size='16384' sha1='${ha}'/><rom size='16384' sha1='${hb}'/></dataarea></part></software>")
 file(WRITE "${OUT}/sg1000.xml" "<!-- license:CC0-1.0 --><softwarelist name='sg1000'>${splain}${smulti}</softwarelist>")
+# The SC-3000 list: a plain record and one whose slot (music_editor) is not in the slot table,
+# which the SC path skips rather than aborting; both land on machine sc, board none and slot -.
+record(scplain scplain "" "SC plain" sg1000_cart "" "${rc}")
+record(scmusic scmusic "" "SC music" sg1000_cart "<feature name='slot' value='music_editor'/>" "${rd}")
+file(WRITE "${OUT}/sc3000.xml" "<!-- license:CC0-1.0 --><softwarelist name='sc3000_cart'>${scplain}${scmusic}</softwarelist>")
 
-generate("${OUT}/sms.xml" "${OUT}/gamegear.xml" "${OUT}/sg1000.xml" --pin ${pin} --catalog "${OUT}/catalog.tsv"
+generate("${OUT}/sms.xml" "${OUT}/gamegear.xml" "${OUT}/sg1000.xml" "${OUT}/sc3000.xml" --pin ${pin} --catalog "${OUT}/catalog.tsv"
   --counts "${OUT}/pin-counts.txt")
 if(NOT rc STREQUAL "0")
   message(FATAL_ERROR "generator over the authored lists: exit ${rc}: ${err}")
@@ -110,6 +121,10 @@ expect_line("${catalog}" ${h8} sms none - Partial unknown - export pad pad)
 expect_line("${catalog}" ${h9} sms none - Alias skipped mame_no export pad pad)
 expect_line("${catalog}" ${ha} gg none - "Game Gear plain" unknown - export pad pad)
 expect_line("${catalog}" ${hb} sg unsupported - "SG plain" excluded - export pad pad)
+# The SC-3000 lines: machine sc, the ROM-only board, no slot, pad/pad, and the music_editor record
+# still lands on board none / slot - rather than aborting on a slot name the table does not hold.
+expect_line("${catalog}" ${hd} sc none - "SC plain" unknown - export pad pad)
+expect_line("${catalog}" ${he} sc none - "SC music" unknown - export pad pad)
 
 # Compound records: an identity from the list and the name, a closed kind, no table row.
 foreach(row IN ITEMS sms/cnorom:No_ROM:no_rom sms/cbad:Bad:bad_dump sms/cmulti:Multi:multi_chip
@@ -145,23 +160,34 @@ table_bytes(bytes "${h2}")
 string(FIND "${got}" "${bytes}" at)
 string(REGEX MATCHALL "\n\\{\\.sha1 = " table_rows "${got}")
 list(LENGTH table_rows table_count)
-if(at EQUAL -1 OR NOT table_count EQUAL 11)
-  message(FATAL_ERROR "the table must hold the not-working image and 11 image rows, not ${table_count}: ${got}")
+if(at EQUAL -1 OR NOT table_count EQUAL 13)
+  message(FATAL_ERROR "the table must hold the not-working image and 13 image rows, not ${table_count}: ${got}")
 endif()
 file(STRINGS "${OUT}/catalog.tsv" catalog_lines)
 list(LENGTH catalog_lines catalog_count)
-if(NOT catalog_count EQUAL 18)
-  message(FATAL_ERROR "catalog lines: ${catalog_count} != 18")
+if(NOT catalog_count EQUAL 20)
+  message(FATAL_ERROR "catalog lines: ${catalog_count} != 20")
 endif()
 
 # Pin counts are measured, and the reconciliation line says the arithmetic the ledger relies on.
 file(READ "${OUT}/pin-counts.txt" counts)
-set(want_counts "entries_sms 15\nentries_gg 2\nentries_sg 2\nmerged_sms_gg 1\nmerged_sg 0\ncompound_sms_gg 6\ncompound_sg 1\nmame_no 3\n")
+set(want_counts "entries_sms 15\nentries_gg 2\nentries_sg 2\nentries_sc 2\nmerged_sms_gg 1\nmerged_sg 0\nmerged_sc 0\ncompound_sms_gg 6\ncompound_sg 1\ncompound_sc 0\nmame_no 3\n")
 if(NOT counts STREQUAL want_counts)
   message(FATAL_ERROR "pin counts: ${counts}")
 endif()
-if(NOT err MATCHES "cartdb: ledger identities 16 = 17 entries - 1 same-image aliases \\(10 images \\+ 6 compound\\); SG-1000 excluded 2 entries \\(1 images \\+ 1 compound\\)")
+if(NOT err MATCHES "cartdb: ledger identities 16 = 17 entries - 1 same-image aliases \\(10 images \\+ 6 compound\\); SG-1000 excluded 2 entries \\(1 images \\+ 1 compound\\); SC-3000 2 entries \\(2 images \\+ 0 compound\\)")
   message(FATAL_ERROR "reconciliation line: ${err}")
+endif()
+
+# A machine mismatch is a hard conflict: an SG-1000 record and an SC-3000 record sharing one SHA-1
+# never coalesce, so an SC-3000 identity can never merge into an SG-1000 row.
+record(sgsame sgsame "" "Same" sg1000_cart "" "${rf}")
+record(scsame scsame "" "Same" sg1000_cart "" "${rf}")
+file(WRITE "${OUT}/sg-same.xml" "<!-- license:CC0-1.0 --><softwarelist name='sg1000'>${sgsame}</softwarelist>")
+file(WRITE "${OUT}/sc-same.xml" "<!-- license:CC0-1.0 --><softwarelist name='sc3000_cart'>${scsame}</softwarelist>")
+generate("${OUT}/sg-same.xml" "${OUT}/sc-same.xml" --pin ${pin})
+if(NOT rc STREQUAL "1" OR NOT err MATCHES "conflicting identity")
+  message(FATAL_ERROR "a machine mismatch merged instead of conflicting: ${rc} ${err}")
 endif()
 
 # Title hardening: one refusal per class, and accented text still passes.
