@@ -61,6 +61,7 @@ add_library(cogmaster STATIC
   src/io.c
   src/gun.c
   src/ports.c
+  src/ppi.c
   src/frame.c
   src/mapper.c
   src/mapper_ext.c

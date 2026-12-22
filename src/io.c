@@ -448,11 +448,14 @@ uint8_t cogmaster__io_in(cogmaster *m, uint16_t port)
     }
     /* The SG-1000's I/O chip answers only $DC-$DF with the two controller
        ports; every other undecoded port is open bus (MAME sg1000.cpp). The
-       SC-3000's $DC-$DF is its PPI, which this plan does not model yet, so
-       every port reads open bus there. */
+       SC-3000's $DC-$DF is its 8255 PPI, whose boot row 7 answers the same
+       pads through port A and port B. */
     if (cogmaster__tms(m)) {
-        if (m->machine == COGMASTER_MACHINE_SG1000 && p >= 0xDCu && p <= 0xDFu) {
+        if (p >= 0xDCu && p <= 0xDFu) {
             m->input_read = 1u;
+            if (m->machine == COGMASTER_MACHINE_SC3000) {
+                return cogmaster__ppi_read(m, p);
+            }
             return (p & 1u) == 0u ? port_dc(m) : port_dd(m);
         }
         return cogmaster__io_open_bus(m);

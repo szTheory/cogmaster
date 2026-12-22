@@ -1004,6 +1004,10 @@ void cogmaster__io_sensor_edge(cogmaster *m, uint32_t port, uint32_t lit, uint32
 /* The six pins a port's device drives (b0-b3 D0-D3, b4 TL, b5 TR), 0 = low.
    Port is 0 or 1. Pure. */
 uint8_t cogmaster__ports_pins(const cogmaster *m, uint32_t port, uint64_t tick);
+/* The SC-3000's 8255 PPI read at $DC-$DF: port A, port B, port C and the
+   control register, answered from the pads on keyboard row 7 (the boot row).
+   Pure and stateless; a write to these ports latches nothing in phase 53. */
+uint8_t cogmaster__ppi_read(const cogmaster *m, uint32_t port);
 /* TH of a port changed to the wire level (0 or 1) at tick: a Sports Pad steps its read sequence;
    every other device ignores it. Called only on a change, so a port's edges alternate. */
 void cogmaster__ports_th(cogmaster *m, uint32_t port, uint32_t wire, uint64_t tick);
