@@ -311,7 +311,7 @@ static const struct {
     {"input_port1", 0, 0},    {"input_port2", 0, 0},   {"port_gun_ax", 0, 0},
     {"port_gun_dot", 0, 0},   {"port_gun_ay", 0, 0},   {"port_gun_line", 0, 0},
     {"port_gun_sense", 0, 0}, {"port_gun_scan", 0, 0}, {"vdp_height", 0, 1},
-};
+    {"input_keys_0", 0, 0},   {"pending_keys_0", 0, 0}};
 #define WATCHED (sizeof watched / sizeof watched[0])
 
 static void build_layout(struct layout *L, size_t n)
