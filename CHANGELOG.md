@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.1](https://github.com/szTheory/cogmaster/compare/v0.37.0...v0.37.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **v4.2:** pin the input key cells without offsetof subscripts ([#163](https://github.com/szTheory/cogmaster/issues/163)) ([af2eeca](https://github.com/szTheory/cogmaster/commit/af2eeca78a237a498801453195eeac6f31eb9afb))
+
 ## [0.37.0](https://github.com/szTheory/cogmaster/compare/v0.36.1...v0.37.0) (2026-12-22)
 
 
