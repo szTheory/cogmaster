@@ -32,7 +32,7 @@ int main(void)
     CHECK_EQ_U64(pad.reserved3, 0u);
 #endif
 
-    CHECK_EQ_U64(sizeof(cogmaster_input), 48u);
+    CHECK_EQ_U64(sizeof(cogmaster_input), 60u);
     CHECK_EQ_U64(sizeof(cogmaster_run_result), 24u);
     /* The API 20 append grows the struct to 80; every earlier offset stays. */
     CHECK_EQ_U64(sizeof(cogmaster_info), 80u);

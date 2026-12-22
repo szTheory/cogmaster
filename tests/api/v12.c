@@ -27,7 +27,7 @@ int main(void)
     CHECK_EQ_U64(COGMASTER_GLASSES_RIGHT, 1u);
     CHECK_EQ_U64(COGMASTER_GLASSES_LEFT, 2u);
 
-    CHECK_EQ_U64(sizeof(cogmaster_input), 48u);
+    CHECK_EQ_U64(sizeof(cogmaster_input), 60u);
     CHECK_EQ_U64(offsetof(cogmaster_input, port2), 28u);
     CHECK_EQ_U64(offsetof(cogmaster_input, x1), 32u);
     CHECK_EQ_U64(offsetof(cogmaster_input, y1), 36u);

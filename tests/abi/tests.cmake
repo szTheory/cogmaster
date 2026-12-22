@@ -270,3 +270,12 @@ target_link_libraries(cogmaster-test-api-v21 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v21)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v21 COMMAND cogmaster-test-api-v21 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the public keyboard matrix going unpinned, so a host built
+# against the previous header cannot tell a 48-byte caller its keys are none
+# and a set reserved bit goes unrefused.
+add_executable(cogmaster-test-api-v22 ${PROJECT_SOURCE_DIR}/tests/api/v22.c)
+target_link_libraries(cogmaster-test-api-v22 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v22)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v22 COMMAND cogmaster-test-api-v22 LABELS abi portable TIMEOUT 10)

@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 21
+#define COGMASTER_API_VERSION 22
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 29
-#define COGMASTER_STATE_FORMAT_VERSION 19
+#define COGMASTER_BEHAVIOUR_REVISION 30
+#define COGMASTER_STATE_FORMAT_VERSION 20
 
 typedef uint32_t cogmaster_status;
 #define COGMASTER_STATUS_OK 0u
@@ -227,6 +227,10 @@ typedef struct cogmaster_input {
     uint32_t pause, reset, start;
     uint32_t port1, port2;
     int32_t x1, y1, x2, y2; /* axis deltas per port; a phaser port: absolute aim, 0 0 none */
+    /* The keyboard matrix, 7 rows of 12 columns: bit (row*12 + col) set is the
+       key pressed. Rows 0-6 are the SK-1100 matrix and row 7 is the controller
+       pad; bits 84-95 are reserved and a set one is refused. */
+    uint32_t keys[3];
 } cogmaster_input;
 
 typedef struct cogmaster_fault {

@@ -2,10 +2,10 @@
    <case>. A caller built against an older header passes a smaller struct
    with its size tag; the core must read exactly that many whole fields and
    not one byte more. The poison cases fill the bytes just past the tag with
-   0x7F, which is out of range as an axis, so a read past the tag shows as a
-   stored value or a refusal. The exact-size cases hand over a heap block of
-   precisely the caller's size; the address-sanitizer lane flags any read or
-   write past it. */
+   0x7F, which is out of range as an axis and sets the reserved key bits, so a
+   read past the tag shows as a stored value or a refusal. The exact-size cases
+   hand over a heap block of precisely the caller's size; the address-sanitizer
+   lane flags any read or write past it. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -158,7 +158,9 @@ static void test_tags(void)
                  COGMASTER_STATUS_ERR_STRUCT_SIZE);
     free(big);
     /* Tags between the first size and ours copy whole fields only. Axis y1
-       out of range is read from tag 40 on, and y2 from tag 48. */
+       out of range is read from tag 40 on, and y2 from tag 48; the key words
+       are copied from tag 48 on and stay zero here, so the reserved-bit check
+       never fires. */
     for (uint32_t t = FIRST_SIZE; t < sizeof in; t++) {
         /* One axis out of range, the rest zero. */
         cogmaster_input obj = poisoned(0u, sizeof obj);
@@ -226,6 +228,9 @@ static void test_refusals(void)
     refuse(m, &in, COGMASTER_STATUS_ERR_ARGUMENT);
     in = good;
     in.x2 = 32768;
+    refuse(m, &in, COGMASTER_STATUS_ERR_ARGUMENT);
+    in = good;
+    in.keys[2] = 1u << 20;
     refuse(m, &in, COGMASTER_STATUS_ERR_ARGUMENT);
     in = good;
     in.size = 31u;

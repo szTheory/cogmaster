@@ -94,7 +94,7 @@ cogmaster_status cogmaster_set_input(cogmaster *m, const cogmaster_input *in)
     if (local.p1 > 63u || local.p2 > 63u || local.pause > 1u || local.reset > 1u ||
         local.start > 1u || local.port1 > COGMASTER__DEVICE_LAST ||
         local.port2 > COGMASTER__DEVICE_LAST || !axis_ok(local.x1) || !axis_ok(local.y1) ||
-        !axis_ok(local.x2) || !axis_ok(local.y2)) {
+        !axis_ok(local.x2) || !axis_ok(local.y2) || (local.keys[2] & 0xFFF00000u) != 0u) {
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
     /* A device this profile cannot take is refused whole: nothing below has run. */

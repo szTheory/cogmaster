@@ -881,6 +881,14 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
         device[i][0] = cogmaster__sio_u32(io, "input_port1", &p->port1, 0u, COGMASTER__DEVICE_LAST);
         device[i][1] = cogmaster__sio_u32(io, "input_port2", &p->port2, 0u, COGMASTER__DEVICE_LAST);
     }
+    /* The keyboard matrix: three words per input record, 84 bits used and the
+       top 12 of word 2 reserved (refused by cogmaster_set_input). */
+    cogmaster__sio_u32(io, "pending_keys_0", &m->pending_input.keys[0], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "pending_keys_1", &m->pending_input.keys[1], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "pending_keys_2", &m->pending_input.keys[2], 0u, 0x000FFFFFu);
+    cogmaster__sio_u32(io, "input_keys_0", &m->input.keys[0], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "input_keys_1", &m->input.keys[1], 0u, UINT32_MAX);
+    cogmaster__sio_u32(io, "input_keys_2", &m->input.keys[2], 0u, 0x000FFFFFu);
     ports_io(io, m, time, device, height);
     cogmaster__sio_u8(io, "input_read", &m->input_read, 0u, 1u);
     uint32_t line =

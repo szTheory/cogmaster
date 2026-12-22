@@ -694,7 +694,7 @@ _Static_assert(offsetof(cogmaster_run_result, lagged) == 12, "run_result.lagged"
 _Static_assert(offsetof(cogmaster_run_result, display_enabled) == 16, "run_result.display_enabled");
 _Static_assert(offsetof(cogmaster_run_result, glasses) == 20, "run_result.glasses");
 _Static_assert(sizeof(cogmaster_run_result) == 24, "run_result size");
-_Static_assert(sizeof(cogmaster_input) == 48, "input size");
+_Static_assert(sizeof(cogmaster_input) == 60, "input size");
 _Static_assert(offsetof(cogmaster_input, p1) == 4, "input.p1");
 _Static_assert(offsetof(cogmaster_input, p2) == 8, "input.p2");
 _Static_assert(offsetof(cogmaster_input, pause) == 12, "input.pause");
@@ -706,6 +706,9 @@ _Static_assert(offsetof(cogmaster_input, x1) == 32, "input.x1");
 _Static_assert(offsetof(cogmaster_input, y1) == 36, "input.y1");
 _Static_assert(offsetof(cogmaster_input, x2) == 40, "input.x2");
 _Static_assert(offsetof(cogmaster_input, y2) == 44, "input.y2");
+_Static_assert(offsetof(cogmaster_input, keys) == 48, "input.keys");
+_Static_assert(offsetof(cogmaster_input, keys[1]) == 52, "input.keys[1]");
+_Static_assert(offsetof(cogmaster_input, keys[2]) == 56, "input.keys[2]");
 
 _Static_assert(offsetof(cogmaster_fault, size) == 0, "fault.size");
 _Static_assert(offsetof(cogmaster_fault, present) == 4, "fault.present");
