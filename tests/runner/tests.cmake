@@ -1748,6 +1748,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} --machine gg ${cart})
       expect_exit(77 "a Game Gear BIOS is 1024 bytes" --frames 1 --boot bios --bios ${bios} ${SEEDS}/di-halt.gg)
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} --machine sg1000 ${cart})
+      expect_exit(77 "BIOS cannot start an SG-1000 or SC-3000" --frames 1 --boot bios --bios ${bios} --machine sc3000 ${cart})
       file(COPY_FILE "${cart}" "${OUT}/bios.sg")
       expect_exit(77 "BIOS cannot start an SG-1000" --frames 1 --boot bios --bios ${bios} "${OUT}/bios.sg")
       # Control: the Game Gear image does run without a BIOS, so it is the BIOS the refusal is about.

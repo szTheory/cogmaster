@@ -661,8 +661,9 @@ static int bios_load(const cogmaster__run_options *opt, const uint8_t *image, si
     uint32_t resolved = opt->machine == COGMASTER_MACHINE_AUTO
                             ? cogmaster__auto_machine(opt->file, image, image_size)
                             : opt->machine;
-    if (resolved == COGMASTER_MACHINE_SG1000) {
-        fprintf(stderr, "cogmaster-run: unsupported: a BIOS cannot start an SG-1000 cartridge\n");
+    if (resolved == COGMASTER_MACHINE_SG1000 || resolved == COGMASTER_MACHINE_SC3000) {
+        fprintf(stderr,
+                "cogmaster-run: unsupported: a BIOS cannot start an SG-1000 or SC-3000 cartridge\n");
         return COGMASTER__EXIT_REFUSED;
     }
     rc = opt->bios != NULL ? cogmaster__bios_read(opt->bios, buf, &n) : COGMASTER_BIOS_READ_ABSENT;
