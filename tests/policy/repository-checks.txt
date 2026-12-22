@@ -15,6 +15,7 @@ check|tests/cmake/repository.sh|Shared scanners and repository policy predicate 
 check|cmake/CogmasterTests.cmake|Shared test registration and exact inventory checker, counted in full
 check|scripts/hygiene.sh|Tree, commit and history privacy, licence, identity and branch policy
 check|scripts/check-title.sh|Conventional title, release classification and CI skip policy
+check|scripts/fixture-registers.sh|Compares the built fixture directory with the digest and manifest registers and the diag CSV
 operation|scripts/classify-changes.sh|Routes CI jobs for changed input rather than asserting repository content
 operation|scripts/ci-durations.sh|Reads remote run data to size timeouts and never fails on repository content
 operation|scripts/milestone-close.sh|Reads open pull requests, check runs and releases with gh and the local work tree, and prints one row per milestone-close check; exits 1 on an off row and changes nothing
