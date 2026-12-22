@@ -23,8 +23,8 @@ pass through independently. TR output directions override pad levels, with Japan
 The first input struct size is 32 bytes; the axes make it 48. Oversized zero tails follow the general size-tag rule.
 
 The libretro adapter accepts `game.data` and `game.size` in memory, advertises
-`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. The API history and the machine-profile rules are in
-[boards.md](boards.md#api-history).
+`sms|gg|bin|rom|sg|sc`, and keeps `need_fullpath` false. The [API history](boards.md#api-history) and the
+[machine-profile rules](boards.md#machine-profiles) are in `docs/boards.md`.
 
 ## Getting it
 
