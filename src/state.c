@@ -1,7 +1,7 @@
 /* The internal state visitor over the instance (ARCHITECTURE section 7).
 
    Layout. A 64-byte header, then the body:
-     header  magic, format version 19, header size, total size, behaviour
+     header  magic, format version 20, header size, total size, behaviour
              revision, API version, profile (machine, region, TV and video
              mode), ROM CRC-32, body CRC-32,
              frame, ticks, the FM unit, the boot mode, the BIOS CRC-32, 6 reserved zero bytes
@@ -11,7 +11,8 @@
              sprite slot carries attr before cram, so the fields after vram are
              the appended tail and cram, vram and every later offset moved when
              state format 17 landed. Then a u16 ram_length and exactly that
-             many work-RAM bytes (1 KiB on the SG-1000, 8 KiB otherwise), the
+             many work-RAM bytes (1 KiB on the SG-1000, 2 KiB on the SC-3000,
+             8 KiB otherwise), the
              board, the mapper registers, on the Sega EEPROM board the chip's
              command state, and the cartridge RAM
              (none, 128 bytes, 8 KiB or 32 KiB, fixed by the image),
@@ -926,7 +927,7 @@ static void state_io(struct cogmaster__sio *io, cogmaster *m, uint32_t total)
     /* The 64-byte reserved tail ends the body so no later appended field moves
        an existing offset. It now carries the three BIOS page registers, one
        byte each, so a saved built-in-game boot restores the exact window it
-       saved without a format bump: format 19 and the 293,576-byte size stay,
+       saved without a format bump: format 20 and the 293,604-byte size stay,
        and the whole-state CRC authenticates every tail byte. The cross-field
        rule runs on the visitor's decoded bytes, since VALIDATE precedes APPLY;
        the 61 zero bytes keep the tail at 64. */

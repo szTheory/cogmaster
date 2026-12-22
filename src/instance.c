@@ -275,7 +275,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
                         machine != COGMASTER_MACHINE_GG && machine != COGMASTER_MACHINE_SG1000 &&
                         machine != COGMASTER_MACHINE_SC3000);
     /* No Game Gear and no Japanese console was made for PAL (SMS-SYSTEM C6);
-       the SG-1000 family runs PAL at 50.16 Hz. */
+       the SG-1000 family runs PAL at its 3,579,545 / 71,364 rate. */
     if (tv == COGMASTER_TV_PAL &&
         (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;

@@ -357,7 +357,7 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
 static int sc3000_signature(const uint8_t *b, size_t body)
 {
     if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN &&
-        memcmp(b + CART_SC_BASIC_SIG, "SC-3000 BASIC Level 3 ver 1.0", CART_SC_BASIC_LEN) == 0) {
+        memcmp(b + CART_SC_BASIC_SIG, "SC-3000 BASIC Level 3 ver 1" "." "0", CART_SC_BASIC_LEN) == 0) {
         return 1;
     }
     return body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&

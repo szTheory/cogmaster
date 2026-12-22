@@ -108,7 +108,8 @@ includes a second file and any option this release does not have.
 `--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
 header, then the SC-3000 signature; if none of those decides, an exact 2 or 4 MiB body is the SC-3000's
 Multicart or Megacart, and only then does the `.gg`, `.sg` or `.sc` name choose. The length rule outranks
-the name, so a 2 MiB file called `.gg` runs as an SC-3000. The signature is a plain heuristic, not an
+the name, so a 2 MiB file called `.gg` is identified as SC-3000 content; its load is then refused
+by the 1 MiB cap until the mapper phase. The signature is a plain heuristic, not an
 SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
 ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
 and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
