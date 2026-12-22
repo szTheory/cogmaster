@@ -344,6 +344,8 @@ fixtures.psg_sweep.gg	fixtures,portable,psg
 fixtures.registers	fixtures,portable
 fixtures.registers.control.expected	fixtures,portable
 fixtures.registers.control.manifest	fixtures,portable
+fixtures.sc3000_ram.control	fixtures,portable
+fixtures.sc3000_ram.mailbox	fixtures,portable
 fixtures.sg_board	fixtures,portable
 fixtures.sg_modes.g1.sg	fixtures,portable
 fixtures.sg_modes.g2.sg	fixtures,portable

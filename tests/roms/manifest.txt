@@ -102,3 +102,4 @@ tests/vectors/z80/sst-sample.bin	https://github.com/SingleStepTests/z80	ebe1875d
 # built: vdp_timing_hostile_jp
 # built: vdp_timing_hostile_gg_sms
 # built: vdp_timing_latch_control
+# built: sc3000_ram

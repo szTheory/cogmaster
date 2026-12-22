@@ -1807,6 +1807,26 @@ fixtures_sg_board_image(sg_board_dahjee_a V_SG_BOARD_DAHJEE_A=1)
 fixtures_sg_board_image(sg_board_dahjee_b V_SG_BOARD_DAHJEE_B=1)
 fixtures_sg_board_image(sg_board_scan V_SG_BOARD_SCAN=1)
 fixtures_sg_board_image(sg_board_tie V_SG_BOARD_TIE=1)
+# The headerless SC-3000 work-RAM mirror fixture: one 32 KiB image with no TMR SEGA header,
+# assembled from sc3000_ram.asm with the shared mailbox. It builds as .sg so the two extension
+# globs stay untouched; the mailbox runs name the machine, so the same bytes are the SC-3000
+# proof and the SG-1000 control.
+function(fixtures_sc3000_image)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${fixtures_src}/sc3000_ram.link)
+  file(READ ${fixtures_src}/sc3000_ram.link sc3000_link)
+  set(image ${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg)
+  file(GENERATE OUTPUT ${COGMASTER_FIXTURES_DIR}/sc3000_ram.link CONTENT "${sc3000_link}")
+  add_custom_command(OUTPUT ${image}
+    COMMAND ${COGMASTER_WLA_Z80} -q -o ${COGMASTER_FIXTURES_DIR}/sc3000_ram.o sc3000_ram.asm
+    COMMAND ${CMAKE_COMMAND} -E chdir ${COGMASTER_FIXTURES_DIR}
+      ${COGMASTER_WLALINK} -r sc3000_ram.link ${image}
+    WORKING_DIRECTORY ${fixtures_src}
+    DEPENDS ${fixtures_src}/sc3000_ram.asm ${fixtures_src}/sc3000_ram.link
+      ${fixtures_src}/mailbox.inc VERBATIM)
+  list(APPEND fixtures_images ${image})
+  set(fixtures_images ${fixtures_images} PARENT_SCOPE)
+endfunction()
+fixtures_sc3000_image()
 # The headerless SG-1000 status fixture: one 32 KiB image with no TMR SEGA header, assembled from
 # status_bits.asm with the shared mailbox. The .sg extension selects the machine.
 function(fixtures_sg_status_image)
@@ -2732,6 +2752,27 @@ foreach(spec IN ITEMS sms1:sms1 sms2:sms gg_sms:gg)
       -DOUT=${fixtures_out}/legacy_sprites.${legacy_profile}.txt -P ${CMAKE_CURRENT_LIST_FILE}
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
+
+# Fault prevented: an SC-3000 whose work RAM is 1 KiB, split or mirrored on the wrong period,
+# measured by the guest but never judged. The eight bases, the aliased base 0 and the second
+# KiB's first byte are judged against the closed-form rows in tests/diag/expected.csv. The same
+# bytes run as SG-1000, whose every address masks to offset 0, so the control reads $B1 at $C000
+# where the SC-3000 reads the last aliased byte: a core that answers 2 KiB to the SG-1000 fails.
+# Timeout: 20 s floor; 2 x 0.05 s, two 20-frame runs, provisional.
+cogmaster_add_test(NAME fixtures.sc3000_ram.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ram -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=20 -DWANT_RECORDS=11
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ram.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+cogmaster_add_test(NAME fixtures.sc3000_ram.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_ram -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=20 -DWANT_RECORDS=11
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_ram.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_ram.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
 # assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program

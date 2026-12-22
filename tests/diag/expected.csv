@@ -528,3 +528,25 @@ bios_paged_256,3E:page15_slot1,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $
 bios_paged_256,3F:page15_slot2,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
 bios_paged_256,40:mask,*,0F,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
 bios_paged_256,41:first_kib,*,A5,doc,SMS-SYSTEM section 6: $FFFD-$FFFF page $0400-$BFFF with power-on 0/1/2 and the first 1 KiB fixed
+sc3000_ram,01:base_c000_read,sc3000,0010,derived,preparation SC3000-MACHINE section 4 and MAME sg1000.cpp map(0xc000,0xc7ff).mirror(0x3800) at pin 1d7a454ed79e: the byte written at $C000 reads back
+sc3000_ram,02:base_c800_read,sc3000,0011,derived,preparation SC3000-MACHINE section 4: $C800 aliases $C000 through the 2 KiB mirror, so the second base's own byte reads back
+sc3000_ram,03:base_d000_read,sc3000,0012,derived,preparation SC3000-MACHINE section 4: $D000 aliases $C000
+sc3000_ram,04:base_d800_read,sc3000,0013,derived,preparation SC3000-MACHINE section 4: $D800 aliases $C000
+sc3000_ram,05:base_e000_read,sc3000,0014,derived,preparation SC3000-MACHINE section 4: $E000 aliases $C000
+sc3000_ram,06:base_e800_read,sc3000,0015,derived,preparation SC3000-MACHINE section 4: $E800 aliases $C000
+sc3000_ram,07:base_f000_read,sc3000,0016,derived,preparation SC3000-MACHINE section 4: $F000 aliases $C000
+sc3000_ram,08:base_f800_read,sc3000,0017,derived,preparation SC3000-MACHINE section 4: $F800 aliases $C000
+sc3000_ram,09:base0_after_last_write,sc3000,0017,derived,preparation SC3000-MACHINE section 4: all eight bases are one 2 KiB array, so $C000 after the last write holds the byte written at $F800
+sc3000_ram,0A:second_kib_c400_via_cc00,sc3000,00B1,derived,preparation SC3000-MACHINE section 4: $C400 is the second KiB's first byte, so $CC00 (offset $400) reads it back
+sc3000_ram,0B:base0_second_kib_isolated,sc3000,0017,derived,preparation SC3000-MACHINE section 4: $C400 is offset $400, so the write leaves $C000 holding the last aliased byte
+sc3000_ram,01:base_c000_read,sg1000-control,0010,derived,the 1 KiB SG-1000 ram_mask 0x3FF: every base masks to offset 0, so the byte written at $C000 reads back
+sc3000_ram,02:base_c800_read,sg1000-control,0011,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $C800 masks to offset 0
+sc3000_ram,03:base_d000_read,sg1000-control,0012,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $D000 masks to offset 0
+sc3000_ram,04:base_d800_read,sg1000-control,0013,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $D800 masks to offset 0
+sc3000_ram,05:base_e000_read,sg1000-control,0014,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $E000 masks to offset 0
+sc3000_ram,06:base_e800_read,sg1000-control,0015,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $E800 masks to offset 0
+sc3000_ram,07:base_f000_read,sg1000-control,0016,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $F000 masks to offset 0
+sc3000_ram,08:base_f800_read,sg1000-control,0017,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $F800 masks to offset 0
+sc3000_ram,09:base0_after_last_write,sg1000-control,0017,derived,the 1 KiB SG-1000 ram_mask 0x3FF: every base is offset 0, so $C000 holds the byte written at $F800
+sc3000_ram,0A:second_kib_c400_via_cc00,sg1000-control,00B1,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $CC00 masks to offset 0, so it reads the byte written at $C400
+sc3000_ram,0B:base0_second_kib_isolated,sg1000-control,00B1,derived,the 1 KiB SG-1000 ram_mask 0x3FF: $C400 and $C000 are both offset 0, so the second-KiB write lands at $C000
