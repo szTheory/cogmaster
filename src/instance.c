@@ -404,8 +404,15 @@ cogmaster_status cogmaster_get_info(const cogmaster *m, cogmaster_info *out)
        third of a Z80 cycle and the Z80 runs at 315/88 MHz, so the tick clock
        is 315/88 MHz x 3 (about 10,738,636 Hz) and the frame rate reduces to
        1,640,625 / 27,379 Hz (ARCHITECTURE section 2, SMS-AUDIO section 1).
-       PAL: 214,092 ticks of 53,203,424 / 5 Hz (SMS-SYSTEM C2), reduced. */
-    if (m->tv == COGMASTER_TV_PAL) {
+       PAL is 313 lines and 214,092 ticks on every profile. A Master System PAL
+       frame is 214,092 ticks of 53,203,424 / 5 Hz (SMS-SYSTEM C2), reduced to
+       13,300,856 / 267,615. The SG-1000 family's PAL frame is the same tick
+       count on the 10,738,635 Hz crystal, so 3,579,545 / 71,364 Hz
+       (MAME tms9928a.h TOTAL_VERT_PAL and sg1000.cpp TMS9929A). */
+    if (m->tv == COGMASTER_TV_PAL && cogmaster__tms(m)) {
+        info.fps_num = 3579545u;
+        info.fps_den = 71364u;
+    } else if (m->tv == COGMASTER_TV_PAL) {
         info.fps_num = 13300856u;
         info.fps_den = 267615u;
     } else {

@@ -508,7 +508,8 @@ static uint8_t io_io(struct cogmaster__sio *io, cogmaster *m)
 static void synth_io(struct cogmaster__sio *io, cogmaster *m, uint32_t fm_levels[2])
 {
     struct cogmaster__synth *s = &m->synth;
-    uint32_t mod = m->tv == COGMASTER_TV_PAL ? COGMASTER__AUDIO_MOD_PAL : COGMASTER__AUDIO_MOD_NTSC;
+    uint32_t mod = (m->tv == COGMASTER_TV_PAL && !cogmaster__tms(m)) ? COGMASTER__AUDIO_MOD_PAL
+                                                                     : COGMASTER__AUDIO_MOD_NTSC;
     cogmaster__sio_u32(io, "synth_phase", &s->phase, 0u, mod - 1u);
     if (io->mode == COGMASTER__SIO_APPLY) {
         memset(s->ring, 0, sizeof s->ring);

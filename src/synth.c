@@ -109,10 +109,13 @@ _Static_assert(COGMASTER__AUDIO_MAX_FRAMES + COGMASTER__SYNTH_SAVED < COGMASTER_
    at 48 kHz). */
 #define SYNTH_DC_DIV 256u
 
-/* The 48 kHz rate for the loaded TV standard: per tick, inc over mod. */
+/* The 48 kHz rate for the loaded profile: per tick, inc over mod. The PAL
+   constants are the Master System PAL pair; the SG-1000 family's PAL frame runs
+   on the NTSC tick clock, so its audio uses the NTSC pair (the tick count is
+   the same 214,092 on every PAL profile). */
 static void synth_rate(const cogmaster *m, uint32_t *inc, uint32_t *mod)
 {
-    if (m->tv == COGMASTER_TV_PAL) {
+    if (m->tv == COGMASTER_TV_PAL && !cogmaster__tms(m)) {
         *inc = COGMASTER__AUDIO_INC_PAL;
         *mod = COGMASTER__AUDIO_MOD_PAL;
     } else {

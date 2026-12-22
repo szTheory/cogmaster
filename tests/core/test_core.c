@@ -1388,6 +1388,12 @@ static void test_load_profiles(void)
          COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
         {COGMASTER_MACHINE_SG1000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL, COGMASTER_STATUS_OK,
          COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_NTSC},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL, COGMASTER_STATUS_OK,
+         COGMASTER_REGION_EXPORT, COGMASTER_TV_PAL},
+        {COGMASTER_MACHINE_SC3000, COGMASTER_REGION_JAPAN, COGMASTER_TV_PAL,
+         COGMASTER_STATUS_ERR_PROFILE_REJECTED, 0u, 0u},
     };
     cogmaster *m = make(COGMASTER_MACHINE_SMS2);
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
@@ -1412,8 +1418,13 @@ static void test_load_profiles(void)
         CHECK_EQ_U64(info.region, rows[i].want_region);
         CHECK_EQ_U64(info.tv, rows[i].want_tv);
         int pal = rows[i].want_tv == COGMASTER_TV_PAL;
-        CHECK_EQ_U64(info.fps_num, pal ? 13300856u : 1640625u);
-        CHECK_EQ_U64(info.fps_den, pal ? 267615u : 27379u);
+        /* The SG-1000 family's PAL frame runs on the NTSC tick clock, so its
+           rate is 3,579,545 / 71,364; a Master System PAL frame keeps
+           13,300,856 / 267,615. */
+        int tms = info.machine == COGMASTER_MACHINE_SG1000 ||
+                  info.machine == COGMASTER_MACHINE_SC3000;
+        CHECK_EQ_U64(info.fps_num, pal ? (tms ? 3579545u : 13300856u) : 1640625u);
+        CHECK_EQ_U64(info.fps_den, pal ? (tms ? 71364u : 267615u) : 27379u);
         run_frames(m, 1);
         CHECK_EQ_U64(m->ticks, pal ? 214092u : 179208u);
     }

@@ -325,7 +325,10 @@ static inline int cogmaster__bios_size_ok(size_t n)
    9,600 / 709,379 (PAL) with the modulus tripled for three ticks a cycle
    (SMS-AUDIO section 1). Exact, so every frame is 801 or 802 samples (965 or
    966 on PAL) and F frames total floor(F x 3,504,512 / 4,375) (PAL
-   floor(F x 685,094,400 / 709,379)). */
+   floor(F x 685,094,400 / 709,379)). The PAL pair is the Master System's; the
+   SG-1000 family's PAL frame keeps the NTSC tick clock and so uses the NTSC
+   pair (956 or 957 samples a frame, F frames total
+   floor(F x 4,186,688 / 4,375)). */
 #define COGMASTER__AUDIO_INC_NTSC 176u
 #define COGMASTER__AUDIO_MOD_NTSC 39375u
 #define COGMASTER__AUDIO_INC_PAL 9600u
