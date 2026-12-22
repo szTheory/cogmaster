@@ -2995,12 +2995,38 @@ cogmaster_add_test(NAME fixtures.sc3000_keyboard.mailbox
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/sc3000_keyboard.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.control
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard -DMACHINE=sg1000
+    -DPROFILE=sg1000-control -DFRAMES=68 -DWANT_RECORDS=44
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/sc3000_keyboard.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
 # Fault prevented: the image's mailbox disagreeing with the independent model when both run the same
 # script, so the two expressions of the protocol cannot both be wrong in the same way.
 cogmaster_add_test(NAME fixtures.sc3000_keyboard.compare
   COMMAND cogmaster-test-keyboard-fixture ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg - - compare
     ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.input
   LABELS fixtures portable TIMEOUT 10)
+# Fault prevented: a judge that accepts a mailbox whose cell observations do not match the CSV. The
+# script's frame 5 holds a different cell, so the scan records a different observation and the judge
+# must fail with "outside its row".
+keyboard_script(keyboard_body_bad TRUE)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
+  CONTENT "${keyboard_body_bad}" NEWLINE_STYLE UNIX @ONLY)
+set(keyboard_bad_cmd ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=sc3000_keyboard
+  -DMACHINE=sc3000 -DPROFILE=sc3000 -DFRAMES=68 -DWANT_RECORDS=44
+  -DINPUT=${PROJECT_BINARY_DIR}/tests/sc3000_keyboard.bad.input
+  -DIMAGE=${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg
+  -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+  -DOUT=${fixtures_out}/sc3000_keyboard.bad.txt -P ${CMAKE_CURRENT_LIST_FILE})
+string(REPLACE ";" "$<SEMICOLON>" keyboard_bad_cmd "${keyboard_bad_cmd}")
+cogmaster_add_test(NAME fixtures.sc3000_keyboard.control.cell
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${keyboard_bad_cmd}" -DCODE=1
+    "-DREGEX=outside its row" -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS fixtures portable TIMEOUT 30)
+
 # Fault prevented: the SG-1000 status image assembled to different bytes than the ones pinned (another
 # assembler, a changed source, CRLF line endings), so the mailbox proof would judge a different program
 # than the one pinned.

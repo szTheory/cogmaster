@@ -350,6 +350,8 @@ fixtures.registers	fixtures,portable
 fixtures.registers.control.expected	fixtures,portable
 fixtures.registers.control.manifest	fixtures,portable
 fixtures.sc3000_keyboard.compare	fixtures,portable
+fixtures.sc3000_keyboard.control	fixtures,portable
+fixtures.sc3000_keyboard.control.cell	fixtures,portable
 fixtures.sc3000_keyboard.mailbox	fixtures,portable
 fixtures.sc3000_keyboard.oracle	fixtures,portable
 fixtures.sc3000_ppi.control	fixtures,portable
