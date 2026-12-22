@@ -455,6 +455,12 @@ if(TARGET cogmaster_libretro)
     cogmaster_add_test(NAME libretro.host.keyboard
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> keyboard
       LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a machine option missing a profile or resolving to the wrong work-RAM size,
+    # so a console the loader supports is unreachable or sized wrong from the frontend.
+    # Timeout: 10 s floor; six 2 KiB loads and no frames.
+    cogmaster_add_test(NAME libretro.host.options
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> options
+      LABELS libretro portable TIMEOUT 10)
     # Fault prevented: a foreign core's frame is not the core's own picture, because the oracle
     # digest is taken over a different byte stream than the runner's --hash. The runner's frame-60
     # digest of boot_to_play.sms is fed in as the expected value and the oracle mode must print it,

@@ -387,6 +387,32 @@ static const char *option_boot = "fast";
 static bool option_update, running;
 static unsigned geometry_calls;
 static struct retro_game_geometry notified;
+/* The options mode: the machine option's values are asserted at registration and each machine is
+   loaded for its work-RAM size. Set only by the options case, so no other case pays for it. */
+static int options_mode;
+
+static void check_string(const char *what, const char *got, const char *want);
+
+/* The machine option is complete and in order: the six values, so a profile cannot ship without a
+   way to select it or with a value the loader cannot resolve. */
+static void check_machine_options(const struct retro_core_option_v2_definition *defs)
+{
+    static const char *const want[6] = {"auto", "sms2", "sms1", "gg", "sg1000", "sc3000"};
+    const struct retro_core_option_v2_definition *machine = NULL;
+    for (const struct retro_core_option_v2_definition *d = defs; d->key != NULL; d++) {
+        if (strcmp(d->key, "cogmaster_machine") == 0) {
+            machine = d;
+        }
+    }
+    CHECK(machine != NULL);
+    if (machine == NULL) {
+        return;
+    }
+    for (unsigned i = 0u; i < 6u; i++) {
+        check_string("machine option value", machine->values[i].value, want[i]);
+    }
+    CHECK(machine->values[6].value == NULL);
+}
 
 static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt, ...)
 {
@@ -456,6 +482,9 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         const struct retro_core_options_v2 *options = data;
         CHECK(options->definitions != NULL);
         options_calls++;
+        if (options_mode) {
+            check_machine_options(options->definitions);
+        }
         return true;
     }
     if (cmd == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
@@ -1460,6 +1489,46 @@ static int keyboard_test(void)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* The machine option resolves to a console whose work RAM is the profile's: auto/sms2/sms1/gg are
+   8 KiB, sg1000 is 1 KiB and sc3000 is 2 KiB. The value list is asserted once, at registration. */
+static int options_test(void)
+{
+    static const struct {
+        const char *name;
+        size_t ram;
+    } machines[] = {{"auto", 8192u}, {"sms2", 8192u},  {"sms1", 8192u},
+                    {"gg", 8192u},   {"sg1000", 1024u}, {"sc3000", 2048u}};
+    static uint8_t image[2048];
+    memset(image, 0x76, sizeof image);
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    options_mode = 1;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    int ok = 1;
+    for (size_t i = 0u; i < sizeof machines / sizeof machines[0]; i++) {
+        option_machine = machines[i].name;
+        struct retro_game_info game = {0};
+        game.path = "game.sms";
+        game.data = image;
+        game.size = sizeof image;
+        bool loaded = p_load_game(&game);
+        CHECK(loaded);
+        if (loaded) {
+            CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), machines[i].ram);
+            p_unload_game();
+        } else {
+            ok = 0;
+        }
+    }
+    p_deinit();
+    option_machine = NULL;
+    options_mode = 0;
+    return ok && check_failures == 0 ? 0 : 1;
+}
+
 /* ---- the oracle mode: a foreign core, its own options, its own pixels ---- */
 
 /* A released third-party core answers its own option keys and delivers its own
@@ -2050,6 +2119,15 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : keyboard_test();
+        module_close();
+        return rc;
+    }
+    if (argc == 3 && strcmp(argv[2], "options") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : options_test();
         module_close();
         return rc;
     }

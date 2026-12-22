@@ -64,6 +64,15 @@ soft reset and a power reset keep it, as they keep a Sports Pad's waiting motion
 A caller built against the 32-byte `cogmaster_input` of API versions 1 to 11 stays valid: the call copies the
 smaller of the caller's size and its own, whole fields only, and zeroes the rest.
 
+`cogmaster_input` also carries the keyboard as `keys[3]`, a 7 by 12 bitmap: bit `(row*12 + col)` set means that
+matrix cell is pressed, for rows 0 to 6, and bits 84 to 95 are reserved and refused. The runner's script line
+carries it as an optional last ` keys=` field of 21 hex digits; the libretro core polls the frontend's keyboard
+device once a frame, separately from the joypad ports, so a key reaches the core while a port holds nothing.
+Both hosts send the primary key column only. A key bitmap handed to a machine with no keyboard is stored and
+ignored, never refused. A frontend with direct keyboard input needs RetroArch's **Game Focus** (Scroll Lock by
+default); without it the frontend's own hotkeys capture the keys and the core never sees them, so the guest
+appears to ignore the keyboard.
+
 ## Sports Pad
 
 The pad answers a read in five steps, started by TH falling. The first fall latches both axes and shows the high

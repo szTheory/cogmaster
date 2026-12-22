@@ -143,6 +143,15 @@ The SC-3000 has no Pause button. The pause pair is forced to 0 on the console,
 so a host that polls a Pause key cannot leave the VDP paused; on the Master
 System and the Game Gear the pause edge is unchanged.
 
-The matrix, the `keys[3]` input surface, the ghosting model, the RESET key on
-the Z80 `/NMI` line (handled at `$0066`) and state format 20 are all in place;
-the two hosts' key polling is the remaining keyboard step.
+## The hosts
+
+Both hosts supply the keyboard as the same `keys[3]` bitmap, never as a controller device. The runner takes an
+optional last ` keys=` field of 21 hex digits on its script line (see [runner.md](../runner.md)); the libretro
+core polls `RETRO_DEVICE_KEYBOARD` with `RETROK_*` codes once a frame, independently of the joypad ports,
+mapping the primary 62-cell column only and never setting the reserved bits. The fallback column's
+double-mapped keys are left out, and the Japanese legends and the RESET key are not matrix cells a host
+keyboard can press.
+
+A frontend with direct keyboard input needs RetroArch's **Game Focus** (Scroll Lock by default). Without it the
+frontend's own hotkeys capture the keys and the core never sees them, so the guest appears to ignore the
+keyboard.
