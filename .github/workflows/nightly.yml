@@ -125,7 +125,7 @@ jobs:
         run: exit 1
 
   # libFuzzer with the address and undefined-behaviour sanitizers, each target
-  # 60 s from the generated seeds with -timeout=2 and -max_len=1049089. A
+  # 60 s from the generated seeds with -timeout=2 and -max_len=4194817. A
   # finding is triaged as a harness or core bug; its minimised input is
   # uploaded and joins tests/fuzz/regress with a manifest row.
   fuzz:

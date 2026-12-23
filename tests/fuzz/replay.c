@@ -23,9 +23,9 @@
 
 #include "fuzz.h"
 
-/* 1 MiB, a 512-byte copier header and one byte more: the largest image the
+/* 4 MiB, a 512-byte copier header and one byte more: the largest image the
    loader must see to reach its size-reject path. */
-#define REPLAY_MAX_LEN 1049089u
+#define REPLAY_MAX_LEN 4194817u
 
 static unsigned char buf[REPLAY_MAX_LEN + 1u];
 static unsigned long replayed;
