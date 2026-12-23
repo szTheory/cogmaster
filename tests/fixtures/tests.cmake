@@ -2839,6 +2839,21 @@ cogmaster_add_test(NAME fixtures.sc3000_ram.control
     -DOUT=${fixtures_out}/sc3000_ram.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 
+# Fault prevented: a Megacart latch, block formula or 32 KiB window that is right for one value and
+# wrong for another, or a power-on block other than 127. The 4 MiB image's digest is checked against
+# tests/built/expected.txt, then its 256-value OUT sweep reports the power-on block, the D5/D6/D7
+# stamp relations, the distinct-block and per-half counts and the $A5 top-of-image marker. Every
+# record is judged against the stamp-relational rows in tests/diag/expected.csv; the oracle never
+# recomputes the block formula.
+# Timeout: 30 s floor; one 8-frame run of a 4 MiB image (the mailbox reads done at frame 5), provisional.
+cogmaster_add_test(NAME fixtures.megacart_4m.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=megacart_4m -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/megacart_4m.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/megacart_4m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+
 # The sc3000_ppi fixture reads the pair once a frame. This script walks one pad bit at a time on
 # port 1 (frames 2-7) then port 2 (frames 8-13), holds every bit on frame 14 and releases on frame
 # 15; frames 16-30 are released. Every line is the runner's full 35-byte form; a shorter line exits
