@@ -211,9 +211,9 @@ static void test_load(void)
 }
 
 /* The block window and the RAM window: D4-D0 are the low five block bits, D6 is A20 and D7 selects
-   the EPROM half, so D5 is unused, $40 adds 32, $80 and $C0 add 64 and 96, and the top of each field
-   reads 31, 63 and 127. The block window is bounded by the image, and the board's 32 KiB of RAM
-   answers $8000-$FFFF below the mapper's reach. */
+   the EPROM half, so D5 is unused, $40 adds 32, $80 and $C0 add 64 and 96, and the top of each
+   field reads 31, 63 and 127. The block window is bounded by the image, and the board's 32 KiB of
+   RAM answers $8000-$FFFF below the mapper's reach. */
 static void test_window(void)
 {
     build();
@@ -237,8 +237,8 @@ static void test_window(void)
         check_block(m, matrix[k].block);
     }
     /* The board's 32 KiB of RAM answers $8000-$FFFF: the lower half at $8000-$BFFF and the upper
-       half at $C000-$FFFF, so the two halves hold different bytes and $C800 is not a 2 KiB mirror of
-       $C000 (the vendor page's "32KB of RAM from $8000 to $FFFF"; MAME
+       half at $C000-$FFFF, so the two halves hold different bytes and $C800 is not a 2 KiB mirror
+       of $C000 (the vendor page's "32KB of RAM from $8000 to $FFFF"; MAME
        src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
     cogmaster__bus_write(m, 0x8000u, 0x55u);
     cogmaster__bus_write(m, 0xC000u, 0x66u);
