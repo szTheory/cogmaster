@@ -25,8 +25,8 @@ FNR>1 {
   else bad("ledger id " id " is neither a fixture nor a catalog SHA-1")
 }
 END {
-  split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg", need, " ")
-  for(i=1;i<=9;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
+  split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg compound_sc", need, " ")
+  for(i=1;i<=10;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
   for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else ncart++ }
   for(id in cat) if(!(id in lid)) bad("catalog identity " id " has no ledger row")
   want=pc["entries_sms"]+pc["entries_gg"]-pc["merged_sms_gg"]
@@ -39,6 +39,7 @@ END {
   if(compc!=pc["compound_sms_gg"]) bad("catalog compound identities " compc " differ from the pin counts " pc["compound_sms_gg"])
   if(img!=want-pc["compound_sms_gg"]) bad("catalog images " img " differ from the pin counts " want-pc["compound_sms_gg"])
   if(sg!=pc["entries_sg"]-pc["merged_sg"] || sgc!=pc["compound_sg"]) bad("catalog SG-1000 lines " sg " (compound " sgc ") differ from the pin counts")
+  if(scc!=pc["compound_sc"]) bad("catalog SC-3000 compound identities " scc+0 " differ from the pin counts " pc["compound_sc"])
   if(rows*2>=8192) bad("ledger rows " rows " are not below half of the 8192 row cap")
   print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " sc3000=" scline " fixture_rows=" nfx+0
 }
