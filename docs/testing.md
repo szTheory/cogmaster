@@ -115,11 +115,12 @@ contributor who wants only that gate.
 A change that touches a test harness, an inventory file or a test registration file runs the whole hygiene lane
 (`cmake --workflow --preset hygiene`) and the local `cmake --workflow --preset be32`,
 `cmake --workflow --preset wasm32` and `cmake --workflow --preset nofp` presets before it lands, not the `ci`
-preset alone. Each omission hides a fault of its own. The `ci` preset runs no hygiene test, so a missing
-inventory row or a command string that splits only under a lane's quoting lands unseen. The emulated presets
-compare their own hashes, covering a big-endian and a WebAssembly build that the `ci` preset never builds. A
-pull request is Linux-only, so an MSVC-only compile defect or a real-host replay layout reaches the release lane
-first, where it blocks a release rather than the change.
+preset alone. Each omission hides a fault of its own. The `ci` preset checks only its own inventory, so a row
+missing from the hygiene lane's inventory passes configure there and the hygiene lane is the only place it
+shows. The emulated presets compare their own hashes, covering a big-endian and a WebAssembly build that the
+`ci` preset never builds, and they carry the emulator inside a `-DCMD`, so a command string that splits only
+under that quoting is caught there. A pull request is Linux-only, so an MSVC-only compile defect or a real-host
+replay layout reaches the release lane first, where it blocks a release rather than the change.
 
 ### Comparing hashes across lanes
 
