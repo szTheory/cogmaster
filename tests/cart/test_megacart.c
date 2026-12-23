@@ -50,14 +50,16 @@ static cogmaster *make_instance(void)
 }
 
 /* Every block carries its own number at offset 0 (the reset peek) and the 16-byte detailed stamp
-   at $0100: the number, its complement, the EPROM half and twelve bytes of text. */
+   at $0100: the number, its complement, the EPROM half and twelve bytes of text. The buffer holds
+   one copier header past the body so the 4,194,816-byte form can be probed without reading past
+   it. */
 static void build(void)
 {
-    body = (uint8_t *)malloc(BODY);
+    body = (uint8_t *)malloc(BODY + 512u);
     CHECK(body != NULL);
     if (body == NULL)
         return;
-    memset(body, 0xFF, BODY);
+    memset(body, 0xFF, BODY + 512u);
     for (uint32_t b = 0; b < BLOCKS; b++) {
         uint8_t *p = body + (size_t)b * BLOCK;
         p[0] = (uint8_t)b;
@@ -179,11 +181,83 @@ static void test_load(void)
     }
 }
 
+/* Every length at and around the two exact sizes has one pinned answer, and a 4 MiB body is
+   refused on every profile but the SC-3000 before anything is allocated. */
+static void test_refusals(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    static const struct {
+        size_t n;
+        cogmaster_status want;
+        uint32_t slot;
+    } matrix[] = {
+        {1048577u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+        {2097151u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+        {2097152u, COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD, 23u},
+        {2097153u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+        {4194303u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+        {4194304u, COGMASTER_STATUS_OK, 0u},
+        {4194305u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+        {4194816u, COGMASTER_STATUS_OK, 0u},
+        {4194817u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
+    };
+    for (size_t k = 0; k < sizeof matrix / sizeof matrix[0]; k++) {
+        cogmaster_cart_info info = new_info();
+        CHECK_EQ_U64(cogmaster_probe(body, matrix[k].n, &info), matrix[k].want);
+        if (matrix[k].want == COGMASTER_STATUS_OK) {
+            CHECK_EQ_U64(info.board, COGMASTER__BOARD_MEGACART);
+            continue;
+        }
+        CHECK_EQ_U64(info.board, 0u);
+        CHECK_EQ_U64(info.unsupported_id, matrix[k].slot);
+    }
+
+    cogmaster *m = make_instance();
+    CHECK(m != NULL);
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    static const uint32_t others[4] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_SMS1,
+                                       COGMASTER_MACHINE_GG, COGMASTER_MACHINE_SG1000};
+    for (size_t k = 0; k < 4u; k++) {
+        uint32_t before = allocs;
+        cogmaster_media media;
+        memset(&media, 0, sizeof media);
+        media.size = (uint32_t)sizeof media;
+        media.image = body;
+        media.image_size = BODY;
+        media.machine = others[k];
+        CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+        CHECK_EQ_U64(allocs, before);
+    }
+    /* The SC-3000 loads the same body; a 2 MiB body is then refused by name without allocating. */
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = body;
+    media.image_size = BODY;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    uint32_t before = allocs;
+    media.image_size = 2097152u;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+    CHECK_EQ_U64(allocs, before);
+    CHECK_EQ_U64(m->cart.size, BODY);
+    cogmaster_destroy(m);
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
     {"load", test_load},
+    {"refusals", test_refusals},
 };
 
 int main(int argc, char **argv)

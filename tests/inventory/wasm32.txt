@@ -106,6 +106,7 @@ cart.fixture_wrong_hash.sports	cart,portable
 cart.generator	cart,portable
 cart.generator.catalog	cart
 cart.megacart.load	cart,portable
+cart.megacart.refusals	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable

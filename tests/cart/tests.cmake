@@ -103,6 +103,11 @@ cogmaster_warnings(cogmaster-test-megacart)
 # Timeout: 30 s floor; the body is 4 MiB, so the SHA-1, the copy and the CRC-32 are linear over it.
 cogmaster_add_test(NAME cart.megacart.load COMMAND cogmaster-test-megacart load
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a length rounded to 4 MiB or 2 MiB, a size at the exact boundary accepted on the
+# wrong side, a 4 MiB body loaded on a profile that is not the SC-3000, and a refused load that
+# allocates the cartridge buffer anyway.
+cogmaster_add_test(NAME cart.megacart.refusals COMMAND cogmaster-test-megacart refusals
+  LABELS cart portable TIMEOUT 30)
 
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads

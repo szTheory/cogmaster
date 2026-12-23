@@ -227,6 +227,13 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     default:
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
+    /* The Megacart is the SC-3000's own board: every other profile refuses it after the machine
+       switch and before the copy, so a refused load allocates nothing. The probe takes no machine,
+       so the refusal is a status rather than a string. */
+    if (has_image && probe.board == COGMASTER__BOARD_MEGACART &&
+        machine != COGMASTER_MACHINE_SC3000) {
+        return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
+    }
     /* A BIOS belongs to a machine: a 1 KiB image only on the Game Gear, and the 8, 128 and 256 KiB
        images only on a Master System. The SG-1000 family (SG-1000 and SC-3000) has no BIOS at all.
        The universal size gate above ran first, so a size neither machine accepts is already
