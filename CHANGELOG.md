@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/szTheory/cogmaster/compare/v0.39.0...v0.40.0) (2026-12-23)
+
+
+### Features
+
+* **megacart:** both hosts, the guides and the milestone scope audit ([#174](https://github.com/szTheory/cogmaster/issues/174)) ([6933449](https://github.com/szTheory/cogmaster/commit/6933449aae3279f06851fa147ec211f3fcab7135))
+
 ## [0.39.0](https://github.com/szTheory/cogmaster/compare/v0.38.0...v0.39.0) (2026-12-23)
 
 
