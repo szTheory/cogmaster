@@ -185,7 +185,7 @@ only with every other profile returning `COGMASTER_STATUS_ERR_PROFILE_REJECTED`,
 of 16 KiB the first 512 bytes are a copier's header and are skipped. The library copies the rest into one buffer
 from your allocator, padded with `$FF` to a multiple of 16 KiB, so you may free your copy once `load` returns.
 The library guesses the cartridge's board from the image (see [Probing an image](boards.md#probing-an-image)) and maps it
-at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000 and 2 KiB on the SC-3000, mirrored through `$FFFF`); an image on
+at `$0000`-`$BFFF`, with 8 KiB of work RAM at `$C000` (1 KiB on the SG-1000 and 2 KiB on the SC-3000, mirrored through `$FFFF`; a Megacart's 32 KiB of cartridge RAM answers the whole `$8000`-`$FFFF` window instead, shadowing that work RAM); an image on
 no supported board returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD`. On the SG-1000 four sourced RAM-window boards
 add their own cartridge RAM at the documented windows; the public machine, the API and the board list stay as they
 are (see [the SG-1000 boards](boards.md#sg-1000-ram-window-boards)). The CPU starts as the console's BIOS leaves it (fast boot; no BIOS code runs): stack pointer `$DFF0`,

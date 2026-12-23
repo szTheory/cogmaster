@@ -510,13 +510,18 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     /* The writable RAM the CPU sees at $C000-$FFFF. On every profile that is the
        machine's inline work RAM. A Dahjee B SG-1000 cartridge replaces that window
        with its own 8 KiB buffer (src/bus.c, sg_window_at), so the accessor must
-       return that buffer or a host would patch memory the CPU never reads. Both
+       return that buffer or a host would patch memory the CPU never reads; a
+       Megacart's 32 KiB of cartridge RAM is the whole $8000-$FFFF window
+       (src/bus.c, megacart_window_at), shadowing the SC-3000's 2 KiB. Both
        pointers are stable from create to destroy; the cartridge RAM survives a
        state load and both resets. The pointer is copied, not cast, to discard
        const for this intentionally mutable view. */
     uint8_t *writable;
     const uint8_t *base;
-    if (m->cart.sg_window == COGMASTER__SG_WINDOW_DAHJEE_B && m->cart.ram != NULL) {
+    if (m->cart.board == COGMASTER__BOARD_MEGACART && m->cart.ram != NULL) {
+        base = m->cart.ram;
+        *length = m->cart.ram_size;
+    } else if (m->cart.sg_window == COGMASTER__SG_WINDOW_DAHJEE_B && m->cart.ram != NULL) {
         base = m->cart.ram;
         *length = m->cart.ram_size;
     } else {

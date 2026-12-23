@@ -306,6 +306,33 @@ static void test_window(void)
     CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 127u);
     CHECK_EQ_U64(cogmaster__bus_read(m, 0x7FFFu), 0xA5u);
 
+    /* The accessor returns the board's 32 KiB, and its pointer is stable across both resets and a
+       state round-trip. */
+    uint8_t *ram = NULL;
+    size_t len = 0;
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
+    CHECK(ram == m->cart.ram);
+    CHECK_EQ_U64(len, 32768u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
+    CHECK(ram == m->cart.ram);
+    CHECK_EQ_U64(len, 32768u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
+    CHECK(ram == m->cart.ram);
+    size_t ssize = cogmaster_state_size(m);
+    CHECK(ssize > 0u);
+    uint8_t *sbuf = ssize != 0u ? (uint8_t *)malloc(ssize) : NULL;
+    CHECK(sbuf != NULL);
+    if (sbuf != NULL) {
+        CHECK_EQ_U64(cogmaster_state_save(m, sbuf, ssize), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(m, sbuf, ssize), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
+        CHECK(ram == m->cart.ram);
+        CHECK_EQ_U64(len, 32768u);
+        free(sbuf);
+    }
+
     cogmaster_destroy(m);
     CHECK_EQ_U64(allocs, frees);
     free(body);
