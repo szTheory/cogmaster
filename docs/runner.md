@@ -407,8 +407,8 @@ fail establishes gameplay, completion or sound; an audio record only locks our o
 
 Each observation prints its frame, normalized kind/address and observed hash alongside
 display/distinct/fault facts. Expected values stay in the accepted file. The execution
-line reports resolved machine/region/TV/FM (`fm=1` off, `fm=2` on)/video/board, both devices by name (`port1=sports`), cap, behaviour revision
-and SHA-256 of input bytes (the empty digest without a script). The first fault remains
+line reports resolved machine/region/TV/FM (`fm=1` off, `fm=2` on)/video/board, both devices by name (`port1=sports`), cap, behaviour revision,
+the system RAM window's length, and SHA-256 of input bytes (the empty digest without a script). The first fault remains
 a diagnostic and does not stop the capped run. `--trace`, `--mailbox`, `--bench` and
 `--probe` conflict with `--expect`. A signal before an expected frame is infrastructure
 failure; mismatches exit 3, unsupported capabilities 77, invalid syntax 2 and I/O errors 1.
