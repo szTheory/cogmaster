@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/szTheory/cogmaster/compare/v0.37.3...v0.38.0) (2026-12-23)
+
+
+### Features
+
+* **megacart:** the 4 MiB board, its latch and an owned 4 MiB fixture ([#170](https://github.com/szTheory/cogmaster/issues/170)) ([1e78ddf](https://github.com/szTheory/cogmaster/commit/1e78ddf378664f48f5dc7e14789f91462c16e904))
+
 ## [0.37.3](https://github.com/szTheory/cogmaster/compare/v0.37.2...v0.37.3) (2026-12-23)
 
 
