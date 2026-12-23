@@ -112,3 +112,23 @@ cogmaster_add_test(NAME policy.firmware_window.padding
   LABELS hygiene policy TIMEOUT 20)
 set_tests_properties(policy.firmware_window.padding PROPERTIES
   PASS_REGULAR_EXPRESSION "firmware window: 1 compared, 0 ignored")
+# Fault prevented: one unreadable file in the dump directory aborting the scan, so
+# every later comparison is lost. A readable dump sits beside a mode-000 one; a wc
+# shim stands in for the permission error, so the control holds for a privileged
+# user and on every platform, and no CTest skip token is registered.
+file(MAKE_DIRECTORY ${fwin}/dump_unreadable ${fwin}/shim)
+fc_sh("cat \"$2\" > \"$1\"" ${fwin}/dump_unreadable/own.bin ${fwin}/dump/own.bin)
+fc_sh("printf x > \"$1\" && chmod 000 \"$1\"" ${fwin}/dump_unreadable/locked.bin)
+fc_sh("printf '#!/bin/sh\\nfor a; do case $a in *locked.bin*) exit 1;; esac; done\\nexec %s \"$@\"\\n' \"$(command -v wc)\" > \"$1\" && chmod +x \"$1\"" ${fwin}/shim/wc)
+fwin_case(dump_unreadable PASS "firmware window: 1 compared, 1 ignored" ${CMAKE_COMMAND} -E env ${fwin_var}=${fwin}/dump_unreadable
+  ${COGMASTER_SH} -c [=[PATH="$1:$PATH" sh "$2" "$3" "$4"]=] sh ${fwin}/shim
+  ${PROJECT_SOURCE_DIR}/scripts/firmware-window.sh ${fwin}/dump_unreadable ${fwin}/clean.txt)
+# Fault prevented: a tab in a target name truncating the match line to its first
+# fragment. The name is built with a tab in the shell; the whole line must end
+# with the whole name.
+file(MAKE_DIRECTORY ${fwin}/tab)
+fwin_sh([=[n="a$(printf '\t')b.bin"; { printf ab; tail -c +102 "$2" | head -c 64; printf x; } > "$1/$n"]=] ${fwin}/tab ${fwin}/dump/own.bin)
+fwin_case(tabname FAIL "^firmware window: dump 1 \\(8192 bytes\\) matches .*a[^ \n]*b\\.bin\n$"
+  ${CMAKE_COMMAND} -E env ${fwin_var}=${fwin}/dump
+  ${COGMASTER_SH} -c [=[n="a$(printf '\t')b.bin" && sh "$1" "$2" "$3/$n"]=] sh
+  ${PROJECT_SOURCE_DIR}/scripts/firmware-window.sh ${fwin}/dump ${fwin}/tab)

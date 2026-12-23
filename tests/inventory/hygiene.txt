@@ -76,6 +76,7 @@ policy.firmware_window.big_clean	hygiene,policy
 policy.firmware_window.big_dump	hygiene,policy
 policy.firmware_window.clean	hygiene,policy
 policy.firmware_window.dir_empty	hygiene,policy
+policy.firmware_window.dump_unreadable	hygiene,policy
 policy.firmware_window.end	hygiene,policy
 policy.firmware_window.history	hygiene,policy
 policy.firmware_window.hit	hygiene,policy
@@ -85,6 +86,7 @@ policy.firmware_window.nonascii	hygiene,policy
 policy.firmware_window.padding	hygiene,policy
 policy.firmware_window.quoted	hygiene,policy
 policy.firmware_window.staged	hygiene,policy
+policy.firmware_window.tabname	hygiene,policy
 policy.firmware_window.unreadable	hygiene,policy
 policy.firmware_window.unset	hygiene,policy
 policy.firmware_window.w31	hygiene,policy

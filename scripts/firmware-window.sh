@@ -1,12 +1,13 @@
 #!/bin/sh
 # Faults prevented: a 32-byte window of the owner's firmware dump inside a tree file, build output or release zip that could
 # be committed or shipped, and a silent pass: only no dump configured says 0 compared and exits 0; a configured directory
-# that is unusable or holds no dump, an unreadable target and a zip that will not open all fail. Prints ordinals, sizes and
-# target names. A dump window is dropped when a single byte's run of 24 or more fills it, or ended within the last 8
-# bytes (the padding-plus-digit shape); a false positive is loud, a false negative is a leak. The window set is written
-# as 16-hex-digit hashes and sorted on disk, so RAM does not grow with the dump; a hash collision can only add a match,
-# never drop one. Usage: firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64, decimal lists, XOR, compression,
-# xxd and hexdump -C layouts, and a dump kept as a zip.
+# that is unusable or holds no dump, an unreadable target and a zip that will not open all fail, while an unreadable dump
+# file is counted ignored. Prints ordinals, sizes and target names, the name last so a tab cannot truncate it. A dump
+# window is dropped when one byte's run of 24 or more fills it or ended within the last 8 bytes (the padding-plus-digit
+# shape); a false positive is loud, a false negative is a leak. The window set is written as 16-hex-digit hashes and
+# sorted on disk, so RAM does not grow with the dump; a hash collision can only add a match, never drop one. Usage:
+# firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64, decimal lists, XOR, compression, xxd and hexdump -C
+# layouts, and a dump kept as a zip.
 set -eu; export LC_ALL=C
 cd "$(git rev-parse --show-toplevel)"
 D=${1:-${COGMASTER_BIOS_DIR-}}; [ $# -gt 0 ] && shift
@@ -26,7 +27,7 @@ targets() {
 : > "$T/dumps"; : > "$T/targets"
 {
   for f in "$D"/*; do # a dump is a regular file of at most a 4 MiB image plus a 512-byte copier header (4,194,816 bytes)
-    if [ -f "$f" ] && [ ! -L "$f" ]; then sz=$(wc -c < "$f"); else sz=; fi
+    if [ -f "$f" ] && [ ! -L "$f" ]; then sz=$(wc -c "$f" 2>/dev/null | awk '{print $1}'); else sz=; fi
     if [ -n "$sz" ] && [ "$sz" -le 4194816 ]; then printf 'N %s\n' "$sz"; rd "$f" dump; else echo I; fi
   done
   targets "$@" | while IFS= read -r t; do
@@ -61,10 +62,10 @@ LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/dumps" -o "$T/dumps.s"
 LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/targets" -o "$T/targets.s"
 matches=0
 if [ -s "$T/dumps.s" ] && [ -s "$T/targets.s" ]; then
-  # join the two hash streams on the hash field; one line per matching target name, in sorted name order
+  # join the two hash streams on the hash field, sort by name, then print the name last so a tab cannot truncate it
   LC_ALL=C join -t "$tab" "$T/dumps.s" "$T/targets.s" |
-    awk -F "$tab" '!seen[$4]++ { printf "%s\tfirmware window: dump %d (%d bytes) matches %s\n", $4, $2, $3, $4 }' |
-    LC_ALL=C sort -t "$tab" -k1,1 | cut -f2- > "$T/matches"
+    LC_ALL=C sort -t "$tab" -k4 |
+    awk -F "$tab" '{ n=$4; for (i=5; i<=NF; i++) n=n FS $i; if (!seen[n]++) printf "firmware window: dump %d (%d bytes) matches %s\n", $2, $3, n }' > "$T/matches"
   matches=$(wc -l < "$T/matches")
 fi
 z=0 nd=0 ig=0; read -r z nd ig < "$T/status" || true
