@@ -1413,10 +1413,17 @@ set(COGMASTER_FIXTURES_DIR ${PROJECT_BINARY_DIR}/fixtures)
 set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
-    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt)
+    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
+    megacart_4m)
   set(extension sms)
   set(image_name ${name})
-  if(name STREQUAL "boot_to_play_gg")
+  # The 4 MiB Megacart image is a cartridge body with no ROM header, so it is
+  # named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips it,
+  # while scripts/fixture-registers.sh globs .bin and requires it in both
+  # registers. It is built only and never committed.
+  if(name STREQUAL "megacart_4m")
+    set(extension bin)
+  elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
     set(image_name boot_to_play)
   elseif(name STREQUAL "psg_sweep_gg")
