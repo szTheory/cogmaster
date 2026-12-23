@@ -262,6 +262,11 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
            (unsigned long)info.scan_runner_up, (unsigned long)info.unsupported_id,
            info.unsupported_reason, default_name(info.default_port1),
            default_name(info.default_port2));
+    /* The probe resolves no profile, so it reports only the RAM a board answers as the CPU's whole
+       window. The Megacart's 32 KiB of cartridge RAM is allocated in src/cart.c and answered at
+       $8000-$FFFF in src/bus.c; every other board reports 0 because the SG-1000 window boards all
+       probe as COGMASTER_BOARD_ROM_ONLY. */
+    printf("ram_size=%lu\n", info.board == COGMASTER_BOARD_MEGACART ? 32768ul : 0ul);
     if (st == COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD ||
         st == COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE) {
         return COGMASTER__EXIT_REFUSED;

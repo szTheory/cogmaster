@@ -233,6 +233,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `unsupported_id` | the number of the named unsupported board a database row or the scan matched, 0 for none |
 | `unsupported_reason` | that board's name and the reason, empty for none |
 | `port1_default`, `port2_default` | the controller each port's table row names: `pad`, `paddle`, `sports` or `lphaser` |
+| `ram_size` | the RAM the board answers in the CPU's window: 32768 on the Megacart and 0 on every other board, whose window the profile rather than the board decides |
 
 Each header field from `checksum` to `rom_size_code` is `none` when the image has no ROM header. `md5` is the
 RetroAchievements hash for both machines: the MD5 of the whole file, copier header included. `crc32` is the value
