@@ -388,6 +388,9 @@ static const char *option_machine, *option_mode, *option_region, *option_aspect,
     *option_fm, *option_port1, *option_port2, *option_3d, *option_crosshair, *option_colour;
 static unsigned log_lines;
 static char last_log[128];
+/* Set when the adapter's fixed Megacart load line was seen, so the refused-load
+   control can prove no board was named. */
+static int log_megacart;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -432,6 +435,8 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
     (void)vsnprintf(last_log, sizeof last_log, fmt, args);
     va_end(args);
     CHECK(level >= RETRO_LOG_DEBUG && strncmp(last_log, "cogmaster: ", 11u) == 0);
+    if (strstr(last_log, "board megacart ram 32768") != NULL)
+        log_megacart = 1;
     log_lines++;
 }
 
@@ -1345,9 +1350,11 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
    in Master System video mode) and with no option set otherwise: the frame after the given number
    of runs hashes to digest, the runner's digest of the same run. With PAD set (a held pad byte,
    base 0), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after the digest check, a
-   save, run, load and run must restore the same digest. */
+   save, run, load and run must restore the same digest. With CHECK_RAM set, the load must also log
+   the Megacart board line and export a 32 KiB SYSTEM_RAM with a non-NULL pointer and an empty
+   SAVE_RAM with NULL, the persistence NONE fact. */
 static int frame_test(const char *path, const char *frames, const char *digest, const char *machine,
-                      const char *pad)
+                      const char *pad, int check_ram)
 {
     static uint8_t image[4194816];
     FILE *f = fopen(path, "rb");
@@ -1376,6 +1383,15 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     if (loaded) {
         char hex[65];
         unsigned count = parse(frames);
+        if (check_ram) {
+            /* The board line and the two memory descriptors: the Megacart reports
+               32 KiB of system RAM and no battery-backed save. */
+            CHECK(log_megacart != 0);
+            CHECK(p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL);
+            CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM), 32768u);
+            CHECK(p_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL);
+            CHECK_EQ_U64(p_get_memory_size(RETRO_MEMORY_SAVE_RAM), 0u);
+        }
         for (unsigned i = count; i != 0u; i--) {
             (void)run_one();
         }
@@ -1408,6 +1424,7 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     option_mode = NULL;
     frame_pad = 0u;
     frame_pad_set = 0;
+    log_megacart = 0;
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
@@ -1504,6 +1521,10 @@ static int sc3000_length_test(void)
     CHECK(!loaded);
     CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
     CHECK(strstr(last_log, "2 MiB Multicart is not modelled") != NULL);
+    /* The control: the 2 MiB Multicart is refused before the board line's guard,
+       so a core that logs the board for every load fails here. */
+    CHECK(log_megacart == 0);
+    CHECK(strstr(last_log, "board megacart") == NULL);
     p_deinit();
     return check_failures == 0 ? 0 : 1;
 }
@@ -2292,14 +2313,15 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if ((argc == 6 || argc == 7 || argc == 8) && strcmp(argv[2], "frame") == 0) {
+    if ((argc == 6 || argc == 7 || argc == 8 || (argc == 9 && strcmp(argv[8], "ram") == 0)) &&
+        strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
         int rc = missing != NULL ? 1
                                  : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
-                                              argc == 8 ? argv[7] : NULL);
+                                              argc >= 8 ? argv[7] : NULL, argc == 9);
         module_close();
         return rc;
     }

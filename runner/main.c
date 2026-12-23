@@ -446,9 +446,14 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
         cart.size = sizeof cart;
         cogmaster_versions versions = {0};
         versions.size = sizeof versions;
+        uint8_t *ram_data = NULL;
+        size_t ram_len = 0;
+        /* The accessor is authoritative, so the line reports the same window a host reads and
+           never a guessed profile value. Only the length is printed, never the pointer. */
         if (cogmaster_get_info(m, &info) != COGMASTER_STATUS_OK ||
             cogmaster_get_versions(&versions) != COGMASTER_STATUS_OK ||
-            (image != NULL && cogmaster_probe(image, image_size, &cart) != COGMASTER_STATUS_OK))
+            (image != NULL && cogmaster_probe(image, image_size, &cart) != COGMASTER_STATUS_OK) ||
+            cogmaster_get_system_ram(m, &ram_data, &ram_len) != COGMASTER_STATUS_OK)
             status = COGMASTER__EXIT_FAILURE;
         cogmaster__sha256 hash;
         cogmaster__sha256_init(&hash);
@@ -467,11 +472,11 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
         cogmaster__sha256_hex(digest, hex);
         printf(
             "execution machine=%lu region=%lu tv=%lu fm=%lu video=%lu mapper=%lu port1=%s port2=%s "
-            "script_sha256=%s cap=%lu behaviour=%lu\n",
+            "script_sha256=%s cap=%lu behaviour=%lu ram_size=%lu\n",
             (unsigned long)info.machine, (unsigned long)info.region, (unsigned long)info.tv,
             (unsigned long)info.fm, (unsigned long)info.video_mode, (unsigned long)cart.board,
             cogmaster__device_name(port1), cogmaster__device_name(port2), hex,
-            (unsigned long)opt->frames, (unsigned long)versions.behaviour);
+            (unsigned long)opt->frames, (unsigned long)versions.behaviour, (unsigned long)ram_len);
     }
     cogmaster_fault fault;
     memset(&fault, 0, sizeof fault);

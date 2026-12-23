@@ -600,7 +600,9 @@ endif()
     # 4 MiB image truncated into the old buffer, and a state round-trip that
     # changes the picture. The host holds button 1 (pad bit 4) for the block-0
     # menu; its frame digest must equal the runner's, and a save, run, load and
-    # run must restore the same digest.
+    # run must restore the same digest. The load must also log the board line
+    # `board megacart ram 32768`, export a 32768-byte SYSTEM_RAM with a non-NULL
+    # pointer, and export an empty SAVE_RAM with NULL.
     # Timeout: 30 s floor; one 10-frame run plus a 20-frame state round-trip of
     # a 4 MiB image, provisional.
     cogmaster_add_test(NAME libretro.host.megacart_menu
@@ -608,7 +610,7 @@ endif()
         -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/megacart_4m.bin
         -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
         -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u
-        -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES} -DHOST_MACHINE=sc3000 -DPAD=0x10
+        -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES} -DHOST_MACHINE=sc3000 -DPAD=0x10 -DCHECK_RAM=1
         -DINPUT=${PROJECT_BINARY_DIR}/tests/megacart_menu_block0.input
         -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
         -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"

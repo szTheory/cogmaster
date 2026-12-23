@@ -512,10 +512,11 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
        with its own 8 KiB buffer (src/bus.c, sg_window_at), so the accessor must
        return that buffer or a host would patch memory the CPU never reads; a
        Megacart's 32 KiB of cartridge RAM is the whole $8000-$FFFF window
-       (src/bus.c, megacart_window_at), shadowing the SC-3000's 2 KiB. Both
-       pointers are stable from create to destroy; the cartridge RAM survives a
-       state load and both resets. The pointer is copied, not cast, to discard
-       const for this intentionally mutable view. */
+       (src/bus.c, megacart_window_at), shadowing the SC-3000's 2 KiB. The work
+       RAM pointer lives from create to destroy; a board's cartridge RAM is
+       stable across a state load and both resets but not across a new load,
+       which frees and reallocates the cartridge buffer. The pointer is copied,
+       not cast, to discard const for this intentionally mutable view. */
     uint8_t *writable;
     const uint8_t *base;
     if (m->cart.board == COGMASTER__BOARD_MEGACART && m->cart.ram != NULL) {

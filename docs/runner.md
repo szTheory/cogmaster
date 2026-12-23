@@ -130,8 +130,8 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
   exactly 2 or 4 MiB, refused by size;
 - an exact 2 MiB body, the Multicart, refused by name with its slot;
 - a 4 MiB body, the Megacart, on any machine other than the SC-3000, refused by profile;
-- a cartridge whose board (its bank-switching hardware) is not supported: the core runs cartridges with no mapper,
-  the Sega mapper and the Codemasters mapper;
+- a cartridge whose board (its bank-switching hardware) is not supported: [boards.md](boards.md)'s board list
+  names every board this core runs;
 - an 8 KiB image on the Game Gear, which is the X-Terminator cheat device rather than a game;
 - a machine and region no console had: PAL with the Game Gear or with `ntsc-j`'s Japanese console;
 - a controller the machine and region cannot take: `--port1 paddle` without `--region ntsc-j`, or any `paddle`, `sports` or `lphaser` choice on the Game Gear; the message names the fix;
@@ -223,7 +223,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `sha1_headerless`, `sha256_headerless`, `crc32_headerless`, `md5_headerless` | the same digests of the file after its copier header, or `none` when it has none |
 | `identified`, `public_identity` | whole-body metadata match, and whether that match is public CC0 data (1) rather than an owned fixture (0) |
 | `persistence` | 0 unknown, 1 known nonbattery/volatile, 2 known battery |
-| `persistent_size` | declared persistent byte count, independently of mapper allocation |
+| `persistent_size` | the declared extent, a battery span or a board's cartridge RAM, independently of mapper allocation |
 | `persistence_geometry` | 0 no battery geometry, 1 supported power-of-two layout, 2 unsupported persistence geometry |
 | `video_mode` | verified metadata mode: 0 unspecified, 1 SMS, 2 native GG |
 | `identity_sha1`, `title` | body identity, empty on a miss; `title` is always empty since titles left the table |
@@ -233,6 +233,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `unsupported_id` | the number of the named unsupported board a database row or the scan matched, 0 for none |
 | `unsupported_reason` | that board's name and the reason, empty for none |
 | `port1_default`, `port2_default` | the controller each port's table row names: `pad`, `paddle`, `sports` or `lphaser` |
+| `ram_size` | the RAM the board answers in the CPU's window: 32768 on the Megacart and 0 on every other board, whose window the profile rather than the board decides |
 
 Each header field from `checksum` to `rom_size_code` is `none` when the image has no ROM header. `md5` is the
 RetroAchievements hash for both machines: the MD5 of the whole file, copier header included. `crc32` is the value
@@ -407,8 +408,8 @@ fail establishes gameplay, completion or sound; an audio record only locks our o
 
 Each observation prints its frame, normalized kind/address and observed hash alongside
 display/distinct/fault facts. Expected values stay in the accepted file. The execution
-line reports resolved machine/region/TV/FM (`fm=1` off, `fm=2` on)/video/board, both devices by name (`port1=sports`), cap, behaviour revision
-and SHA-256 of input bytes (the empty digest without a script). The first fault remains
+line reports resolved machine/region/TV/FM (`fm=1` off, `fm=2` on)/video/board, both devices by name (`port1=sports`), cap, behaviour revision,
+the system RAM window's length, and SHA-256 of input bytes (the empty digest without a script). The first fault remains
 a diagnostic and does not stop the capped run. `--trace`, `--mailbox`, `--bench` and
 `--probe` conflict with `--expect`. A signal before an expected frame is infrastructure
 failure; mismatches exit 3, unsupported capabilities 77, invalid syntax 2 and I/O errors 1.
@@ -431,7 +432,7 @@ diagnose 3 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `first_nonblank` | the first call after which the native crop holds two or more distinct RGB444 values (the first non-blank picture) |
 | `first_change` | the first call whose crop differs from call 1's, the event that makes `boots@F` see two distinct pictures |
 | `distinct600`, `distinct1800` | distinct crops seen by call 600 and by call 1800, counted up to 8 |
-| `ram` | `live` when the work RAM at `$C000..$DFFF` (8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000) differs between calls 1740 and 1800, else `still` |
+| `ram` | `live` when the work RAM at `$C000..$DFFF` (8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000, 2 KiB on the SC-3000, or 8 KiB of the Megacart's 32 KiB `$8000-$FFFF` window) differs between calls 1740 and 1800, else `still` |
 | `fault`, `dev`, `pc` | the first fault's kind, device and address as under [First fault](#first-fault), `pc` as four uppercase hex digits |
 | `pcslot` | where `pc` sat: 0 for `$0000..$00FF`, 1 for `$0100..$3FFF`, 2 for `$4000..$7FFF`, 3 for `$8000..$BFFF`, 4 for `$C000..$FFFF` |
 | `where` | the kind of address the fault names, from its device: `rom` and `slot2` for the cartridge below and from `$8000`, `ram`, `mapper`, `cpu`, `vdp` or `unknown` |

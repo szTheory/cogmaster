@@ -87,6 +87,32 @@ if(CMAKE_SCRIPT_MODE_FILE)
     file(WRITE "${OUT}/play.input" "${script}${extra}")
     check(0 "predicate.*pass" "ram@14:$C200=02\n" --input "${OUT}/play.input" "${FIXTURES}/boot_to_play.sms")
   endif()
+  # Fault prevented: the owned 4 MiB image's 32 KiB window going unproved because the fixture is
+  # absent and the play is silently skipped. A skip would leave ram_size=32768 untested, so an
+  # absent fixture fails loudly instead. Button 1 held on frame 1 reaches the fixture's two-entry
+  # menu, and the pinned frame proves the picture rather than a vacuous pass.
+  if(NOT EXISTS "${FIXTURES}/megacart_4m.bin")
+    message(FATAL_ERROR "the owned 4 MiB fixture is missing: ${FIXTURES}/megacart_4m.bin")
+  endif()
+  set(megacart_input "p1=10 p2=00 pause=0 reset=0 start=0\n")
+  foreach(i RANGE 2 10)
+    string(APPEND megacart_input "p1=00 p2=00 pause=0 reset=0 start=0\n")
+  endforeach()
+  file(CONFIGURE OUTPUT "${OUT}/megacart.input" CONTENT "${megacart_input}" NEWLINE_STYLE UNIX @ONLY)
+  file(CONFIGURE OUTPUT "${OUT}/megacart.expect" CONTENT "frame@10=${PIN0}\n" NEWLINE_STYLE UNIX @ONLY)
+  execute_process(COMMAND ${EMULATOR} "${RUN}" --frames 10 --expect "${OUT}/megacart.expect"
+    --machine sc3000 --video-mode sms --region ntsc-u --input "${OUT}/megacart.input"
+    "${FIXTURES}/megacart_4m.bin"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0" OR NOT out MATCHES "predicate.*pass"
+      OR NOT out MATCHES "execution machine=5 [^\n]*video=1[^\n]*mapper=11[^\n]*ram_size=32768\n")
+    message(FATAL_ERROR "the 4 MiB play: expected exit 0, a passing predicate and machine=5 video=1 mapper=11 ram_size=32768, got ${rc}: ${out}${err}")
+  endif()
+  execute_process(COMMAND ${EMULATOR} "${RUN}" --frames 2 --expect "${OUT}/card.expect"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0" OR NOT out MATCHES "execution machine=1 [^\n]*ram_size=8192\n")
+    message(FATAL_ERROR "the test-card contrast: expected exit 0 and machine=1 ram_size=8192, got ${rc}: ${out}${err}")
+  endif()
   message(STATUS "predicate pass/mismatch/usage/refusal/infrastructure and HALT smoke controls passed")
   return()
 endif()
@@ -95,5 +121,6 @@ cogmaster_add_test(NAME runner.expect.predicates
   COMMAND ${CMAKE_COMMAND} -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${expect_emulator}"
     -DOUT=${PROJECT_BINARY_DIR}/tests/expect -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
     -DSEEDS=${PROJECT_BINARY_DIR}/tests/seeds
-    -DINPUT=${PROJECT_BINARY_DIR}/tests/play.input -P ${CMAKE_CURRENT_LIST_FILE}
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/play.input -DPIN0=${COGMASTER_MEGACART_MENU_BLOCK0_SHA256}
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)

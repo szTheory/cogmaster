@@ -14,9 +14,10 @@ Unknown/unsupported geometry provides no persistent span. `identified` means a w
 identity string, empty on a miss. `title` is always empty: titles live in `tests/compat/catalog.tsv`, not in the
 core. A database hit sets `board_source` to `COGMASTER_BOARD_SOURCE_DB`. A database row may be unsupported by
 design: the probe returns `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` with `board` 0, the row's slot id in
-`unsupported_id` and `<slot>: <reason>` in `unsupported_reason`. `video_mode` carries a verified GG SMS-mode fact.
+`unsupported_id` and `<slot>: <reason>` in `unsupported_reason`. `video_mode` carries a verified GG SMS-mode fact, and SMS video on the 4 MiB Megacart.
 Old 52-byte output tags leave the appended fields untouched. AUTO machine/region use table/header facts
-before defaults; explicit choices win. These facts are independent of compatibility-ledger membership.
+before defaults; explicit choices win, and an exact 2 or 4 MiB body is decided by its size before the header
+and the SC-3000 signature. These facts are independent of compatibility-ledger membership.
 The probe reads only the `n` bytes
 at `image`, never changes them, and gives the same answer for the same bytes. It returns
 `COGMASTER_STATUS_ERR_ARGUMENT` for a NULL `image` or `out`, `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` outside the
@@ -31,7 +32,7 @@ every other field filled when no supported board fits.
 | `checksum`, `checksum_ok` | the header's checksum, and 1 when it matches the sum over the range its size code names |
 | `product_code`, `version` | the product number (decimal) and the version nibble |
 | `region_code`, `rom_size_code` | the header's region and size nibbles |
-| `machine_guess`, `region_guess` | the machine and region the region code names (`COGMASTER_MACHINE_*`, `COGMASTER_REGION_*`), or 0 |
+| `machine_guess`, `region_guess` | the machine and region the region code names (`COGMASTER_MACHINE_*`, `COGMASTER_REGION_*`), or 0; an exact 4 MiB body sets `COGMASTER_MACHINE_SC3000` and region 0 |
 | `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10) or `COGMASTER_BOARD_MEGACART` (11); 0 for none |
 | `board_source` | what chose the board: `COGMASTER_BOARD_SOURCE_DB` (1, the table), `COGMASTER_BOARD_SOURCE_HEADER` (2), `COGMASTER_BOARD_SOURCE_HEURISTIC` (3, the scan) or `COGMASTER_BOARD_SOURCE_DEFAULT` (4, a size rule or no sign of another board); 0 when no board was chosen |
 | `board_candidate` | the board the scan pointed at, 0 for none; named even when the scan refused |
@@ -42,15 +43,18 @@ step decided:
 
 1. When the size is 512 bytes past a multiple of 16 KiB, the first 512 bytes are a copier's header and are skipped.
 2. The whole-image SHA-1 is looked up in the table (`board_source` database).
-3. A Codemasters header at `$7FE0` (page count, BCD date, checksum and its complement, `$7FEF` zero) gives the
+3. The body length, measured after any copier header, is checked against the SC-3000's two exact sizes: exactly
+   4 MiB is the Megacart, exactly 2 MiB is the Multicart refused by name with its slot, and any other body over
+   1 MiB is refused by size (default). The length alone decides, before any header or signature is consulted.
+4. A Codemasters header at `$7FE0` (page count, BCD date, checksum and its complement, `$7FEF` zero) gives the
    Codemasters board (header).
-4. An 8 KiB image whose header names the Game Gear is refused, and so is any 8 KiB image loaded as a Game Gear
+5. An 8 KiB image whose header names the Game Gear is refused, and so is any 8 KiB image loaded as a Game Gear
    (default).
-5. A valid ROM header at `$7FF0`, `$3FF0` or `$1FF0` (the magic, a region code of 3 to 7, a matching checksum and a
+6. A valid ROM header at `$7FF0`, `$3FF0` or `$1FF0` (the magic, a region code of 3 to 7, a matching checksum and a
    checksum range inside the image) settles it: no mapper up to 48 KiB, else the Sega mapper (header). A header
    with a wrong checksum counts for nothing here.
-6. An image of at most 48 KiB has no mapper (default).
-7. Otherwise the first 32 KiB are scanned (heuristic, or default when nothing points elsewhere).
+7. An image of at most 48 KiB has no mapper (default).
+8. Otherwise the first 32 KiB are scanned (heuristic, or default when nothing points elsewhere).
 
 The scan counts `LD (nn),A` store sites at instruction boundaries, so a `$32` that is an operand does not count.
 It sorts the targets into families: Sega `$FFFC`-`$FFFF`, Korean `$A000`, Zemina and Nemesis `$0001`-`$0003`,
@@ -86,6 +90,8 @@ The boards:
 - **4 PAK.** Three registers pick 16 KiB banks, each modulo the bank count: `$3FFE` for `$0000`-`$3FFF`, `$7FFF` for
   `$4000`-`$7FFF` and `$BFFF` for `$8000`-`$BFFF`, where bits 5 and 4 of the `$3FFE` value are added to the `$BFFF`
   value. Every slot starts on bank 0. The Sega registers at `$FFFD`-`$FFFF` also page it, as MAME does.
+
+The SC-3000's 4 MiB Megacart banks in 32 KiB steps and is described under the SG-1000 RAM-window section below.
 
 The six boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the image. On an
 image whose size is not a power of two a register write past the end also records a `mapper_range` fault. Korean
@@ -131,7 +137,15 @@ An SC-3000 image is identified by its catalog hash, an exact 2 or 4 MiB body, a 
 then the two SC-3000 signatures, in that order: a 4 MiB body is the Megacart and a 2 MiB body is
 refused by name with its slot, while any other body over 1 MiB is refused by size. The size rule
 outranks the header for those two lengths, so a 4 MiB image whose first block holds an SMS or Game
-Gear header still runs as the Megacart. A Megacart is
+Gear header still runs as the Megacart. An I/O write to any port in `$E0-$FF` latches the raw byte in a
+74LS373; the block is `(D4-D0) | (D6 << 5) | (D7 << 6)` with D5 unused, so D6 is A20 and D7 selects one of
+two EPROM halves over 128 32 KiB blocks. Power-on and a power reset select block 127 at offset `$3F8000`, a
+soft reset holds the latch, and a memory write below `$C000` never latches a block. The latch is a decoded
+cartridge register: it records no fault and is not counted as an unmapped port. The board carries
+`COGMASTER_PERSISTENCE_NONE` with a declared extent of 32768 bytes and `COGMASTER_GEOMETRY_NONE`. Sources:
+preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2's Megacart row, which carries the vendor page's
+"32KB of RAM from `$8000` to `$FFFF`", and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE.
+A Megacart is
 accepted on the SC-3000 profile only; every other profile refuses it with
 `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SG-1000, SG-1000 II and Mark III `/WR` + `/MREQ`
 inference is not claimed. The signature can select the machine for an unregistered headerless image

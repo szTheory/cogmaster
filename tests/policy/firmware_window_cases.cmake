@@ -3,7 +3,7 @@
 # over 8 KiB, so every 32-byte window holds 32 distinct values (the step is odd), and it repeats every 256 bytes.
 set(fwin ${PROJECT_BINARY_DIR}/policy/fwin)
 file(REMOVE_RECURSE ${fwin})
-file(MAKE_DIRECTORY ${fwin}/dump ${fwin}/dump_end ${fwin}/dump_low ${fwin}/dump_none)
+file(MAKE_DIRECTORY ${fwin}/dump ${fwin}/dump_end ${fwin}/dump_low ${fwin}/dump_none ${fwin}/dump_big)
 # The directory variable's name is built in pieces so no file under tests holds it.
 set(fwin_var COGMASTER_BIOS)
 string(APPEND fwin_var _DIR)
@@ -21,6 +21,17 @@ function(fwin_make name script)
 endfunction()
 fwin_dump(${fwin}/dump/own.bin 8192)
 fwin_dump(${fwin}/dump_end/end.bin 8160)
+# A 4,194,816-byte high-entropy dump, the inclusive ceiling: byte i = (i*37+11) mod 256 (an odd step, so every 32-byte
+# window holds 32 distinct values). Written straight to its file by an awk %c loop, never through a shell variable; the big dump uses an LCG so its windows are not periodic.
+function(fwin_dump_big path)
+  # An LCG whose state period exceeds the file, so the dump holds ~4.19M distinct 32-byte windows
+  # and the external sort/join is exercised at the scale a real image produces.
+  fwin_sh([=[LC_ALL=C awk 'BEGIN{for(i=0;i<4194816;i++){x=(i*1103515245+12345)%2147483648; printf "%c", int(x/65536)%256}}' > "$1"]=] ${path})
+endfunction()
+fwin_dump_big(${fwin}/dump_big/big.bin)
+# Fault prevented: a 4 MiB dump ignored, or a window missed because the scan's window set grew too large to hold. The
+# planted slice is a direct 64-byte copy of the dump, so its windows are dump windows.
+fwin_sh([=[{ printf odd; tail -c +102 "$2" | head -c 64; printf x; } > "$1"]=] ${fwin}/big_hit.bin ${fwin}/dump_big/big.bin)
 fwin_sh([=[head -c 64 /dev/zero | tr '\000' A > "$1"]=] ${fwin}/dump_low/low.bin)
 # Slices of the dump start at byte 101: its neighbours 0x7f (before) and 0x1f (after 31 bytes) are not 'x', so the
 # 31-byte control cannot grow into a 32-byte window through its bracketing bytes.
@@ -42,23 +53,41 @@ fwin_repo(history commit)
 # Fault prevented: a control that passes on an unrelated error, or a scan that reports more than a target's name. The
 # failing controls match the whole output, so any extra byte, offset, window or dump path fails them.
 function(fwin_case name mode regex)
-  string(REPLACE ";" "$<SEMICOLON>" cmd "${ARGN}")
+  # A trailing bare integer is the timeout; every existing row keeps the 20 s floor, and the 4 MiB controls pass 120.
+  set(fwin_args ${ARGN})
+  set(timeout 20)
+  list(LENGTH fwin_args fwin_argc)
+  if(fwin_argc GREATER 0)
+    math(EXPR fwin_last "${fwin_argc} - 1")
+    list(GET fwin_args ${fwin_last} fwin_tail)
+    if(fwin_tail MATCHES "^[0-9]+$")
+      set(timeout ${fwin_tail})
+      list(REMOVE_AT fwin_args ${fwin_last})
+    endif()
+  endif()
+  string(REPLACE ";" "$<SEMICOLON>" cmd "${fwin_args}")
   # Timeout: 20 s floor; 2 x 0.16 s, slowest of 37 runs, runs 43049044281 and 43082065462 (the seven tree controls: 0.15 s).
+  # Provisional 120 s for the 4 MiB controls: 2 x 17 s, the scan measured at 4,194,816 bytes in this plan.
   if(mode MATCHES "^FAIL")
     set(code 1) # FAIL expects exit 1 (a window found), FAIL2 exit 2 (the scan could not finish)
     if(mode STREQUAL FAIL2)
       set(code 2)
     endif()
-    cogmaster_add_test(NAME policy.firmware_window.${name} LABELS hygiene policy TIMEOUT 20
+    cogmaster_add_test(NAME policy.firmware_window.${name} LABELS hygiene policy TIMEOUT ${timeout}
       COMMAND ${CMAKE_COMMAND} "-DCMD=${cmd}" -DCODE=${code} "-DREGEX=${regex}" -P ${policy_scripts}/expect_fail.cmake)
   else()
-    cogmaster_add_test(NAME policy.firmware_window.${name} COMMAND ${ARGN} LABELS hygiene policy TIMEOUT 20)
+    cogmaster_add_test(NAME policy.firmware_window.${name} COMMAND ${fwin_args} LABELS hygiene policy TIMEOUT ${timeout})
     set_tests_properties(policy.firmware_window.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
   endif()
 endfunction()
 set(fwin_line "^firmware window: dump 1 \\(8192 bytes\\) matches [^ \n]+\n$")
 set(fwin_hook "firmware window: dump 1 \\(8192 bytes\\) matches")
 set(fwin_scan ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/firmware-window.sh)
+# The 4,194,816-byte dump is counted, not ignored, and a window planted in it is found; the same dump against the clean
+# text reports 1 compared, 0 ignored. Both carry the 120 s timeout through fwin_case's trailing argument.
+set(fwin_big_line "^firmware window: dump 1 \\(4194816 bytes\\) matches [^ \n]+\n$")
+fwin_case(big_dump FAIL "${fwin_big_line}" ${fwin_scan} ${fwin}/dump_big ${fwin}/big_hit.bin 120)
+fwin_case(big_clean PASS "firmware window: 1 compared, 0 ignored" ${fwin_scan} ${fwin}/dump_big ${fwin}/clean.txt 120)
 fwin_case(hit FAIL "${fwin_line}" ${fwin_scan} ${fwin}/dump ${fwin}/hit.bin)
 fwin_case(array FAIL "${fwin_line}" ${fwin_scan} ${fwin}/dump ${fwin}/array.txt)
 fwin_case(w32 FAIL "${fwin_line}" ${fwin_scan} ${fwin}/dump ${fwin}/w32.bin)

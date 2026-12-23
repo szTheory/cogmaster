@@ -28,7 +28,8 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-20 state of a test-card Master System 2 is
-293604 bytes, of an SG-1000 286436 and of an SC-3000 287460. States saved in the previous format are refused with a version error; battery saves are
+293604 bytes, of an SG-1000 286436, of an SC-3000 287460 and of a 4 MiB Megacart 320228, the SC-3000's
+size plus the board's 32 KiB of cartridge RAM. States saved in the previous format are refused with a version error; battery saves are
 unaffected.
 
 ## What a state is
@@ -52,8 +53,9 @@ pressed; bits 84 to 95 are reserved. The ghost mask is derived from the keys at 
 a load, so it is never saved.
 
 The cartridge-RAM field holds whatever the loaded board carries. On an SG-1000 RAM-window board that is the
-8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; the state adds no board
-field and stays format 20.
+8 KiB or 2 KiB window buffer, saved in the same bytes as any other cartridge RAM; on a Megacart it is the
+board's 32 KiB, and the block latch travels in the board registers as a 0-255 byte that powers on at block
+127 and is held by a soft reset. The state adds no board field and stays format 20.
 
 The pixel layout is G. It saves three pixel buffers, because each one can be shown or read before the
 renderer rewrites it:
@@ -179,7 +181,8 @@ header does not know stays at the zero you wrote.
   the battery query, the audio drain, the board constants and `cogmaster_cart_info`, the Sega EEPROM board,
   the axis fields, the Light Phaser, `bios` and `bios_size`, and the size-tagged struct rules. API 15 adds
   the state calls and `cogmaster_get_system_ram`; API 16 adds `COGMASTER_MACHINE_SG1000`; API 21 adds
-  `COGMASTER_MACHINE_SC3000`; API 22 adds the `keys[3]` keyboard-matrix bitmap and the public key input. See
+  `COGMASTER_MACHINE_SC3000`; API 22 adds the `keys[3]` keyboard-matrix bitmap and the public key input;
+  API 23 adds `COGMASTER_BOARD_MEGACART`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.

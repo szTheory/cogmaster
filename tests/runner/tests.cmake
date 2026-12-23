@@ -61,6 +61,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       "board_source=(db|header|heuristic|default|none)\nboard_candidate=[a-z0-9_]+\nscan_sega=[0-9]+\n"
       "scan_candidate=[0-9]+\nscan_runner_up=[0-9]+\nunsupported_id=[0-9]+\nunsupported_reason=[^\n]*\n"
       "port1_default=(pad|paddle|sports|lphaser)\nport2_default=(pad|paddle|sports|lphaser)\n"
+      "ram_size=[0-9]+\n"
       "$")
     string(CONCAT form ${form})
     if(NOT out MATCHES "${form}")
@@ -956,7 +957,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(0 "mapper=[0-9]+ port1=pad port2=sports " ${SEEDS}/di-halt.sms --frames 2
       --expect ${OUT} --port2 sports)
     probe(${SEEDS}/di-halt.sms)
-    if(NOT out MATCHES "unsupported_reason=[^\n]*\nport1_default=pad\nport2_default=pad\n$")
+    if(NOT out MATCHES "unsupported_reason=[^\n]*\nport1_default=pad\nport2_default=pad\nram_size=[0-9]+\n$")
       message(FATAL_ERROR "--probe: pad defaults missing after unsupported_reason in\n${out}")
     endif()
   elseif(CASE STREQUAL "device_default")
@@ -1178,6 +1179,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_key("${out}" size 4194304)
     expect_key("${out}" machine_guess sc3000)
     expect_key("${out}" mapper_guess megacart)
+    expect_key("${out}" ram_size 32768)
     # The Megacart's profile refusal names its own cause, not a console that was never made.
     expect_exit(77 "the Megacart is accepted on the SC-3000 only" --frames 1 --machine sms
       "${megacart_image}")

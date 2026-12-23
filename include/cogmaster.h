@@ -322,8 +322,9 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
    cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and
    mirrors through it. A Megacart returns its 32 KiB of cartridge RAM, the whole
    $8000-$FFFF window, which shadows the SC-3000's 2 KiB. ERR_NO_CONTENT with
-   *data NULL and *length 0 before a load; the pointer is stable across loads and
-   resets. */
+   *data NULL and *length 0 before a load; the pointer is stable across a state
+   load and both resets, not across a new load: a load frees and reallocates the
+   cartridge buffer, so call this again after every load. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with

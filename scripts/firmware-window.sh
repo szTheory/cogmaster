@@ -2,8 +2,9 @@
 # Faults prevented: a 32-byte window of the owner's firmware dump inside a tree file, build output or release zip that could
 # be committed or shipped, and a silent pass: only no dump configured says 0 compared and exits 0; a configured directory
 # that is unusable or holds no dump, an unreadable target and a zip that will not open all fail. Prints ordinals, sizes and
-# target names. Usage: firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64, decimal lists, XOR, compression,
-# xxd and hexdump -C layouts, and a dump kept as a zip.
+# target names. The window set is written as 16-hex-digit hashes and sorted on disk, so RAM does not grow with the dump; a
+# hash collision can only add a match, never drop one. Usage: firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64,
+# decimal lists, XOR, compression, xxd and hexdump -C layouts, and a dump kept as a zip.
 set -eu; export LC_ALL=C
 cd "$(git rev-parse --show-toplevel)"
 D=${1:-${COGMASTER_BIOS_DIR-}}; [ $# -gt 0 ] && shift
@@ -20,9 +21,11 @@ targets() {
     [ -f "$z" ] && { mkdir -p "$T/$z" && unzip -qo "$z" -d "$T/$z" 2>/dev/null && find "$T/$z" -type f || echo "$z" >> "$T/u"; }
   done
 }
+: > "$T/dumps"; : > "$T/targets"
 {
-  for f in "$D"/*; do # a dump is a regular file of at most 256 KiB; anything else is counted and ignored
-    if [ -f "$f" ] && [ ! -L "$f" ] && [ "$(wc -c < "$f")" -le 262144 ]; then echo N; rd "$f" dump; else echo I; fi
+  for f in "$D"/*; do # a dump is a regular file of at most a 4 MiB image plus a 512-byte copier header (4,194,816 bytes)
+    if [ -f "$f" ] && [ ! -L "$f" ]; then sz=$(wc -c < "$f"); else sz=; fi
+    if [ -n "$sz" ] && [ "$sz" -le 4194816 ]; then printf 'N %s\n' "$sz"; rd "$f" dump; else echo I; fi
   done
   targets "$@" | while IFS= read -r t; do
     [ -f "$t" ] || continue
@@ -32,16 +35,41 @@ targets() {
     if grep -Iq . "$t"; then printf 'T %s\n' "${t#"$T"/}"; tr -cs '0-9a-fA-F' '\n' < "$t" | grep -E '^([0-9a-fA-F]{2})+$' | tr A-F a-f | fold -w 32; fi
   done
   echo Z
-} | awk '$1=="Z" {z=1; next} $1=="I" {ig++; next} $1=="N" {nd++; d=1; win=""; n=0; delete c; u=0; next} $1=="T" {t=substr($0,3); d=0; win=""; n=0; next}
+} | awk -v W="$T" '
+  # a byte is a pair of lowercase hex digits; a window is 32 consecutive bytes (64 hex digits)
+  function hb(s) { return index("0123456789abcdef", substr(s,1,1))*16 + index("0123456789abcdef", substr(s,2,1)) - 17 }
+  BEGIN { P1=2147483647; P2=2147483629; A31=351420769; B31=537573107; dumps=W "/dumps"; tgts=W "/targets"; OFS="\t" }
+  $1=="Z" { z=1; next }
+  $1=="I" { ig++; next }
+  $1=="N" { nd++; dsz[nd]=$2; d=1; n=0; win=""; h1=0; h2=0; u=0; delete c; next }
+  $1=="T" { t=substr($0,3); d=0; n=0; win=""; h1=0; h2=0; next }
   # every other line holds hex bytes, rolled through a 32-byte window (u = distinct values in a dump window)
-  { for (k=1; k<=NF; k++) for (j=1; j<=length($k); j+=2) { b=substr($k,j,2)
-      if (n<32) n++; else { if (d && --c[substr(win,1,2)]==0) u--; win=substr(win,3) }
-      win=win b
-      if (d) { sz[nd]++; if (c[b]++==0) u++; if (n==32 && u>=8) W[win]=nd }
-      else if (n==32 && (win in W) && !(t in hit)) { hit[t]=bad=1; printf "firmware window: dump %d (%d bytes) matches %s\n", W[win], sz[W[win]], t } } }
-  END { if (!z) { print "firmware window: scan incomplete"; exit 2 }
-    if (!bad && !nd) { print "firmware window: no usable dump file in the directory"; exit 2 }
-    if (!bad) printf "firmware window: %d compared, %d ignored\n", nd, ig; exit bad }' && rc=0 || rc=$?
+  { for (k=1; k<=NF; k++) for (j=1; j<=length($k); j+=2) { b=hb(substr($k,j,2))
+      if (n<32) { n++; win=win substr($k,j,2); h1=(h1*131+b)%P1; h2=(h2*137+b)%P2; if (d && c[b]++==0) u++ }
+      else { b0=hb(substr(win,1,2)); win=substr(win,3) substr($k,j,2)
+        if (d) { if (--c[b0]==0) u-- }
+        h1=((h1-b0*A31)%P1+P1)%P1; h1=(h1*131+b)%P1
+        h2=((h2-b0*B31)%P2+P2)%P2; h2=(h2*137+b)%P2
+        if (d && c[b]++==0) u++ }
+      if (n==32) { h=sprintf("%08x%08x",h1,h2); if (d) { if (u>=8) print h, nd, dsz[nd] >> dumps } else print h, t >> tgts } } }
+  END { printf "%d %d %d\n", z+0, nd+0, ig+0 }' > "$T/status"
+tab=$(printf '\t')
+LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/dumps" -o "$T/dumps.s"
+LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/targets" -o "$T/targets.s"
+matches=0
+if [ -s "$T/dumps.s" ] && [ -s "$T/targets.s" ]; then
+  # join the two hash streams on the hash field; one line per matching target name, in sorted name order
+  LC_ALL=C join -t "$tab" "$T/dumps.s" "$T/targets.s" |
+    awk -F "$tab" '!seen[$4]++ { printf "%s\tfirmware window: dump %d (%d bytes) matches %s\n", $4, $2, $3, $4 }' |
+    LC_ALL=C sort -t "$tab" -k1,1 | cut -f2- > "$T/matches"
+  matches=$(wc -l < "$T/matches")
+fi
+z=0 nd=0 ig=0; read -r z nd ig < "$T/status" || true
+rc=0
+if [ "$z" -ne 1 ]; then echo 'firmware window: scan incomplete'; rc=2
+elif [ "$matches" -eq 0 ] && [ "$nd" -eq 0 ]; then echo 'firmware window: no usable dump file in the directory'; rc=2
+elif [ "$matches" -gt 0 ]; then cat "$T/matches"; rc=1
+else printf 'firmware window: %d compared, %d ignored\n' "$nd" "$ig"; fi
 # a target that could not be read or opened is named and never passes, but the scan has gone on to the later targets
 if [ -s "$T/u" ]; then sed 's/^/firmware window: cannot read /' "$T/u" >&2; [ "$rc" -ne 0 ] || rc=2; fi
 exit "$rc"
