@@ -184,8 +184,8 @@ header does not know stays at the zero you wrote.
   for what each addition means.
 - Behaviour revisions 10 to 30 changed rendering, input, sound, fault recording, the SG-1000 status bits,
   the BIOS window and its page registers, and the sprite state that this format carries, and revision 29
-  adds the SC-3000 machine and its PAL timing while revision 30 adds its keyboard matrix and the writable
-  PPI; [video](hardware/video.md),
+  adds the SC-3000 machine, its PAL timing and the PAL lift for the SG-1000 family, while revision 30 adds
+  its keyboard matrix and the writable PPI; [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 
 State format 10 saved battery generations; from format 18 the generation is derived on apply as above, so
