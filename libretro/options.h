@@ -49,7 +49,7 @@ static struct retro_core_option_v2_definition lr_definitions[] = {
      .desc = "FM sound unit (reload content)",
      .info =
          "Automatic enables the YM2413 for Japanese Master System content only. Takes effect on "
-         "content load; On is Automatic for Game Gear and SG-1000 content.",
+         "content load; On is Automatic for Game Gear, SG-1000 and SC-3000 content.",
      .values = {{"auto", "Automatic"}, {"off", "Off"}, {"on", "On"}, {NULL, NULL}},
      .default_value = "auto"},
     {.key = "cogmaster_port1",
