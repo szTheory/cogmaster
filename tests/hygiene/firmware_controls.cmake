@@ -129,6 +129,23 @@ cogmaster_add_test(NAME policy.firmware_window.padding
   LABELS hygiene policy TIMEOUT 20)
 set_tests_properties(policy.firmware_window.padding PROPERTIES
   PASS_REGULAR_EXPRESSION "firmware window: 1 compared, 0 ignored")
+# Fault prevented: the run filter dropping a genuine window that carries a 24-byte
+# run but 9 distinct values (24 NULs then 8 distinct bytes, a padding-then-code
+# shape), which is not the padding-plus-digit shape. A dump file and a target file
+# hold the same 32 bytes, so the scan must report one match.
+file(MAKE_DIRECTORY ${fc}/dump_run_high)
+fc_sh("{ head -c 24 /dev/zero; printf BCDEFGHI; } > \"$1\"" ${fc}/dump_run_high/run.bin)
+fc_sh("{ head -c 24 /dev/zero; printf BCDEFGHI; } > \"$1\"" ${fc}/run_high_target.bin)
+fc_size(${fc}/dump_run_high/run.bin 32)
+fc_size(${fc}/run_high_target.bin 32)
+set(fc_run_cmd ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/firmware-window.sh ${fc}/dump_run_high ${fc}/run_high_target.bin)
+string(REPLACE ";" "$<SEMICOLON>" fc_run_cmd "${fc_run_cmd}")
+# Timeout: 20 s floor; new test, no runs yet.
+cogmaster_add_test(NAME policy.firmware_window.run_high
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${fc_run_cmd}" -DCODE=1
+    "-DREGEX=^firmware window: dump 1 \\(32 bytes\\) matches [^ \n]+\n$"
+    -P ${policy_scripts}/expect_fail.cmake
+  LABELS hygiene policy TIMEOUT 20)
 # Fault prevented: one unreadable file in the dump directory aborting the scan, so
 # every later comparison is lost. A readable dump sits beside a mode-000 one; a wc
 # shim stands in for the permission error, so the control holds for a privileged
