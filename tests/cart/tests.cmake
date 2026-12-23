@@ -132,7 +132,8 @@ target_link_libraries(cogmaster-test-megacart-load PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-megacart-load)
 # Fault prevented: a 4 MiB body that is not exactly 4 MiB loading, the copier strip applying at any
 # page offset, a refused load that allocates or changes the instance, a 4 MiB body loading on a
-# profile that is not the SC-3000, or a jammed 4 MiB guest holding a frame past its deadline.
+# profile that is not the SC-3000, a signed body (block 0 carrying a Castle signature) loading on a
+# non-SC-3000 profile, or a jammed 4 MiB guest holding a frame past its deadline.
 # Timeout: 30 s floor; the body is 4 MiB, so the hash, the copy and the frame are linear over it.
 cogmaster_add_test(NAME cart.megacart.limits COMMAND cogmaster-test-megacart-load limits
   LABELS cart portable TIMEOUT 30)

@@ -184,6 +184,17 @@ static void test_limits(void)
     CHECK_EQ_U64(m->cart.ram_size, 32768u);
     CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
 
+    /* While block 0 still carries that Castle signature, the machine gate before cart_copy
+       refuses the body on every profile but the SC-3000, with no cartridge allocation. */
+    expect_refused("signed 4 MiB on SMS2", m, image, BODY, COGMASTER_MACHINE_SMS2,
+                   COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+    expect_refused("signed 4 MiB on SMS1", m, image, BODY, COGMASTER_MACHINE_SMS1,
+                   COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+    expect_refused("signed 4 MiB on GG", m, image, BODY, COGMASTER_MACHINE_GG,
+                   COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+    expect_refused("signed 4 MiB on SG-1000", m, image, BODY, COGMASTER_MACHINE_SG1000,
+                   COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+
     /* A hostile 4 MiB body: the reset vector in block 127 jumps to a DI; HALT
        that nothing can wake, so the frame deadline is the only way out. */
     uint8_t *block = image + (size_t)127u * BLOCK;
