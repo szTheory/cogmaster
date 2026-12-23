@@ -22,9 +22,11 @@ endfunction()
 fwin_dump(${fwin}/dump/own.bin 8192)
 fwin_dump(${fwin}/dump_end/end.bin 8160)
 # A 4,194,816-byte high-entropy dump, the inclusive ceiling: byte i = (i*37+11) mod 256 (an odd step, so every 32-byte
-# window holds 32 distinct values). Written straight to its file by an awk %c loop, never through a shell variable.
+# window holds 32 distinct values). Written straight to its file by an awk %c loop, never through a shell variable; the big dump uses an LCG so its windows are not periodic.
 function(fwin_dump_big path)
-  fwin_sh([=[LC_ALL=C awk 'BEGIN{for(i=0;i<4194816;i++)printf "%c",(i*37+11)%256}' > "$1"]=] ${path})
+  # An LCG whose state period exceeds the file, so the dump holds ~4.19M distinct 32-byte windows
+  # and the external sort/join is exercised at the scale a real image produces.
+  fwin_sh([=[LC_ALL=C awk 'BEGIN{for(i=0;i<4194816;i++){x=(i*1103515245+12345)%2147483648; printf "%c", int(x/65536)%256}}' > "$1"]=] ${path})
 endfunction()
 fwin_dump_big(${fwin}/dump_big/big.bin)
 # Fault prevented: a 4 MiB dump ignored, or a window missed because the scan's window set grew too large to hold. The

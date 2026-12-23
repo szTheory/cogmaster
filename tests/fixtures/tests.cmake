@@ -823,6 +823,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endif()
     set(host_check "")
     if(CHECK_RAM)
+      # The host reads the 9th argument as the pad and the 10th as `ram`, so a CHECK_RAM
+      # without PAD would pass `ram` as the pad and silently skip the board/RAM assertions.
+      if(NOT PAD)
+        message(FATAL_ERROR "host_frame: CHECK_RAM needs PAD, or the host takes 'ram' as the pad and skips the RAM assertions")
+      endif()
       set(host_check ram)
     endif()
     execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE} ${host_pad} ${host_check}
