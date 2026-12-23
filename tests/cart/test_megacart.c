@@ -93,6 +93,34 @@ static cogmaster_cart_info new_info(void)
     return info;
 }
 
+/* A fresh instance running the constructed 4 MiB body on the SC-3000. */
+static cogmaster *load_megacart(void)
+{
+    cogmaster *m = make_instance();
+    CHECK(m != NULL);
+    if (m == NULL)
+        return NULL;
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = body;
+    media.image_size = BODY;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* The block the window selects, proved by the stamp the body carries at $0100: the block number,
+   its complement and the EPROM half, read through the bus, with the block's first byte at $0000. */
+static void check_block(cogmaster *m, uint32_t block)
+{
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), (uint8_t)block);
+    CHECK_EQ_U64(cogmaster__bus_read(m, STAMP), (uint8_t)block);
+    CHECK_EQ_U64(cogmaster__bus_read(m, STAMP + 1u), (uint8_t)~block);
+    CHECK_EQ_U64(cogmaster__bus_read(m, STAMP + 2u), (uint8_t)(block >> 6));
+    CHECK_EQ_U64(m->cart.rom[block << 15], (uint8_t)block);
+}
+
 /* A 4 MiB body probes and loads as the Megacart, its power-on reset selects block 127, and a soft
    reset holds whatever block the latch last named. */
 static void test_load(void)
@@ -179,6 +207,103 @@ static void test_load(void)
         CHECK_EQ_U64(refused.unsupported_id, 23u);
         CHECK(strncmp(refused.unsupported_reason, "multicart: ", 11u) == 0);
     }
+}
+
+/* The 32 KiB window: D4-D0 are the low five block bits, D6 is A20 and D7 selects the EPROM half, so
+   D5 is unused, $40 adds 32, $80 and $C0 add 64 and 96, and the top of each field reads 31, 63 and
+   127. The window is bounded by the image, and $8000-$FFFF reads $FF until the RAM window lands. */
+static void test_window(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    cogmaster *m = load_megacart();
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    static const struct {
+        uint8_t latch;
+        uint32_t block;
+    } matrix[] = {
+        {0x00u, 0u},  {0x20u, 0u},  {0x40u, 32u}, {0x80u, 64u},  {0xC0u, 96u},
+        {0x1Fu, 31u}, {0x3Fu, 31u}, {0x7Fu, 63u}, {0xFFu, 127u},
+    };
+    for (size_t k = 0; k < sizeof matrix / sizeof matrix[0]; k++) {
+        cogmaster__io_out(m, 0xE0u, matrix[k].latch);
+        CHECK_EQ_U64(m->mapper.ctrl, matrix[k].latch);
+        check_block(m, matrix[k].block);
+    }
+    /* The 32 KiB RAM window at $8000-$BFFF is phase 57 and reads $FF; $C000 and up is work RAM. */
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x8000u), 0xFFu);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0xBFFFu), 0xFFu);
+
+    /* Block 127 reads the image's last byte; block 0 reads its own stamp. */
+    cogmaster__io_out(m, 0xE0u, 0xFFu);
+    m->cart.rom[BODY - 1u] = 0xA5u;
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x7FFFu), 0xA5u);
+    cogmaster__io_out(m, 0xE0u, 0x00u);
+    check_block(m, 0u);
+
+    /* The image bound: reduced to exactly the block-127 base, $0000 sits on the boundary and the
+       arm returns $FF, as it does at $7FFF even though the buffer holds $A5. */
+    cogmaster__io_out(m, 0xE0u, 0xFFu);
+    m->cart.size = 0x3F8000u;
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 0xFFu);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x7FFFu), 0xFFu);
+    m->cart.size = BODY;
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 127u);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x7FFFu), 0xA5u);
+
+    cogmaster_destroy(m);
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
+}
+
+/* Power-on selects block 127 and a power reset returns it there; a soft reset holds the latch,
+   because the 74LS373 has no reset line; and a saved latch loads back at format 20. */
+static void test_reset(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    cogmaster *m = load_megacart();
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    cogmaster__io_out(m, 0xE0u, 0x05u);
+    CHECK_EQ_U64(m->mapper.ctrl, 5u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    check_block(m, 127u);
+
+    cogmaster__io_out(m, 0xE0u, 0x05u);
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->mapper.ctrl, 5u);
+    check_block(m, 5u);
+
+    size_t size = cogmaster_state_size(m);
+    CHECK(size > 0u);
+    uint8_t *buf = size != 0u ? (uint8_t *)malloc(size) : NULL;
+    CHECK(buf != NULL);
+    if (buf != NULL) {
+        CHECK_EQ_U64(cogmaster_state_save(m, buf, size), COGMASTER_STATUS_OK);
+        /* The header's format version is two little-endian bytes at offset 8. */
+        CHECK_EQ_U64(buf[8], 20u);
+        CHECK_EQ_U64(buf[9], 0u);
+        cogmaster__io_out(m, 0xE0u, 0x00u);
+        CHECK_EQ_U64(m->mapper.ctrl, 0u);
+        CHECK_EQ_U64(cogmaster_state_load(m, buf, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->mapper.ctrl, 5u);
+        check_block(m, 5u);
+        free(buf);
+    }
+    cogmaster_destroy(m);
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
 }
 
 /* The block latch is an I/O write: any port $E0-$FF on the SC-3000 stores the raw byte with no
@@ -322,9 +447,8 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"latch", test_latch},
-    {"load", test_load},
-    {"refusals", test_refusals},
+    {"latch", test_latch}, {"load", test_load},     {"refusals", test_refusals},
+    {"reset", test_reset}, {"window", test_window},
 };
 
 int main(int argc, char **argv)

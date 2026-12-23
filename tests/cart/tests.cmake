@@ -113,6 +113,14 @@ cogmaster_add_test(NAME cart.megacart.latch COMMAND cogmaster-test-megacart latc
 # allocates the cartridge buffer anyway.
 cogmaster_add_test(NAME cart.megacart.refusals COMMAND cogmaster-test-megacart refusals
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a power reset that does not select block 127, a soft reset that clears a latch
+# with no reset line, or a saved latch refused on load.
+cogmaster_add_test(NAME cart.megacart.reset COMMAND cogmaster-test-megacart reset
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a latch value selecting a block other than the stamp names (D5 unused, D6 the
+# A20 bit, D7 the EPROM half), a window reading past the image, or $8000-$FFFF answering ROM.
+cogmaster_add_test(NAME cart.megacart.window COMMAND cogmaster-test-megacart window
+  LABELS cart portable TIMEOUT 30)
 
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads

@@ -109,6 +109,8 @@ cart.generator.catalog	cart
 cart.megacart.latch	cart,portable
 cart.megacart.load	cart,portable
 cart.megacart.refusals	cart,portable
+cart.megacart.reset	cart,portable
+cart.megacart.window	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
