@@ -11,6 +11,7 @@
 #include "cartdb.h"
 #include "internal.h"
 #include "../check.h"
+#include "../core/state_size.h"
 
 #define BODY 4194304u
 #define BLOCK 32768u
@@ -521,12 +522,90 @@ static void test_refusals(void)
     body = NULL;
 }
 
+/* The Megacart's state: the measured size, the block latch and the whole 32 KiB of cartridge RAM
+   round-trip at format 20, a state saved on one board loads on another, and a Megacart state is
+   refused on a plain SC-3000. */
+static void test_state(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    cogmaster *m = load_megacart();
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    size_t size = cogmaster_state_size(m);
+    CHECK_EQ_U64(size, STATE_MEGACART_SIZE);
+    static uint8_t state[STATE_MEGACART_SIZE];
+    static uint8_t saved[BLOCK];
+    static const uint8_t latches[4] = {0x00u, 0x05u, 0x40u, 0xFFu};
+    static const uint32_t blocks[4] = {0u, 5u, 32u, 127u};
+    uint8_t last_latch = 0u;
+    uint32_t last_block = 0u;
+    for (size_t k = 0; k < 4u; k++) {
+        uint8_t v = latches[k];
+        cogmaster__io_out(m, 0xE0u, v);
+        CHECK_EQ_U64(m->mapper.ctrl, v);
+        for (uint32_t i = 0; i < BLOCK; i++)
+            cogmaster__bus_write(m, (uint16_t)(0x8000u + i), (uint8_t)(i * 7u + v));
+        memcpy(saved, m->cart.ram, BLOCK);
+        CHECK_EQ_U64(cogmaster_state_save(m, state, size), COGMASTER_STATUS_OK);
+        /* A different latch and a window clobbered at every address, then the saved state back. */
+        cogmaster__io_out(m, 0xE0u, (uint8_t)(v ^ 0x3Fu));
+        for (uint32_t i = 0; i < BLOCK; i++)
+            cogmaster__bus_write(m, (uint16_t)(0x8000u + i), (uint8_t)(i * 13u + 0x5Au));
+        uint8_t *before = NULL;
+        size_t before_len = 0;
+        CHECK_EQ_U64(cogmaster_get_system_ram(m, &before, &before_len), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(m, state, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->mapper.ctrl, v);
+        check_block(m, blocks[k]);
+        CHECK(memcmp(m->cart.ram, saved, BLOCK) == 0);
+        /* The accessor's pointer is the board's RAM buffer and the load does not move it. */
+        uint8_t *after = NULL;
+        size_t after_len = 0;
+        CHECK_EQ_U64(cogmaster_get_system_ram(m, &after, &after_len), COGMASTER_STATUS_OK);
+        CHECK(after == before);
+        CHECK_EQ_U64(after_len, 32768u);
+        last_latch = v;
+        last_block = blocks[k];
+    }
+    /* A state saved on one Megacart loads on another: the latch, the selected block and the window
+       come back unchanged. */
+    cogmaster *m2 = load_megacart();
+    if (m2 != NULL) {
+        CHECK_EQ_U64(cogmaster_state_load(m2, state, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m2->mapper.ctrl, last_latch);
+        check_block(m2, last_block);
+        CHECK_EQ_U64(cogmaster__bus_read(m2, 0x8000u), saved[0]);
+        CHECK_EQ_U64(cogmaster__bus_read(m2, 0xC123u), saved[0xC123u - 0x8000u]);
+    }
+    /* The same state is refused on a plain SC-3000: the size check carries the board's RAM. */
+    cogmaster *sc = make_instance();
+    if (sc != NULL) {
+        cogmaster_media media;
+        memset(&media, 0, sizeof media);
+        media.size = (uint32_t)sizeof media;
+        media.machine = COGMASTER_MACHINE_SC3000;
+        CHECK_EQ_U64(cogmaster_load(sc, &media), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(sc, state, size), COGMASTER_STATUS_ERR_STATE_SIZE);
+        cogmaster_destroy(sc);
+    }
+    cogmaster_destroy(m);
+    if (m2 != NULL)
+        cogmaster_destroy(m2);
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
     {"latch", test_latch}, {"load", test_load},     {"refusals", test_refusals},
-    {"reset", test_reset}, {"window", test_window},
+    {"reset", test_reset}, {"state", test_state},   {"window", test_window},
 };
 
 int main(int argc, char **argv)

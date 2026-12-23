@@ -117,6 +117,10 @@ cogmaster_add_test(NAME cart.megacart.refusals COMMAND cogmaster-test-megacart r
 # with no reset line, or a saved latch refused on load.
 cogmaster_add_test(NAME cart.megacart.reset COMMAND cogmaster-test-megacart reset
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a latch, a RAM byte or a state size that does not round-trip, or a Megacart state
+# accepted on a plain SC-3000.
+cogmaster_add_test(NAME cart.megacart.state COMMAND cogmaster-test-megacart state
+  LABELS cart portable TIMEOUT 30)
 # Fault prevented: a latch value selecting a block other than the stamp names (D5 unused, D6 the
 # A20 bit, D7 the EPROM half), a window reading past the image, or $8000-$FFFF answering ROM.
 cogmaster_add_test(NAME cart.megacart.window COMMAND cogmaster-test-megacart window
