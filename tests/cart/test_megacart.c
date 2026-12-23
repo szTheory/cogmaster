@@ -262,7 +262,7 @@ static void test_window(void)
     m->io.mem_ctrl |= 0x10u;
     cogmaster__bus_decode(m);
     CHECK_EQ_U64(cogmaster__bus_read(m, 0xC123u), 0x99u);
-    m->io.mem_ctrl &= (uint8_t)~0x10u;
+    m->io.mem_ctrl &= 0xEFu;
     cogmaster__bus_decode(m);
 
     /* The board shadows the console's 2 KiB rather than merging with it: a board write leaves the

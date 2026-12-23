@@ -168,9 +168,9 @@ static int megacart_window_at(const cogmaster *m, uint16_t addr, uint32_t *offse
 
 /* A device write to work RAM that is not a CPU cycle, so the beam does not move, no fault is
    recorded and the bus last-data byte keeps the value the last CPU cycle left. The decode is the
-   one a CPU write answers: an SG RAM window first, then work RAM when $3E bit 4 leaves it
-   selected, and nothing when it is deselected (SMS-SYSTEM sections 3 and 4). $3E is read
-   directly, never the derived flag. */
+   one a CPU write answers: a board RAM window first (an SG RAM window, or a Megacart's 32 KiB at
+   $8000-$FFFF), then work RAM when $3E bit 4 leaves it selected, and nothing when it is deselected
+   (SMS-SYSTEM sections 3 and 4). $3E is read directly, never the derived flag. */
 void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v)
 {
     uint32_t off;
@@ -262,7 +262,8 @@ static uint8_t bios_read(const cogmaster *m, uint16_t addr)
    window is undriven, a model row with no measurement behind it. On the Game Gear the map is fixed
    by address instead: with b3 clear the 1 KiB BIOS answers $0000-$03FF and the cartridge the rest,
    and with it set the cartridge fills the first 1 KiB too; bits 5, 6 and 7 do not gate the
-   cartridge area there (SMS-SYSTEM section 3). */
+   cartridge area there (SMS-SYSTEM section 3). A board RAM window (an SG RAM window, or a
+   Megacart's 32 KiB at $8000-$FFFF) answers before either slot. */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
