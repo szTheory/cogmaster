@@ -511,7 +511,7 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
            the raw byte; $DC-$DF stay the PPI above, so the arm is after its return. It is a decoded
            cartridge register, not an unmapped port: it records no fault and does not count, and a
            memory write rather than an I/O write reaches only the mapper's no-op arm (MAME
-           src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         if (m->machine == COGMASTER_MACHINE_SC3000 && cogmaster__megacart(m) && p >= 0xE0u) {
             m->mapper.ctrl = v;
             return;

@@ -127,9 +127,11 @@ outside the model. The other three SG-1000 boards remain unsupported, below. Sou
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
 
-An SC-3000 image is identified by its catalog hash, a valid ROM header, an exact 2 or 4 MiB body,
+An SC-3000 image is identified by its catalog hash, an exact 2 or 4 MiB body, a valid ROM header,
 then the two SC-3000 signatures, in that order: a 4 MiB body is the Megacart and a 2 MiB body is
-refused by name with its slot, while any other body over 1 MiB is refused by size. A Megacart is
+refused by name with its slot, while any other body over 1 MiB is refused by size. The size rule
+outranks the header for those two lengths, so a 4 MiB image whose first block holds an SMS or Game
+Gear header still runs as the Megacart. A Megacart is
 accepted on the SC-3000 profile only; every other profile refuses it with
 `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SG-1000, SG-1000 II and Mark III `/WR` + `/MREQ`
 inference is not claimed. The signature can select the machine for an unregistered headerless image

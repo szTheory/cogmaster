@@ -434,7 +434,8 @@ static void test_info(void)
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
     /* Revision 31 adds the Megacart board, its $E0-$FF I/O latch and its
-       32 KiB ROM window, so a 4 MiB image produces a different picture;
+       32 KiB ROM window, and routes a Game Gear's $FFFC-$FFFF writes through
+       the Sega mapper, so a 4 MiB image produces a different picture;
        revision 30 reads the public keyboard matrix on the SC-3000, so the same
        inputs now produce a different picture there; revision 29 adds the
        SC-3000 machine profile (2 KiB of work RAM, no

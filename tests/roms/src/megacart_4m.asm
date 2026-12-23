@@ -13,7 +13,7 @@
 ; Model: the block is (latch & $1F) | ((latch & $C0) >> 1), so D4-D0 are the low
 ; five block bits, D6 is A20 and D7 selects the EPROM half; D5 is unused. Power-on
 ; selects block 127, the top 32 KiB of the second half (MAME
-; src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause; the
+; src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause; the
 ; vendor statement at sc3000-multicart.com/megacart.htm). The bit order is the
 ; project's pinned model, not a value a document spells out.
 ;

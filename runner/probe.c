@@ -189,6 +189,17 @@ int cogmaster__refusal_board(const uint8_t *image, size_t n)
     return 1;
 }
 
+/* The one refusal that is not a console: the image probes to the Megacart board, which the load
+   refused on a profile other than the SC-3000. Prints nothing. */
+int cogmaster__megacart_refused(const uint8_t *image, size_t n)
+{
+    cogmaster_cart_info info;
+    memset(&info, 0, sizeof info);
+    info.size = (uint32_t)sizeof info;
+    return cogmaster_probe(image, n, &info) == COGMASTER_STATUS_OK &&
+           info.board == COGMASTER_BOARD_MEGACART;
+}
+
 /* The table's raw intent: a pad for any code other than the paddle, the sports pad and the
    phaser. */
 static const char *default_name(uint32_t device)

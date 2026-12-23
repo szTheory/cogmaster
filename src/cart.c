@@ -12,7 +12,7 @@
    copier header in front. The body after the strip is at most 4 MiB: the Sega mapper boards
    address at most 1 MiB (SMS-CARTRIDGES section 1), and the Megacart is exactly 4 MiB with its
    own block latch, so a length is never rounded up to reach it (MAME
-   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+   src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
 #define CART_MIN 1024u
 #define CART_BODY_MAX 4194304u
 #define CART_MAX (CART_BODY_MAX + CART_COPIER_HEADER)
@@ -33,7 +33,7 @@
 #define CART_RAM_EEPROM 128u
 /* The SC-3000's own content: the BASIC Level 3 cartridge carries its 29 ASCII
    bytes at $6A20, and the Music Editor "PIANO" or "music" at $0841 (MAME
-   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+   src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
 #define CART_SC_BASIC_SIG 0x6A20u
 #define CART_SC_BASIC_LEN 29u
 #define CART_SC_MUSIC_SIG 0x0841u
@@ -355,7 +355,7 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
 
 /* The SC-3000's two signatures, each read only when the body reaches the end of
    the bytes it names. ASCII bytes, compared as they are (MAME
-   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+   src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
 static int sc3000_signature(const uint8_t *b, size_t body)
 {
     if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN && memcmp(b + CART_SC_BASIC_SIG,
@@ -372,7 +372,7 @@ static int sc3000_signature(const uint8_t *b, size_t body)
 
 /* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
    selected by an I/O latch, and the 2 MiB MkII Multicart, whose latch is not modelled and which is
-   refused by name (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause).
+   refused by name (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause).
  */
 #define CART_SC_MEGACART 4194304u
 #define CART_SC_MULTICART 2097152u
@@ -403,7 +403,7 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
         return cogmaster__cart_fact_to_info(fact, out);
     }
     /* The SC-3000's own two boards are decided by the body's exact length: the 4 MiB Megacart and
-       the 2 MiB MkII Multicart (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit,
+       the 2 MiB MkII Multicart (MAME src/devices/bus/sega8/rom.cpp at the pinned commit,
        BSD-3-Clause). Exact size only, so 4 MiB minus one byte is refused rather than rounded up.
        The band runs after the catalogue hash, whose row reports its header fields, and before the
        SC-3000 signatures and the board guess; the Megacart overwrites the header's guesses because

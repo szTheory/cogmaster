@@ -69,7 +69,7 @@ void cogmaster__mapper_reset(cogmaster *m, int power)
         break;
     case COGMASTER__BOARD_MEGACART:
         /* Power-on selects block 127, the top 32 KiB of the second EPROM at offset $3F8000
-           (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+           (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         p->ctrl = power ? 0xFFu : held;
         break;
     default:
@@ -108,7 +108,7 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
     case COGMASTER__BOARD_MEGACART: {
         /* One of the 128 32 KiB blocks of the two EPROM halves: D4-D0 are the low five block
            bits, D7-D6 the top two through a shift of one, so D6 is A20 and D7 selects the half
-           (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). The
+           (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). The
            32 KiB RAM window at $8000-$FFFF is not modelled yet and reads $FF. */
         if (addr >= 0x8000u)
             return 0xFFu;
@@ -173,7 +173,7 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
     case COGMASTER__BOARD_MEGACART:
         /* The block latch is an I/O write to $E0-$FF, so a memory write below $C000 reaches this
            arm and changes nothing: it can never latch a block (MAME
-           src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         break;
     default:
         cogmaster__mapext_write(m, addr, v);

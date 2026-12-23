@@ -1145,7 +1145,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(0 "^$" --frames 1 --machine sc3000 "${OUT}/halt2k.sg")
   elseif(CASE STREQUAL "probe_sc3000")
     # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
-    # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
+    # src/devices/bus/sega8/rom.cpp at the pinned commit), and nothing else names their
     # machine: the body length selects the console, then a 4 MiB body probes as the Megacart
     # while a 2 MiB body is refused by name with its slot rather than run as a Master System
     # cartridge.
@@ -1178,6 +1178,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_key("${out}" size 4194304)
     expect_key("${out}" machine_guess sc3000)
     expect_key("${out}" mapper_guess megacart)
+    # The Megacart's profile refusal names its own cause, not a console that was never made.
+    expect_exit(77 "the Megacart is accepted on the SC-3000 only" --frames 1 --machine sms
+      "${megacart_image}")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)

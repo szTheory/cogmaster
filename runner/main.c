@@ -259,8 +259,15 @@ static int load_status(cogmaster_status st, const uint8_t *image, size_t image_s
         }
         return COGMASTER__EXIT_REFUSED;
     case COGMASTER_STATUS_ERR_PROFILE_REJECTED:
-        fprintf(stderr, "cogmaster-run: unsupported: no such console was made for this machine, "
-                        "region and FM setting\n");
+        /* The Megacart's refusal is its own cause, not a console that was never made: the same
+           machine/region/FM setting loads every other SC-3000 image. */
+        if (image != NULL && cogmaster__megacart_refused(image, image_size)) {
+            fprintf(stderr, "cogmaster-run: unsupported: the Megacart is accepted on the SC-3000 "
+                            "only\n");
+        } else {
+            fprintf(stderr, "cogmaster-run: unsupported: no such console was made for this "
+                            "machine, region and FM setting\n");
+        }
         return COGMASTER__EXIT_REFUSED;
     default:
         fprintf(stderr, "cogmaster-run: cogmaster_load failed with status %lu\n",

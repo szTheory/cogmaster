@@ -105,12 +105,13 @@ cogmaster-run --help | --version
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
 
-`--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
-header, then an exact 2 or 4 MiB body, then the SC-3000 signature; only then does the `.gg`, `.sg` or
-`.sc` name choose. An exact 4 MiB body is the SC-3000's Megacart and runs there; an exact 2 MiB body is
-the Multicart, refused by name with its slot; any other body over 1 MiB is refused by size. The length
-rule outranks the name, so a 2 MiB file called `.gg` is refused as the named Multicart rather than
-loaded. The signature is a plain heuristic, not an
+`--machine auto` decides an image in this order: the public probe's catalog hash, then an exact 2
+or 4 MiB body, then a valid ROM header, then the SC-3000 signature; only then does the `.gg`, `.sg`
+or `.sc` name choose. An exact 4 MiB body is the SC-3000's Megacart and runs there; an exact 2 MiB
+body is the Multicart, refused by name with its slot; any other body over 1 MiB is refused by size.
+The size rule outranks the header and the name, so a 4 MiB image whose first block holds an SMS or
+Game Gear header, or a 2 MiB file called `.gg`, still resolves by its length. The signature is a
+plain heuristic, not an
 SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
 ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
 and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
