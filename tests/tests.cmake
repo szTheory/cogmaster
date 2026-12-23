@@ -120,3 +120,37 @@ cogmaster_add_test(NAME policy.changes_cap
   COMMAND ${changes_cap_sh} ${changes_cap_dir}/run.sh ${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml
     ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh ${changes_cap_dir}
   LABELS portable policy TIMEOUT 60)
+# Fault prevented: a reworded or dropped sentinel line letting the driver pass vacuously, so the behavioural test
+# proves nothing. Each control removes one whole sentinel line from a copy of ci.yml, asserts the copy changed, and
+# requires the driver to refuse by name. file(WRITE) is used, never file(CONFIGURE), because @ONLY would substitute
+# @ sequences inside the workflow. -DCODE=1 is the driver's own failure status, so a control asserts the refusal
+# rather than a crash.
+file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml changes_cap_ci)
+string(REGEX REPLACE "\n[^\n]*-lt 3000[^\n]*" "" changes_cap_ci_no_cap "${changes_cap_ci}")
+if(changes_cap_ci_no_cap STREQUAL changes_cap_ci)
+  message(FATAL_ERROR "policy.changes_cap.control.cap: ci.yml holds no cap line to remove")
+endif()
+file(WRITE ${changes_cap_dir}/ci-no-cap.yml "${changes_cap_ci_no_cap}")
+string(REGEX REPLACE "\n[^\n]*wc -l[^\n]*" "" changes_cap_ci_no_count "${changes_cap_ci}")
+if(changes_cap_ci_no_count STREQUAL changes_cap_ci)
+  message(FATAL_ERROR "policy.changes_cap.control.count: ci.yml holds no short-listing line to remove")
+endif()
+file(WRITE ${changes_cap_dir}/ci-no-count.yml "${changes_cap_ci_no_count}")
+set(changes_cap_control_cap ${changes_cap_sh} ${changes_cap_dir}/run.sh
+  ${changes_cap_dir}/ci-no-cap.yml ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh
+  ${changes_cap_dir}/control-cap)
+string(REPLACE ";" "$<SEMICOLON>" changes_cap_control_cap "${changes_cap_control_cap}")
+cogmaster_add_test(NAME policy.changes_cap.control.cap
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${changes_cap_control_cap}" -DCODE=1
+    "-DREGEX=policy.changes_cap: ci.yml has no cap line"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS portable policy TIMEOUT 60)
+set(changes_cap_control_count ${changes_cap_sh} ${changes_cap_dir}/run.sh
+  ${changes_cap_dir}/ci-no-count.yml ${PROJECT_SOURCE_DIR}/scripts/classify-changes.sh
+  ${changes_cap_dir}/control-count)
+string(REPLACE ";" "$<SEMICOLON>" changes_cap_control_count "${changes_cap_control_count}")
+cogmaster_add_test(NAME policy.changes_cap.control.count
+  COMMAND ${CMAKE_COMMAND} "-DCMD=${changes_cap_control_count}" -DCODE=1
+    "-DREGEX=policy.changes_cap: ci.yml has no short-listing line"
+    -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+  LABELS portable policy TIMEOUT 60)
