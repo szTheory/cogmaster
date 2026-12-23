@@ -122,6 +122,21 @@ cogmaster_add_test(NAME cart.megacart.reset COMMAND cogmaster-test-megacart rese
 cogmaster_add_test(NAME cart.megacart.window COMMAND cogmaster-test-megacart window
   LABELS cart portable TIMEOUT 30)
 
+# The 4 MiB Megacart loader's bounds, over a generated buffer: a truncated,
+# oversized, wrongly sized or wrong-profile body is refused without changing the
+# instance or the allocator, and a jammed 4 MiB body returns inside the frame
+# bound.
+add_executable(cogmaster-test-megacart-load ${CMAKE_CURRENT_LIST_DIR}/test_megacart_load.c)
+target_include_directories(cogmaster-test-megacart-load PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-megacart-load PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-megacart-load)
+# Fault prevented: a 4 MiB body that is not exactly 4 MiB loading, the copier strip applying at any
+# page offset, a refused load that allocates or changes the instance, a 4 MiB body loading on a
+# profile that is not the SC-3000, or a jammed 4 MiB guest holding a frame past its deadline.
+# Timeout: 30 s floor; the body is 4 MiB, so the hash, the copy and the frame are linear over it.
+cogmaster_add_test(NAME cart.megacart.limits COMMAND cogmaster-test-megacart-load limits
+  LABELS cart portable TIMEOUT 30)
+
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads
 # back the wrong byte or mirror, and a tie image that loads instead of being refused.
