@@ -488,9 +488,11 @@ static void test_pure(void)
 }
 
 /* The size bounds: 1,023 bytes and 1 MiB + 513 are refused with the size
-   filled in, and so is a body over 1 MiB with no copier header (1 MiB + 1
-   to 1 MiB + 511); 1,024, 1 MiB and 1 MiB + 512 (a copier header) are
-   probed. */
+   filled in, and so is a body over 1 MiB that is not exactly 2 or 4 MiB
+   (1 MiB + 1 to 1 MiB + 511, 4 MiB - 1 and 4 MiB + 1); 1,024, 1 MiB and
+   1 MiB + 512 (a copier header) are probed. A body of exactly 4 MiB is the
+   SC-3000 Megacart, exactly 2 MiB is the named Multicart refusal, and a
+   zero-length or absent image is refused before any read. */
 static void test_sizes(void)
 {
     cogmaster_cart_info info;
@@ -514,6 +516,57 @@ static void test_sizes(void)
     CHECK_EQ_U64(probe(MIB + 512u, &info), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(info.body_offset, 512);
     CHECK_EQ_U64(info.board, COGMASTER_BOARD_SEGA);
+
+    /* The SC-3000's own boards by exact body length, over a 4 MiB body that is all $FF so nothing
+       else can identify it. */
+    uint8_t *body = (uint8_t *)malloc(MIB * 4u + 512u);
+    CHECK(body != NULL);
+    if (body == NULL)
+        return;
+    memset(body, 0xFF, MIB * 4u + 512u);
+    cogmaster_cart_info sc = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u, &sc), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(sc.image_size, MIB * 4u);
+    CHECK_EQ_U64(sc.body_offset, 0);
+    CHECK_EQ_U64(sc.board, 11u);
+    CHECK_EQ_U64(sc.machine_guess, COGMASTER_MACHINE_SC3000);
+    CHECK_EQ_U64(sc.region_guess, 0u);
+    CHECK_EQ_U64(sc.persistent_size, 32768u);
+    CHECK_EQ_U64(sc.persistence, COGMASTER_PERSISTENCE_NONE);
+    CHECK_EQ_U64(sc.persistence_geometry, COGMASTER_GEOMETRY_NONE);
+    /* A 512-byte copier prefix in front of the same body. */
+    sc = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 512u, &sc), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(sc.body_offset, 512);
+    CHECK_EQ_U64(sc.board, 11u);
+    /* Exact size only: one byte either side is refused, never rounded up or down. */
+    sc = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u - 1u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    CHECK_EQ_U64(sc.image_size, MIB * 4u - 1u);
+    CHECK_EQ_U64(sc.board, 0u);
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 1u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 513u, &sc),
+                 COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    /* Exactly 2 MiB is the Multicart, refused by name with its slot; one byte more is a size. */
+    sc = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 2u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+    CHECK_EQ_U64(sc.unsupported_id, 23u);
+    CHECK(strncmp(sc.unsupported_reason, "multicart: ", 11u) == 0);
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 2u + 1u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    /* The two empty legs: no bytes at all, and no image pointer with a 4 MiB size. The zero-length
+       body reaches the probe, which zeroes the info; a NULL image is refused by the public wrapper
+       before it writes anything, so the caller's buffer keeps its bytes. */
+    sc = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, 0u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    CHECK_EQ_U64(sc.image_size, 0u);
+    CHECK_EQ_U64(sc.body_offset, 0u);
+    CHECK_EQ_U64(sc.board, 0u);
+    sc = new_info();
+    sc.identified = 0xABCDEFu;
+    CHECK_EQ_U64(cogmaster_probe(NULL, MIB * 4u, &sc), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(sc.identified, 0xABCDEFu);
+    CHECK_EQ_U64(sc.board, 0u);
+    free(body);
 }
 
 static const struct {

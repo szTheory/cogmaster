@@ -177,8 +177,10 @@ cogmaster_run_frame(m, NULL);             /* one frame; the result struct is opt
 
 `cogmaster_media.image` with `image_size` 0 and a NULL `image` loads the built-in test card, or boots the BIOS when a
 valid `bios` is set. Any other image must
-be 1,024 bytes to a 1 MiB body, with an optional 512-byte copier header in front; any other size, or a body above
-1 MiB whatever the image's total size, returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, and a NULL
+be 1,024 bytes to a 4 MiB body, with an optional 512-byte copier header in front; a body over 1 MiB that is
+not exactly 2 or 4 MiB returns `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`, an exact 2 MiB body returns
+`COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` with its slot named, a 4 MiB body loads on the SC-3000 profile
+only with every other profile returning `COGMASTER_STATUS_ERR_PROFILE_REJECTED`, and a NULL
 `image` with a non-zero size returns `COGMASTER_STATUS_ERR_ARGUMENT`. When the size is 512 bytes past a multiple
 of 16 KiB the first 512 bytes are a copier's header and are skipped. The library copies the rest into one buffer
 from your allocator, padded with `$FF` to a multiple of 16 KiB, so you may free your copy once `load` returns.
@@ -383,8 +385,8 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_NO_MEMORY` | 3 | `alloc` returned NULL in `cogmaster_create` (`*out` is left as it was) or in `cogmaster_load` |
 | `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` | 4 | `pitch_bytes` is below `w × 2` for the rectangle requested |
 | `COGMASTER_STATUS_ERR_NO_CONTENT` | 5 | `cogmaster_run_frame`, `cogmaster_get_frame`, `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace` or `cogmaster_reset` before a successful `cogmaster_load` |
-| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` or `COGMASTER_MACHINE_SC3000` with FM on, a BIOS or Game Gear video |
-| `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is above 1 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
+| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` or `COGMASTER_MACHINE_SC3000` with FM on, a BIOS or Game Gear video; or the image is the Megacart board and the machine is not `COGMASTER_MACHINE_SC3000` |
+| `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is over 1 MiB but not exactly 2 or 4 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |

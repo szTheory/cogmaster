@@ -1413,10 +1413,17 @@ set(COGMASTER_FIXTURES_DIR ${PROJECT_BINARY_DIR}/fixtures)
 set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
-    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt)
+    psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
+    megacart_4m)
   set(extension sms)
   set(image_name ${name})
-  if(name STREQUAL "boot_to_play_gg")
+  # The 4 MiB Megacart image is a cartridge body with no ROM header, so it is
+  # named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips it,
+  # while scripts/fixture-registers.sh globs .bin and requires it in both
+  # registers. It is built only and never committed.
+  if(name STREQUAL "megacart_4m")
+    set(extension bin)
+  elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
     set(image_name boot_to_play)
   elseif(name STREQUAL "psg_sweep_gg")
@@ -2831,6 +2838,21 @@ cogmaster_add_test(NAME fixtures.sc3000_ram.control
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/sc3000_ram.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a Megacart latch, block formula or 32 KiB window that is right for one value and
+# wrong for another, or a power-on block other than 127. The 4 MiB image's digest is checked against
+# tests/built/expected.txt, then its 256-value OUT sweep reports the power-on block, the D5/D6/D7
+# stamp relations, the distinct-block and per-half counts and the $A5 top-of-image marker. Every
+# record is judged against the stamp-relational rows in tests/diag/expected.csv; the oracle never
+# recomputes the block formula.
+# Timeout: 30 s floor; one 8-frame run of a 4 MiB image (the mailbox reads done at frame 5), provisional.
+cogmaster_add_test(NAME fixtures.megacart_4m.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=megacart_4m -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/megacart_4m.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/megacart_4m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
 
 # The sc3000_ppi fixture reads the pair once a frame. This script walks one pad bit at a time on
 # port 1 (frames 2-7) then port 2 (frames 8-13), holds every bit on frame 14 and releases on frame

@@ -77,7 +77,7 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 4 MiB, optionally after a 512-byte copier header; a body over 1 MiB is accepted only at exactly 4 MiB, the Megacart on the SC-3000, while an exact 2 MiB body is refused by name and any other body over 1 MiB is refused by size. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
 | `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then an exact 2 or 4 MiB body, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
@@ -105,12 +105,13 @@ cogmaster-run --help | --version
 You can give options in any order. Anything else on the command line is a usage error and nothing runs. That
 includes a second file and any option this release does not have.
 
-`--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
-header, then the SC-3000 signature; if none of those decides, an exact 2 or 4 MiB body is the SC-3000's
-Multicart or Megacart, and only then does the `.gg`, `.sg` or `.sc` name choose. The length rule outranks
-the name, so a 2 MiB file called `.gg` is identified as SC-3000 content; its load is then refused
-by the 1 MiB limit, and no board this release models accepts an image that large. The signature is a plain
-heuristic, not an
+`--machine auto` decides an image in this order: the public probe's catalog hash, then an exact 2
+or 4 MiB body, then a valid ROM header, then the SC-3000 signature; only then does the `.gg`, `.sg`
+or `.sc` name choose. An exact 4 MiB body is the SC-3000's Megacart and runs there; an exact 2 MiB
+body is the Multicart, refused by name with its slot; any other body over 1 MiB is refused by size.
+The size rule outranks the header and the name, so a 4 MiB image whose first block holds an SMS or
+Game Gear header, or a 2 MiB file called `.gg`, still resolves by its length. The signature is a
+plain heuristic, not an
 SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
 ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
 and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
@@ -125,7 +126,10 @@ The accepted forms, the decode and the limits are in [the cheats guide](cheats.m
 The runner exits 77 and runs nothing when it cannot run what was asked:
 
 - a file larger than 64 MiB, refused before any of it is read;
-- an image smaller than 1,024 bytes, or whose body after any 512-byte copier header is larger than 1 MiB;
+- an image smaller than 1,024 bytes, or whose body after any 512-byte copier header is over 1 MiB but not
+  exactly 2 or 4 MiB, refused by size;
+- an exact 2 MiB body, the Multicart, refused by name with its slot;
+- a 4 MiB body, the Megacart, on any machine other than the SC-3000, refused by profile;
 - a cartridge whose board (its bank-switching hardware) is not supported: the core runs cartridges with no mapper,
   the Sega mapper and the Codemasters mapper;
 - an 8 KiB image on the Game Gear, which is the X-Terminator cheat device rather than a game;
@@ -214,7 +218,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `rom_size_code` | the header's size code, 0 to 15 |
 | `machine_guess` | `sms`, `gg`, `sg1000` or `sc3000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
-| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, or `unsupported` for an image the core will not load |
+| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, `sega_eeprom`, `megacart`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
 | `sha1_headerless`, `sha256_headerless`, `crc32_headerless`, `md5_headerless` | the same digests of the file after its copier header, or `none` when it has none |
 | `identified`, `public_identity` | whole-body metadata match, and whether that match is public CC0 data (1) rather than an owned fixture (0) |
@@ -439,7 +443,7 @@ diagnose 3 verdict600=pass first_display=2 first_nonblank=2 first_change=2 disti
 | `pow2` | `y` when the image body is a power-of-two count of 16 KiB pages, else `n` |
 | `size`, `header` | the body size class, `le16k` up to `le512k` or `gt512k`, never a byte count; and `none`, `valid` or `bad` for a header the probe found |
 | `open_bus` | the count of undriven reads the core saw; decimal, clamped at 9,999,999 |
-| `unmapped` | the count of writes to I/O ports no device decoded; decimal, clamped at 9,999,999. A memory write no board maps is not counted here: it is reported by `fault=unmapped_write` with the fault's own device and address, so `unmapped=0` beside `fault=unmapped_write dev=ram` is the expected shape, not a contradiction |
+| `unmapped` | the count of writes to I/O ports no device decoded; decimal, clamped at 9,999,999. A memory write no board maps is not counted here: it is reported by `fault=unmapped_write` with the fault's own device and address, so `unmapped=0` beside `fault=unmapped_write dev=ram` is the expected shape, not a contradiction. A Game Gear with `$3E` bit 6 set still routes `$FFFC-$FFFF` writes through the Sega mapper, because its map is fixed by address, so such a write is neither counted nor a fault |
 | `vdpnib` | the raw mode select nibble `0` to `15`: the low nibble of the address a video-mode fault recorded when that fault fired, else the live selection at the final frame. It is never a word, so `3`, `5`, `6` and `7` stay distinct even though `vdpmode` folds them into `mixed` |
 | `display` | `on` or `off`: bit 6 of register 1 as the register holds it when the line prints |
 

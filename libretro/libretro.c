@@ -1012,11 +1012,11 @@ bool retro_load_game(const struct retro_game_info *game)
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
         if (cogmaster_probe(game->data, game->size, &cart) != COGMASTER_STATUS_OK) {
-            /* The probe's size gate refuses a body over 1 MiB before any header is read, so a
-               length match here is the SC-3000's own content and the load fails on the cap,
-               never on a coincidental length a 2 or 4 MiB SMS/GG header would have won. */
+            /* The probe no longer caps the body at 1 MiB: a 4 MiB body probes OK as the
+               Megacart, so only the 2 MiB Multicart reaches this refusal, and it is refused by
+               name rather than by length. */
             if (lr_sc3000_length(game->size)) {
-                lr_log("SC-3000 content identified; the 1 MiB loader cap refuses it");
+                lr_log("SC-3000 content identified; the 2 MiB Multicart is not modelled");
             }
             if (had) {
                 lr_log("cheat clear");

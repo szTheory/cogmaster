@@ -5,14 +5,14 @@
 # libFuzzer run; include()d by tests/tests.cmake, it registers the tests.
 if(CMAKE_SCRIPT_MODE_FILE)
   # A fresh copy of the seeds is the corpus libFuzzer grows, so the build's
-  # seeds stay as generated; the regressions are read only. -max_len is 1 MiB,
+  # seeds stay as generated; the regressions are read only. -max_len is 4 MiB,
   # a 512-byte copier header and one byte more, so the size-reject path stays
   # reachable. -timeout=2 turns a hang into a finding well inside the test's
   # TIMEOUT.
   file(REMOVE_RECURSE ${CORPUS})
   file(MAKE_DIRECTORY ${CORPUS} ${ARTIFACTS})
   file(COPY ${SEEDS}/ DESTINATION ${CORPUS})
-  execute_process(COMMAND ${FUZZER} -max_total_time=60 -timeout=2 -max_len=1049089
+  execute_process(COMMAND ${FUZZER} -max_total_time=60 -timeout=2 -max_len=4194817
       -print_final_stats=1 -artifact_prefix=${ARTIFACTS}/ ${CORPUS} ${REGRESS}
     RESULT_VARIABLE rc)
   if(NOT rc EQUAL 0)

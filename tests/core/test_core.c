@@ -433,7 +433,10 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 30 reads the public keyboard matrix on the SC-3000, so the same
+    /* Revision 31 adds the Megacart board, its $E0-$FF I/O latch and its
+       32 KiB ROM window, and routes a Game Gear's $FFFC-$FFFF writes through
+       the Sega mapper, so a 4 MiB image produces a different picture;
+       revision 30 reads the public keyboard matrix on the SC-3000, so the same
        inputs now produce a different picture there; revision 29 adds the
        SC-3000 machine profile (2 KiB of work RAM, no
        BIOS, header, $3E/$3F or mapper); revision 28 accepts a 1 KiB Game Gear
@@ -449,7 +452,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 30u);
+    CHECK_EQ_U64(v.behaviour, 31u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
@@ -1124,8 +1127,11 @@ static void expect_loaded(cogmaster *m, size_t n, size_t header, uint32_t padded
     CHECK_EQ_U64(not_ff, 0);
 }
 
-/* The size rules: 1 KiB to 1 MiB + 512 bytes, a 512-byte copier header
-   stripped when the size is 512 past a whole page, $FF padding to a page. */
+/* The size rules: 1 KiB to 4 MiB + 512 bytes, a 512-byte copier header
+   stripped when the size is 512 past a whole page, $FF padding to a page. A
+   body over 1 MiB is accepted only at exactly 4 MiB (the SC-3000 Megacart) or
+   refused by name at exactly 2 MiB (the Multicart); every other length over
+   1 MiB keeps the size refusal. */
 static void test_load_sizes(void)
 {
     fill_big();
@@ -1157,6 +1163,32 @@ static void test_load_sizes(void)
     CHECK_EQ_HEX(cogmaster__bus_read(m, 20479u), big[20479]);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 20480u), 0xFF);
     CHECK_EQ_HEX(cogmaster__bus_read(m, 32767u), 0xFF);
+    /* The SC-3000's own boards by exact body length, over an all-$FF 4 MiB body nothing else can
+       identify. */
+    uint8_t *sc_body = (uint8_t *)malloc(4194304u);
+    CHECK(sc_body != NULL);
+    if (sc_body != NULL) {
+        memset(sc_body, 0xFF, 4194304u);
+        media = image_media(sc_body, 4194304u, COGMASTER_MACHINE_SC3000);
+        expect_status("load", 4194304u, cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->cart.size, 4194304u);
+        CHECK_EQ_U64(m->cart.pages, 256u);
+        CHECK_EQ_U64(m->cart.ram_size, 32768u);
+        CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_MEGACART);
+        CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
+        /* A block-0 Castle signature is game data on this board, so the skipped SG-window probe
+           leaves the RAM at 32 KiB instead of shrinking it to the 8 KiB window. */
+        memcpy(sc_body + 0x1CC3u, "ASCII 1986", 10u);
+        media = image_media(sc_body, 4194304u, COGMASTER_MACHINE_SC3000);
+        expect_status("load", 4194304u, cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->cart.ram_size, 32768u);
+        CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
+        /* Exactly 2 MiB is the Multicart, refused by name rather than by size. */
+        media = image_media(sc_body, 2097152u, COGMASTER_MACHINE_SC3000);
+        expect_status("load", 2097152u, cogmaster_load(m, &media),
+                      COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+        free(sc_body);
+    }
     /* Loading the test card again frees the image. */
     media = make_media(COGMASTER_MACHINE_SMS2);
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
@@ -1180,7 +1212,10 @@ static uint8_t rom_before[1048576u + PAGE];
 /* 200 seeded loads with sizes near both bounds and any machine, region and
    tv value: each
    refused load returns the status the rules give, allocates nothing and
-   leaves every byte of the instance and of its image as it was. */
+   leaves every byte of the instance and of its image as it was. A body over
+   1 MiB is the three-way rule too: exactly 4 MiB is the SC-3000's Megacart,
+   exactly 2 MiB is the named Multicart refusal, and every other length is
+   refused by size, although no seeded size reaches either exact length. */
 static void test_load_rejected_unchanged(void)
 {
     fill_big();
@@ -1212,12 +1247,20 @@ static void test_load_rejected_unchanged(void)
         uint32_t region = r2 % 8u == 0u ? (uint32_t)(r2 >> 32) : (uint32_t)((r2 >> 8) % 4u);
         uint32_t tv = (r2 >> 16) % 8u == 0u ? (uint32_t)(r2 >> 24) : (uint32_t)((r2 >> 20) % 4u);
         cogmaster_status want = COGMASTER_STATUS_OK;
-        /* The body is what follows a copier header, and it is at most 1 MiB. */
+        /* The body is what follows a copier header. Over 1 MiB the three-way rule decides: exactly
+           4 MiB is the Megacart on the SC-3000 (and an AUTO machine resolves to it), exactly 2 MiB
+           is the Multicart refusal, and every other length keeps the size refusal. */
         size_t body = (n & (PAGE - 1u)) == 512u ? n - 512u : n;
-        if (n < IMAGE_MIN || body > 1048576u) {
+        if (n < IMAGE_MIN || body > 4194304u ||
+            (body > 1048576u && body != 2097152u && body != 4194304u)) {
             want = COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
+        } else if (body == 2097152u) {
+            want = COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
         } else if (machine > COGMASTER_MACHINE_SC3000 || region > COGMASTER_REGION_JAPAN ||
                    tv > COGMASTER_TV_PAL) {
+            want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
+        } else if (body == 4194304u && machine != COGMASTER_MACHINE_SC3000 &&
+                   machine != COGMASTER_MACHINE_AUTO) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         } else if (tv == COGMASTER_TV_PAL &&
                    (machine == COGMASTER_MACHINE_GG || region == COGMASTER_REGION_JAPAN)) {
@@ -1252,6 +1295,29 @@ static void test_load_rejected_unchanged(void)
     printf("seeded loads: 200 run, %lu refused, %lu changed the instance\n",
            (unsigned long)refusals, (unsigned long)changed);
     CHECK(refusals >= 50u);
+    CHECK_EQ_U64(changed, 0);
+    /* A Megacart body is the SC-3000's board alone: every other profile refuses it after the
+       machine switch and before the copy, leaving the instance and the allocator untouched. */
+    uint8_t *megacart = (uint8_t *)malloc(4194304u);
+    CHECK(megacart != NULL);
+    if (megacart != NULL) {
+        memset(megacart, 0xFF, 4194304u);
+        static const uint32_t others[4] = {COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_SMS1,
+                                           COGMASTER_MACHINE_GG, COGMASTER_MACHINE_SG1000};
+        for (size_t k = 0; k < 4u; k++) {
+            memcpy(instance_before, m, sizeof instance_before);
+            uint32_t allocs = c.allocs;
+            cogmaster_media media = image_media(megacart, 4194304u, others[k]);
+            expect_status("megacart profile", others[k], cogmaster_load(m, &media),
+                          COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+            if (memcmp(instance_before, m, sizeof instance_before) != 0 || c.allocs != allocs) {
+                fprintf(stderr, "a 4 MiB body on machine %lu changed the instance\n",
+                        (unsigned long)others[k]);
+                changed++;
+            }
+        }
+        free(megacart);
+    }
     CHECK_EQ_U64(changed, 0);
     cogmaster_destroy(m);
     CHECK_EQ_U64(c.frees, c.allocs);

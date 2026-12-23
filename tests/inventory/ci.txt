@@ -15,6 +15,7 @@ abi.api_v2	abi,portable
 abi.api_v20	abi,portable
 abi.api_v21	abi,portable
 abi.api_v22	abi,portable
+abi.api_v23	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -74,6 +75,7 @@ bus.cheat.sweep	bus,portable
 bus.cheat.write_frame	bus,portable
 bus.cheat.write_select	bus,portable
 bus.frame_origin	bus,portable
+bus.gg_fffc_mapper	bus,portable
 bus.halt_bound.di	bus,portable
 bus.halt_bound.di_pal	bus,portable
 bus.halt_bound.ei_masked	bus,portable
@@ -103,6 +105,12 @@ cart.fixture_wrong_hash.paddle	cart,portable
 cart.fixture_wrong_hash.sports	cart,portable
 cart.generator	cart,portable
 cart.generator.catalog	cart
+cart.megacart.latch	cart,portable
+cart.megacart.limits	cart,portable
+cart.megacart.load	cart,portable
+cart.megacart.refusals	cart,portable
+cart.megacart.reset	cart,portable
+cart.megacart.window	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
@@ -318,6 +326,7 @@ fixtures.mapper_hes_4pak	fixtures,portable
 fixtures.mapper_korean	fixtures,portable
 fixtures.mapper_sega	fixtures,portable
 fixtures.mapper_zemina	fixtures,portable
+fixtures.megacart_4m.mailbox	fixtures,portable
 fixtures.paddle.control.degrade	fixtures,portable
 fixtures.paddle.control.dropped_delta	fixtures,portable
 fixtures.paddle.control.frozen	fixtures,portable

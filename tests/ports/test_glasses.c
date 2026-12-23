@@ -273,10 +273,11 @@ static void test_control(void)
 
 /* Whether a store to addr faulted on the bus before the glasses existed: with
    work RAM off every address faulted except $FFFC and up when the cartridge was
-   on, where the cartridge's mapper took it. */
-static int old_faults(uint16_t addr, int cart_on, int ram_on)
+   on, where the cartridge's mapper took it. The Game Gear's map is fixed by
+   address, so its cartridge answers $FFFC and up whatever $3E says. */
+static int old_faults(uint16_t addr, int cart_on, int ram_on, int gg)
 {
-    if (addr >= 0xFFFCu && cart_on) {
+    if (addr >= 0xFFFCu && (cart_on || gg)) {
         return 0;
     }
     return !ram_on;
@@ -308,7 +309,8 @@ static void test_gate(void)
                     m->fault_present = 0u;
                     m->ram[addr & (COGMASTER__RAM_SIZE - 1u)] = 0xA5u;
                     cogmaster__bus_write(m, addr, v);
-                    int fault = old_faults(addr, cart_on, ram_on);
+                    int fault =
+                        old_faults(addr, cart_on, ram_on, machines[mi] == COGMASTER_MACHINE_GG);
                     CHECK_EQ_U64(m->fault_present, fault);
                     if (fault) {
                         CHECK_EQ_U64(m->fault.addr, addr);

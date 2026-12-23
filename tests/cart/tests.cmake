@@ -90,6 +90,53 @@ foreach(case IN ITEMS defaults region degrade none)
     LABELS cart portable TIMEOUT 20)
 endforeach()
 
+# The SC-3000's 4 MiB Megacart, identified by its exact body size: the board loads with its own
+# 32 KiB of cartridge RAM, its power-on reset selects block 127, a soft reset holds the latch, and
+# the catalogue's 4 MiB digest names the same board.
+add_executable(cogmaster-test-megacart ${CMAKE_CURRENT_LIST_DIR}/test_megacart.c)
+target_include_directories(cogmaster-test-megacart PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-megacart PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-megacart)
+# Fault prevented: a 4 MiB body run flat as a ROM-only image, a power-on that does not select block
+# 127, a soft reset that clears a latch with no reset line, and a catalogue row naming another board
+# for the 4 MiB digest.
+# Timeout: 30 s floor; the body is 4 MiB, so the SHA-1, the copy and the CRC-32 are linear over it.
+cogmaster_add_test(NAME cart.megacart.load COMMAND cogmaster-test-megacart load
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a $E0-$FF latch write that records a fault or counts as an unmapped write, a
+# memory write to $00E0 that latches a block, a $DF write that latches instead of reaching the PPI,
+# or a profile without the latch latching one.
+cogmaster_add_test(NAME cart.megacart.latch COMMAND cogmaster-test-megacart latch
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a length rounded to 4 MiB or 2 MiB, a size at the exact boundary accepted on the
+# wrong side, a 4 MiB body loaded on a profile that is not the SC-3000, and a refused load that
+# allocates the cartridge buffer anyway.
+cogmaster_add_test(NAME cart.megacart.refusals COMMAND cogmaster-test-megacart refusals
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a power reset that does not select block 127, a soft reset that clears a latch
+# with no reset line, or a saved latch refused on load.
+cogmaster_add_test(NAME cart.megacart.reset COMMAND cogmaster-test-megacart reset
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a latch value selecting a block other than the stamp names (D5 unused, D6 the
+# A20 bit, D7 the EPROM half), a window reading past the image, or $8000-$FFFF answering ROM.
+cogmaster_add_test(NAME cart.megacart.window COMMAND cogmaster-test-megacart window
+  LABELS cart portable TIMEOUT 30)
+
+# The 4 MiB Megacart loader's bounds, over a generated buffer: a truncated,
+# oversized, wrongly sized or wrong-profile body is refused without changing the
+# instance or the allocator, and a jammed 4 MiB body returns inside the frame
+# bound.
+add_executable(cogmaster-test-megacart-load ${CMAKE_CURRENT_LIST_DIR}/test_megacart_load.c)
+target_include_directories(cogmaster-test-megacart-load PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-megacart-load PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-megacart-load)
+# Fault prevented: a 4 MiB body that is not exactly 4 MiB loading, the copier strip applying at any
+# page offset, a refused load that allocates or changes the instance, a 4 MiB body loading on a
+# profile that is not the SC-3000, or a jammed 4 MiB guest holding a frame past its deadline.
+# Timeout: 30 s floor; the body is 4 MiB, so the hash, the copy and the frame are linear over it.
+cogmaster_add_test(NAME cart.megacart.limits COMMAND cogmaster-test-megacart-load limits
+  LABELS cart portable TIMEOUT 30)
+
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads
 # back the wrong byte or mirror, and a tie image that loads instead of being refused.

@@ -409,7 +409,8 @@ static void eeprom_io(struct cogmaster__sio *io, struct cogmaster__eeprom *e)
 
 /* The board is the image's, so only its own value loads. Each bank is below
    the page count, and the Codemasters board keeps only its RAM bit; the Sega
-   EEPROM board keeps the window bit and the reset bit. */
+   EEPROM board keeps the window bit and the reset bit, and the Megacart its
+   whole block latch. */
 static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
 {
     struct cogmaster__mapper *p = &m->mapper;
@@ -418,6 +419,7 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     uint8_t ctrl_max = board == COGMASTER__BOARD_SEGA          ? UINT8_MAX
                        : board == COGMASTER__BOARD_CODEMASTERS ? 0x80u
                        : board == COGMASTER__BOARD_SEGA_EEPROM ? 0x88u
+                       : board == COGMASTER__BOARD_MEGACART    ? UINT8_MAX
                                                                : 0u;
     uint8_t ctrl = cogmaster__sio_u8(io, "mapper_ctrl", &p->ctrl, 0u, ctrl_max);
     uint8_t bank_max = (uint8_t)(m->cart.pages != 0u ? m->cart.pages - 1u : 0u);
