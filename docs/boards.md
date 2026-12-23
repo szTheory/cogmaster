@@ -177,7 +177,7 @@ API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_che
 `COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
 API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
 API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHINE_SC3000`; API 22
-appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`.
+appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and

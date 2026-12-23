@@ -68,17 +68,17 @@ static void save_state(const cogmaster *m, uint8_t *buf, size_t capacity)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 22u);
+    CHECK_EQ_U64(COGMASTER_API_VERSION, 23u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 30u);
+    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 31u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 22u);
+    CHECK_EQ_U64(v.api, 23u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 30u);
+    CHECK_EQ_U64(v.behaviour, 31u);
     CHECK_EQ_U64(v.state, 20u);
 
     /* The append grows the struct to 60 and moves no earlier field. The three

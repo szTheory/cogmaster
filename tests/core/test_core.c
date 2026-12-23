@@ -433,7 +433,9 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 30 reads the public keyboard matrix on the SC-3000, so the same
+    /* Revision 31 adds the Megacart board, its $E0-$FF I/O latch and its
+       32 KiB ROM window, so a 4 MiB image produces a different picture;
+       revision 30 reads the public keyboard matrix on the SC-3000, so the same
        inputs now produce a different picture there; revision 29 adds the
        SC-3000 machine profile (2 KiB of work RAM, no
        BIOS, header, $3E/$3F or mapper); revision 28 accepts a 1 KiB Game Gear
@@ -449,7 +451,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 30u);
+    CHECK_EQ_U64(v.behaviour, 31u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 

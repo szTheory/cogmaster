@@ -181,7 +181,7 @@ enum {
     COGMASTER__BOARD_SEGA_EEPROM = COGMASTER_BOARD_SEGA_EEPROM,
     /* The SC-3000's Megacart: a 4 MiB body whose 128 blocks of 32 KiB are selected by an I/O
        latch (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
-    COGMASTER__BOARD_MEGACART = 11
+    COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
