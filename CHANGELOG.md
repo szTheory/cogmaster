@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.3](https://github.com/szTheory/cogmaster/compare/v0.37.2...v0.37.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tune-up:** test the changes cap sentinel and re-derive the floors ([#168](https://github.com/szTheory/cogmaster/issues/168)) ([2a6b17f](https://github.com/szTheory/cogmaster/commit/2a6b17f0e990a15fe8c0c711b285d0b4692aa2a7))
+
 ## [0.37.2](https://github.com/szTheory/cogmaster/compare/v0.37.1...v0.37.2) (2026-12-22)
 
 
