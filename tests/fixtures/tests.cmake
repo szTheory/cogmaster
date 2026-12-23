@@ -814,6 +814,55 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "menu")
+    # The two-entry Megacart menu: button 1 selects block 0 and button 2 block
+    # 64. Each selection's runner digest must equal its pin (PIN0, PIN64). The
+    # not-blank guard runs the block-0 selection against BOOT_PIN through
+    # expect_fail wrapping check_hash, so a display-off menu that equals the
+    # boot field fails; the wrong-selection control runs block 64 against PIN0
+    # the same way, so a menu that draws the wrong block fails.
+    get_filename_component(menu_cmake_dir "${CMAKE_CURRENT_LIST_DIR}/../cmake" ABSOLUTE)
+    set(menu_check_hash ${menu_cmake_dir}/check_hash.cmake)
+    set(menu_expect_fail ${menu_cmake_dir}/expect_fail.cmake)
+    foreach(sel IN ITEMS 0 64)
+      if(sel STREQUAL "0")
+        set(menu_input ${INPUT0})
+        set(menu_pin ${PIN0})
+      else()
+        set(menu_input ${INPUT64})
+        set(menu_pin ${PIN64})
+      endif()
+      set(menu_run ${EMULATOR} ${RUN} ${IMAGE} --machine sc3000 --video-mode sms
+        --region ntsc-u --frames ${FRAMES} --input ${menu_input} --hash)
+      execute_process(COMMAND ${CMAKE_COMMAND} "-DCMD=${menu_run}" -DEXPECTED=${menu_pin}
+          -P ${menu_check_hash}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "menu: selection ${sel} does not match its pin: exit ${rc}\n${out}${err}")
+      endif()
+      set(menu_run_${sel} "${menu_run}")
+    endforeach()
+    # Not-blank guard: block 0 must differ from the boot-frame pin.
+    string(REPLACE ";" "\\;" menu_inner "${menu_run_0}")
+    set(menu_check ${CMAKE_COMMAND} "-DCMD=${menu_inner}" -DEXPECTED=${BOOT_PIN}
+      -P ${menu_check_hash})
+    execute_process(COMMAND ${CMAKE_COMMAND} "-DCMD=${menu_check}" -DCODE=1 "-DREGEX=hash mismatch"
+        -P ${menu_expect_fail}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "menu: the block-0 frame equals the boot-frame pin (a display-off menu passed): exit ${rc}\n${out}${err}")
+    endif()
+    # Wrong-selection control: block 64 must differ from block 0's pin.
+    string(REPLACE ";" "\\;" menu_inner "${menu_run_64}")
+    set(menu_check ${CMAKE_COMMAND} "-DCMD=${menu_inner}" -DEXPECTED=${PIN0}
+      -P ${menu_check_hash})
+    execute_process(COMMAND ${CMAKE_COMMAND} "-DCMD=${menu_check}" -DCODE=1 "-DREGEX=hash mismatch"
+        -P ${menu_expect_fail}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "menu: block 64 was accepted against block 0's pin: exit ${rc}\n${out}${err}")
+    endif()
+    message(STATUS "menu: both selections pinned, blank guard and wrong-selection control refused")
   elseif(CASE STREQUAL "probe")
     # The runner's probe finds each board in BOARDS (comma separated) by the scan: board_source is
     # SOURCE (default heuristic), the board is named for the image, and no ROM header was read.
@@ -2866,6 +2915,48 @@ cogmaster_add_test(NAME fixtures.megacart_4m.mailbox
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DSAVE_DIR=${fixtures_out}/megacart_save
     -DOUT=${fixtures_out}/megacart_4m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+
+# The two-entry menu's input scripts: exactly COGMASTER_MEGACART_MENU_FRAMES
+# records each, the first holding button 1 (block 0) or button 2 (block 64) and
+# every later record released. Every line is the runner's full 35-byte form; a
+# shorter line exits 2. Written with Unix line ends on every host.
+set(megacart_menu_block0 "")
+set(megacart_menu_block64 "")
+foreach(frame RANGE 1 ${COGMASTER_MEGACART_MENU_FRAMES})
+  if(frame EQUAL 1)
+    set(p1_block0 10)
+    set(p1_block64 20)
+  else()
+    set(p1_block0 00)
+    set(p1_block64 00)
+  endif()
+  string(APPEND megacart_menu_block0 "p1=${p1_block0} p2=00 pause=0 reset=0 start=0\n")
+  string(APPEND megacart_menu_block64 "p1=${p1_block64} p2=00 pause=0 reset=0 start=0\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/megacart_menu_block0.input
+  CONTENT "${megacart_menu_block0}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/megacart_menu_block64.input
+  CONTENT "${megacart_menu_block64}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: a selection that draws the wrong block (block 0 and block 64
+# sharing one pin), a display-off menu that passes vacuously (the block-0 frame
+# equals the boot-frame pin), or a wrong-selection control that does not fail
+# (block 64 accepted against block 0's pin). The two input files hold exactly
+# COGMASTER_MEGACART_MENU_FRAMES records, each the runner's full 35-byte form.
+# Timeout: 30 s floor; four 10-frame runs of a 4 MiB image, provisional.
+cogmaster_add_test(NAME fixtures.megacart_4m.menu
+  COMMAND ${CMAKE_COMMAND} -DCASE=menu -DNAME=megacart_4m
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/megacart_4m.bin
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -DINPUT0=${PROJECT_BINARY_DIR}/tests/megacart_menu_block0.input
+    -DINPUT64=${PROJECT_BINARY_DIR}/tests/megacart_menu_block64.input
+    -DPIN0=${COGMASTER_MEGACART_MENU_BLOCK0_SHA256}
+    -DPIN64=${COGMASTER_MEGACART_MENU_BLOCK64_SHA256}
+    -DBOOT_PIN=${COGMASTER_BOOT_FRAME_SHA256_SMS}
+    -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES}
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
 
 # The sc3000_ppi fixture reads the pair once a frame. This script walks one pad bit at a time on

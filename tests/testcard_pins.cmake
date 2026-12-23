@@ -74,3 +74,11 @@ set(COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256 3b894bc24c4f7fe79a51cd6aefb138a03
 # the same VRAM and register state and the same-picture claim holds. A
 # runner-output regression lock, not an independent oracle.
 set(COGMASTER_VDP_TIMING_LATCH_CONTROL_SCROLLED_SHA256 ${COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256})
+# SHA-256 of the 4 MiB Megacart fixture's menu at COGMASTER_MEGACART_MENU_FRAMES
+# (10) frames, the same crop hash the runner prints for --frames 10 --hash with
+# button 1 held on frame 1 (block 0) or button 2 (block 64). Runner-output
+# regression locks, not independent oracles: the proof of the selection is the
+# two digests differing, and the not-blank guard is block 0 differing from
+# COGMASTER_BOOT_FRAME_SHA256_SMS.
+set(COGMASTER_MEGACART_MENU_BLOCK0_SHA256 3741e8e4a108fc5bfc1f7825d8de7857c5d3b2b8314523d3bf8340badf5f8d44)
+set(COGMASTER_MEGACART_MENU_BLOCK64_SHA256 e8f4df5a33f4d8cb2c9be9d0fd9d0f85c0dd2fcfd251da9e0253f76718620838)

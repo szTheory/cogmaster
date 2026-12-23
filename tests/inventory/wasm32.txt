@@ -330,6 +330,7 @@ fixtures.mapper_korean	fixtures,portable
 fixtures.mapper_sega	fixtures,portable
 fixtures.mapper_zemina	fixtures,portable
 fixtures.megacart_4m.mailbox	fixtures,portable
+fixtures.megacart_4m.menu	fixtures,portable
 fixtures.paddle.control.degrade	fixtures,portable
 fixtures.paddle.control.dropped_delta	fixtures,portable
 fixtures.paddle.control.frozen	fixtures,portable
