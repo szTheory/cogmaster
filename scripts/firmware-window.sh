@@ -2,9 +2,11 @@
 # Faults prevented: a 32-byte window of the owner's firmware dump inside a tree file, build output or release zip that could
 # be committed or shipped, and a silent pass: only no dump configured says 0 compared and exits 0; a configured directory
 # that is unusable or holds no dump, an unreadable target and a zip that will not open all fail. Prints ordinals, sizes and
-# target names. The window set is written as 16-hex-digit hashes and sorted on disk, so RAM does not grow with the dump; a
-# hash collision can only add a match, never drop one. Usage: firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64,
-# decimal lists, XOR, compression, xxd and hexdump -C layouts, and a dump kept as a zip.
+# target names. A dump window is dropped when a single byte's run of 24 or more fills it, or ended within the last 8
+# bytes (the padding-plus-digit shape); a false positive is loud, a false negative is a leak. The window set is written
+# as 16-hex-digit hashes and sorted on disk, so RAM does not grow with the dump; a hash collision can only add a match,
+# never drop one. Usage: firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64, decimal lists, XOR, compression,
+# xxd and hexdump -C layouts, and a dump kept as a zip.
 set -eu; export LC_ALL=C
 cd "$(git rev-parse --show-toplevel)"
 D=${1:-${COGMASTER_BIOS_DIR-}}; [ $# -gt 0 ] && shift
@@ -41,17 +43,18 @@ targets() {
   BEGIN { P1=2147483647; P2=2147483629; A31=351420769; B31=537573107; dumps=W "/dumps"; tgts=W "/targets"; OFS="\t" }
   $1=="Z" { z=1; next }
   $1=="I" { ig++; next }
-  $1=="N" { nd++; dsz[nd]=$2; d=1; n=0; win=""; h1=0; h2=0; u=0; delete c; next }
-  $1=="T" { t=substr($0,3); d=0; n=0; win=""; h1=0; h2=0; next }
+  $1=="N" { nd++; dsz[nd]=$2; d=1; n=0; win=""; h1=0; h2=0; u=0; delete c; pb=-1; run=0; big=0; age=0; next }
+  $1=="T" { t=substr($0,3); d=0; n=0; win=""; h1=0; h2=0; pb=-1; run=0; big=0; age=0; next }
   # every other line holds hex bytes, rolled through a 32-byte window (u = distinct values in a dump window)
   { for (k=1; k<=NF; k++) for (j=1; j<=length($k); j+=2) { b=hb(substr($k,j,2))
+      if (b==pb) run++; else { if (run>=24) { big=run; age=0 } run=1 } pb=b; age++
       if (n<32) { n++; win=win substr($k,j,2); h1=(h1*131+b)%P1; h2=(h2*137+b)%P2; if (d && c[b]++==0) u++ }
       else { b0=hb(substr(win,1,2)); win=substr(win,3) substr($k,j,2)
         if (d) { if (--c[b0]==0) u-- }
         h1=((h1-b0*A31)%P1+P1)%P1; h1=(h1*131+b)%P1
         h2=((h2-b0*B31)%P2+P2)%P2; h2=(h2*137+b)%P2
         if (d && c[b]++==0) u++ }
-      if (n==32) { h=sprintf("%08x%08x",h1,h2); if (d) { if (u>=8) print h, nd, dsz[nd] >> dumps } else print h, t >> tgts } } }
+      if (n==32) { h=sprintf("%08x%08x",h1,h2); if (d) { if (u>=8 && run<24 && !(big>=24 && age<=8)) print h, nd, dsz[nd] >> dumps } else print h, t >> tgts } } }
   END { printf "%d %d %d\n", z+0, nd+0, ig+0 }' > "$T/status"
 tab=$(printf '\t')
 LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/dumps" -o "$T/dumps.s"

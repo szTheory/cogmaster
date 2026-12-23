@@ -3,7 +3,7 @@
 # unrelated error. This file registers tests only; no scan or matching logic
 # lives here. It is uncounted against the check-line budget (CM-GSD-022):
 # tests/cmake/budgets.cmake classifies tests/policy/*.cmake, tests/compat/*.cmake
-# and the shared scripts, never tests/hygiene/*, so the allowance stays 1,154 of
+# and the shared scripts, never tests/hygiene/*, so the allowance stays under
 # 1,173 while the scan gains a control per new arm.
 set(fc ${PROJECT_BINARY_DIR}/hygiene/firmware_controls)
 file(REMOVE_RECURSE ${fc})
@@ -96,3 +96,19 @@ fc_scan(bare4m bare4194304.bin "firmware_scan:[^A-Za-z]+a\\.zip:bare4194304\\.bi
 fc_scan(head4m head4194816.bin "firmware_scan:[^A-Za-z]+a\\.zip:head4194816\\.bin:[^A-Za-z]+copier-headered[^A-Za-z]+firmware-class[^A-Za-z]+size[^A-Za-z]+with[^A-Za-z]+a[^A-Za-z]+NUL")
 fc_pass(ar4m ar4m.bin)
 fc_pass(clean4m clean4m.bin)
+# Fault prevented: a padding-plus-digit window (25 NUL bytes then the ASCII digits
+# 1234567, the shape the owner's private run found in benign build artifacts)
+# clearing the distinct-value floor and matching. A dump file and a target file
+# hold the same 32 bytes, so the scan must reject the dump window and report one
+# compared, none ignored.
+file(MAKE_DIRECTORY ${fc}/dump_padding)
+fc_sh("{ head -c 25 /dev/zero; printf 1234567; } > \"$1\"" ${fc}/dump_padding/pad.bin)
+fc_sh("{ head -c 25 /dev/zero; printf 1234567; } > \"$1\"" ${fc}/pad_target.bin)
+fc_size(${fc}/dump_padding/pad.bin 32)
+fc_size(${fc}/pad_target.bin 32)
+# Timeout: 20 s floor; new test, no runs yet.
+cogmaster_add_test(NAME policy.firmware_window.padding
+  COMMAND ${COGMASTER_SH} ${PROJECT_SOURCE_DIR}/scripts/firmware-window.sh ${fc}/dump_padding ${fc}/pad_target.bin
+  LABELS hygiene policy TIMEOUT 20)
+set_tests_properties(policy.firmware_window.padding PROPERTIES
+  PASS_REGULAR_EXPRESSION "firmware window: 1 compared, 0 ignored")

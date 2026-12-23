@@ -82,6 +82,7 @@ policy.firmware_window.hit	hygiene,policy
 policy.firmware_window.low_entropy	hygiene,policy
 policy.firmware_window.module	hygiene,policy
 policy.firmware_window.nonascii	hygiene,policy
+policy.firmware_window.padding	hygiene,policy
 policy.firmware_window.quoted	hygiene,policy
 policy.firmware_window.staged	hygiene,policy
 policy.firmware_window.unreadable	hygiene,policy
