@@ -1446,8 +1446,8 @@ static int sc3000_test(const char *dir)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
-/* The adapter's 2/4 MiB length rule: an image the probe refuses for its size logs the one fixed
-   SC-3000 line and fails the load, so the cap refusal is observable and never silent. */
+/* The adapter's 2 MiB refusal: an image the probe refuses by name logs the one fixed SC-3000
+   line and fails the load, so the Multicart refusal is observable and never silent. */
 static int sc3000_length_test(void)
 {
     static uint8_t image[2097152];
@@ -1464,7 +1464,7 @@ static int sc3000_length_test(void)
     bool loaded = p_load_game(&game);
     CHECK(!loaded);
     CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
-    CHECK(strstr(last_log, "1 MiB loader cap") != NULL);
+    CHECK(strstr(last_log, "2 MiB Multicart is not modelled") != NULL);
     p_deinit();
     return check_failures == 0 ? 0 : 1;
 }

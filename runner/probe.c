@@ -91,7 +91,8 @@ uint32_t cogmaster__auto_machine(const char *path, const uint8_t *image, size_t 
     /* The SC-3000's own Multicart and Megacart are exactly 2 or 4 MiB (MAME
        src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause).
        The body length, not the file's, so a copier header does not hide them;
-       the library's 1 MiB cap refuses the load with its existing size error. */
+       the 4 MiB body loads as the Megacart and the 2 MiB body is refused by
+       name, so neither is hidden by a size cap. */
     size_t body = n % 16384u == COPIER_HEADER ? n - COPIER_HEADER : n;
     if (body == 2097152u || body == 4194304u) {
         return COGMASTER_MACHINE_SC3000;
@@ -160,9 +161,9 @@ static void print_field(const char *key, uint32_t value, int header)
  */
 const char *cogmaster__board_name(uint32_t board)
 {
-    static const char *const names[] = {"unsupported", "none",      "sega",       "codemasters",
-                                        "korean",      "korean_nb", "hicom",      "zemina",
-                                        "nemesis",     "hes_4pak",  "sega_eeprom"};
+    static const char *const names[] = {"unsupported", "none",      "sega",        "codemasters",
+                                        "korean",      "korean_nb", "hicom",       "zemina",
+                                        "nemesis",     "hes_4pak",  "sega_eeprom", "megacart"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 

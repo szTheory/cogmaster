@@ -249,7 +249,8 @@ static int load_status(cogmaster_status st, const uint8_t *image, size_t image_s
     case COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE:
         fprintf(stderr,
                 "cogmaster-run: unsupported: an image of %lu bytes; the body after any 512-byte "
-                "copier header must be 1024 bytes to 1 MiB\n",
+                "copier header must be 1024 bytes to 4 MiB, where an exact 2 MiB body is refused "
+                "by name and an exact 4 MiB body is the Megacart\n",
                 (unsigned long)image_size);
         return COGMASTER__EXIT_REFUSED;
     case COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD:

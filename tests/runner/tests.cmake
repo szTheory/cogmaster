@@ -52,7 +52,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
       "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
-      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|unsupported)\n"
+      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
       "crc32_headerless=(${h8}|none)\nmd5_headerless=(${h32}|none)\n"
@@ -1085,8 +1085,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_exit(77 "unsupported: [^\n]*board" --frames 1 --machine gg ${SEEDS}/gg-8k.gg)
     expect_exit(0 "^$" --frames 1 ${SEEDS}/di-halt.sms)
   elseif(CASE STREQUAL "refuse_size")
-    # Below 1 KiB and above 1 MiB + 512 the core refuses the image; above
-    # 64 MiB the runner refuses the file before reading it.
+    # Below 1 KiB, and over 1 MiB unless the body is exactly 2 or 4 MiB, the
+    # core refuses the image; above 64 MiB the runner refuses the file before
+    # reading it.
     expect_exit(77 "unsupported" --frames 1 ${SEEDS}/size-1023.sms)
     expect_exit(77 "unsupported" --frames 1 ${SEEDS}/size-1m-513.sms)
     expect_exit(0 "^$" --frames 1 ${SEEDS}/size-1024.sms)
@@ -1145,8 +1146,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
   elseif(CASE STREQUAL "probe_sc3000")
     # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
     # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
-    # machine: the body length selects the console, and a 2 MiB body is then refused by name
-    # rather than running it as a Master System cartridge.
+    # machine: the body length selects the console, then a 4 MiB body probes as the Megacart
+    # while a 2 MiB body is refused by name with its slot rather than run as a Master System
+    # cartridge.
     file(MAKE_DIRECTORY "${OUT}")
     set(sc_image "${OUT}/sc3000-2m.sc")
     string(REPEAT "0" 16384 chunk)
@@ -1161,7 +1163,21 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_probe_form("${out}")
     expect_key("${out}" size 2097152)
     expect_key("${out}" machine_guess sc3000)
-    expect_exit(77 "unsupported: [^\n]*multicart" --frames 1 "${sc_image}")
+    expect_key("${out}" unsupported_id 23)
+    expect_exit(77 "unsupported: board multicart" --frames 1 "${sc_image}")
+    set(megacart_image "${OUT}/sc3000-4m.sc")
+    file(WRITE "${megacart_image}" "${chunk}")
+    foreach(i RANGE 1 255)
+      file(APPEND "${megacart_image}" "${chunk}")
+    endforeach()
+    probe("${megacart_image}")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a 4 MiB body: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_probe_form("${out}")
+    expect_key("${out}" size 4194304)
+    expect_key("${out}" machine_guess sc3000)
+    expect_key("${out}" mapper_guess megacart)
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -2864,9 +2880,9 @@ cogmaster_add_test(NAME runner.probe.keys
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, or a
-# 2 MiB image loaded past the 1 MiB cap instead of refused with the size error.
-# Timeout: 10 s floor; one 2 MiB file written and two runs that load nothing.
+# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, a 4 MiB
+# body not reported as the Megacart, or a 2 MiB body run instead of refused by name with its slot.
+# Timeout: 10 s floor; one 2 MiB and one 4 MiB file written and three runs that load nothing.
 cogmaster_add_test(NAME runner.probe.sc3000
   COMMAND ${runner_check} -DCASE=probe_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
