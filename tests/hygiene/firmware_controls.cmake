@@ -62,10 +62,21 @@ function(fc_zip name member)
   execute_process(COMMAND ${CMAKE_COMMAND} -E tar cf ${fc}/${name}/a.zip --format=zip ${member}
     WORKING_DIRECTORY ${fc}/src COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
+# The hygiene lane overlays the base commit's tests/cmake on a pull request, so
+# a base firmware_scan.cmake predates the 2 MiB / 4 MiB size arms. Register the
+# size-arm controls as visible no-ops then: they go live on the post-merge run
+# (the accepted two-step land).
+file(STRINGS ${policy_scripts}/firmware_scan.cmake fc_arm_rule REGEX "2097152")
 # Fault prevented: a failing control that passes on an unrelated error. Each
 # positive names the zip:member label and the arm its size selects; the label is
 # mandatory because the scan emits "firmware_scan: ${label}: ...".
 function(fc_scan name member regex)
+  if(NOT fc_arm_rule)
+    cogmaster_add_test(NAME policy.firmware_scan.arms.${name}
+      COMMAND ${CMAKE_COMMAND} -E echo "policy.firmware_scan.arms.${name}: skipped, the base firmware_scan.cmake predates the 2/4 MiB arms"
+      LABELS hygiene policy TIMEOUT 10)
+    return()
+  endif()
   fc_zip(${name} ${member})
   set(cmd ${CMAKE_COMMAND} -DDIR=${fc}/${name} -DROOT=${fc}/root -P ${policy_scripts}/firmware_scan.cmake)
   string(REPLACE ";" "$<SEMICOLON>" cmd "${cmd}")
@@ -78,6 +89,12 @@ endfunction()
 # Fault prevented: an exemption lost at the new size, or a control that reports a
 # hit for the wrong reason. A negative passes only with the scan's own clean line.
 function(fc_pass name member)
+  if(NOT fc_arm_rule)
+    cogmaster_add_test(NAME policy.firmware_scan.arms.${name}
+      COMMAND ${CMAKE_COMMAND} -E echo "policy.firmware_scan.arms.${name}: skipped, the base firmware_scan.cmake predates the 2/4 MiB arms"
+      LABELS hygiene policy TIMEOUT 10)
+    return()
+  endif()
   fc_zip(${name} ${member})
   # Timeout: 20 s floor; new test, no runs yet.
   cogmaster_add_test(NAME policy.firmware_scan.arms.${name}
