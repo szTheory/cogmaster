@@ -65,7 +65,7 @@ BANKS 128
 .EMPTYFILL $FF
 
 .DEFINE ROM_ID 1
-; The copy's address: the console's 2 KiB work RAM, above the mailbox.
+; The copy's address: the board's 32 KiB RAM on a Megacart (the console's 2 KiB is shadowed), above the mailbox.
 .DEFINE RAMBASE $C200
 
 ; Every block: its number at the reset vector, a JP to the trampoline, and the

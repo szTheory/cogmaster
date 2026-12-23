@@ -187,9 +187,10 @@ void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v)
     }
 }
 
-/* Cartridge slots at $0000-$BFFF through the board's mapper, 8 KiB of work
-   RAM at $C000 mirrored up to $FFFF (SMS-SYSTEM section 3). Changes
-   nothing, so peek shares it. */
+/* Cartridge slots at $0000-$BFFF through the board's mapper, the board's RAM
+   window at $8000-$FFFF on a Megacart, else 8 KiB of work RAM at $C000
+   mirrored up to $FFFF (SMS-SYSTEM section 3). Changes nothing, so peek
+   shares it. */
 static uint8_t mem_driven(const cogmaster *m, uint16_t addr)
 {
     uint32_t off;

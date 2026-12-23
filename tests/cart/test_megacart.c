@@ -312,15 +312,16 @@ static void test_window(void)
     uint8_t *ram = NULL;
     size_t len = 0;
     CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
+    uint8_t *const first = ram;
     CHECK(ram == m->cart.ram);
     CHECK_EQ_U64(len, 32768u);
     CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
-    CHECK(ram == m->cart.ram);
+    CHECK(ram == first);
     CHECK_EQ_U64(len, 32768u);
     CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(cogmaster_get_system_ram(m, &ram, &len), COGMASTER_STATUS_OK);
-    CHECK(ram == m->cart.ram);
+    CHECK(ram == first);
     size_t ssize = cogmaster_state_size(m);
     CHECK(ssize > 0u);
     uint8_t *sbuf = ssize != 0u ? (uint8_t *)malloc(ssize) : NULL;
@@ -538,6 +539,13 @@ static void test_state(void)
     size_t size = cogmaster_state_size(m);
     CHECK_EQ_U64(size, STATE_MEGACART_SIZE);
     static uint8_t state[STATE_MEGACART_SIZE];
+    if (size > sizeof state) {
+        /* A size change must fail here, not overrun the buffer below. */
+        CHECK(size <= sizeof state);
+        cogmaster_destroy(m);
+        free(body);
+        return;
+    }
     static uint8_t saved[BLOCK];
     static const uint8_t latches[4] = {0x00u, 0x05u, 0x40u, 0xFFu};
     static const uint32_t blocks[4] = {0u, 5u, 32u, 127u};
