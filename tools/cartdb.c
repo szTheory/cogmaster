@@ -30,7 +30,9 @@ static char input[4194305];
 /* Every MAME slot value in the pinned lists, with a stable id that is never
    renumbered. A row maps to a board constant, or to board 0 with the reason
    the game is not played. Ids are the row position plus one; id 0 means a
-   record without a slot feature. */
+   record without a slot feature. The SC-3000 list's megacart and multicart are
+   the two of its slot values the table maps: the first is the board the mapper
+   models, the second a named refusal. */
 struct slot {
     const char *name;
     uint32_t id, board;
@@ -62,6 +64,8 @@ static const struct slot slots[] = {
     {"seojin", 19u, 0u, "game select at $FFF0 and data bit 7 inverted; no hardware dump evidence"},
     {"zemina", 20u, COGMASTER_BOARD_ZEMINA, ""},
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
+    {"megacart", 22u, 11u, ""},
+    {"multicart", 23u, 0u, "MkII Multicart latch semantics not modelled"},
 };
 #define SLOTS (sizeof slots / sizeof slots[0])
 static uint32_t slot_seen[SLOTS], slot_emitted[SLOTS];
@@ -77,6 +81,7 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_NEMESIS] = "nemesis",
     [COGMASTER_BOARD_4PAK] = "hes_4pak",
     [COGMASTER_BOARD_SEGA_EEPROM] = "sega_eeprom",
+    [11] = "megacart",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 
@@ -179,9 +184,10 @@ static uint32_t controller(const char *value)
 
 /* Every slot and default-controller feature of one software record, before
    any multipart or compound exclusion, so the counts see excluded records and
-   an unknown value stops the run. The SC-3000 list's slots (level3, othello,
-   music_editor, multicart, megacart) map every record to slot 0 for now: the
-   mapper phase owns those boards, and three names are not in the table. */
+   an unknown value stops the run. The SC-3000 list's slots map only megacart
+   and multicart through the table; its other values (level3, music_editor,
+   othello) name boards the core does not model, so they are not counted and
+   the record keeps slot 0. */
 static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
 {
     uint32_t counted = 0;
@@ -200,7 +206,7 @@ static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
         (void)attr(t, "name", name, sizeof name);
         (void)attr(t, "value", value, sizeof value);
         if (!shared && !strcmp(name, "slot")) {
-            if (sc)
+            if (sc && strcmp(value, "megacart") && strcmp(value, "multicart"))
                 continue;
             const struct slot *s = find_slot(value);
             if (!(counted & 1u << s->id)) {
@@ -396,8 +402,8 @@ static void parse(char *s)
                     : (!strcmp(value, "sms_cart") || !strcmp(value, "sms_card")) ? 1u
                                                                                  : 0u;
         f.video = f.machine == 2u ? 2u : 1u;
-        /* The SC-3000 list is its own machine on the ROM-only board; its slot features name boards
-           the mapper phase owns, so the record keeps slot 0 and no slot lookup runs. */
+        /* The SC-3000 list is its own machine; only its megacart and multicart slot values map
+           through the table, and every other SC slot value keeps the ROM-only board with slot 0. */
         if (sc) {
             f.machine = 5u;
             f.video = 1u;
@@ -469,7 +475,10 @@ static void parse(char *s)
             f.board = 0u;
         if (sc)
             f.board = COGMASTER_BOARD_ROM_ONLY;
-        if (*slot && !sc) {
+        /* The two SC-3000 slot values the table maps: megacart is the modelled board and
+           multicart its named refusal. Every other SC slot value keeps the ROM-only board. */
+        int sc_mapped = sc && *slot && (!strcmp(slot, "megacart") || !strcmp(slot, "multicart"));
+        if (*slot && (!sc || sc_mapped)) {
             const struct slot *row = find_slot(slot);
             f.slot = row->id;
             f.board = row->board;

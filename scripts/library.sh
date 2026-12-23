@@ -96,7 +96,7 @@ function hex40(s) { return length(s) == 40 && s ~ /^[0-9a-f]*$/ }
 BEGIN {
   # The board words are copied from the runner probe; the catalog word compound is not one of them, so a compound row given
   # status unknown would count as malformed.
-  boards = "unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom"
+  boards = "unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom megacart"
   kinds = "none unmapped_read unmapped_write mapper_range ed_undefined unsupported_video_mode unknown"
   devs = "none cpu cart ram mapper vdp unknown"
   wheres = "rom slot2 ram mapper cpu vdp unknown none"

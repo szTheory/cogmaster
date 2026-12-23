@@ -159,7 +159,7 @@
 17442f7b30d7882723bddcad38c9ada363fb7211	gg	sega	-	Chuck Rock (World, prototype)	unknown	-	export	pad	pad
 176e2d2648b20e6fac823021697138803ef38b27	sg	unsupported	-	Qi E (Taiwan)	excluded	-	export	pad	pad
 17887be88692097acc74488b16a255b7b6b95aee	gg	sega	-	Chicago Syndicate (prototype, 19950721)	unknown	-	export	pad	pad
-17c226646d937845caa1af0dac356f0ee1fa9677	sc	none	-	SC-3000 Survivors Megacart v2.31	unknown	-	export	pad	pad
+17c226646d937845caa1af0dac356f0ee1fa9677	sc	megacart	megacart	SC-3000 Survivors Megacart v2.31	unknown	-	export	pad	pad
 1866752a92abbf0eb55fbf9de1cd1b731ec62a54	sms	sega	-	Street Fighter II (Brazil)	unknown	-	export	pad	pad
 1889d019bd9f5919517805a2e02a9691de5ef634	gg	sega	-	The Terminator (Europe, USA)	unknown	-	export	pad	pad
 189ee1d4250a1f33e97053aa804a97b4e1467728	sms	sega	-	Global Defense (Europe, USA)	unknown	-	export	pad	pad
@@ -479,7 +479,7 @@
 49f00887a297f70a51711fe18433bc168ec49fc9	gg	sega	-	The Lion King (Europe)	unknown	-	export	pad	pad
 49f9d62f121d3b7e35d38436c920a53b7070ecd4	sms	zemina	zemina	Street Master (Korea)	unknown	-	export	pad	pad
 4a54933135cdff546fd79cbc61a38355f7335f3f	sg	unsupported	-	Wonder Boy (Japan, v0)	excluded	-	export	pad	pad
-4a75f6c24978a01cea70c068a3b0b3f8d60fe590	sc	none	-	SC-3000 Survivors MkII Multicart v2.28	unknown	-	export	pad	pad
+4a75f6c24978a01cea70c068a3b0b3f8d60fe590	sc	unsupported	multicart	SC-3000 Survivors MkII Multicart v2.28	unsupported	multicart	export	pad	pad
 4a95b98e127fb0c6428d6debcfc92152069ac531	sg	none	dahjee_typea	Shénqí huāyuán (Taiwan)	excluded	-	export	pad	pad
 4ad77a472e98002dc0d5c1463965720a257e1b8f	sms	sega	-	Sonic Blast (Brazil)	unknown	-	export	pad	pad
 4ad7947a4ffee9a76d146fecc9c3c2f6c5e680b7	gg	sega	-	Bonkers Wax Up! (prototype, 19941129)	unknown	-	export	pad	pad
@@ -1672,7 +1672,7 @@ fa87ac6b14c4b9eaa91fa8e4550b3c9049dd8ef2	gg	sega	-	Torarete Tamaru ka!? (Japan)	
 faa80f644ece06b10b8e5ad035cbf518f80d609b	gg	sega	-	The Smurfs (Europe)	unknown	-	export	pad	pad
 faac2b420cb895aec4216d4c5ce21e5f2a4c4338	gg	sega_eeprom	eeprom	Pro Yakyuu GG League '94 (Japan)	unknown	-	japan	pad	pad
 fab2398562886662775d413ee8457231b9bd7660	sms	sega	-	Extreme Volleyball Infernal League (v1.0.6)	unknown	-	export	pad	pad
-faff64ade6ef21e6673793d2d7b9603447bd5a01	sc	none	-	SC-3000 Survivors MkII Multicart v2.31	unknown	-	export	pad	pad
+faff64ade6ef21e6673793d2d7b9603447bd5a01	sc	unsupported	multicart	SC-3000 Survivors MkII Multicart v2.31	unsupported	multicart	export	pad	pad
 fb226a489e5a47eb0182a067fa1031ec944ab455	sg	unsupported	-	Lode Runner (Taiwan)	excluded	-	export	pad	pad
 fb4205bf1c1df55455a7ab4d4a6a9c5fe7d12a0b	sms	sega	-	Sapo Xulé vs. Os Invasores do Brejo (Brazil)	unknown	-	export	pad	pad
 fb61c04f30c83733fdbf503b16e17aa8086932df	sms	none	-	Teddy Boy Blues (Japan, MyCard)	unknown	-	export	pad	pad

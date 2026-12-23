@@ -364,7 +364,16 @@ int main(int argc, char **argv)
             CHECK_EQ_U64(slot->board == 0u, slot->reason[0] != 0);
     }
     CHECK(cogmaster__cartdb_slot(0) == NULL);
-    CHECK(cogmaster__cartdb_slot(22u) == NULL);
+    /* Slot 22 is the SC-3000 Megacart: a board of its own, so a 4 MiB image is identified as the
+       board the mapper models rather than running flat as a ROM-only image. */
+    {
+        const struct cogmaster__cart_slot *megacart = cogmaster__cartdb_slot(22u);
+        CHECK(megacart != NULL);
+        if (megacart != NULL) {
+            CHECK_EQ_U64(megacart->board, 11u);
+            CHECK(strcmp(megacart->name, "megacart") == 0);
+        }
+    }
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
     static const uint8_t supported[10] = {COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,
