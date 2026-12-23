@@ -103,6 +103,11 @@ cogmaster_warnings(cogmaster-test-megacart)
 # Timeout: 30 s floor; the body is 4 MiB, so the SHA-1, the copy and the CRC-32 are linear over it.
 cogmaster_add_test(NAME cart.megacart.load COMMAND cogmaster-test-megacart load
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a $E0-$FF latch write that records a fault or counts as an unmapped write, a
+# memory write to $00E0 that latches a block, a $DF write that latches instead of reaching the PPI,
+# or a profile without the latch latching one.
+cogmaster_add_test(NAME cart.megacart.latch COMMAND cogmaster-test-megacart latch
+  LABELS cart portable TIMEOUT 30)
 # Fault prevented: a length rounded to 4 MiB or 2 MiB, a size at the exact boundary accepted on the
 # wrong side, a 4 MiB body loaded on a profile that is not the SC-3000, and a refused load that
 # allocates the cartridge buffer anyway.

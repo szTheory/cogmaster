@@ -181,6 +181,72 @@ static void test_load(void)
     }
 }
 
+/* The block latch is an I/O write: any port $E0-$FF on the SC-3000 stores the raw byte with no
+   fault and no unmapped count, $DF stays the PPI, a memory write to $00E0 never latches, and an
+   SG-1000 has no latch at all. */
+static void test_latch(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    cogmaster *m = make_instance();
+    CHECK(m != NULL);
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = body;
+    media.image_size = BODY;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+
+    uint32_t before = m->diag_stats.unmapped_writes;
+    cogmaster__io_out(m, 0xE0u, 0x05u);
+    CHECK_EQ_U64(m->mapper.ctrl, 5u);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    cogmaster_fault f;
+    memset(&f, 0, sizeof f);
+    f.size = (uint32_t)sizeof f;
+    CHECK_EQ_U64(cogmaster_get_fault(m, &f), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(f.present, 0u);
+    cogmaster__io_out(m, 0xFFu, 0xFFu);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 127u);
+    /* $DF is the PPI, below the latch's range. */
+    cogmaster__io_out(m, 0xDFu, 0x00u);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    /* A memory write reaches the mapper, whose Megacart arm changes nothing below $C000. */
+    cogmaster__bus_write(m, 0x00E0u, 0x07u);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    CHECK_EQ_U64(m->diag_stats.unmapped_writes, before);
+    cogmaster_destroy(m);
+
+    /* The SG-1000 family decodes no I/O latch: the same write counts as an unmapped write and
+       leaves the latch alone. */
+    static uint8_t plain[1024];
+    cogmaster *sg = make_instance();
+    CHECK(sg != NULL);
+    if (sg != NULL) {
+        memset(&media, 0, sizeof media);
+        media.size = (uint32_t)sizeof media;
+        media.image = plain;
+        media.image_size = sizeof plain;
+        media.machine = COGMASTER_MACHINE_SG1000;
+        CHECK_EQ_U64(cogmaster_load(sg, &media), COGMASTER_STATUS_OK);
+        before = sg->diag_stats.unmapped_writes;
+        cogmaster__io_out(sg, 0xE0u, 0x05u);
+        CHECK_EQ_U64(sg->mapper.ctrl, 0u);
+        CHECK_EQ_U64(sg->diag_stats.unmapped_writes, before + 1u);
+        cogmaster_destroy(sg);
+    }
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
+}
+
 /* Every length at and around the two exact sizes has one pinned answer, and a 4 MiB body is
    refused on every profile but the SC-3000 before anything is allocated. */
 static void test_refusals(void)
@@ -256,6 +322,7 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
+    {"latch", test_latch},
     {"load", test_load},
     {"refusals", test_refusals},
 };

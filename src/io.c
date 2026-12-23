@@ -199,7 +199,9 @@ void cogmaster__io_glasses_write(cogmaster *m, uint16_t addr, uint8_t v)
 {
     int ram_on = (m->io.mem_ctrl & 0x10u) == 0u;
     if (addr >= 0xFFFCu) {
-        if ((m->io.mem_ctrl & 0x40u) == 0u) {
+        /* The Game Gear's map is fixed by address, so its cartridge answers $FFFC-$FFFF even with
+           $3E bit 6 set; the write reaches the Sega mapper there and is not an unmapped write. */
+        if (is_gg(m) || (m->io.mem_ctrl & 0x40u) == 0u) {
             cogmaster__mapper_write(m, addr, v);
         } else if (!ram_on) {
             cogmaster__bus_fault(m, addr, COGMASTER__DEVICE_RAM, COGMASTER__FAULT_UNMAPPED_WRITE);
@@ -503,6 +505,16 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
     if (cogmaster__tms(m)) {
         if (m->machine == COGMASTER_MACHINE_SC3000 && p >= 0xDCu && p <= 0xDFu) {
             cogmaster__ppi_write(m, p, v);
+            return;
+        }
+        /* The SC-3000 Megacart's block latch is a 74LS373 that any I/O write to $E0-$FF loads with
+           the raw byte; $DC-$DF stay the PPI above, so the arm is after its return. It is a decoded
+           cartridge register, not an unmapped port: it records no fault and does not count, and a
+           memory write to $00E0-$00FF reaches only the mapper's no-op arm (MAME
+           src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+        if (m->machine == COGMASTER_MACHINE_SC3000 && m->cart.board == COGMASTER__BOARD_MEGACART &&
+            p >= 0xE0u) {
+            m->mapper.ctrl = v;
             return;
         }
         m->diag_stats.unmapped_writes++;
