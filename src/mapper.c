@@ -108,8 +108,9 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
     case COGMASTER__BOARD_MEGACART: {
         /* One of the 128 32 KiB blocks of the two EPROM halves: D4-D0 are the low five block
            bits, D7-D6 the top two through a shift of one, so D6 is A20 and D7 selects the half
-           (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). The
-           32 KiB RAM window at $8000-$FFFF is not modelled yet and reads $FF. */
+           (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). The board's
+           32 KiB RAM window at $8000-$FFFF is answered in src/bus.c before the mapper, so $C000+
+           never reaches this arm; the guard below only keeps a stray caller from reading ROM. */
         if (addr >= 0x8000u)
             return 0xFFu;
         uint32_t block = (uint32_t)(p->ctrl & 0x1Fu) | (uint32_t)((p->ctrl & 0xC0u) >> 1);
