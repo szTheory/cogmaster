@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/szTheory/cogmaster/compare/v0.38.0...v0.39.0) (2026-12-23)
+
+
+### Features
+
+* **megacart:** the board's 32 KiB RAM window and a two-entry menu ([#172](https://github.com/szTheory/cogmaster/issues/172)) ([28be290](https://github.com/szTheory/cogmaster/commit/28be29056dac056826c67214d55f023355460711))
+
 ## [0.38.0](https://github.com/szTheory/cogmaster/compare/v0.37.3...v0.38.0) (2026-12-23)
 
 
