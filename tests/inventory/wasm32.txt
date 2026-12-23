@@ -77,6 +77,7 @@ bus.cheat.sweep	bus,portable
 bus.cheat.write_frame	bus,portable
 bus.cheat.write_select	bus,portable
 bus.frame_origin	bus,portable
+bus.gg_fffc_mapper	bus,portable
 bus.halt_bound.di	bus,portable
 bus.halt_bound.di_pal	bus,portable
 bus.halt_bound.ei_masked	bus,portable

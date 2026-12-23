@@ -532,6 +532,37 @@ static void test_hostile_vdp_loop(void)
     hostile_vdp_loop(COGMASTER_TV_PAL, TICKS_PER_FRAME_PAL);
 }
 
+/* A Game Gear's map is fixed by address, so with $3E bit 6 set its cartridge still answers
+   $FFFC-$FFFF: the write reaches the Sega mapper on both the RAM-off ($FF) and RAM-on ($E0) paths,
+   with no fault, where the old gate faulted on $FF and silently dropped on $E0. A distinct stamp at
+   each 16 KiB bank's $0400 proves which bank slot 0 shows.
+     $0400, $4400, $8400, $C400: $10, $20, $30, $40; $7FF0: "TMR SEGA" */
+static void test_gg_fffc_mapper(void)
+{
+    static const uint8_t magic[8] = {0x54u, 0x4Du, 0x52u, 0x20u, 0x53u, 0x45u, 0x47u, 0x41u};
+    static const uint8_t stamp[4] = {0x10u, 0x20u, 0x30u, 0x40u};
+    static const uint8_t mem_ctrl[2] = {0xFFu, 0xE0u};
+    for (size_t k = 0; k < 2u; k++) {
+        memset(big, 0xFF, 64u * 1024u);
+        memcpy(big + 0x7FF0u, magic, sizeof magic);
+        for (size_t b = 0; b < 4u; b++) {
+            big[b * PAGE + 0x0400u] = stamp[b];
+        }
+        cogmaster *m = load_image(big, 64u * 1024u, COGMASTER_MACHINE_GG, COGMASTER_REGION_AUTO,
+                                  COGMASTER_TV_AUTO);
+        CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_SEGA);
+        CHECK_EQ_U64(m->cart.pages, 4u);
+        cogmaster__io_out(m, 0x3Eu, mem_ctrl[k]);
+        cogmaster__bus_write(m, 0xFFFDu, 0x03u);
+        CHECK_EQ_U64(m->mapper.bank[0], 3u);
+        CHECK_EQ_U64(fault_of(m).present, 0u);
+        cogmaster__bus_write(m, 0xFFFCu, 0x00u);
+        CHECK_EQ_U64(m->mapper.ctrl, 0u);
+        CHECK_EQ_U64(cogmaster__bus_read(m, 0x0400u), stamp[3]);
+        cogmaster_destroy(m);
+    }
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -543,6 +574,7 @@ static const struct {
     {"fault.unmapped_read", test_fault_unmapped_read},
     {"fault.unmapped_write", test_fault_unmapped_write},
     {"frame_origin", test_frame_origin},
+    {"gg_fffc_mapper", test_gg_fffc_mapper},
     {"halt_bound.di", test_halt_bound_di},
     {"halt_bound.di_pal", test_halt_bound_di_pal},
     {"halt_bound.ei_masked", test_halt_bound_ei_masked},

@@ -184,6 +184,12 @@ foreach(case IN ITEMS board codemasters dahjee_a dahjee_b ram ports sc3000_map s
     LABELS bus portable TIMEOUT 10)
 endforeach()
 
+# Fault prevented: a Game Gear with $3E bit 6 set faulting or silently dropping a $FFFC-$FFFF write
+# instead of reaching the Sega mapper, on either the RAM-off or the RAM-on path.
+# Timeout: 10 s floor; a fixed handful of bus accesses, run once.
+cogmaster_add_test(NAME bus.gg_fffc_mapper COMMAND cogmaster-test-bus gg_fffc_mapper
+  LABELS bus portable TIMEOUT 10)
+
 # Fault prevented: a run_frame call that runs past its frame by more than one
 # step, or frames whose lengths drift from 179,208 ticks (214,092 on PAL), so
 # a jammed image could hold the host past its frame time.
