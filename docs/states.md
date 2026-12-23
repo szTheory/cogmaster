@@ -20,10 +20,11 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
   RAM the CPU sees at `$C000-$FFFF`: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000 and
   2 KiB on the SC-3000, mirrored through `$FFFF`, or the 8 KiB cartridge RAM on a Dahjee B SG-1000 board, which replaces the
-  machine's 1 KiB window and mirrors through `$C000-$FFFF`. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL
+  machine's 1 KiB window and mirrors through `$C000-$FFFF`, or a Megacart's 32 KiB of cartridge RAM, the whole
+  `$8000-$FFFF` window, which shadows the SC-3000's 2 KiB. Before a load it returns `COGMASTER_STATUS_ERR_NO_CONTENT` with `*data` NULL
   and `*length` 0; a NULL instance returns `COGMASTER_STATUS_ERR_ARGUMENT` with both outputs zeroed. On
-  success `*length` is that window's length (8192, 2048 or 1024) and the pointer is the instance's work RAM,
-  or the board's RAM on Dahjee B: the same pointer across every state load and both resets.
+  success `*length` is that window's length (8192, 2048, 1024 or 32768) and the pointer is the instance's work RAM,
+  or the board's RAM on Dahjee B or a Megacart: the same pointer across every state load and both resets.
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-20 state of a test-card Master System 2 is

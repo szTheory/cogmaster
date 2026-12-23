@@ -117,6 +117,10 @@ cogmaster_add_test(NAME cart.megacart.refusals COMMAND cogmaster-test-megacart r
 # with no reset line, or a saved latch refused on load.
 cogmaster_add_test(NAME cart.megacart.reset COMMAND cogmaster-test-megacart reset
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a latch, a RAM byte or a state size that does not round-trip, or a Megacart state
+# accepted on a plain SC-3000.
+cogmaster_add_test(NAME cart.megacart.state COMMAND cogmaster-test-megacart state
+  LABELS cart portable TIMEOUT 30)
 # Fault prevented: a latch value selecting a block other than the stamp names (D5 unused, D6 the
 # A20 bit, D7 the EPROM half), a window reading past the image, or $8000-$FFFF answering ROM.
 cogmaster_add_test(NAME cart.megacart.window COMMAND cogmaster-test-megacart window
@@ -132,7 +136,8 @@ target_link_libraries(cogmaster-test-megacart-load PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-megacart-load)
 # Fault prevented: a 4 MiB body that is not exactly 4 MiB loading, the copier strip applying at any
 # page offset, a refused load that allocates or changes the instance, a 4 MiB body loading on a
-# profile that is not the SC-3000, or a jammed 4 MiB guest holding a frame past its deadline.
+# profile that is not the SC-3000, a signed body (block 0 carrying a Castle signature) loading on a
+# non-SC-3000 profile, or a jammed 4 MiB guest holding a frame past its deadline.
 # Timeout: 30 s floor; the body is 4 MiB, so the hash, the copy and the frame are linear over it.
 cogmaster_add_test(NAME cart.megacart.limits COMMAND cogmaster-test-megacart-load limits
   LABELS cart portable TIMEOUT 30)

@@ -150,15 +150,35 @@ static int sg_window_at(const cogmaster *m, uint16_t addr, uint32_t *offset)
     return 1;
 }
 
+/* The SC-3000 Survivors Megacart's 32 KiB of RAM answers all of $8000-$FFFF: the lower 16 KiB at
+   $8000-$BFFF and the upper 16 KiB at $C000-$FFFF, so $C800 is not a 2 KiB mirror of $C000 (the
+   vendor page's "32KB of RAM from $8000 to $FFFF"; MAME src/devices/bus/sega8/rom.cpp at the pinned
+   commit, BSD-3-Clause). It is answered before the mapper and before the console's work RAM, so the
+   board's RAM shadows the SC-3000's 2 KiB rather than merging with it. offset is a byte inside the
+   board's buffer; ram_size is 32 KiB, a power of two, so the mask keeps every address in
+   $8000-$FFFF inside the allocation. */
+static int megacart_window_at(const cogmaster *m, uint16_t addr, uint32_t *offset)
+{
+    if (m->cart.board != COGMASTER__BOARD_MEGACART || m->cart.ram == NULL || addr < 0x8000u) {
+        return 0;
+    }
+    *offset = ((uint32_t)addr - 0x8000u) & (m->cart.ram_size - 1u);
+    return 1;
+}
+
 /* A device write to work RAM that is not a CPU cycle, so the beam does not move, no fault is
    recorded and the bus last-data byte keeps the value the last CPU cycle left. The decode is the
-   one a CPU write answers: an SG RAM window first, then work RAM when $3E bit 4 leaves it
-   selected, and nothing when it is deselected (SMS-SYSTEM sections 3 and 4). $3E is read
-   directly, never the derived flag. */
+   one a CPU write answers: a board RAM window first (an SG RAM window, or a Megacart's 32 KiB at
+   $8000-$FFFF), then work RAM when $3E bit 4 leaves it selected, and nothing when it is deselected
+   (SMS-SYSTEM sections 3 and 4). $3E is read directly, never the derived flag. */
 void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v)
 {
     uint32_t off;
     if (sg_window_at(m, addr, &off)) {
+        m->cart.ram[off] = v;
+        return;
+    }
+    if (megacart_window_at(m, addr, &off)) {
         m->cart.ram[off] = v;
         return;
     }
@@ -167,13 +187,17 @@ void cogmaster__bus_poke_ram(cogmaster *m, uint16_t addr, uint8_t v)
     }
 }
 
-/* Cartridge slots at $0000-$BFFF through the board's mapper, 8 KiB of work
-   RAM at $C000 mirrored up to $FFFF (SMS-SYSTEM section 3). Changes
-   nothing, so peek shares it. */
+/* Cartridge slots at $0000-$BFFF through the board's mapper, the board's RAM
+   window at $8000-$FFFF on a Megacart, else 8 KiB of work RAM at $C000
+   mirrored up to $FFFF (SMS-SYSTEM section 3). Changes nothing, so peek
+   shares it. */
 static uint8_t mem_driven(const cogmaster *m, uint16_t addr)
 {
     uint32_t off;
     if (sg_window_at(m, addr, &off)) {
+        return m->cart.ram[off];
+    }
+    if (megacart_window_at(m, addr, &off)) {
         return m->cart.ram[off];
     }
     if (addr >= 0xC000u) {
@@ -238,12 +262,17 @@ static uint8_t bios_read(const cogmaster *m, uint16_t addr)
    window is undriven, a model row with no measurement behind it. On the Game Gear the map is fixed
    by address instead: with b3 clear the 1 KiB BIOS answers $0000-$03FF and the cartridge the rest,
    and with it set the cartridge fills the first 1 KiB too; bits 5, 6 and 7 do not gate the
-   cartridge area there (SMS-SYSTEM section 3). */
+   cartridge area there (SMS-SYSTEM section 3). A board RAM window (an SG RAM window, or a
+   Megacart's 32 KiB at $8000-$FFFF) answers before either slot. */
 static int mem_slow_driven(const cogmaster *m, uint16_t addr, uint8_t *v)
 {
     uint8_t c = m->io.mem_ctrl;
     uint32_t off;
     if (sg_window_at(m, addr, &off)) {
+        *v = m->cart.ram[off];
+        return 1;
+    }
+    if (megacart_window_at(m, addr, &off)) {
         *v = m->cart.ram[off];
         return 1;
     }
@@ -370,6 +399,11 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
     uint32_t off;
     /* An SG-1000 RAM-window board's byte is answered before the mapper and the work RAM. */
     if (sg_window_at(m, addr, &off)) {
+        m->cart.ram[off] = v;
+        return;
+    }
+    /* The Megacart's 32 KiB RAM answers $8000-$FFFF before the mapper and the work RAM. */
+    if (megacart_window_at(m, addr, &off)) {
         m->cart.ram[off] = v;
         return;
     }

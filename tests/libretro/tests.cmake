@@ -596,6 +596,24 @@ endif()
           LABELS libretro portable TIMEOUT 20)
       endforeach()
     endforeach()
+    # Fault prevented: a host frame that differs from the runner's menu frame, a
+    # 4 MiB image truncated into the old buffer, and a state round-trip that
+    # changes the picture. The host holds button 1 (pad bit 4) for the block-0
+    # menu; its frame digest must equal the runner's, and a save, run, load and
+    # run must restore the same digest.
+    # Timeout: 30 s floor; one 10-frame run plus a 20-frame state round-trip of
+    # a 4 MiB image, provisional.
+    cogmaster_add_test(NAME libretro.host.megacart_menu
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=megacart_4m
+        -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/megacart_4m.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u
+        -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES} -DHOST_MACHINE=sc3000 -DPAD=0x10
+        -DINPUT=${PROJECT_BINARY_DIR}/tests/megacart_menu_block0.input
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 30)
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, does not accept both the nine-

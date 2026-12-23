@@ -18,4 +18,9 @@
    instance. */
 #define STATE_TESTCARD_SC3000_SIZE 287460u
 
+/* Megacart: the SC-3000 base plus the board's 32 KiB of cartridge RAM.
+   Measured 2026-12-23 from build/ci/libcogmaster.a on a fresh 4 MiB Megacart
+   instance. */
+#define STATE_MEGACART_SIZE 320228u
+
 #endif /* COGMASTER_STATE_SIZE_H */

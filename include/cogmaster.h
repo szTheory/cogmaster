@@ -320,8 +320,10 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
 /* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
    Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, or the 8 KiB
    cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and
-   mirrors through it. ERR_NO_CONTENT with *data NULL and *length 0 before a
-   load; the pointer is stable across loads and resets. */
+   mirrors through it. A Megacart returns its 32 KiB of cartridge RAM, the whole
+   $8000-$FFFF window, which shadows the SC-3000's 2 KiB. ERR_NO_CONTENT with
+   *data NULL and *length 0 before a load; the pointer is stable across loads and
+   resets. */
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length);
 uint32_t cogmaster_peek(const cogmaster *m, uint32_t space, uint32_t addr); /* above 255: none */
 /* Appends one code to the instance's fixed 64-entry table. Refused with

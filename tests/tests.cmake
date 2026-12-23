@@ -33,6 +33,9 @@ if(COGMASTER_VECTORS_FULL)
   return()
 endif()
 include(${CMAKE_CURRENT_LIST_DIR}/testcard_pins.cmake)
+# One frame count for the two-entry Megacart menu's runner pin and its
+# in-process host parity leg, so the input scripts and both digests agree.
+set(COGMASTER_MEGACART_MENU_FRAMES 10)
 include(${CMAKE_CURRENT_LIST_DIR}/abi/tests.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/core/tests.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/bus/tests.cmake)

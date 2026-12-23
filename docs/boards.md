@@ -227,7 +227,8 @@ answers row 7, the gamepad row, so both pads read at `$DC`-`$DF` (see
 [keyboard](hardware/keyboard.md)); the part is writable, so a control word
 selects the row and each port's direction, and the row latch is saved with the
 machine. Its 8x12 keyboard matrix is modelled, and a 4 MiB Megacart image runs there with its
-32 KiB block latch; the Megacart's 32 KiB RAM window at `$8000`-`$FFFF` is not modelled.
+32 KiB block latch; its 32 KiB of cartridge RAM answers the whole `$8000`-`$FFFF` window, shadowing the
+console's 2 KiB.
 `region` selects the console's region:
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game
