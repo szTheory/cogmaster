@@ -101,8 +101,18 @@ run_case() {
     failed=true
   fi
 }
+# Each listing earns its place: complete fails when -ge becomes -gt (3 is not
+# greater than 3, so a sentinel is appended); rename fails when -ge becomes -eq
+# (a rename's two lines are not equal to the one changed file); short fails
+# when the count comparison is dropped or loosened; cap_under fails when the cap
+# constant drops below 3000; cap_at fails when -lt becomes -le. Every listing
+# holds .planning/ paths only, so an unsentineled listing is always false/false.
 run_case short true unknown 1 3
-echo "policy.changes_cap: 1 listing"
+run_case complete false false 3 3
+run_case rename false false 2 1
+run_case cap_under false false 2999 2999
+run_case cap_at true unknown 3000 3000
+echo "policy.changes_cap: 5 listings"
 [ "$failed" = false ] || exit 1
 ]=])
 file(CONFIGURE OUTPUT ${changes_cap_dir}/run.sh CONTENT "${changes_cap_run}" @ONLY NEWLINE_STYLE UNIX)
