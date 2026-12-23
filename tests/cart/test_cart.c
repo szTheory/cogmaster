@@ -545,7 +545,8 @@ static void test_sizes(void)
     CHECK_EQ_U64(sc.image_size, MIB * 4u - 1u);
     CHECK_EQ_U64(sc.board, 0u);
     CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 1u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
-    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 513u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
+    CHECK_EQ_U64(cogmaster_probe(body, MIB * 4u + 513u, &sc),
+                 COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
     /* Exactly 2 MiB is the Multicart, refused by name with its slot; one byte more is a size. */
     sc = new_info();
     CHECK_EQ_U64(cogmaster_probe(body, MIB * 2u, &sc), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);

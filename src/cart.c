@@ -372,7 +372,8 @@ static int sc3000_signature(const uint8_t *b, size_t body)
 
 /* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
    selected by an I/O latch, and the 2 MiB MkII Multicart, whose latch is not modelled and which is
-   refused by name (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+   refused by name (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause).
+ */
 #define CART_SC_MEGACART 4194304u
 #define CART_SC_MULTICART 2097152u
 /* The most a Sega mapper board addresses; any other body over it is refused by size
