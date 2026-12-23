@@ -1521,6 +1521,10 @@ static int sc3000_length_test(void)
     CHECK(!loaded);
     CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
     CHECK(strstr(last_log, "2 MiB Multicart is not modelled") != NULL);
+    /* The control: the 2 MiB Multicart is refused before the board line's guard,
+       so a core that logs the board for every load fails here. */
+    CHECK(log_megacart == 0);
+    CHECK(strstr(last_log, "board megacart") == NULL);
     p_deinit();
     return check_failures == 0 ? 0 : 1;
 }
