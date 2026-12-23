@@ -1145,8 +1145,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
   elseif(CASE STREQUAL "probe_sc3000")
     # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
     # src/devices/bus/sega8/sega8_slot.cpp at the pinned commit), and nothing else names their
-    # machine: the body length selects the console, and the library's 1 MiB cap then refuses the
-    # load with its size error rather than running it as a Master System cartridge.
+    # machine: the body length selects the console, and a 2 MiB body is then refused by name
+    # rather than running it as a Master System cartridge.
     file(MAKE_DIRECTORY "${OUT}")
     set(sc_image "${OUT}/sc3000-2m.sc")
     string(REPEAT "0" 16384 chunk)
@@ -1161,7 +1161,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_probe_form("${out}")
     expect_key("${out}" size 2097152)
     expect_key("${out}" machine_guess sc3000)
-    expect_exit(77 "unsupported: an image of 2097152 bytes" --frames 1 "${sc_image}")
+    expect_exit(77 "unsupported: [^\n]*multicart" --frames 1 "${sc_image}")
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)

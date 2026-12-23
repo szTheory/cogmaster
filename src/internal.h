@@ -178,13 +178,17 @@ enum {
     COGMASTER__BOARD_ZEMINA = COGMASTER_BOARD_ZEMINA,
     COGMASTER__BOARD_NEMESIS = COGMASTER_BOARD_NEMESIS,
     COGMASTER__BOARD_4PAK = COGMASTER_BOARD_4PAK,
-    COGMASTER__BOARD_SEGA_EEPROM = COGMASTER_BOARD_SEGA_EEPROM
+    COGMASTER__BOARD_SEGA_EEPROM = COGMASTER_BOARD_SEGA_EEPROM,
+    /* The SC-3000's Megacart: a 4 MiB body whose 128 blocks of 32 KiB are selected by an I/O
+       latch (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+    COGMASTER__BOARD_MEGACART = 11
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
    CPU writes. */
 struct cogmaster__mapper {
-    uint8_t ctrl;    /* Sega: $FFFC. Codemasters: $80 while RAM is at $A000. */
+    uint8_t ctrl;    /* Sega: $FFFC. Codemasters: $80 while RAM is at $A000.
+                        Megacart: the block latch an I/O write to $E0-$FF sets. */
     uint8_t bank[3]; /* the bank in each 16 KiB slot, each below the page count */
     /* boards 4 and up: the 8 KiB bank in each of the six slots of $0000-$BFFF,
        each below twice the page count */
@@ -980,10 +984,12 @@ uint8_t cogmaster__eeprom_read(const struct cogmaster__eeprom *e);
 
 /* The mapper. read and write take an address below $C000; write also takes
    the Sega registers at $FFFC-$FFFF, which the bus stores in work RAM too.
-   reset sets the registers the board powers up with. */
+   reset sets the registers the board powers up with: power is nonzero for a
+   power-on reset and zero for a soft reset, which only a board whose latch has
+   no reset line can tell apart. */
 uint8_t cogmaster__mapper_read(const cogmaster *m, uint16_t addr);
 void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v);
-void cogmaster__mapper_reset(cogmaster *m);
+void cogmaster__mapper_reset(cogmaster *m, int power);
 
 /* The cheat table. add appends a Game Genie code or returns a COGMASTER__CHEAT_*
    reason, changing nothing on a refusal; add_kind admits any of the three kinds

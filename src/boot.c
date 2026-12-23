@@ -30,7 +30,7 @@ void cogmaster__boot_handoff(cogmaster *m, int power)
     /* The BIOS leaves the Sega mapper paged 0, 0, 1, 2 ($FFFC to $FFFF);
        the values it wrote to the RAM mirror are not documented, so the
        mirror is left alone (SMS-SYSTEM C7). */
-    cogmaster__mapper_reset(m);
+    cogmaster__mapper_reset(m, power);
     /* A no-BIOS hand-off already has zero page registers: every path that
        clears the BIOS installs a zeroed struct, and a state load refuses a
        nonzero page with no BIOS, so nothing is reset here. */
@@ -83,7 +83,7 @@ void cogmaster__boot_power_on(cogmaster *m, int power)
     if (power) {
         memset(m->ram, 0, sizeof m->ram);
     }
-    cogmaster__mapper_reset(m);
+    cogmaster__mapper_reset(m, power);
     cogmaster__io_reset(m);
     m->io.mem_ctrl = 0xE0u;
     /* A full-size image pages $0400-$BFFF at power-on 0, 1 and 2, masked to the

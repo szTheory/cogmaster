@@ -8,11 +8,13 @@
 
 #define CART_PAGE 16384u
 #define CART_COPIER_HEADER 512u
-/* The smallest and largest images accepted: 1 KiB, and 1 MiB with a copier
-   header in front. The body after the strip is at most 1 MiB, the most the
-   largest Sega-mapper board addresses (SMS-CARTRIDGES section 1). */
+/* The smallest and largest images accepted: 1 KiB, and the SC-3000's 4 MiB Megacart with a
+   copier header in front. The body after the strip is at most 4 MiB: the Sega mapper boards
+   address at most 1 MiB (SMS-CARTRIDGES section 1), and the Megacart is exactly 4 MiB with its
+   own block latch, so a length is never rounded up to reach it (MAME
+   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
 #define CART_MIN 1024u
-#define CART_BODY_MAX 1048576u
+#define CART_BODY_MAX 4194304u
 #define CART_MAX (CART_BODY_MAX + CART_COPIER_HEADER)
 /* A body of at most 48 KiB decodes linearly with no mapper; the BIOS
    assumes the Sega mapper above it (SMS-CARTRIDGES section 2.1). */
@@ -368,6 +370,15 @@ static int sc3000_signature(const uint8_t *b, size_t body)
             memcmp(b + CART_SC_MUSIC_SIG, "music", CART_SC_MUSIC_LEN) == 0);
 }
 
+/* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
+   selected by an I/O latch, and the 2 MiB MkII Multicart, whose latch is not modelled and which is
+   refused by name (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+#define CART_SC_MEGACART 4194304u
+#define CART_SC_MULTICART 2097152u
+/* The most a Sega mapper board addresses; any other body over it is refused by size
+   (SMS-CARTRIDGES section 1). */
+#define CART_MAPPER_BODY_MAX 1048576u
+
 cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_cart_info *out)
 {
     memset(out, 0, sizeof *out);
@@ -389,6 +400,31 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
         return cogmaster__cart_fact_to_info(fact, out);
+    }
+    /* The SC-3000's own two boards are decided by the body's exact length: the 4 MiB Megacart and
+       the 2 MiB MkII Multicart (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit,
+       BSD-3-Clause). Exact size only, so 4 MiB minus one byte is refused rather than rounded up.
+       The band runs after the catalogue hash, whose row reports its header fields, and before the
+       SC-3000 signatures and the board guess; the Megacart overwrites the header's guesses because
+       its region is the embedded game's, not the console's, and every other length over 1 MiB keeps
+       the size refusal. */
+    if (body == CART_SC_MEGACART) {
+        out->board = COGMASTER__BOARD_MEGACART;
+        out->machine_guess = COGMASTER_MACHINE_SC3000;
+        out->video_mode = COGMASTER_VIDEO_SMS;
+        out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+        out->region_guess = 0u;
+        out->persistence = COGMASTER_PERSISTENCE_NONE;
+        out->persistent_size = 32768u;
+        out->persistence_geometry = COGMASTER_GEOMETRY_NONE;
+        return COGMASTER_STATUS_OK;
+    }
+    if (body == CART_SC_MULTICART) {
+        name_unsupported(cogmaster__cartdb_slot(23u), out);
+        return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
+    }
+    if (body > CART_MAPPER_BODY_MAX) {
+        return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
     }
     /* A table row or a valid ROM header named the machine first, so a signature
        can only decide an image nothing else identified. */
@@ -518,15 +554,18 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     uint32_t ram_size = p->board == COGMASTER__BOARD_SEGA          ? CART_RAM_SEGA
                         : p->board == COGMASTER__BOARD_CODEMASTERS ? CART_RAM_CODEMASTERS
                         : p->board == COGMASTER__BOARD_SEGA_EEPROM ? CART_RAM_EEPROM
+                        : p->board == COGMASTER__BOARD_MEGACART    ? CART_RAM_SEGA
                                                                    : 0u;
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
     /* An image the host runs as SG-1000 or SC-3000 gets the RAM window its documented signature
        names, and the window's size, before anything is allocated; two signatures at once are
-       refused. */
-    if (p->machine_guess == COGMASTER_MACHINE_SG1000 ||
-        p->machine_guess == COGMASTER_MACHINE_SC3000) {
+       refused. The Megacart has its own 32 KiB of cartridge RAM and its block 0 is ordinary game
+       data, so a Castle signature that happens to sit in it must not shrink the RAM. */
+    if ((p->machine_guess == COGMASTER_MACHINE_SG1000 ||
+         p->machine_guess == COGMASTER_MACHINE_SC3000) &&
+        p->board != COGMASTER__BOARD_MEGACART) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

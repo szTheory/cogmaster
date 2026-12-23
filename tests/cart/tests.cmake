@@ -90,6 +90,20 @@ foreach(case IN ITEMS defaults region degrade none)
     LABELS cart portable TIMEOUT 20)
 endforeach()
 
+# The SC-3000's 4 MiB Megacart, identified by its exact body size: the board loads with its own
+# 32 KiB of cartridge RAM, its power-on reset selects block 127, a soft reset holds the latch, and
+# the catalogue's 4 MiB digest names the same board.
+add_executable(cogmaster-test-megacart ${CMAKE_CURRENT_LIST_DIR}/test_megacart.c)
+target_include_directories(cogmaster-test-megacart PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-megacart PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-megacart)
+# Fault prevented: a 4 MiB body run flat as a ROM-only image, a power-on that does not select block
+# 127, a soft reset that clears a latch with no reset line, and a catalogue row naming another board
+# for the 4 MiB digest.
+# Timeout: 30 s floor; the body is 4 MiB, so the SHA-1, the copy and the CRC-32 are linear over it.
+cogmaster_add_test(NAME cart.megacart.load COMMAND cogmaster-test-megacart load
+  LABELS cart portable TIMEOUT 30)
+
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads
 # back the wrong byte or mirror, and a tie image that loads instead of being refused.

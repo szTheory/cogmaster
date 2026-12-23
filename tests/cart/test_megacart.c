@@ -1,0 +1,203 @@
+/* The SC-3000's 4 MiB Megacart: a body of exactly 4 MiB is identified by its size, loads with its
+   own 32 KiB of cartridge RAM, selects block 127 at power-on and holds the latch across a soft
+   reset; the catalogue's 4 MiB row names the same board through the hash path, which a test cannot
+   reach with a constructed body. Run as cogmaster-test-megacart <case>. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cogmaster.h"
+#include "cartdb.h"
+#include "internal.h"
+#include "../check.h"
+
+#define BODY 4194304u
+#define BLOCK 32768u
+#define BLOCKS 128u
+#define STAMP 0x100u
+#define TEXT 0x110u
+#define TEXT_LEN 12u
+
+static uint8_t *body;
+static uint32_t allocs, frees;
+
+static void *count_alloc(void *user, size_t size)
+{
+    (void)user;
+    allocs++;
+    return malloc(size);
+}
+
+static void count_free(void *user, void *p, size_t size)
+{
+    (void)user;
+    (void)size;
+    frees++;
+    free(p);
+}
+
+static cogmaster *make_instance(void)
+{
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = count_alloc;
+    cfg.allocator.free = count_free;
+    cogmaster *m = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &m), COGMASTER_STATUS_OK);
+    return m;
+}
+
+/* Every block carries its own number at offset 0 (the reset peek) and the 16-byte detailed stamp
+   at $0100: the number, its complement, the EPROM half and twelve bytes of text. */
+static void build(void)
+{
+    body = (uint8_t *)malloc(BODY);
+    CHECK(body != NULL);
+    if (body == NULL)
+        return;
+    memset(body, 0xFF, BODY);
+    for (uint32_t b = 0; b < BLOCKS; b++) {
+        uint8_t *p = body + (size_t)b * BLOCK;
+        p[0] = (uint8_t)b;
+        p[STAMP] = (uint8_t)b;
+        p[STAMP + 1u] = (uint8_t)~b;
+        p[STAMP + 2u] = (uint8_t)(b >> 6);
+        memcpy(p + TEXT, "megacart-4m", TEXT_LEN);
+    }
+}
+
+/* A row's SHA-1 as twenty bytes, found in the regenerated table. */
+static const struct cogmaster__cart_fact *find_hex(const char *hex)
+{
+    uint8_t digest[20];
+    for (size_t i = 0; i < 20u; i++) {
+        unsigned int v = 0;
+        for (size_t j = 0; j < 2u; j++) {
+            char c = hex[2u * i + j];
+            v = v * 16u + (unsigned int)(c <= '9' ? c - '0' : c - 'a' + 10);
+        }
+        digest[i] = (uint8_t)v;
+    }
+    return cogmaster__cartdb_find(digest);
+}
+
+static cogmaster_cart_info new_info(void)
+{
+    cogmaster_cart_info info;
+    memset(&info, 0, sizeof info);
+    info.size = (uint32_t)sizeof info;
+    return info;
+}
+
+/* A 4 MiB body probes and loads as the Megacart, its power-on reset selects block 127, and a soft
+   reset holds whatever block the latch last named. */
+static void test_load(void)
+{
+    build();
+    if (body == NULL)
+        return;
+    cogmaster_cart_info info = new_info();
+    CHECK_EQ_U64(cogmaster_probe(body, BODY, &info), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(info.image_size, BODY);
+    CHECK_EQ_U64(info.body_offset, 0);
+    CHECK_EQ_U64(info.board, COGMASTER__BOARD_MEGACART);
+    CHECK_EQ_U64(info.machine_guess, COGMASTER_MACHINE_SC3000);
+    CHECK_EQ_U64(info.video_mode, COGMASTER_VIDEO_SMS);
+    CHECK_EQ_U64(info.board_source, COGMASTER_BOARD_SOURCE_DEFAULT);
+    CHECK_EQ_U64(info.region_guess, 0);
+    CHECK_EQ_U64(info.persistent_size, 32768u);
+    CHECK_EQ_U64(info.persistence, COGMASTER_PERSISTENCE_NONE);
+    CHECK_EQ_U64(info.persistence_geometry, COGMASTER_GEOMETRY_NONE);
+
+    cogmaster *m = make_instance();
+    CHECK(m != NULL);
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = body;
+    media.image_size = BODY;
+    media.machine = COGMASTER_MACHINE_SC3000;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cart.size, BODY);
+    CHECK_EQ_U64(m->cart.ram_size, 32768u);
+    CHECK_EQ_U64(m->cart.pages, 256u);
+    /* The Megacart's own RAM is 32 KiB and its block 0 is game data, so no SG-1000 signature probe
+       ran over it. */
+    CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 127u);
+    CHECK_EQ_U64(m->cart.rom[0x3F8000u], 127u);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x8000u), 0xFFu);
+
+    /* Power-on selects block 127 again; a soft reset holds the latch, because the 74LS373 has no
+       reset line. The latch value is set directly: the I/O write that sets it is a later plan. */
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_POWER), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->mapper.ctrl, 0xFFu);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 127u);
+    m->mapper.ctrl = 0x05u;
+    CHECK_EQ_U64(cogmaster_reset(m, COGMASTER_RESET_SOFT), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->mapper.ctrl, 5u);
+    CHECK_EQ_U64(cogmaster__bus_read(m, 0x0000u), 5u);
+    CHECK_EQ_U64(m->cart.rom[0x05u * BLOCK], 5u);
+
+    cogmaster_destroy(m);
+    CHECK_EQ_U64(allocs, frees);
+    free(body);
+    body = NULL;
+
+    /* The hash path a constructed body cannot reach: the 4 MiB row's board is the Megacart, and
+       the two 2 MiB rows are the named Multicart refusal. */
+    const struct cogmaster__cart_fact *row = find_hex("17c226646d937845caa1af0dac356f0ee1fa9677");
+    CHECK(row != NULL);
+    if (row != NULL) {
+        cogmaster_cart_info megacart = new_info();
+        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &megacart), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(megacart.board, COGMASTER__BOARD_MEGACART);
+        CHECK_EQ_U64(megacart.board_source, COGMASTER_BOARD_SOURCE_DB);
+        CHECK_EQ_U64(megacart.machine_guess, COGMASTER_MACHINE_SC3000);
+        CHECK_EQ_U64(megacart.persistent_size, 32768u);
+        CHECK_EQ_U64(megacart.persistence_geometry, COGMASTER_GEOMETRY_NONE);
+    }
+    static const char *const multicart[2] = {"4a75f6c24978a01cea70c068a3b0b3f8d60fe590",
+                                             "faff64ade6ef21e6673793d2d7b9603447bd5a01"};
+    for (size_t k = 0; k < 2u; k++) {
+        row = find_hex(multicart[k]);
+        CHECK(row != NULL);
+        if (row == NULL)
+            continue;
+        cogmaster_cart_info refused = new_info();
+        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &refused),
+                     COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+        CHECK_EQ_U64(refused.unsupported_id, 23u);
+        CHECK(strncmp(refused.unsupported_reason, "multicart: ", 11u) == 0);
+    }
+}
+
+static const struct {
+    const char *name;
+    void (*run)(void);
+} cases[] = {
+    {"load", test_load},
+};
+
+int main(int argc, char **argv)
+{
+    if (argc != 2) {
+        fprintf(stderr, "usage: cogmaster-test-megacart <case>\n");
+        return 2;
+    }
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        if (strcmp(argv[1], cases[i].name) == 0) {
+            cases[i].run();
+            CHECK_DONE();
+        }
+    }
+    fprintf(stderr, "unknown case %s\n", argv[1]);
+    return 2;
+}

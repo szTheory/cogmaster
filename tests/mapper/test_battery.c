@@ -44,7 +44,7 @@ static void classified(cogmaster *m, uint32_t board, uint32_t knowledge, uint32_
     struct cogmaster__cart c = {0};
     CHECK_EQ_U64(cogmaster__cart_copy(m, image, sizeof image, &p, &c), COGMASTER_STATUS_OK);
     cogmaster__cart_install(m, &c);
-    cogmaster__mapper_reset(m);
+    cogmaster__mapper_reset(m, 1);
 }
 
 static cogmaster_battery battery(cogmaster *m)

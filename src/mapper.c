@@ -46,9 +46,12 @@ static uint8_t rom_at(const cogmaster *m, uint32_t bank, uint16_t addr)
     return m->cart.rom[bank << 14 | (addr & SLOT_MASK)];
 }
 
-void cogmaster__mapper_reset(cogmaster *m)
+void cogmaster__mapper_reset(cogmaster *m, int power)
 {
     struct cogmaster__mapper *p = &m->mapper;
+    /* The Megacart's block latch is a 74LS373 with no reset line, so a soft reset holds it while
+       every other board's registers come up fresh. */
+    uint8_t held = p->ctrl;
     memset(p, 0, sizeof *p);
     switch (m->cart.board) {
     case COGMASTER__BOARD_SEGA:
@@ -63,6 +66,11 @@ void cogmaster__mapper_reset(cogmaster *m)
         p->bank[0] = bank_of(m, 0u);
         p->bank[1] = bank_of(m, 1u);
         p->bank[2] = bank_of(m, 0u);
+        break;
+    case COGMASTER__BOARD_MEGACART:
+        /* Power-on selects block 127, the top 32 KiB of the second EPROM at offset $3F8000
+           (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
+        p->ctrl = power ? 0xFFu : held;
         break;
     default:
         cogmaster__mapext_reset(m);
@@ -97,6 +105,17 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
     case COGMASTER__BOARD_ROM_ONLY:
         /* Linear: the image, then $FF up to $BFFF (section 2.1). */
         return addr < m->cart.size ? m->cart.rom[addr] : 0xFFu;
+    case COGMASTER__BOARD_MEGACART: {
+        /* One of the 128 32 KiB blocks of the two EPROM halves: D4-D0 are the low five block
+           bits, D7-D6 the top two through a shift of one, so D6 is A20 and D7 selects the half
+           (MAME src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). The
+           32 KiB RAM window at $8000-$FFFF is not modelled yet and reads $FF. */
+        if (addr >= 0x8000u)
+            return 0xFFu;
+        uint32_t block = (uint32_t)(p->ctrl & 0x1Fu) | (uint32_t)((p->ctrl & 0xC0u) >> 1);
+        uint32_t off = (block << 15) | (addr & 0x7FFFu);
+        return off < m->cart.size ? m->cart.rom[off] : 0xFFu;
+    }
     default:
         return cogmaster__mapext_read(m, addr);
     }
@@ -150,6 +169,11 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
             cogmaster__battery_write(m, addr & (m->cart.ram_size - 1u), v);
         }
         /* Any other write below $C000 is a write to ROM and changes nothing. */
+        break;
+    case COGMASTER__BOARD_MEGACART:
+        /* The block latch is an I/O write to $E0-$FF, so a memory write below $C000 reaches this
+           arm and changes nothing: it can never latch a block (MAME
+           src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
         break;
     default:
         cogmaster__mapext_write(m, addr, v);
