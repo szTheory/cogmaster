@@ -222,8 +222,9 @@ static uint32_t number(const char *s)
     if (!*s || *s == '-')
         fail("invalid size");
     unsigned long n = strtoul(s, &end, s[0] == '0' && s[1] == 'x' ? 16 : 10);
-    /* The SC-3000 list's Multicart and Megacart are 2 MiB and 4 MiB whole images; the board bound
-       is checked when the row is built, and a declared RAM size is refused above 65535 below. */
+    /* The SC-3000 list's Multicart and Megacart are whole 2 MiB and 4 MiB images; this converter
+       bounds a declared size here and a declared RAM size below, and checks no row against its
+       board's geometry: that check is row_fits in tests/cart/test_cartdb.c. */
     if (*end || n > 4194304ul)
         fail("invalid size");
     return (uint32_t)n;

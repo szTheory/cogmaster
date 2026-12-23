@@ -44,7 +44,7 @@ function(standin dir)
     "${id6}\tsg\tsega\t-\tSix\texcluded\t-\t${tail}\n"
     "${id7}\tsg\tcompound\tsg1000/seven\tSeven\texcluded\t-\t${tail}\n")
   file(WRITE "${dir}/counts.txt"
-    "entries_sms 3\nentries_gg 2\nentries_sg 2\nentries_sc 0\nmerged_sms_gg 0\nmerged_sg 0\nmerged_sc 0\ncompound_sms_gg 1\ncompound_sg 1\nmame_no 1\n")
+    "entries_sms 3\nentries_gg 2\nentries_sg 2\nentries_sc 0\nmerged_sms_gg 0\nmerged_sg 0\nmerged_sc 0\ncompound_sms_gg 1\ncompound_sg 1\ncompound_sc 0\nmame_no 1\n")
   file(WRITE "${dir}/empty.csv" "id,title,machine,region,tv,mapper,predicate,status,evidence,date\n")
   # Table lines in the form of src/cartdb.inc: the 20 SHA-1 bytes, then the board and machine numbers.
   set(table "")
@@ -96,6 +96,14 @@ if(CASE STREQUAL "count")
   edited("${OUT}/s/counts.txt" "${OUT}/s/low.txt" "entries_sms 3" "entries_sms 2")
   wl_count(error info "${OUT}/s/ledger.csv" "${OUT}/s/catalog.tsv" "${OUT}/s/low.txt" "${OUT}/s")
   must_refuse("pin counts one low" "${error}" "differ from the pin counts 4")
+  # An SC compound count that disagrees with the catalog: the new comparison is reachable and can fail.
+  edited("${OUT}/s/counts.txt" "${OUT}/s/sc_compound.txt" "compound_sc 0" "compound_sc 1")
+  wl_count(error info "${OUT}/s/ledger.csv" "${OUT}/s/catalog.tsv" "${OUT}/s/sc_compound.txt" "${OUT}/s")
+  must_refuse("SC compound count" "${error}" "catalog SC-3000 compound identities 0 differ from the pin counts 1")
+  # A missing compound_sc key is refused by the required-key list rather than read as zero.
+  edited("${OUT}/s/counts.txt" "${OUT}/s/no_sc_compound.txt" "compound_sc 0\n" "")
+  wl_count(error info "${OUT}/s/ledger.csv" "${OUT}/s/catalog.tsv" "${OUT}/s/no_sc_compound.txt" "${OUT}/s")
+  must_refuse("missing compound_sc key" "${error}" "pin-counts.txt lacks compound_sc")
   # A ledger id the catalog does not list.
   string(REPEAT "9" 40 id_absent)
   string(REGEX MATCH "\n\"${id1}\"[^\n]*" row "${text}")
@@ -103,7 +111,7 @@ if(CASE STREQUAL "count")
   file(WRITE "${OUT}/s/stray.csv" "${text}${stray}\n")
   wl_count(error info "${OUT}/s/stray.csv" "${OUT}/s/catalog.tsv" "${OUT}/s/counts.txt" "${OUT}/s")
   must_refuse("stray identity" "${error}" "absent from the catalog")
-  message(STATUS "compat.whole_list.count: 3 controls refused")
+  message(STATUS "compat.whole_list.count: 5 controls refused")
   return()
 elseif(CASE STREQUAL "fresh")
   wl_fresh(error "${ledger}" "${catalog}" "${OUT}/live")

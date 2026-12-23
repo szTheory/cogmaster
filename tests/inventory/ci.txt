@@ -596,6 +596,9 @@ policy.bios_dir_reads.self_test	policy
 policy.bios_table	policy
 policy.bios_table.self_test.doc	policy
 policy.bios_table.self_test.table	policy
+policy.changes_cap	policy,portable
+policy.changes_cap.control.cap	policy,portable
+policy.changes_cap.control.count	policy,portable
 policy.cheat_no_strings	policy
 policy.cheat_no_strings.self_test.clean	policy
 policy.cheat_no_strings.self_test.header	policy
