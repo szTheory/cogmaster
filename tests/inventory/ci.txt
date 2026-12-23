@@ -535,6 +535,7 @@ libretro.host.legacy_modes.multi.sms2	libretro,portable
 libretro.host.legacy_modes.text.gg_sms	libretro,portable
 libretro.host.legacy_modes.text.sms1	libretro,portable
 libretro.host.legacy_modes.text.sms2	libretro,portable
+libretro.host.megacart_menu	libretro,portable
 libretro.host.options	libretro,portable
 libretro.host.oracle	libretro,portable
 libretro.host.oracle.control	libretro,portable

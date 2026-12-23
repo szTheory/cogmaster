@@ -369,6 +369,10 @@ static unsigned batch_nonzero;
 static unsigned content_frame, poll_calls;
 static int content_mode;
 static int content_gg;
+/* The held-pad mode: frame_test sets one pad byte for the whole run, so a
+   fixture's power-on button read sees bit 4 (B) or bit 5 (A) on port 0. */
+static unsigned frame_pad;
+static int frame_pad_set;
 /* The keyboard mode: the frontend reports the matrix's row 0 col 0 key (RETROK_1) as down on the
    keyboard device, so a poll that reaches the PPI is proved while no pad is attached. */
 static int keyboard_mode;
@@ -605,6 +609,14 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
             return 0;
         }
         return 0;
+    }
+    if (frame_pad_set && port == 0u && device == RETRO_DEVICE_JOYPAD && index == 0u) {
+        if (id == (unsigned)RETRO_DEVICE_ID_JOYPAD_B) {
+            return (int16_t)((frame_pad >> 4) & 1u);
+        }
+        if (id == (unsigned)RETRO_DEVICE_ID_JOYPAD_A) {
+            return (int16_t)((frame_pad >> 5) & 1u);
+        }
     }
     if (keyboard_mode && port == 0u && device == RETRO_DEVICE_KEYBOARD && index == 0u &&
         id == (unsigned)RETROK_1) {
@@ -1331,10 +1343,13 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
 
 /* The core plays the image with MACHINE set when one is given (sms1, sms2 or gg, the Game Gear
    in Master System video mode) and with no option set otherwise: the frame after the given number
-   of runs hashes to digest, the runner's digest of the same run. */
-static int frame_test(const char *path, const char *frames, const char *digest, const char *machine)
+   of runs hashes to digest, the runner's digest of the same run. With PAD set (a held pad byte,
+   base 0), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after the digest check, a
+   save, run, load and run must restore the same digest. */
+static int frame_test(const char *path, const char *frames, const char *digest, const char *machine,
+                      const char *pad)
 {
-    static uint8_t image[262144];
+    static uint8_t image[4194816];
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
         return 1;
@@ -1346,6 +1361,8 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     /* Text and multicolour draw only in Master System video mode, so the Game Gear profile asks
        for sms rather than its native screen. */
     option_mode = machine != NULL ? "sms" : NULL;
+    frame_pad = pad != NULL ? (unsigned)strtoul(pad, NULL, 0) : 0u;
+    frame_pad_set = pad != NULL ? 1 : 0;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -1358,17 +1375,39 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     CHECK(loaded);
     if (loaded) {
         char hex[65];
-        for (unsigned i = parse(frames); i != 0u; i--) {
+        unsigned count = parse(frames);
+        for (unsigned i = count; i != 0u; i--) {
             (void)run_one();
         }
         hash_frame(hex);
         check_string("frame digest", hex, digest);
         CHECK_EQ_U64(video_bad, 0u);
+        if (frame_pad_set) {
+            size_t state_size = p_serialize_size();
+            CHECK(state_size != 0u);
+            unsigned char *state_buf = (unsigned char *)malloc(state_size);
+            CHECK(state_buf != NULL);
+            if (state_buf != NULL) {
+                CHECK_EQ_U64(p_serialize(state_buf, state_size), 1u);
+                for (unsigned i = 0; i < count; i++) {
+                    (void)run_one();
+                }
+                CHECK_EQ_U64(p_unserialize(state_buf, state_size), 1u);
+                for (unsigned i = 0; i < count; i++) {
+                    (void)run_one();
+                }
+                hash_frame(hex);
+                check_string("menu state digest", hex, digest);
+                free(state_buf);
+            }
+        }
         p_unload_game();
     }
     p_deinit();
     option_machine = NULL;
     option_mode = NULL;
+    frame_pad = 0u;
+    frame_pad_set = 0;
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
@@ -2253,13 +2292,14 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if ((argc == 6 || argc == 7) && strcmp(argv[2], "frame") == 0) {
+    if ((argc == 6 || argc == 7 || argc == 8) && strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc =
-            missing != NULL ? 1 : frame_test(argv[3], argv[4], argv[5], argc == 7 ? argv[6] : NULL);
+        int rc = missing != NULL ? 1
+                                 : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
+                                              argc == 8 ? argv[7] : NULL);
         module_close();
         return rc;
     }
