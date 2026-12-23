@@ -279,3 +279,12 @@ target_link_libraries(cogmaster-test-api-v22 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v22)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v22 COMMAND cogmaster-test-api-v22 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the public Megacart board name going unpinned, so a host
+# built against the previous header cannot name board 11 and a 4 MiB body's
+# profile refusal goes unasserted.
+add_executable(cogmaster-test-api-v23 ${PROJECT_SOURCE_DIR}/tests/api/v23.c)
+target_link_libraries(cogmaster-test-api-v23 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v23)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v23 COMMAND cogmaster-test-api-v23 LABELS abi portable TIMEOUT 10)
