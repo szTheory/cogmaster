@@ -130,7 +130,7 @@ jobs:
   # uploaded and joins tests/fuzz/regress with a manifest row.
   fuzz:
     runs-on: ubuntu-26.04
-    timeout-minutes: 6  # 2 x 152 s, slowest of 40 runs, run 45326034097
+    timeout-minutes: 6  # 2 x 152 s, slowest of 40 runs, run 45326034097; 2 x 137 s re-measured at 4 MiB, run 51246456653
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
