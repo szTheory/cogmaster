@@ -476,8 +476,7 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
             (unsigned long)info.machine, (unsigned long)info.region, (unsigned long)info.tv,
             (unsigned long)info.fm, (unsigned long)info.video_mode, (unsigned long)cart.board,
             cogmaster__device_name(port1), cogmaster__device_name(port2), hex,
-            (unsigned long)opt->frames, (unsigned long)versions.behaviour,
-            (unsigned long)ram_len);
+            (unsigned long)opt->frames, (unsigned long)versions.behaviour, (unsigned long)ram_len);
     }
     cogmaster_fault fault;
     memset(&fault, 0, sizeof fault);
