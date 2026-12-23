@@ -581,6 +581,20 @@ static void test_state(void)
         CHECK_EQ_U64(cogmaster__bus_read(m2, 0x8000u), saved[0]);
         CHECK_EQ_U64(cogmaster__bus_read(m2, 0xC123u), saved[0xC123u - 0x8000u]);
     }
+    /* Persistence NONE with a 32 KiB size: the accessor exposes no battery and an import has no
+       content. */
+    CHECK_EQ_U64(m->cart.persistent_size, 32768u);
+    CHECK_EQ_U64(m->cart.persistence, COGMASTER_PERSISTENCE_NONE);
+    CHECK_EQ_U64(m->cart.persistence_geometry, COGMASTER_GEOMETRY_NONE);
+    cogmaster_battery b;
+    memset(&b, 0, sizeof b);
+    b.size = (uint32_t)sizeof b;
+    CHECK_EQ_U64(cogmaster_get_battery(m, &b), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_NONE);
+    CHECK_EQ_U64(b.length, 0u);
+    CHECK(b.data == NULL);
+    uint8_t byte = 0u;
+    CHECK_EQ_U64(cogmaster_import_battery(m, &byte, 1u), COGMASTER_STATUS_ERR_NO_CONTENT);
     /* The same state is refused on a plain SC-3000: the size check carries the board's RAM. */
     cogmaster *sc = make_instance();
     if (sc != NULL) {
@@ -604,8 +618,8 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"latch", test_latch}, {"load", test_load},     {"refusals", test_refusals},
-    {"reset", test_reset}, {"state", test_state},   {"window", test_window},
+    {"latch", test_latch}, {"load", test_load},   {"refusals", test_refusals},
+    {"reset", test_reset}, {"state", test_state}, {"window", test_window},
 };
 
 int main(int argc, char **argv)

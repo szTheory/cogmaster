@@ -873,10 +873,22 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(PORT2)
       list(APPEND machine --port2 ${PORT2})
     endif()
-    execute_process(COMMAND ${EMULATOR} ${RUN} ${machine} ${content} --frames ${FRAMES} --mailbox
+    # SAVE_DIR, when set, names a directory passed as --save-dir. A board whose
+    # persistence is NONE must leave no save file behind: the directory is
+    # cleaned first, so the check is about this run and not a stale file.
+    set(save_dir "")
+    if(SAVE_DIR)
+      file(REMOVE_RECURSE "${SAVE_DIR}")
+      file(MAKE_DIRECTORY "${SAVE_DIR}")
+      set(save_dir --save-dir ${SAVE_DIR})
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} ${machine} ${save_dir} ${content} --frames ${FRAMES} --mailbox
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "--mailbox ${content_label}: exit ${rc}\n${err}")
+    endif()
+    if(SAVE_DIR AND EXISTS "${SAVE_DIR}/${NAME}.srm")
+      message(FATAL_ERROR "--mailbox ${content_label}: a NONE-persistence board wrote ${SAVE_DIR}/${NAME}.srm")
     endif()
     file(WRITE "${OUT}" "${out}")
     # ROM, when set, names the CSV rows of an image built from another
@@ -2844,13 +2856,15 @@ cogmaster_add_test(NAME fixtures.sc3000_ram.control
 # tests/built/expected.txt, then its 256-value OUT sweep reports the power-on block, the D5/D6/D7
 # stamp relations, the distinct-block and per-half counts and the $A5 top-of-image marker. Every
 # record is judged against the stamp-relational rows in tests/diag/expected.csv; the oracle never
-# recomputes the block formula.
+# recomputes the block formula. The --save-dir leg fails if the board's NONE persistence writes a
+# .srm file.
 # Timeout: 30 s floor; one 8-frame run of a 4 MiB image (the mailbox reads done at frame 5), provisional.
 cogmaster_add_test(NAME fixtures.megacart_4m.mailbox
   COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=megacart_4m -DMACHINE=sc3000
     -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/megacart_4m.bin
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DSAVE_DIR=${fixtures_out}/megacart_save
     -DOUT=${fixtures_out}/megacart_4m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
 
