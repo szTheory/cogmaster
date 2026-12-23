@@ -803,6 +803,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # frame mode must accept it on HOST_MACHINE, which hashes the same 256x192 SMS field. INPUT,
     # when set, is passed as --input to the runner; PAD, when set, is a held pad byte (base 0)
     # appended to the host's frame call, so the host holds bit 4 (B) or bit 5 (A) on port 0.
+    # CHECK_RAM, when set, appends `ram` after the pad so the host also checks the board line and
+    # the 32 KiB SYSTEM_RAM / empty SAVE_RAM descriptors.
     # Nothing is printed on success. The image pin above is checked by the generic block.
     set(host_input "")
     if(INPUT)
@@ -819,7 +821,11 @@ if(CMAKE_SCRIPT_MODE_FILE)
     if(PAD)
       set(host_pad ${PAD})
     endif()
-    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE} ${host_pad}
+    set(host_check "")
+    if(CHECK_RAM)
+      set(host_check ram)
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE} ${host_pad} ${host_check}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
