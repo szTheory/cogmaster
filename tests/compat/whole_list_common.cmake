@@ -25,8 +25,8 @@ FNR>1 {
   else bad("ledger id " id " is neither a fixture nor a catalog SHA-1")
 }
 END {
-  split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg compound_sc", need, " ")
-  for(i=1;i<=10;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
+  n=split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg compound_sc", need, " ")
+  for(i=1;i<=n;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
   for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else ncart++ }
   for(id in cat) if(!(id in lid)) bad("catalog identity " id " has no ledger row")
   want=pc["entries_sms"]+pc["entries_gg"]-pc["merged_sms_gg"]
