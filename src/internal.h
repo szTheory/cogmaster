@@ -566,6 +566,13 @@ static inline int cogmaster__tms(const cogmaster *m)
 {
     return m->machine == COGMASTER_MACHINE_SG1000 || m->machine == COGMASTER_MACHINE_SC3000;
 }
+/* The SC-3000's Megacart, whose block latch is an I/O register the I/O chip must answer before its
+   unmapped counter. The board dispatch stays in the mapper; this is the one board fact the chip
+   needs, kept here so io.c never reads the cartridge record (the no_title_table gate). */
+static inline int cogmaster__megacart(const cogmaster *m)
+{
+    return m->cart.board == COGMASTER__BOARD_MEGACART;
+}
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {
     struct cogmaster__profile p;
