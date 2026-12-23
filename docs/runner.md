@@ -77,7 +77,7 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 1 MiB, optionally after a 512-byte copier header; a body above 1 MiB is refused. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 4 MiB, optionally after a 512-byte copier header; a body over 1 MiB is accepted only at exactly 4 MiB, the Megacart on the SC-3000, while an exact 2 MiB body is refused by name and any other body over 1 MiB is refused by size. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
 | `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then an exact 2 or 4 MiB body, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
@@ -106,11 +106,11 @@ You can give options in any order. Anything else on the command line is a usage 
 includes a second file and any option this release does not have.
 
 `--machine auto` decides an image in this order: the public probe's catalog hash, then a valid ROM
-header, then the SC-3000 signature; if none of those decides, an exact 2 or 4 MiB body is the SC-3000's
-Multicart or Megacart, and only then does the `.gg`, `.sg` or `.sc` name choose. The length rule outranks
-the name, so a 2 MiB file called `.gg` is identified as SC-3000 content; its load is then refused
-by the 1 MiB limit, and no board this release models accepts an image that large. The signature is a plain
-heuristic, not an
+header, then an exact 2 or 4 MiB body, then the SC-3000 signature; only then does the `.gg`, `.sg` or
+`.sc` name choose. An exact 4 MiB body is the SC-3000's Megacart and runs there; an exact 2 MiB body is
+the Multicart, refused by name with its slot; any other body over 1 MiB is refused by size. The length
+rule outranks the name, so a 2 MiB file called `.gg` is refused as the named Multicart rather than
+loaded. The signature is a plain heuristic, not an
 SC-3000-only mark: any headerless image that no catalog row names and that holds `SC-3000 BASIC Level 3
 ver 1.0` at `$6A20`, or `PIANO` or `music` at `$0841`, is selected as an SC-3000 with 2 KiB of work RAM
 and the ROM-only board. An unregistered Master System homebrew that happens to hold those five bytes
@@ -125,7 +125,10 @@ The accepted forms, the decode and the limits are in [the cheats guide](cheats.m
 The runner exits 77 and runs nothing when it cannot run what was asked:
 
 - a file larger than 64 MiB, refused before any of it is read;
-- an image smaller than 1,024 bytes, or whose body after any 512-byte copier header is larger than 1 MiB;
+- an image smaller than 1,024 bytes, or whose body after any 512-byte copier header is over 1 MiB but not
+  exactly 2 or 4 MiB, refused by size;
+- an exact 2 MiB body, the Multicart, refused by name with its slot;
+- a 4 MiB body, the Megacart, on any machine other than the SC-3000, refused by profile;
 - a cartridge whose board (its bank-switching hardware) is not supported: the core runs cartridges with no mapper,
   the Sega mapper and the Codemasters mapper;
 - an 8 KiB image on the Game Gear, which is the X-Terminator cheat device rather than a game;
@@ -214,7 +217,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `rom_size_code` | the header's size code, 0 to 15 |
 | `machine_guess` | `sms`, `gg`, `sg1000` or `sc3000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
-| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, or `unsupported` for an image the core will not load |
+| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, `sega_eeprom`, `megacart`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
 | `sha1_headerless`, `sha256_headerless`, `crc32_headerless`, `md5_headerless` | the same digests of the file after its copier header, or `none` when it has none |
 | `identified`, `public_identity` | whole-body metadata match, and whether that match is public CC0 data (1) rather than an owned fixture (0) |

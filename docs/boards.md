@@ -20,7 +20,7 @@ before defaults; explicit choices win. These facts are independent of compatibil
 The probe reads only the `n` bytes
 at `image`, never changes them, and gives the same answer for the same bytes. It returns
 `COGMASTER_STATUS_ERR_ARGUMENT` for a NULL `image` or `out`, `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` outside the
-load bounds, including a body above 1 MiB after any copier header (with only `image_size` filled), and `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` with `board` 0 and
+load bounds, including a body over 1 MiB that is not exactly 2 or 4 MiB after any copier header (with only `image_size` filled), and `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` with `board` 0 and
 every other field filled when no supported board fits.
 
 | Field | Meaning |
@@ -32,7 +32,7 @@ every other field filled when no supported board fits.
 | `product_code`, `version` | the product number (decimal) and the version nibble |
 | `region_code`, `rom_size_code` | the header's region and size nibbles |
 | `machine_guess`, `region_guess` | the machine and region the region code names (`COGMASTER_MACHINE_*`, `COGMASTER_REGION_*`), or 0 |
-| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8) `COGMASTER_BOARD_4PAK` (9) or `COGMASTER_BOARD_SEGA_EEPROM` (10); 0 for none |
+| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10) or `COGMASTER_BOARD_MEGACART` (11); 0 for none |
 | `board_source` | what chose the board: `COGMASTER_BOARD_SOURCE_DB` (1, the table), `COGMASTER_BOARD_SOURCE_HEADER` (2), `COGMASTER_BOARD_SOURCE_HEURISTIC` (3, the scan) or `COGMASTER_BOARD_SOURCE_DEFAULT` (4, a size rule or no sign of another board); 0 when no board was chosen |
 | `board_candidate` | the board the scan pointed at, 0 for none; named even when the scan refused |
 | `scan_sega`, `scan_candidate`, `scan_runner_up` | store sites counted for the Sega registers, for the leading family and for the runner-up; 0 when the scan did not run |
@@ -122,14 +122,18 @@ API and the state layout do not change.
 
 The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
 three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above;
-only the BASIC Level III, Music Editor, Multicart and Megacart boards remain
+only the BASIC Level III, Music Editor and Multicart boards remain
 outside the model. The other three SG-1000 boards remain unsupported, below. Sources: preparation
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
 
-An SC-3000 image is identified by its catalog hash, a valid ROM header, the two SC-3000 signatures or
-an exact 2 or 4 MiB body, in that order; the signature can select the machine for an unregistered
-headerless image that merely holds those bytes.
+An SC-3000 image is identified by its catalog hash, a valid ROM header, an exact 2 or 4 MiB body,
+then the two SC-3000 signatures, in that order: a 4 MiB body is the Megacart and a 2 MiB body is
+refused by name with its slot, while any other body over 1 MiB is refused by size. A Megacart is
+accepted on the SC-3000 profile only; every other profile refuses it with
+`COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SG-1000, SG-1000 II and Mark III `/WR` + `/MREQ`
+inference is not claimed. The signature can select the machine for an unregistered headerless image
+that merely holds those bytes.
 
 The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one of eight keyboard
 rows and ports A and B return its twelve columns, with row 7 returning the two gamepads instead. The
@@ -147,8 +151,9 @@ turns that status into exit 77. The slots and their reasons as the table states 
 - **SG-1000 boards** (Card Catcher, BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
   the four RAM-window boards above are emulated; this card adapter, the BASIC Level 3 board and the Terebi
   Oekaki board are not.
-- **SC-3000 boards** (BASIC Level III, Music Editor, Multicart, Megacart): these rows run on the ROM-only board
-  with the 2 KiB window where they declare one; their own bank-switching and RAM are not modelled.
+- **SC-3000 boards** (BASIC Level III, Music Editor, Multicart): the BASIC Level III and Music
+  Editor rows run on the ROM-only board with the 2 KiB window where they declare one; the
+  Multicart's own latch is not modelled and its two rows are refused by name.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.
@@ -181,7 +186,7 @@ appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 append
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and
-behaviour-30 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+behaviour-31 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.
@@ -219,7 +224,8 @@ either returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The SC-3000's 8255 PPI
 answers row 7, the gamepad row, so both pads read at `$DC`-`$DF` (see
 [keyboard](hardware/keyboard.md)); the part is writable, so a control word
 selects the row and each port's direction, and the row latch is saved with the
-machine. Its 8x12 keyboard matrix is modelled; only the Megacart mappers are not.
+machine. Its 8x12 keyboard matrix is modelled, and a 4 MiB Megacart image runs there with its
+32 KiB block latch; the Megacart's 32 KiB RAM window at `$8000`-`$FFFF` is not modelled.
 `region` selects the console's region:
 `COGMASTER_REGION_AUTO` (the default, export), `COGMASTER_REGION_EXPORT` or `COGMASTER_REGION_JAPAN`. `tv` selects
 the video standard: `COGMASTER_TV_AUTO` (the default, NTSC), `COGMASTER_TV_NTSC` or `COGMASTER_TV_PAL`. No Game

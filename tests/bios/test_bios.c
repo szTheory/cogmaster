@@ -21,7 +21,7 @@
 #define IMAGE_SIZE 16384u
 #define STATE_BUF 393216u
 #define BIG_SIZE 262144u
-/* One byte more than the largest image the probe takes (a 1 MiB body and a copier header). */
+/* A body over 1 MiB that is not exactly 2 or 4 MiB, so the probe refuses it by size. */
 #define HUGE_SIZE 1049089u
 
 static const uint16_t probe_addr[PROBES] = {0x0000u, 0x1FFFu, 0x2000u, 0xC000u};
