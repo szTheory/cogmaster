@@ -254,6 +254,14 @@ jobs:
             base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
             sh scripts/compat-ratchet.sh "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
               tests/compat/allow.txt "$date" "$base_rev" "$head_rev" build/ci/tests/compat-fixtures/results.csv
+          # Fault prevented: the base judge reads only the old machine vocabulary, so a ledger naming a machine term it has never
+          # heard of could never pass. Only the exact old-to-new machine set takes the head judge; an unreadable grammar, a term the
+          # head grammar rejects, a dropped base term or no new term still goes to the base judge and fails closed.
+          elif [ -f "$trusted/scripts/compat-ratchet.sh" ] && sh scripts/compat-ratchet.sh vocabulary "$trusted/scripts/compat-common.sh" tests/compat/ledger.csv; then
+            echo 'compat: machine vocabulary migration'
+            base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
+            sh scripts/compat-ratchet.sh "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
+              tests/compat/allow.txt "$date" "$base_rev" "$head_rev" build/ci/tests/compat-fixtures/results.csv
           elif [ -f "$trusted/scripts/compat-ratchet.sh" ]; then
             base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
             sh "$trusted/scripts/compat-ratchet.sh" "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
