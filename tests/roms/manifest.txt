@@ -107,3 +107,4 @@ tests/vectors/z80/sst-sample.bin	https://github.com/SingleStepTests/z80	ebe1875d
 # built: sc3000_ppi
 # built: sc3000_keyboard
 # built: megacart_4m
+# built: janggun

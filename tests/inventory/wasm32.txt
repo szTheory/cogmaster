@@ -284,6 +284,8 @@ fixtures.glasses.hash_same	fixtures,portable
 fixtures.handoff_irq.mailbox.ntsc	fixtures,portable
 fixtures.handoff_irq.pin	fixtures,portable
 fixtures.hello	fixtures,portable
+fixtures.janggun	fixtures,portable
+fixtures.janggun_probe	fixtures,portable
 fixtures.judge.hang	fixtures,portable
 fixtures.judge.missing_row	fixtures,portable
 fixtures.judge.wrong_value	fixtures,portable

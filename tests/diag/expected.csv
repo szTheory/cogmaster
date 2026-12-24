@@ -297,6 +297,16 @@ mapper_hes_4pak,08:reg_7fff_wrap_10,*,0504,doc,SMS-CARTRIDGES section 2.4
 mapper_hes_4pak,09:reg_bfff_wrap_ff,*,0F0E,doc,SMS-CARTRIDGES section 2.4
 mapper_hes_4pak,0A:ffff_moves_slot_2,*,0B0A,doc,MAME sega8_rom_device::write_mapper inherited by sega8_4pak_device at 1d7a454ed79e
 mapper_hes_4pak,0B:bfff_page_sum,*,4038,doc,MAME rom.cpp sega8_4pak_device at 1d7a454ed79e
+janggun,01:reset_banks_2_3,*,0302,doc,MAME rom.cpp sega8_janggun_device::late_bank_setup at 1d7a454ed79e sets banks 0 to 5. The stamps at $4080 and $6080 read banks 2 and 3
+janggun,02:reset_banks_4_5,*,0504,doc,MAME rom.cpp sega8_janggun_device::late_bank_setup at 1d7a454ed79e. The stamps at $8080 and $A080 read banks 4 and 5
+janggun,03:sweep_mismatches,*,0000,derived,the stamps are the ground truth: v and v^$40 read the same bank (bit 6 not wired), v and v^$80 read the same bank reversed (bit 7), and each stamp's two bytes are complements. the sweep counts the disagreements
+janggun,04:distinct_banks,*,0040,derived,64 banks over the 256 $4000 values: the 128 values with bit 7 clear name banks 0 to 63 twice each
+janggun,05:reg_6000_bank_10,*,000A,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $6000 selects the bank of $6000-$7FFF
+janggun,06:reg_6000_bank_42,*,002A,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $6000 selects the bank of $6000-$7FFF
+janggun,07:reg_6000_bank_63,*,003F,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $6000 selects the bank of $6000-$7FFF
+janggun,08:reg_8000_bank_20,*,0014,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $8000 selects the bank of $8000-$9FFF
+janggun,09:reg_a000_bank_30,*,001E,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $A000 selects the bank of $A000-$BFFF
+janggun,0A:reg_4000_bank_63,*,003F,doc,MAME rom.cpp sega8_janggun_device::write_cart at 1d7a454ed79e: a store to $4000 selects the bank of $4000-$5FFF
 sports_pad,01:frame_01_plain_sum,sms-export,03FB,doc,SMS-CARTRIDGES section 3.5
 sports_pad,02:frame_02_idle,sms-export,0000,doc,SMS-CARTRIDGES section 3.5
 sports_pad,03:frame_03_saturated,sms-export,7F81,doc,SMS-CARTRIDGES section 3.5
