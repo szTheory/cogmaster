@@ -436,10 +436,9 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
                        board == COGMASTER__BOARD_NEMESIS || board == COGMASTER__BOARD_4PAK ||
                        board == COGMASTER__BOARD_JANGGUN;
     if (korean_banks) {
-        uint8_t bank8_max =
-            board == COGMASTER__BOARD_JANGGUN
-                ? UINT8_MAX
-                : (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
+        uint8_t bank8_max = board == COGMASTER__BOARD_JANGGUN
+                                ? UINT8_MAX
+                                : (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
         for (uint32_t i = 0; i < 6u; i++) {
             cogmaster__sio_u8(io, "mapper_bank8", &p->bank8[i], 0u, bank8_max);
         }

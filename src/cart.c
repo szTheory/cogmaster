@@ -179,7 +179,7 @@ static void name_unsupported(const struct cogmaster__cart_slot *slot, cogmaster_
 
 /* The board a family of store sites points at. */
 static const uint8_t family_board[COGMASTER__SCAN_FAMILIES] = {
-    COGMASTER__BOARD_SEGA, COGMASTER__BOARD_KOREAN, COGMASTER__BOARD_ZEMINA,
+    COGMASTER__BOARD_SEGA, COGMASTER__BOARD_KOREAN,  COGMASTER__BOARD_ZEMINA,
     COGMASTER__BOARD_4PAK, COGMASTER__BOARD_JANGGUN,
 };
 

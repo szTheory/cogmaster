@@ -567,9 +567,10 @@ static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"hes_4pak", test_hes_4pak},   {"hicom", test_hicom},     {"korean", test_korean},
-    {"korean_nb", test_korean_nb}, {"nemesis", test_nemesis}, {"state", test_state},
-    {"zemina", test_zemina},       {"janggun_state", test_janggun_state},
+    {"hes_4pak", test_hes_4pak}, {"hicom", test_hicom},
+    {"korean", test_korean},     {"korean_nb", test_korean_nb},
+    {"nemesis", test_nemesis},   {"state", test_state},
+    {"zemina", test_zemina},     {"janggun_state", test_janggun_state},
 };
 
 int main(int argc, char **argv)

@@ -304,7 +304,7 @@ int main(int argc, char **argv)
         CHECK(refused >= 7u);
     }
     /* The first row of each Korean-family slot probes OK on its board, from the table. */
-    static const char *const korean_slot[7] = {"korean", "korean_nb", "hicom", "zemina",
+    static const char *const korean_slot[7] = {"korean",  "korean_nb", "hicom",  "zemina",
                                                "nemesis", "4pak",      "janggun"};
     static const uint8_t korean_board[7] = {COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB,
                                             COGMASTER_BOARD_HICOM,   COGMASTER_BOARD_ZEMINA,
