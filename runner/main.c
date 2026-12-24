@@ -240,8 +240,11 @@ static void print_fault(const cogmaster_fault *f)
 }
 
 /* The exit status for cogmaster_load's status, after a message: a refusal
-   for what the core does not support, a failure for anything else. */
-static int load_status(cogmaster_status st, const uint8_t *image, size_t image_size)
+   for what the core does not support, a failure for anything else. machine
+   is the profile the load resolved, because a Survivors board is only the
+   cause of a profile refusal when that profile is not the SC-3000. */
+static int load_status(cogmaster_status st, const uint8_t *image, size_t image_size,
+                       uint32_t machine)
 {
     switch (st) {
     case COGMASTER_STATUS_OK:
@@ -260,8 +263,12 @@ static int load_status(cogmaster_status st, const uint8_t *image, size_t image_s
         return COGMASTER__EXIT_REFUSED;
     case COGMASTER_STATUS_ERR_PROFILE_REJECTED: {
         /* A Survivors board's refusal is its own cause, not a console that was never made: the same
-           machine/region/FM setting loads every other SC-3000 image. */
-        uint32_t survivor = image != NULL ? cogmaster__survivors_refused(image, image_size) : 0u;
+           machine/region/FM setting loads every other SC-3000 image. On the SC-3000 itself the
+           refusal is that setting's (an FM unit or a Game Gear video mode), so naming the board
+           there would state a false cause. */
+        uint32_t survivor = image != NULL && machine != COGMASTER_MACHINE_SC3000
+                                ? cogmaster__survivors_refused(image, image_size)
+                                : 0u;
         if (survivor != 0u) {
             fprintf(stderr, "cogmaster-run: unsupported: the %s is accepted on the SC-3000 only\n",
                     survivor == COGMASTER_BOARD_MEGACART ? "Megacart" : "Multicart");
@@ -377,7 +384,10 @@ static int run(const cogmaster__run_options *opt, const uint8_t *image, size_t i
     media.video_mode = opt->video_mode;
     media.bios = bios;
     media.bios_size = bios != NULL ? bios_size : 0u;
-    int status = load_status(cogmaster_load(m, &media), image, image_size);
+    /* The profile the load resolved, read before the call so the refusal message never depends on
+       argument evaluation order. */
+    uint32_t resolved_machine = media.machine;
+    int status = load_status(cogmaster_load(m, &media), image, image_size, resolved_machine);
     /* The code is added once, after a successful load and before the first frame. A refused
        code is a bad command line: nothing ran, so the status is usage 2. The fixed sentence
        never echoes the typed text. */

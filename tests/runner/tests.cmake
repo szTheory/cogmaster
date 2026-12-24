@@ -1177,6 +1177,25 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # The Multicart's profile refusal names its own cause, not a console that was never made.
     expect_exit(77 "the Multicart is accepted on the SC-3000 only" --frames 1 --machine sms
       "${sc_image}")
+    # On the SC-3000 itself the refusal is the FM unit or the Game Gear video mode, never the board:
+    # naming the Multicart there would state a false cause. Each run must print the profile's own
+    # refusal and not the board line.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sc3000 --fm on "${sc_image}"
+      RESULT_VARIABLE fm_rc OUTPUT_VARIABLE fm_out ERROR_VARIABLE fm_out)
+    if(NOT fm_rc STREQUAL "77"
+       OR NOT fm_out MATCHES "no such console was made for this machine, region and FM setting"
+       OR fm_out MATCHES "accepted on the SC-3000 only")
+      message(FATAL_ERROR "--machine sc3000 --fm on of the Multicart: expected exit 77 and the "
+        "profile's own refusal, got exit ${fm_rc}\n${fm_out}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sc3000 --video-mode gg
+      "${sc_image}" RESULT_VARIABLE video_rc OUTPUT_VARIABLE video_out ERROR_VARIABLE video_out)
+    if(NOT video_rc STREQUAL "77"
+       OR NOT video_out MATCHES "no such console was made for this machine, region and FM setting"
+       OR video_out MATCHES "accepted on the SC-3000 only")
+      message(FATAL_ERROR "--machine sc3000 --video-mode gg of the Multicart: expected exit 77 and "
+        "the profile's own refusal, got exit ${video_rc}\n${video_out}")
+    endif()
     set(megacart_image "${OUT}/sc3000-4m.sc")
     file(WRITE "${megacart_image}" "${chunk}")
     foreach(i RANGE 1 255)
