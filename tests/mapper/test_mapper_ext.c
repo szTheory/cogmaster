@@ -470,6 +470,26 @@ static uint8_t reverse8(uint8_t v)
     return (uint8_t)r;
 }
 
+/* Janggun's low six bits select the bank. A power-of-two image cannot tell the six-bit mask from
+   a seven-bit one, because its bank count divides 64 and both masks reduce onto the same bank; a
+   48 KiB image pads to three 16 KiB pages, six 8 KiB banks, where $41 is bank 1 under `& $3F` and
+   bank 5 under `& $7F`. The case fails if the mask widens to seven bits. */
+static void test_janggun_mask(void)
+{
+    struct rig r;
+    rig_open(&r, COGMASTER__BOARD_JANGGUN, 48u);
+    CHECK_EQ_U64(r.g.pages, 3u);
+    CHECK(r.img[1u * SLOT] != r.img[5u * SLOT]);
+    /* Bit 6 is not wired: $41 and $C1 both stay on bank 1, and only bit 7 reverses the read. */
+    cogmaster__bus_write(r.m, 0x6000u, 0x41u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 0x41u);
+    CHECK_EQ_HEX(cogmaster__bus_read(r.m, 0x6000u), r.img[1u * SLOT]);
+    cogmaster__bus_write(r.m, 0x6000u, 0xC1u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 0xC1u);
+    CHECK_EQ_HEX(cogmaster__bus_read(r.m, 0x6000u), reverse8(r.img[1u * SLOT]));
+    rig_close(&r);
+}
+
 /* Janggun's bank registers are the raw bytes, so a saved state restores bit 7 with the bank rather
    than zeroing it. The case fails if board 12 is dropped from the explicit Korean-family set, since
    the registers would then never be recorded. */
@@ -687,6 +707,7 @@ static const struct {
     {"state", test_state},
     {"zemina", test_zemina},
     {"janggun_state", test_janggun_state},
+    {"janggun_mask", test_janggun_mask},
     {"seojin_state", test_seojin_state},
 };
 
