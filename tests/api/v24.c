@@ -1,10 +1,13 @@
-/* API v24: the public Janggun board constant and its run through the bus. This pins API 24,
-   behaviour revision 32, ABI 1 and state format 20, and proves board 12 from a constructed 512 KiB
-   body: sixty-four 8 KiB banks each carrying its number at its start. The probe names board 12 by
-   the scan (three or more $6000 store sites, no header), the load runs on the SMS profile, the six
-   power-on banks are 0 to 5, a $6000 write pages slot 3, a $A000 write pages slot 5, and a bank
-   byte with bit 7 set reads every byte bit-reversed. Every value here is the public surface, never
-   src/. */
+/* API v24: the public Janggun and Seo Jin board constants and their run through the bus. This
+   pins API 24, behaviour revision 32, ABI 1 and state format 20, and proves board 12 from a
+   constructed 512 KiB body: sixty-four 8 KiB banks each carrying its number at its start. The
+   probe names board 12 by the scan (three or more $6000 store sites, no header), the load runs on
+   the SMS profile, the six power-on banks are 0 to 5, a $6000 write pages slot 3, a $A000 write
+   pages slot 5, and a bank byte with bit 7 set reads every byte bit-reversed. It then proves board
+   13 from sixteen 32 KiB games: the scan names Seo Jin by three ordinary $FFF0 sites, the first
+   1 KiB carries each game's number, and an inverted bootstrap selects game 1 through $FFF0 so the
+   first-1 KiB stamp changes and reads with bit 7 inverted. Every value here is the public
+   surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -94,6 +97,37 @@ static uint32_t reverse8(uint32_t v)
     return r;
 }
 
+/* The Seo Jin body: sixteen 32 KiB games. Game 0's first 1 KiB holds a bit-7-inverted
+   bootstrap, so the board's inversion runs it; it disables interrupts, selects game 1 through
+   $FFF0 and spins. Three ordinary $FFF0 store sites at $0100 are the scan's bait. Every game's
+   first 1 KiB carries its game number at $0380. */
+#define SEOJIN_GAMES 16u
+#define SEOJIN_GAME 32768u
+
+static void build_seojin(uint8_t *body)
+{
+    static const uint8_t boot[] = {
+        0xF3u ^ 0x80u,                               /* di */
+        0x3Eu ^ 0x80u, 0x01u ^ 0x80u,                /* ld a,1 */
+        0x32u ^ 0x80u, 0xF0u ^ 0x80u, 0xFFu ^ 0x80u, /* ld ($FFF0),a */
+        0x18u ^ 0x80u, 0xFEu ^ 0x80u,                /* jr $ */
+    };
+    memset(body, 0x00, BODY_SIZE);
+    memcpy(body, boot, sizeof boot);
+    for (uint32_t i = 0; i < 3u; i++) {
+        uint8_t *p = body + 0x0100u + 5u * i;
+        p[0] = 0x3Eu; /* ld a,1 */
+        p[1] = 0x01u;
+        p[2] = 0x32u; /* ld ($FFF0),a */
+        p[3] = 0xF0u;
+        p[4] = 0xFFu;
+    }
+    for (uint32_t g = 0; g < SEOJIN_GAMES; g++) {
+        body[g * SEOJIN_GAME + 0x0380u] = (uint8_t)g;
+        body[g * SEOJIN_GAME + 0x0381u] = (uint8_t)(0xFFu - g);
+    }
+}
+
 int main(void)
 {
     CHECK_EQ_U64(COGMASTER_API_VERSION, 24u);
@@ -157,6 +191,24 @@ int main(void)
     CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 10u);
     CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x4000u), 2u);
     CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 4u);
+
+    /* Seo Jin: board 13 from a 512 KiB body of sixteen 32 KiB games. The scan names it by the
+       three ordinary $FFF0 sites, the load runs on the SMS, game 0's first-1 KiB stamp 0 reads
+       inverted as $80, and one frame runs the inverted bootstrap that selects game 1 through
+       $FFF0, so the stamp then reads $81. */
+    CHECK_EQ_U64(COGMASTER_BOARD_SEOJIN, 13u);
+    build_seojin(body);
+    memset(&cart, 0, sizeof cart);
+    cart.size = (uint32_t)sizeof cart;
+    CHECK_EQ_U64(cogmaster_probe(body, BODY_SIZE, &cart), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cart.board, 13u);
+    CHECK_EQ_U64(cart.board_source, COGMASTER_BOARD_SOURCE_HEURISTIC);
+    CHECK_EQ_U64(load_machine(m, body, BODY_SIZE, COGMASTER_MACHINE_SMS2), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0380u), 0x80u);
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0380u), 0x81u);
 
     free(body);
     cogmaster_destroy(m);

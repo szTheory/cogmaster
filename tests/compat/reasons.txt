@@ -8,7 +8,7 @@ bad_dump open
 multi_chip open
 short_dump open
 janggun retired
-seojin open
+seojin retired
 xterminator open
 graphic open
 korean_188in1 open

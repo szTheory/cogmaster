@@ -104,6 +104,21 @@ cogmaster_warnings(cogmaster-test-janggun)
 cogmaster_add_test(NAME cart.janggun.load COMMAND cogmaster-test-janggun load
   LABELS cart portable TIMEOUT 30)
 
+# The Korean Seo Jin board: a 512 KiB body of sixteen 32 KiB games whose first 1 KiB carries the
+# game number, probed to board 13 by three ordinary $FFF0 store sites. The $FFF0 game select folds
+# into the bank number, the first 1 KiB comes from the selected game, the $FFFD-$FFFF registers
+# page 16 KiB banks, and every read has bit 7 inverted.
+add_executable(cogmaster-test-seojin ${CMAKE_CURRENT_LIST_DIR}/test_seojin.c)
+target_include_directories(cogmaster-test-seojin PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-seojin PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-seojin)
+# Fault prevented: a $FFF0 game select that does not reach the mapper or is not masked to four
+# bits, a first 1 KiB that does not follow the game, a bank fold that drops the game number, or a
+# read without bit 7 inverted.
+# Timeout: 30 s floor; the body is 512 KiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.seojin.load COMMAND cogmaster-test-seojin load
+  LABELS cart portable TIMEOUT 30)
+
 # The SC-3000's 4 MiB Megacart, identified by its exact body size: the board loads with its own
 # 32 KiB of cartridge RAM, its power-on reset selects block 127, a soft reset holds the latch, and
 # the catalogue's 4 MiB digest names the same board.

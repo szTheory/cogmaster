@@ -51,6 +51,7 @@ static int row_fits(const struct cogmaster__cart_fact *row)
         return n <= 49152u;
     case COGMASTER_BOARD_KOREAN:
     case COGMASTER_BOARD_4PAK:
+    case COGMASTER_BOARD_SEOJIN:
         return n % 16384u == 0u;
     case COGMASTER_BOARD_KOREAN_NB:
         return n % 8192u == 0u && n <= 49152u;
@@ -147,9 +148,9 @@ int main(int argc, char **argv)
     }
     /* The named unsupported rows probe through the real table: board 0, the slot id and a reason.
      */
-    static const char *const named[2] = {"seojin", "korean_188in1"};
-    static const char *const reason[2] = {"$FFF0", "menu entries 6 and 13"};
-    for (size_t k = 0; k < 2u; k++) {
+    static const char *const named[1] = {"korean_188in1"};
+    static const char *const reason[1] = {"menu entries 6 and 13"};
+    for (size_t k = 0; k < 1u; k++) {
         const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(named[k]);
         CHECK(slot != NULL);
         const struct cogmaster__cart_fact *row = NULL;
@@ -304,13 +305,13 @@ int main(int argc, char **argv)
         CHECK(refused >= 7u);
     }
     /* The first row of each Korean-family slot probes OK on its board, from the table. */
-    static const char *const korean_slot[7] = {"korean",  "korean_nb", "hicom",  "zemina",
-                                               "nemesis", "4pak",      "janggun"};
-    static const uint8_t korean_board[7] = {COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB,
+    static const char *const korean_slot[8] = {"korean",  "korean_nb", "hicom",   "zemina",
+                                               "nemesis", "4pak",      "janggun", "seojin"};
+    static const uint8_t korean_board[8] = {COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB,
                                             COGMASTER_BOARD_HICOM,   COGMASTER_BOARD_ZEMINA,
                                             COGMASTER_BOARD_NEMESIS, COGMASTER_BOARD_4PAK,
-                                            COGMASTER_BOARD_JANGGUN};
-    for (size_t k = 0; k < 7u; k++) {
+                                            COGMASTER_BOARD_JANGGUN, COGMASTER_BOARD_SEOJIN};
+    for (size_t k = 0; k < 8u; k++) {
         const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(korean_slot[k]);
         CHECK(slot != NULL);
         const struct cogmaster__cart_fact *row = NULL;
@@ -423,11 +424,12 @@ int main(int argc, char **argv)
     CHECK(cogmaster__cartdb_slot(24u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[12] = {
+    static const uint8_t supported[13] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,      COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
-        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,  COGMASTER_BOARD_JANGGUN};
+        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,  COGMASTER_BOARD_JANGGUN,
+        COGMASTER_BOARD_SEOJIN};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};

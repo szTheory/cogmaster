@@ -430,11 +430,12 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
        explicit set, not a range over enum values: a board appended after 4 PAK would otherwise be
        swallowed silently and save its banks as zero. Janggun's bank8 holds the raw register byte,
        so its bound is UINT8_MAX and the reverse bit (bit 7) survives VALIDATE; every other board
-       keeps twice the page count minus one. */
+       keeps twice the page count minus one. Seo Jin's game select is raw[0], saved by the same
+       loop, and its three 16 KiB banks are the bank[] array every board saves. */
     int korean_banks = board == COGMASTER__BOARD_KOREAN || board == COGMASTER__BOARD_KOREAN_NB ||
                        board == COGMASTER__BOARD_HICOM || board == COGMASTER__BOARD_ZEMINA ||
                        board == COGMASTER__BOARD_NEMESIS || board == COGMASTER__BOARD_4PAK ||
-                       board == COGMASTER__BOARD_JANGGUN;
+                       board == COGMASTER__BOARD_JANGGUN || board == COGMASTER__BOARD_SEOJIN;
     if (korean_banks) {
         uint8_t bank8_max = board == COGMASTER__BOARD_JANGGUN
                                 ? UINT8_MAX

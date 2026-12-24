@@ -184,7 +184,11 @@ enum {
     COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART,
     /* The Korean Janggun board: six 8 KiB banks paged by four registers, with a bit-reversed
        read selected by bit 7 of the bank byte (MAME rom.cpp, sega8_janggun_device). */
-    COGMASTER__BOARD_JANGGUN = COGMASTER_BOARD_JANGGUN
+    COGMASTER__BOARD_JANGGUN = COGMASTER_BOARD_JANGGUN,
+    /* The Korean Seo Jin board: a $FFF0 game select folded into the bank number, the first
+       1 KiB from the selected game and every read with bit 7 inverted (MAME rom.cpp,
+       sega8_seojin_device). Single source: ares has no Seo Jin board. */
+    COGMASTER__BOARD_SEOJIN = COGMASTER_BOARD_SEOJIN
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
@@ -947,6 +951,7 @@ enum {
     COGMASTER__SCAN_ZEMINA,
     COGMASTER__SCAN_4PAK,
     COGMASTER__SCAN_JANGGUN,
+    COGMASTER__SCAN_SEOJIN,
     COGMASTER__SCAN_FAMILIES
 };
 struct cogmaster__scan {

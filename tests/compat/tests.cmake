@@ -247,7 +247,9 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "tests/compat/reasons.txt: ${verdict}")
     endif()
     list(LENGTH catalog_tokens used)
-    if(used LESS 9)
+    # Two catalog-used tokens this phase retires: janggun in 60-01 and seojin here, so the floor
+    # drops from nine to eight. A lower value would hide a reason the catalog still uses.
+    if(used LESS 8)
       message(FATAL_ERROR "the catalog uses fewer reasons than expected: ${used}")
     endif()
     file(READ "${ROOT}/tests/compat/reasons.txt" text)

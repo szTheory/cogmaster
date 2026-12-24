@@ -88,6 +88,7 @@ typedef struct cogmaster_battery {
 #define COGMASTER_BOARD_SEGA_EEPROM 10u /* Sega board with a 93C46 save chip */
 #define COGMASTER_BOARD_MEGACART 11u    /* SC-3000 4 MiB board with a 32 KiB block latch */
 #define COGMASTER_BOARD_JANGGUN 12u     /* six 8 KiB banks, four registers, a reversed read */
+#define COGMASTER_BOARD_SEOJIN 13u      /* $FFF0 game select, first 1 KiB, inverted read */
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u

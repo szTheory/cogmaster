@@ -118,6 +118,7 @@ cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
+cart.seojin.load	cart,portable
 cart.sg_board	cart,portable
 compat.csv	compat
 compat.device_key	compat
@@ -590,6 +591,7 @@ mapper.ext.janggun_state	mapper,portable
 mapper.ext.korean	mapper,portable
 mapper.ext.korean_nb	mapper,portable
 mapper.ext.nemesis	mapper,portable
+mapper.ext.seojin_state	mapper,portable
 mapper.ext.state	mapper,portable
 mapper.ext.zemina	mapper,portable
 mapper.none.layout	mapper,portable

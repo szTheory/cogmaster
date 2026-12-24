@@ -563,14 +563,70 @@ static void test_state(void)
     rig_close(&r);
 }
 
+/* Seo Jin's game select is raw[0] and its three 16 KiB banks are bank[0..2], so a saved state
+   restores the game select and the bank rather than zeroing them. The case fails if board 13 is
+   dropped from the explicit Korean-family set, because raw[0] would then never be recorded. */
+static void test_seojin_state(void)
+{
+    struct rig r;
+    rig_open(&r, COGMASTER__BOARD_SEOJIN, 512u);
+    size_t n = cogmaster__state_size(r.m);
+    uint8_t *buf = (uint8_t *)malloc(n);
+    if (n == 0u || buf == NULL) {
+        exit(1);
+    }
+    /* Game select 1 and $FFFD pages slot 0 to bank 3. */
+    cogmaster__bus_write(r.m, 0xFFF0u, 1u);
+    cogmaster__bus_write(r.m, 0xFFFDu, 3u);
+    CHECK_EQ_U64(r.m->mapper.raw[0], 1u);
+    CHECK_EQ_U64(r.m->mapper.bank[0], 3u);
+    CHECK_EQ_U64(cogmaster__state_save(r.m, buf, n), COGMASTER_STATUS_OK);
+    cogmaster__bus_write(r.m, 0xFFF0u, 2u);
+    cogmaster__bus_write(r.m, 0xFFFDu, 7u);
+    CHECK_EQ_U64(r.m->mapper.raw[0], 2u);
+    CHECK_EQ_U64(r.m->mapper.bank[0], 7u);
+    CHECK_EQ_U64(cogmaster__state_load(r.m, buf, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(r.m->mapper.raw[0], 1u);
+    CHECK_EQ_U64(r.m->mapper.bank[0], 3u);
+    /* The restored game select folds into the page the read uses: game 1, bank 3, page 3, so
+       $0400 reads page 3's offset $400 with bit 7 inverted. */
+    CHECK_EQ_HEX(cogmaster__bus_read(r.m, 0x0400u),
+                 (uint8_t)(r.img[3u * 0x4000u + 0x400u] ^ 0x80u));
+
+    /* The raw register is in the explicit set, so its field bound is the whole byte. */
+    size_t fields = cogmaster__state_record(r.m, NULL, 0u);
+    struct cogmaster__state_field *rec =
+        (struct cogmaster__state_field *)malloc(fields * sizeof *rec);
+    if (rec == NULL) {
+        exit(1);
+    }
+    CHECK_EQ_U64(cogmaster__state_record(r.m, rec, fields), fields);
+    uint32_t found = 0;
+    for (size_t i = 0; i < fields; i++) {
+        if (strcmp(rec[i].name, "mapper_raw") == 0 && found == 0u) {
+            found = 1u;
+            CHECK_EQ_U64(rec[i].max, 255u);
+        }
+    }
+    CHECK_EQ_U64(found, 1);
+    free(rec);
+    free(buf);
+    rig_close(&r);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
-    {"hes_4pak", test_hes_4pak}, {"hicom", test_hicom},
-    {"korean", test_korean},     {"korean_nb", test_korean_nb},
-    {"nemesis", test_nemesis},   {"state", test_state},
-    {"zemina", test_zemina},     {"janggun_state", test_janggun_state},
+    {"hes_4pak", test_hes_4pak},
+    {"hicom", test_hicom},
+    {"korean", test_korean},
+    {"korean_nb", test_korean_nb},
+    {"nemesis", test_nemesis},
+    {"state", test_state},
+    {"zemina", test_zemina},
+    {"janggun_state", test_janggun_state},
+    {"seojin_state", test_seojin_state},
 };
 
 int main(int argc, char **argv)

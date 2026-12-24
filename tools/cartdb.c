@@ -61,7 +61,7 @@ static const struct slot slots[] = {
     {"korean_188in1", 16u, 0u, "menu entries 6 and 13 fail in MAME and ares"},
     {"korean_nb", 17u, COGMASTER_BOARD_KOREAN_NB, ""},
     {"nemesis", 18u, COGMASTER_BOARD_NEMESIS, ""},
-    {"seojin", 19u, 0u, "game select at $FFF0 and data bit 7 inverted; no hardware dump evidence"},
+    {"seojin", 19u, COGMASTER_BOARD_SEOJIN, ""},
     {"zemina", 20u, COGMASTER_BOARD_ZEMINA, ""},
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
     {"megacart", 22u, 11u, ""},
@@ -83,6 +83,7 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_SEGA_EEPROM] = "sega_eeprom",
     [COGMASTER_BOARD_MEGACART] = "megacart",
     [COGMASTER_BOARD_JANGGUN] = "janggun",
+    [COGMASTER_BOARD_SEOJIN] = "seojin",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 

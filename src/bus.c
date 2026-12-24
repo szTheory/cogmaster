@@ -419,6 +419,15 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
         if (cogmaster__tms(m)) {
             return;
         }
+        /* The Seo Jin board answers exactly $FFF0, its game select, and $FFFD-$FFFF, its
+           three bank registers, so those latch in the mapper and the glasses and BIOS
+           branches do not answer them (MAME src/devices/bus/sega8/rom.cpp,
+           sega8_seojin_device::write_ram and write_mapper, pin 1d7a454ed79e). The work-RAM
+           byte above is still stored, so the registers read back at $DFF0 and $DFFD-$DFFF. */
+        if (m->cart.board == COGMASTER__BOARD_SEOJIN && (addr == 0xFFF0u || addr >= 0xFFFDu)) {
+            cogmaster__mapper_write(m, addr, v);
+            return;
+        }
         /* A full-size BIOS pages $0400-$BFFF through $FFFD-$FFFF, masked to its
            pages, only with the cartridge off and the BIOS enabled. */
         if (addr >= 0xFFFDu && !cart_on && m->bios.size > COGMASTER__BIOS_SIZE &&

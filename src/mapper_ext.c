@@ -93,6 +93,29 @@ uint8_t cogmaster__mapext_read(const cogmaster *m, uint16_t addr)
         uint8_t v = m->cart.rom[(bank << EXT_BANK_BITS) | (addr & EXT_BANK_MASK)];
         return (raw & 0x80u) != 0u ? ext_reverse(v) : v;
     }
+    case COGMASTER__BOARD_SEOJIN: {
+        /* The game select is the low four bits of raw[0]. The first 1 KiB comes from the
+           selected game's 32 KiB block, every other 16 KiB page is the game number shifted
+           left once and ORed with the Sega bank register, reduced modulo the page count,
+           and every byte read has bit 7 inverted (MAME src/devices/bus/sega8/rom.cpp,
+           sega8_seojin_device::read_cart, and device_start's m_readxor = $80, pin
+           1d7a454ed79e, BSD-3-Clause). Single source: ares has no Seo Jin board. A real dump
+           is byte-inverted on disk, so the scan's $FFF0 family decides only an unregistered
+           body whose store sites are stored in ordinary form; the table hash identifies a
+           real image first. The game block is reduced onto the image and the page modulo the
+           page count, so no register value reads past the padding. */
+        uint32_t gamesel = m->mapper.raw[0] & 0x0Fu;
+        uint32_t off;
+        if (addr < 0x0400u) {
+            off = (m->cart.size != 0u ? (gamesel * 0x8000u) % m->cart.size : 0u) + addr;
+        } else {
+            uint32_t page =
+                (m->cart.pages != 0u ? ((gamesel << 1) | m->mapper.bank[addr >> 14]) % m->cart.pages
+                                     : 0u);
+            off = (page << 14) | (addr & 0x3FFFu);
+        }
+        return (uint8_t)(m->cart.rom[off] ^ 0x80u);
+    }
     case COGMASTER__BOARD_SEGA_EEPROM:
         /* The window shows the chip's last written bits with bit 1 set and
            Data Out in bit 0; the first 1 KiB is always the first 1 KiB of the
@@ -196,6 +219,20 @@ void cogmaster__mapext_write(cogmaster *m, uint16_t addr, uint8_t v)
             p->bank8[5] = v;
         }
         break;
+    case COGMASTER__BOARD_SEOJIN:
+        /* $FFF0 is the game select and $FFFD, $FFFE and $FFFF page the 16 KiB bank of
+           $0000-$3FFF, $4000-$7FFF and $8000-$BFFF (MAME src/devices/bus/sega8/rom.cpp,
+           sega8_seojin_device::write_ram for $FFF0 and write_mapper for the three banks,
+           pin 1d7a454ed79e). The game select keeps the whole byte and the read masks it to
+           four bits, so the register the read uses is the one this arm stores. Each bank is
+           reduced modulo the page count. Any other write below $C000 is a write to ROM and
+           changes nothing. */
+        if (addr == 0xFFF0u) {
+            p->raw[0] = v;
+        } else if (addr >= 0xFFFDu) {
+            p->bank[addr - 0xFFFDu] = ext_page(m, addr, v);
+        }
+        break;
     case COGMASTER__BOARD_SEGA_EEPROM:
         /* $FFFC bit 3 opens the window and bit 7 resets the chip, dropping
            chip select; $FFFD-$FFFF page 16 KiB banks, value modulo the page
@@ -271,6 +308,15 @@ void cogmaster__mapext_reset(cogmaster *m)
            1d7a454ed79e). */
         for (uint32_t i = 0; i < EXT_SLOTS; i++) {
             p->bank8[i] = (uint8_t)i;
+        }
+        break;
+    case COGMASTER__BOARD_SEOJIN:
+        /* Game select 0 and the three 16 KiB banks 0, 1 and 2 (sega8_seojin_device::
+           device_reset sets m_gamesel to 0 and calls late_bank_setup, MAME rom.cpp, pin
+           1d7a454ed79e). */
+        p->raw[0] = 0u;
+        for (uint32_t i = 0; i < 3u; i++) {
+            p->bank[i] = (uint8_t)(m->cart.pages != 0u ? i % m->cart.pages : 0u);
         }
         break;
     case COGMASTER__BOARD_SEGA_EEPROM:
