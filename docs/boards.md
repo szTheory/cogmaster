@@ -167,7 +167,7 @@ API and the state layout do not change.
 
 The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
 three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above;
-only the BASIC Level III, Music Editor and Multicart boards remain
+only the BASIC Level III and Music Editor boards remain
 outside the model. The other three SG-1000 boards remain unsupported, below. Sources: preparation
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
@@ -191,17 +191,19 @@ inference is not claimed. The signature can select the machine for an unregister
 that merely holds those bytes.
 
 The 2 MiB MkII Multicart (`COGMASTER_BOARD_MULTICART`, 15) is the same 74LS373 latch over 64 32 KiB
-blocks: D7 is the latch enable rather than an address bit, so a byte with D7 clear selects block 63
-whatever D0-D6 say; with D7 set D4-D0 are A15-A19 and D6 selects the EPROM half, while D5 is not
-connected. Power-on selects block 63, the top 32 KiB of the second EPROM where the boot menu lives,
-and a console soft reset holds the latch because the 74LS373 has no reset line; only the cart's own
-reset switch forces the block, which the core does not model. Its 32 KiB of SRAM answers the whole
-`$8000`-`$FFFF` window as two 16 KiB halves that are not mirrors, shadowing the console's 2 KiB, with
-the same `COGMASTER_PERSISTENCE_NONE` / 32768-byte declaration as the Megacart. A hash-miss 2 MiB body
-is the Multicart too, because owners burn their own EPROMs. Sources: MAME's `src/devices/bus/sega8/rom.cpp`
-at the pin in PROVENANCE (BSD-3-Clause), corroborated bit for bit by the board designer's
-`SC3000Multicart_User_Manual_v1_01c.pdf` V1.01 pp.15-16 control-byte table and its two worked examples;
-ares has no Multicart board. The board is accepted on the SC-3000 profile only.
+blocks across two EPROM halves: a write to any port in `$E0-$FF` loads it. D7 is the latch enable
+rather than an address bit, so a byte with D7 clear selects block 63 whatever D0-D6 say; with D7 set
+the block is `(D & 0x1F) | (D & 0x40 ? 0x20 : 0)`, D4-D0 being A15-A19 and D6 selecting the EPROM
+half, while D5 is not connected. Power-on selects block 63, the top 32 KiB of the second EPROM where
+the boot menu lives, and a console soft reset holds the latch because the 74LS373 has no reset line;
+only the cart's own reset switch forces the block, which the core does not model. Its 32 KiB of SRAM
+answers the whole `$8000`-`$FFFF` window as two 16 KiB halves that are not mirrors, shadowing the
+console's 2 KiB, with the same `COGMASTER_PERSISTENCE_NONE` / 32768-byte declaration as the Megacart.
+A hash-miss 2 MiB body is the Multicart too, because owners burn their own EPROMs. Sources: MAME's
+`src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause), corroborated bit for bit by
+the board designer's `SC3000Multicart_User_Manual_v1_01c.pdf` V1.01 pp.15-16 control-byte table and
+its two worked examples; ares has no Multicart board and MEKA was not opened. The board is accepted
+on the SC-3000 profile only.
 
 The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one of eight keyboard
 rows and ports A and B return its twelve columns, with row 7 returning the two gamepads instead. The

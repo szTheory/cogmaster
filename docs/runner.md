@@ -108,7 +108,8 @@ includes a second file and any option this release does not have.
 `--machine auto` decides an image in this order: the public probe's catalog hash, then an exact 2
 or 4 MiB body, then a valid ROM header, then the SC-3000 signature; only then does the `.gg`, `.sg`
 or `.sc` name choose. An exact 4 MiB body is the SC-3000's Megacart and runs there; an exact 2 MiB
-body is the Multicart, refused by name with its slot; any other body over 1 MiB is refused by size.
+body is the MkII Multicart and runs there too, reporting 32768 bytes of RAM; any other body over
+1 MiB is refused by size.
 The size rule outranks the header and the name, so a 4 MiB image whose first block holds an SMS or
 Game Gear header, or a 2 MiB file called `.gg`, still resolves by its length. The signature is a
 plain heuristic, not an
@@ -128,8 +129,8 @@ The runner exits 77 and runs nothing when it cannot run what was asked:
 - a file larger than 64 MiB, refused before any of it is read;
 - an image smaller than 1,024 bytes, or whose body after any 512-byte copier header is over 1 MiB but not
   exactly 2 or 4 MiB, refused by size;
-- an exact 2 MiB body, the Multicart, refused by name with its slot;
-- a 4 MiB body, the Megacart, on any machine other than the SC-3000, refused by profile;
+- a 4 MiB body (the Megacart) or a 2 MiB body (the MkII Multicart) on any machine other than the
+  SC-3000, refused by profile;
 - a cartridge whose board (its bank-switching hardware) is not supported: [boards.md](boards.md)'s board list
   names every board this core runs;
 - an 8 KiB image on the Game Gear, which is the X-Terminator cheat device rather than a game;
