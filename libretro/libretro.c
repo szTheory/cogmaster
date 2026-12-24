@@ -982,6 +982,32 @@ static const char *lr_board_name(uint32_t board)
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 
+/* The boards the load line names, each with its cartridge RAM in bytes. A board with no row is
+   not named, so the line stays one table lookup and the nine boards share one call site. */
+static const struct {
+    uint32_t board;
+    uint32_t ram;
+} lr_named_boards[] = {
+    {COGMASTER_BOARD_MEGACART, 32768u}, {COGMASTER_BOARD_MULTICART, 32768u},
+    {COGMASTER_BOARD_BASIC_L3, 32768u}, {COGMASTER_BOARD_MUSIC_EDITOR, 8192u},
+    {COGMASTER_BOARD_CARDCATCHER, 0u},  {COGMASTER_BOARD_TEREBI, 0u},
+    {COGMASTER_BOARD_JANGGUN, 0u},      {COGMASTER_BOARD_SEOJIN, 0u},
+    {COGMASTER_BOARD_KOREAN_188, 0u},
+};
+
+/* Fills *ram from the table above and returns true for a board the load line names; returns
+   false, leaving *ram untouched, for any other board. */
+static int lr_board_ram(uint32_t board, uint32_t *ram)
+{
+    for (size_t i = 0; i < sizeof lr_named_boards / sizeof lr_named_boards[0]; i++) {
+        if (lr_named_boards[i].board == board) {
+            *ram = lr_named_boards[i].ram;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Names a refused load in the runner's own words (runner/main.c load_status), so a frontend and
    the runner cannot describe the same refusal differently. Prints the status, the image size, the
    probe's unsupported_reason or, for a doubtful scan, the runner's scan sentence: never a path,
@@ -1058,15 +1084,7 @@ bool retro_load_game(const struct retro_game_info *game)
     size_t dots;
     int had;
     int boot_bios;
-    int megacart = 0;
-    int multicart = 0;
-    int cardcatcher = 0;
-    int level3 = 0;
-    int music_editor = 0;
-    int terebi = 0;
-    int janggun = 0;
-    int seojin = 0;
-    int korean_188 = 0;
+    uint32_t board = 0u;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -1099,15 +1117,7 @@ bool retro_load_game(const struct retro_game_info *game)
             }
             return false;
         }
-        megacart = cart.board == COGMASTER_BOARD_MEGACART;
-        multicart = cart.board == COGMASTER_BOARD_MULTICART;
-        cardcatcher = cart.board == COGMASTER_BOARD_CARDCATCHER;
-        level3 = cart.board == COGMASTER_BOARD_BASIC_L3;
-        music_editor = cart.board == COGMASTER_BOARD_MUSIC_EDITOR;
-        terebi = cart.board == COGMASTER_BOARD_TEREBI;
-        janggun = cart.board == COGMASTER_BOARD_JANGGUN;
-        seojin = cart.board == COGMASTER_BOARD_SEOJIN;
-        korean_188 = cart.board == COGMASTER_BOARD_KOREAN_188;
+        board = cart.board;
         media.machine = cart.machine_guess;
         media.region = cart.region_guess;
         /* A .sg or .sc content name selects the SG-1000 when the probe and the
@@ -1205,24 +1215,15 @@ bool retro_load_game(const struct retro_game_info *game)
        one-line load style. The line names only the board and its RAM, never a
        path, digest or image byte. It sits after every refusal return and before
        `loaded`: a refused load names its refusal and never a board. */
-    if (megacart)
-        lr_log("board megacart ram 32768");
-    if (multicart)
-        lr_log("board multicart ram 32768");
-    if (cardcatcher)
-        lr_log("board cardcatcher ram 0");
-    if (level3)
-        lr_log("board level3 ram 32768");
-    if (music_editor)
-        lr_log("board music_editor ram 8192");
-    if (terebi)
-        lr_log("board terebi ram 0");
-    if (janggun)
-        lr_log("board janggun ram 0");
-    if (seojin)
-        lr_log("board seojin ram 0");
-    if (korean_188)
-        lr_log("board korean_188in1 ram 0");
+    {
+        uint32_t ram;
+        if (lr_board_ram(board, &ram)) {
+            char line[48];
+            (void)snprintf(line, sizeof line, "board %s ram %lu", lr_board_name(board),
+                           (unsigned long)ram);
+            lr_log(line);
+        }
+    }
     loaded = 1;
     lr_presentation();
     geometry = lr_geometry(
