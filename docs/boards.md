@@ -58,13 +58,17 @@ step decided:
 
 The scan counts `LD (nn),A` store sites at instruction boundaries, so a `$32` that is an operand does not count.
 It sorts the targets into families: Sega `$FFFC`-`$FFFF`, Korean `$A000`, Zemina and Nemesis `$0001`-`$0003`,
-4 PAK `$3FFE`, `$7FFF` and `$BFFF`, and Janggun `$6000`. A family wins with at least three sites, at least twice
-the Sega count plus two, at least twice the runner-up's count plus two, and a size that fits its board (Korean and
-4 PAK in whole 16 KiB pages; Zemina in whole 8 KiB banks and over 64 KiB). A Game Gear region in the header, valid
-or not, never selects one of them. A 128 KiB Zemina image with `$00 $00 $00` at the start
-and `DI; IM 1` (`F3 ED 56`) at `$1E000` is Nemesis. Janggun is found by the scan on its `$6000` store sites and runs. The Sega mapper wins when its count is at least twice the
-leader's plus two. Anything in between, a tie included, is refused with the leader in `board_candidate`: a doubtful
-image never plays. With no store sites at all the image gets the Sega mapper.
+4 PAK `$3FFE`, `$7FFF` and `$BFFF`, Janggun `$6000`, and Seo Jin `$FFF0`. A family wins with at least three
+sites, at least twice the Sega count plus two, at least twice the runner-up's count plus two, and a size that fits
+its board (Korean, 4 PAK and Seo Jin in whole 16 KiB pages; Zemina in whole 8 KiB banks and over 64 KiB). A Game
+Gear region in the header, valid or not, never selects one of them. A 128 KiB Zemina image with `$00 $00 $00` at
+the start and `DI; IM 1` (`F3 ED 56`) at `$1E000` is Nemesis. Janggun is found by the scan on its `$6000` store
+sites and runs. Seo Jin's `$FFF0` family only decides an unregistered body whose store sites are stored in ordinary
+form: a real Seo Jin dump is byte-inverted on disk (the board reads every byte with bit 7 inverted), so its
+`LD ($FFF0),A` bytes do not appear as `$32 $F0 $FF` and the table hash identifies the image first. The Sega mapper
+wins when its count is at least twice the leader's plus two. Anything in between, a tie included, is refused with
+the leader in `board_candidate`: a doubtful image never plays. With no store sites at all the image gets the Sega
+mapper.
 
 The boards:
 
@@ -99,15 +103,25 @@ The boards:
   SMS Power's note says bit 6 reverses instead; ares implements no reverse and corroborates only the four writes
   (ares/ms/cartridge/board/janggun.cpp, pin `9408cb43d494`, ISC). MAME's `$FFFD`-`$FFFF` 16 KiB pair registers are not
   modelled.
+- **Seo Jin** (`COGMASTER_BOARD_SEOJIN`, 13). A write to exactly `$FFF0` is the game select, and its low four bits are
+  the game number: the first 1 KiB of `$0000`-`$3FFF` comes from the selected game's 32 KiB block, and every other
+  16 KiB page is `(game << 1) | bank[slot]` modulo the page count. Writes to `$FFFD`, `$FFFE` and `$FFFF` page the
+  16 KiB bank of `$0000`-`$3FFF`, `$4000`-`$7FFF` and `$8000`-`$BFFF`; power-on selects game 0 and banks 0, 1 and 2.
+  Every byte read has bit 7 inverted, so an ordinary image runs only through a bit-7-inverted bootstrap that undoes
+  the inversion as it copies the program to work RAM. The rule is single-source MAME (MAME src/devices/bus/sega8/rom.cpp,
+  `sega8_seojin_device`, pin `1d7a454ed79e`, BSD-3-Clause): ares has no Seo Jin board (ares board list at
+  `9408cb43d494`, ISC), so the fixture fails if the inversion is dropped rather than relying on a second source.
 
 The SC-3000's 4 MiB Megacart banks in 32 KiB steps and is described under the SG-1000 RAM-window section below.
 
-The seven boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the image. On an
-image whose size is not a power of two a register write past the end also records a `mapper_range` fault. Korean
-no-bank, Hi-Com, Seo Jin and 188-in-1 are found by their hash only: nothing in the image names them. Zemina, Nemesis,
-4 PAK and Janggun load from their table rows or the scan with no setting. The seven Game Gear cartridges with a 93C46
-save chip load on the Sega
-EEPROM board the same way, with a 128-byte save; the chip is described in [saves.md](saves.md).
+The seven 8 KiB boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the
+image. On an image whose size is not a power of two a register write past the end also records a `mapper_range`
+fault. Korean no-bank, Hi-Com and 188-in-1 are found by their hash only: nothing in the image names them. A real
+Seo Jin image is found by its hash first too, because it is byte-inverted on disk and the scan cannot see its store
+sites; an unregistered body whose store sites are stored in ordinary form is decided by the `$FFF0` scan family.
+Zemina, Nemesis, 4 PAK, Janggun and Seo Jin load from their table rows or the scan with no setting. The seven Game
+Gear cartridges with a 93C46 save chip load on the Sega EEPROM board the same way, with a 128-byte save; the chip is
+described in [saves.md](saves.md).
 
 The image is padded with `$FF` to whole 16 KiB banks, and a bank number past the end selects the bank number
 modulo the bank count. Cartridge RAM starts zeroed at load, is kept by both resets and is part of the saved state.
@@ -171,7 +185,6 @@ A table row can name a cartridge this core does not run. The probe returns the u
 `board` 0, the slot's number in `unsupported_id` and `<slot>: <reason>` in `unsupported_reason`, and the runner
 turns that status into exit 77. The slots and their reasons as the table states them:
 
-- **Seo Jin:** game select at `$FFF0` and data bit 7 inverted; no hardware dump evidence.
 - **188-in-1:** menu entries 6 and 13 fail in MAME and ares.
 - **SG-1000 boards** (Card Catcher, BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
   the four RAM-window boards above are emulated; this card adapter, the BASIC Level 3 board and the Terebi
@@ -208,7 +221,7 @@ API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_che
 API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
 API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHINE_SC3000`; API 22
 appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`;
-API 24 appends `COGMASTER_BOARD_JANGGUN`.
+API 24 appends `COGMASTER_BOARD_JANGGUN` and `COGMASTER_BOARD_SEOJIN`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and
