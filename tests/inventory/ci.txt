@@ -550,6 +550,15 @@ libretro.host.audio.boot_to_play.sms	libretro,portable
 libretro.host.audio.psg_sweep.gg	libretro,portable
 libretro.host.audio.psg_sweep.sms	libretro,portable
 libretro.host.bios	libretro,portable
+libretro.host.board.basic3	libretro,portable
+libretro.host.board.cardcatcher	libretro,portable
+libretro.host.board.janggun	libretro,portable
+libretro.host.board.korean_188	libretro,portable
+libretro.host.board.multicart_2m	libretro,portable
+libretro.host.board.music_editor	libretro,portable
+libretro.host.board.seojin	libretro,portable
+libretro.host.board.terebi	libretro,portable
+libretro.host.board.terebi.self_test	libretro,portable
 libretro.host.content	libretro,portable
 libretro.host.content.gg	libretro,portable
 libretro.host.devices.clamp	libretro,portable

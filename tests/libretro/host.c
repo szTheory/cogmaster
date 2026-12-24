@@ -403,6 +403,11 @@ static int log_multicart;
 /* Set when a log line carried the refusal token `unsupported:`, so a refused
    load that names nothing leaves this zero and the refusal test goes red. */
 static int log_refusal;
+/* The adapter's board line, parsed into its name and RAM, so a parity row can
+   assert the host loaded the same board the runner probed. Other lines leave
+   the capture untouched; it is cleared with the board flags below. */
+static char log_board[64];
+static unsigned log_board_ram;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -453,6 +458,7 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
         log_multicart = 1;
     if (strstr(last_log, "unsupported:") != NULL)
         log_refusal = 1;
+    (void)sscanf(last_log, "cogmaster: board %63s ram %u", log_board, &log_board_ram);
     log_lines++;
 }
 
@@ -1393,13 +1399,14 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
 
 /* The core plays the image with MACHINE set when one is given (sms1, sms2 or gg, the Game Gear
    in Master System video mode) and with no option set otherwise: the frame after the given number
-   of runs hashes to digest, the runner's digest of the same run. With PAD set (a held pad byte,
-   base 0), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after the digest check, a
-   save, run, load and run must restore the same digest. With CHECK_RAM set, the load must also log
-   the Megacart board line and export a 32 KiB SYSTEM_RAM with a non-NULL pointer and an empty
-   SAVE_RAM with NULL, the persistence NONE fact. */
+   of runs hashes to digest, the runner's digest of the same run. With PAD set to a held pad byte
+   (base 0; `-` means no pad), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after
+   the digest check, a save, run, load and run must restore the same digest. With BOARD set, the
+   load must log that board and its RAM, so one image is one board in both hosts; with SYS RAM
+   set, the load must also log the Megacart line and export a 32 KiB SYSTEM_RAM with a non-NULL
+   pointer and an empty SAVE_RAM with NULL, the persistence NONE fact. */
 static int frame_test(const char *path, const char *frames, const char *digest, const char *machine,
-                      const char *pad, int check_ram)
+                      const char *pad, const char *board, const char *ram, int check_sysram)
 {
     static uint8_t image[4194816];
     FILE *f = fopen(path, "rb");
@@ -1413,8 +1420,9 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     /* Text and multicolour draw only in Master System video mode, so the Game Gear profile asks
        for sms rather than its native screen. */
     option_mode = machine != NULL ? "sms" : NULL;
-    frame_pad = pad != NULL ? (unsigned)strtoul(pad, NULL, 0) : 0u;
-    frame_pad_set = pad != NULL ? 1 : 0;
+    int pad_held = pad != NULL && strcmp(pad, "-") != 0;
+    frame_pad = pad_held ? (unsigned)strtoul(pad, NULL, 0) : 0u;
+    frame_pad_set = pad_held ? 1 : 0;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -1428,7 +1436,13 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     if (loaded) {
         char hex[65];
         unsigned count = parse(frames);
-        if (check_ram) {
+        if (board != NULL) {
+            /* The parity assertion: the host loaded the same board the runner probed, with the
+               same cartridge RAM, so one image is one board and one hash in both hosts. */
+            CHECK(strcmp(log_board, board) == 0);
+            CHECK_EQ_U64(log_board_ram, parse(ram));
+        }
+        if (check_sysram) {
             /* The board line and the two memory descriptors: the Megacart reports
                32 KiB of system RAM and no battery-backed save. */
             CHECK(log_megacart != 0);
@@ -1470,6 +1484,8 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     frame_pad = 0u;
     frame_pad_set = 0;
     log_megacart = 0;
+    log_board[0] = '\0';
+    log_board_ram = 0u;
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
@@ -2556,15 +2572,18 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if ((argc == 6 || argc == 7 || argc == 8 || (argc == 9 && strcmp(argv[8], "ram") == 0)) &&
+    if ((argc == 6 || argc == 7 || argc == 8 || argc == 10 ||
+         (argc == 11 && strcmp(argv[10], "sysram") == 0)) &&
         strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL ? 1
-                                 : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
-                                              argc >= 8 ? argv[7] : NULL, argc == 9);
+        int rc = missing != NULL
+                     ? 1
+                     : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
+                                  argc >= 8 ? argv[7] : NULL, argc >= 10 ? argv[8] : NULL,
+                                  argc >= 10 ? argv[9] : NULL, argc == 11);
         module_close();
         return rc;
     }

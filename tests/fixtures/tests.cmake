@@ -802,13 +802,23 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # The runner's frame digest of IMAGE at FRAMES on MACHINE/VIDEO/REGION; the in-process host's
     # frame mode must accept it on HOST_MACHINE, which hashes the same 256x192 SMS field. INPUT,
     # when set, is passed as --input to the runner; PAD, when set, is a held pad byte (base 0)
-    # appended to the host's frame call, so the host holds bit 4 (B) or bit 5 (A) on port 0.
-    # CHECK_RAM, when set, appends `ram` after the pad so the host also checks the board line and
-    # the 32 KiB SYSTEM_RAM / empty SAVE_RAM descriptors.
+    # passed to the host, and `-` when unset keeps the positional shape fixed, so the host holds
+    # bit 4 (B) or bit 5 (A) on port 0. BOARD, when set, is the board the runner's --probe must
+    # name and the board and RAM the host's load must log, so one image is one board in both hosts;
+    # WRONG_BOARD substitutes a deliberately wrong name only in the host argument, so the board
+    # assertion is proved able to fail. CHECK_RAM, when set, appends `sysram` so the host also
+    # checks the Megacart line and the 32 KiB SYSTEM_RAM / empty SAVE_RAM descriptors.
     # Nothing is printed on success. The image pin above is checked by the generic block.
     set(host_input "")
     if(INPUT)
       list(APPEND host_input --input ${INPUT})
+    endif()
+    if(BOARD)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --probe ${IMAGE}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL "0" OR NOT out MATCHES "(^|\n)mapper_guess=${BOARD}\n")
+        message(FATAL_ERROR "host_frame: --probe ${IMAGE}: expected the board ${BOARD}, got exit ${rc}\n${out}")
+      endif()
     endif()
     execute_process(COMMAND ${EMULATOR} ${RUN} ${IMAGE} --machine ${MACHINE} --video-mode ${VIDEO}
         --region ${REGION} --frames ${FRAMES} --hash ${host_input}
@@ -817,20 +827,24 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "host_frame: the runner's hash of ${IMAGE}: exit ${rc}\n${out}${err}")
     endif()
     set(digest ${CMAKE_MATCH_2})
-    set(host_pad "")
+    set(host_pad "-")
     if(PAD)
       set(host_pad ${PAD})
     endif()
-    set(host_check "")
-    if(CHECK_RAM)
-      # The host reads the 9th argument as the pad and the 10th as `ram`, so a CHECK_RAM
-      # without PAD would pass `ram` as the pad and silently skip the board/RAM assertions.
-      if(NOT PAD)
-        message(FATAL_ERROR "host_frame: CHECK_RAM needs PAD, or the host takes 'ram' as the pad and skips the RAM assertions")
+    set(host_board "")
+    set(host_ram "")
+    if(BOARD)
+      set(host_board ${BOARD})
+      set(host_ram ${RAM})
+      if(WRONG_BOARD)
+        set(host_board ${WRONG_BOARD})
       endif()
-      set(host_check ram)
     endif()
-    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE} ${host_pad} ${host_check}
+    set(host_sysram "")
+    if(CHECK_RAM)
+      set(host_sysram sysram)
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${HOST} ${MODULE} frame ${IMAGE} ${FRAMES} ${digest} ${HOST_MACHINE} ${host_pad} ${host_board} ${host_ram} ${host_sysram}
       RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc STREQUAL "0")
       message(FATAL_ERROR "frame digest: the core's frame of ${IMAGE} is not the runner's: exit ${rc}\n${out}${err}")
