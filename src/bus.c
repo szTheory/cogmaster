@@ -129,6 +129,12 @@ uint32_t cogmaster__bus_run_frame(cogmaster *m)
 static int sg_window_at(const cogmaster *m, uint16_t addr, uint32_t *offset)
 {
     uint32_t base;
+    /* No window is the case every frame takes, so answer it before the switch: with the Music
+       Editor added the compiler builds the switch as a compare chain, and its default would
+       otherwise cost more instructions than the window itself. */
+    if (m->cart.sg_window == COGMASTER__SG_WINDOW_NONE) {
+        return 0;
+    }
     switch (m->cart.sg_window) {
     case COGMASTER__SG_WINDOW_CASTLE:
     case COGMASTER__SG_WINDOW_OTHELLO:

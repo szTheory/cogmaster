@@ -111,33 +111,14 @@ void cogmaster__mapper_reset(cogmaster *m, int power)
     }
 }
 
-/* The cartridge answer before any substitution: the seven returns the boards
-   have always made. Kept static so the compiler inlines it into the wrapper. */
-static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
+/* The passthrough boards appended after the 188-in-1: the Card Catcher, BASIC Level 3, the Music
+   Editor and the Terebi Oekaki. They are answered from mapper_read_raw's default arm rather than
+   its switch, because their labels would widen the switch's value range and the compiler rebuilds
+   the decision tree from that range, putting a test for them ahead of the boards every frame
+   reads. The arms themselves are unchanged. */
+static uint8_t mapper_read_passthrough(const cogmaster *m, uint16_t addr)
 {
-    const struct cogmaster__mapper *p = &m->mapper;
-    uint32_t slot = (uint32_t)addr >> 14;
     switch (m->cart.board) {
-    case COGMASTER__BOARD_SEGA:
-        if (addr < SEGA_FIXED) {
-            return m->cart.rom[addr];
-        }
-        /* A family profile drops the board's cartridge RAM, so the register can
-           name a window that was never allocated; a guest or a re-sealed state
-           must read the ROM, never NULL. */
-        if (slot == 2u && (p->ctrl & SEGA_RAM_ON) != 0u && m->cart.ram_size != 0u) {
-            uint32_t base = (p->ctrl & SEGA_RAM_BANK) != 0u ? 0x4000u : 0u;
-            return m->cart.ram[(base | (addr & SLOT_MASK)) & (m->cart.ram_size - 1u)];
-        }
-        return rom_at(m, p->bank[slot], addr);
-    case COGMASTER__BOARD_CODEMASTERS:
-        if (addr >= CM_RAM_BASE && (p->ctrl & CM_RAM_ON) != 0u && m->cart.ram_size != 0u) {
-            return m->cart.ram[addr & (m->cart.ram_size - 1u)];
-        }
-        return rom_at(m, p->bank[slot], addr);
-    case COGMASTER__BOARD_ROM_ONLY:
-        /* Linear: the image, then $FF up to $BFFF (section 2.1). */
-        return addr < m->cart.size ? m->cart.rom[addr] : 0xFFu;
     case COGMASTER__BOARD_CARDCATCHER:
         /* $0000-$7FFF comes from the card and $8000-$BFFF reads $FF; there is no register
            (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e, BSD-3-Clause:
@@ -176,6 +157,38 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
             pages = 1u;
         return m->cart.rom[((((uint32_t)addr >> 14) % pages) << 14) | (addr & SLOT_MASK)];
     }
+    default:
+        return cogmaster__mapext_read(m, addr);
+    }
+}
+
+/* The cartridge answer before any substitution: the seven returns the boards
+   have always made. Kept static so the compiler inlines it into the wrapper. */
+static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
+{
+    const struct cogmaster__mapper *p = &m->mapper;
+    uint32_t slot = (uint32_t)addr >> 14;
+    switch (m->cart.board) {
+    case COGMASTER__BOARD_SEGA:
+        if (addr < SEGA_FIXED) {
+            return m->cart.rom[addr];
+        }
+        /* A family profile drops the board's cartridge RAM, so the register can
+           name a window that was never allocated; a guest or a re-sealed state
+           must read the ROM, never NULL. */
+        if (slot == 2u && (p->ctrl & SEGA_RAM_ON) != 0u && m->cart.ram_size != 0u) {
+            uint32_t base = (p->ctrl & SEGA_RAM_BANK) != 0u ? 0x4000u : 0u;
+            return m->cart.ram[(base | (addr & SLOT_MASK)) & (m->cart.ram_size - 1u)];
+        }
+        return rom_at(m, p->bank[slot], addr);
+    case COGMASTER__BOARD_CODEMASTERS:
+        if (addr >= CM_RAM_BASE && (p->ctrl & CM_RAM_ON) != 0u && m->cart.ram_size != 0u) {
+            return m->cart.ram[addr & (m->cart.ram_size - 1u)];
+        }
+        return rom_at(m, p->bank[slot], addr);
+    case COGMASTER__BOARD_ROM_ONLY:
+        /* Linear: the image, then $FF up to $BFFF (section 2.1). */
+        return addr < m->cart.size ? m->cart.rom[addr] : 0xFFu;
     case COGMASTER__BOARD_MEGACART: {
         /* One of the 128 32 KiB blocks of the two EPROM halves: D4-D0 are the low five block
            bits, D7-D6 the top two through a shift of one, so D6 is A20 and D7 selects the half
@@ -208,7 +221,7 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
         return off < m->cart.size ? m->cart.rom[off] : 0xFFu;
     }
     default:
-        return cogmaster__mapext_read(m, addr);
+        return mapper_read_passthrough(m, addr);
     }
 }
 
