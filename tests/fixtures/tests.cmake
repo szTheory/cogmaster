@@ -1506,14 +1506,14 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m janggun)
+    megacart_4m janggun seojin)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart and the 512 KiB Janggun images are cartridge bodies with no ROM header, so
-  # they are named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them, while
-  # scripts/fixture-registers.sh globs .bin and requires them in both registers. Both are built only
-  # and never committed.
-  if(name STREQUAL "megacart_4m" OR name STREQUAL "janggun")
+  # The 4 MiB Megacart and the 512 KiB Janggun and Seo Jin images are cartridge bodies with no ROM
+  # header, so they are named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them,
+  # while scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built
+  # only and never committed.
+  if(name STREQUAL "megacart_4m" OR name STREQUAL "janggun" OR name STREQUAL "seojin")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -2804,6 +2804,23 @@ set(fixtures_janggun_probe -DCASE=probe -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/b
 # Timeout: 10 s floor; 0.02 s slowest local run, no hosted run yet, so provisional.
 cogmaster_add_test(NAME fixtures.janggun_probe
   COMMAND ${CMAKE_COMMAND} ${fixtures_janggun_probe} "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+# The owned 512 KiB Seo Jin fixture: a mailbox run at 120 frames on the SMS, judged against the
+# sweep rows in tests/diag/expected.csv, and a probe that names board 13 by the scan with no
+# header. The .bin body's file name differs from its board name, so the probe entry is name:file.
+# Timeout: 10 s floor; the sweep is bounded at eleven records.
+cogmaster_add_test(NAME fixtures.seojin
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=seojin -DMACHINE=sms
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/seojin.bin -DFRAMES=120
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv -DOUT=${fixtures_out}/seojin.txt
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+set(fixtures_seojin_probe -DCASE=probe -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DNAME=seojin -DIMAGE=${COGMASTER_FIXTURES_DIR}/seojin.bin
+  -DDIR=${COGMASTER_FIXTURES_DIR} -DBOARDS=seojin:seojin.bin -DRUN=$<TARGET_FILE:cogmaster-run>)
+# Timeout: 10 s floor; 0.02 s slowest local run, no hosted run yet, so provisional.
+cogmaster_add_test(NAME fixtures.seojin_probe
+  COMMAND ${CMAKE_COMMAND} ${fixtures_seojin_probe} "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 10)
 # Fault prevented: unjudged guest counter/IRQ/status measurements.
 foreach(tv IN ITEMS ntsc pal)

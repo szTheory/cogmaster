@@ -372,6 +372,8 @@ fixtures.sc3000_ppi.control	fixtures,portable
 fixtures.sc3000_ppi.mailbox	fixtures,portable
 fixtures.sc3000_ram.control	fixtures,portable
 fixtures.sc3000_ram.mailbox	fixtures,portable
+fixtures.seojin	fixtures,portable
+fixtures.seojin_probe	fixtures,portable
 fixtures.sg_board	fixtures,portable
 fixtures.sg_modes.g1.sg	fixtures,portable
 fixtures.sg_modes.g2.sg	fixtures,portable
