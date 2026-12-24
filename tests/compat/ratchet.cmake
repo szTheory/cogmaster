@@ -329,8 +329,8 @@ judge(sg_runnable_slot_judged "${fx}${sg_castle_judged}" 0)
 unset(base_text)
 # A head pass on an SG-1000 identity whose catalog slot the core refuses is refused too: the resolved slot,
 # not the catalog's excluded status, is the key.
-string(REPLACE ",none," ",level3," sg_refused "${sg_judged}")
-set(sg_refused_catalog "${sg_unknown_id}\tsg\tnone\tlevel3\tSynthetic sg\texcluded\t-\texport\tpad\tpad\n")
+string(REPLACE ",none," ",mgear," sg_refused "${sg_judged}")
+set(sg_refused_catalog "${sg_unknown_id}\tsg\tnone\tmgear\tSynthetic sg\texcluded\t-\texport\tpad\tpad\n")
 file(WRITE "${OUT}/catalog-sg-refused.tsv" "${catalog_unknown}${catalog_unsupported}${catalog_skipped}${sg_refused_catalog}")
 use(catalog-sg-refused.tsv reasons-open.txt)
 set(base_text "${header}${fx}${sg_row}")

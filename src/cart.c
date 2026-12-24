@@ -38,6 +38,10 @@
 #define CART_SC_BASIC_LEN 29u
 #define CART_SC_MUSIC_SIG 0x0841u
 #define CART_SC_MUSIC_LEN 5u
+/* The Terebi Oekaki's seven ASCII bytes at body offset $13B3, an SG-1000 board
+   (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+#define CART_SG_TEREBI_SIG 0x13B3u
+#define CART_SG_TEREBI_LEN 7u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
    (SMS-CARTRIDGES section 1.1). The magic is the ASCII text the BIOS
@@ -338,13 +342,15 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     }
     out->sha1[40] = 0;
     out->title[0] = 0;
-    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on the
-       ROM-only board a sourced SG-1000 RAM-window board reports (its slot is 6, 7, 8 or 10). The
-       probe names SG and the ROM-only board. A board-specific slot the core does not model keeps
-       its own refusal below. */
-    if (fact->machine == 0u && (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY)) {
+    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on a
+       board the core models (the ROM-only RAM-window boards and the Card Catcher). The probe
+       names SG and keeps the row's board, naming the ROM-only board only for the plain slot or a
+       ROM-only row. A board-specific slot the core does not model keeps its own refusal below. */
+    if (fact->machine == 0u && (fact->slot == 0u || fact->board != 0u)) {
         out->machine_guess = COGMASTER_MACHINE_SG1000;
-        out->board = COGMASTER_BOARD_ROM_ONLY;
+        if (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY) {
+            out->board = COGMASTER_BOARD_ROM_ONLY;
+        }
         out->board_source = COGMASTER_BOARD_SOURCE_DB;
         out->video_mode = COGMASTER_VIDEO_SMS;
         return COGMASTER_STATUS_OK;
@@ -356,20 +362,33 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
 }
 
 /* The SC-3000's two signatures, each read only when the body reaches the end of
-   the bytes it names. ASCII bytes, compared as they are (MAME
+   the bytes it names. ASCII bytes, compared as they are. Returns the board the
+   signature names, or 0 when neither matches (MAME
    src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
-static int sc3000_signature(const uint8_t *b, size_t body)
+static uint32_t sc3000_signature(const uint8_t *b, size_t body)
 {
     if (body >= CART_SC_BASIC_SIG + CART_SC_BASIC_LEN && memcmp(b + CART_SC_BASIC_SIG,
                                                                 "SC-3000 BASIC Level 3 ver 1"
                                                                 "."
                                                                 "0",
                                                                 CART_SC_BASIC_LEN) == 0) {
-        return 1;
+        return COGMASTER__BOARD_BASIC_L3;
     }
-    return body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&
-           (memcmp(b + CART_SC_MUSIC_SIG, "PIANO", CART_SC_MUSIC_LEN) == 0 ||
-            memcmp(b + CART_SC_MUSIC_SIG, "music", CART_SC_MUSIC_LEN) == 0);
+    if (body >= CART_SC_MUSIC_SIG + CART_SC_MUSIC_LEN &&
+        (memcmp(b + CART_SC_MUSIC_SIG, "PIANO", CART_SC_MUSIC_LEN) == 0 ||
+         memcmp(b + CART_SC_MUSIC_SIG, "music", CART_SC_MUSIC_LEN) == 0)) {
+        return COGMASTER__BOARD_MUSIC_EDITOR;
+    }
+    return 0u;
+}
+
+/* The SG-1000 Terebi Oekaki's 7 bytes "annakmn" at body offset $13B3 (MAME
+   src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). It is an
+   SG-1000 board, so it is decided before the SC-3000 pair and sets SG-1000. */
+static int terebi_signature(const uint8_t *b, size_t body)
+{
+    return body >= CART_SG_TEREBI_SIG + CART_SG_TEREBI_LEN &&
+           memcmp(b + CART_SG_TEREBI_SIG, "annakmn", CART_SG_TEREBI_LEN) == 0;
 }
 
 /* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
@@ -436,14 +455,28 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     if (body > CART_MAPPER_BODY_MAX) {
         return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
     }
-    /* A table row or a valid ROM header named the machine first, so a signature
-       can only decide an image nothing else identified. */
-    if (out->machine_guess == COGMASTER_MACHINE_AUTO && sc3000_signature(b, body)) {
-        out->machine_guess = COGMASTER_MACHINE_SC3000;
-        out->board = COGMASTER__BOARD_ROM_ONLY;
-        out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
-        out->video_mode = COGMASTER_VIDEO_SMS;
-        return COGMASTER_STATUS_OK;
+    /* A table row or a valid ROM header named the machine first, so a signature can only decide an
+       image nothing else identified: a header-bearing body has already named a machine, and the
+       catalogue hash identifies the real SC-3000 rows before this fallback runs. The owned
+       fixtures are headerless, so they take the signature. */
+    if (out->machine_guess == COGMASTER_MACHINE_AUTO) {
+        /* MAME checks the Terebi before the SC-3000 pair, and it is an SG-1000 board, so it names
+           SG-1000 rather than SC-3000. */
+        if (terebi_signature(b, body)) {
+            out->machine_guess = COGMASTER_MACHINE_SG1000;
+            out->board = COGMASTER__BOARD_TEREBI;
+            out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+            out->video_mode = COGMASTER_VIDEO_SMS;
+            return COGMASTER_STATUS_OK;
+        }
+        uint32_t board = sc3000_signature(b, body);
+        if (board != 0u) {
+            out->machine_guess = COGMASTER_MACHINE_SC3000;
+            out->board = board;
+            out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+            out->video_mode = COGMASTER_VIDEO_SMS;
+            return COGMASTER_STATUS_OK;
+        }
     }
     return guess_board(b, body, out);
 }
@@ -466,14 +499,16 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
 static const uint8_t cart_sg_castle_signature[10] = {'A', 'S', 'C', 'I', 'I',
                                                      ' ', '1', '9', '8', '6'};
 
-/* The RAM window an SG-1000 board maps: 8 KiB for The Castle and both Dahjee types, 2 KiB
-   mirrored for Othello, none for any other kind (section 2.2). */
+/* The RAM window an SG-1000 or SC-3000 board maps: 8 KiB for The Castle, both Dahjee types and
+   the Music Editor, 2 KiB mirrored for Othello, none for any other kind (section 2.2; the Music
+   Editor's 8 KiB is MAME's sega8_music_editor_device window at the pinned commit). */
 static uint32_t sg_window_ram_size(uint32_t kind)
 {
     switch (kind) {
     case COGMASTER__SG_WINDOW_CASTLE:
     case COGMASTER__SG_WINDOW_DAHJEE_A:
     case COGMASTER__SG_WINDOW_DAHJEE_B:
+    case COGMASTER__SG_WINDOW_MUSIC:
         return CART_RAM_SG;
     case COGMASTER__SG_WINDOW_OTHELLO:
         return CART_RAM_SG_OTHELLO;
@@ -561,23 +596,36 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
     size_t body = n - off;
     uint32_t size = (uint32_t)((body + CART_PAGE - 1u) & ~(size_t)(CART_PAGE - 1u));
     uint32_t sg_window = COGMASTER__SG_WINDOW_NONE;
-    uint32_t ram_size = p->board == COGMASTER__BOARD_SEGA          ? CART_RAM_SEGA
-                        : p->board == COGMASTER__BOARD_CODEMASTERS ? CART_RAM_CODEMASTERS
-                        : p->board == COGMASTER__BOARD_SEGA_EEPROM ? CART_RAM_EEPROM
-                        : p->board == COGMASTER__BOARD_MEGACART    ? CART_RAM_SEGA
-                        : p->board == COGMASTER__BOARD_MULTICART   ? CART_RAM_SEGA
-                                                                   : 0u;
+    uint32_t ram_size = p->board == COGMASTER__BOARD_SEGA           ? CART_RAM_SEGA
+                        : p->board == COGMASTER__BOARD_CODEMASTERS  ? CART_RAM_CODEMASTERS
+                        : p->board == COGMASTER__BOARD_SEGA_EEPROM  ? CART_RAM_EEPROM
+                        : p->board == COGMASTER__BOARD_MEGACART     ? CART_RAM_SEGA
+                        : p->board == COGMASTER__BOARD_MULTICART    ? CART_RAM_SEGA
+                        : p->board == COGMASTER__BOARD_BASIC_L3     ? CART_RAM_SEGA
+                        : p->board == COGMASTER__BOARD_MUSIC_EDITOR ? CART_RAM_SG
+                                                                    : 0u;
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
+    /* The Music Editor's 8 KiB window is the board's, not a row's: the probe below returns NONE for
+       a board row, so the kind is set from the board here and the probe is skipped for it. The
+       local is assigned to out->sg_window at the end of this function, so setting out->sg_window
+       now would be overwritten with NONE. */
+    if (p->board == COGMASTER__BOARD_MUSIC_EDITOR) {
+        sg_window = COGMASTER__SG_WINDOW_MUSIC;
+    }
     /* An image the host runs as SG-1000 or SC-3000 gets the RAM window its documented signature
        names, and the window's size, before anything is allocated; two signatures at once are
-       refused. The Survivors boards have their own 32 KiB of cartridge RAM and their block 0 is
-       ordinary game data, so a Castle signature that happens to sit in it must not shrink the
-       RAM. */
+       refused. The Survivors boards and BASIC Level 3 have their own 32 KiB of cartridge RAM and
+       their block 0 is ordinary game data, so a Castle signature that happens to sit in it must not
+       shrink the RAM. The Card Catcher maps no RAM and its $8000-$BFFF window answers $FF, the
+       Music Editor's window comes from its board, and the Terebi's 8 KiB is the ROM itself with no
+       RAM window, so the probe must not run for any of them. */
     if ((p->machine_guess == COGMASTER_MACHINE_SG1000 ||
          p->machine_guess == COGMASTER_MACHINE_SC3000) &&
-        p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART) {
+        p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART &&
+        p->board != COGMASTER__BOARD_CARDCATCHER && p->board != COGMASTER__BOARD_BASIC_L3 &&
+        p->board != COGMASTER__BOARD_MUSIC_EDITOR && p->board != COGMASTER__BOARD_TEREBI) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

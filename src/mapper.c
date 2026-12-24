@@ -46,6 +46,12 @@ static uint8_t rom_at(const cogmaster *m, uint32_t bank, uint16_t addr)
     return m->cart.rom[bank << 14 | (addr & SLOT_MASK)];
 }
 
+/* A clamped int32, for the Terebi Oekaki's axis samples. */
+static int32_t clamp_int(int32_t v, int32_t lo, int32_t hi)
+{
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
 void cogmaster__mapper_reset(cogmaster *m, int power)
 {
     struct cogmaster__mapper *p = &m->mapper;
@@ -80,9 +86,79 @@ void cogmaster__mapper_reset(cogmaster *m, int power)
            BSD-3-Clause; the board designer's manual states the same in ROM 1 block 31 terms). */
         p->ctrl = power ? 0xFFu : held;
         break;
+    case COGMASTER__BOARD_CARDCATCHER:
+        /* No register: the card window and the $FF window are fixed, so the reset above is the
+           whole of it (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* No register: the ROM window and the 32 KiB RAM window are fixed, so the reset above is
+           the whole of it (MAME sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at the pinned
+           commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* No register: the ROM window and the 8 KiB RAM window are fixed, so the reset above is the
+           whole of it (MAME sega8_music_editor_device at the pinned commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_TEREBI:
+        /* No register of its own: the memset above clears the latched sample, which MAME's
+           device_reset also clears (it clears only m_tvdraw_data); the ROM is fixed and the pen and
+           axes are read live from the input snapshot (MAME sega8_terebi_device at the pinned
+           commit, BSD-3-Clause). */
+        break;
     default:
         cogmaster__mapext_reset(m);
         break;
+    }
+}
+
+/* The passthrough boards appended after the 188-in-1: the Card Catcher, BASIC Level 3, the Music
+   Editor and the Terebi Oekaki. They are answered from mapper_read_raw's default arm rather than
+   its switch, because their labels would widen the switch's value range and the compiler rebuilds
+   the decision tree from that range, putting a test for them ahead of the boards every frame
+   reads. The arms themselves are unchanged. */
+static uint8_t mapper_read_passthrough(const cogmaster *m, uint16_t addr)
+{
+    switch (m->cart.board) {
+    case COGMASTER__BOARD_CARDCATCHER:
+        /* $0000-$7FFF comes from the card and $8000-$BFFF reads $FF; there is no register
+           (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e, BSD-3-Clause:
+           read_cart returns the card below $8000 and $FF above). */
+        if (addr >= 0x8000u)
+            return 0xFFu;
+        return addr < m->cart.size ? m->cart.rom[addr] : 0xFFu;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], not the ROM-only arm's
+           linear-then-$FF; the board's 32 KiB RAM window at $8000-$FFFF is answered in src/bus.c
+           before the mapper, so only $0000-$7FFF reaches this arm (MAME sega8_basic_l3_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        return m->cart.rom[addr % m->cart.size];
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], so a 32 KiB body mirrors
+           its first 16 KiB at $8000-$BFFF and a smaller rounded body mirrors its whole content;
+           this differs from the ROM-only arm's linear-then-$FF. The 8 KiB RAM window answers
+           $8000-$9FFF in src/bus.c before the mapper, so $A000-$BFFF reaches this arm and reads
+           offsets $2000-$3FFF, the second 8 KiB of the first 16 KiB. The console's 2 KiB at
+           $C000-$FFFF is also answered in src/bus.c (MAME sega8_music_editor_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        return m->cart.rom[addr % m->cart.size];
+    case COGMASTER__BOARD_TEREBI: {
+        /* $8000 is the pen port only (0 touching, 1 up): MAME does not synthesize the BUSY bit 7
+           its address-table comment describes, so neither does the core. $A000 is the latched
+           sample unconditionally, even with the pen up, where the comment says 0. Every other
+           address is the ROM through MAME's m_rom_bank_base[bank] * $4000 + (addr & $3FFF), with
+           the bank base reduced modulo the page count, so a rounded 8 KiB body shows its first
+           16 KiB in every slot (MAME sega8_terebi_device at the pinned commit, BSD-3-Clause). */
+        if (addr == 0x8000u)
+            return (uint8_t)((m->input.p1 & 0x10u) != 0u ? 0u : 1u);
+        if (addr == 0xA000u)
+            return m->mapper.ctrl;
+        uint32_t pages = m->cart.size / 16384u;
+        if (pages == 0u)
+            pages = 1u;
+        return m->cart.rom[((((uint32_t)addr >> 14) % pages) << 14) | (addr & SLOT_MASK)];
+    }
+    default:
+        return cogmaster__mapext_read(m, addr);
     }
 }
 
@@ -145,7 +221,7 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
         return off < m->cart.size ? m->cart.rom[off] : 0xFFu;
     }
     default:
-        return cogmaster__mapext_read(m, addr);
+        return mapper_read_passthrough(m, addr);
     }
 }
 
@@ -206,6 +282,37 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
     case COGMASTER__BOARD_MULTICART:
         /* As the Megacart: the latch is an I/O write to $E0-$FF, never a memory write (MAME
            src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_CARDCATCHER:
+        /* No register: a write below $8000 is a logged error in MAME, not a latch, and a write to
+           $8000-$BFFF is a no-op (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e,
+           BSD-3-Clause). $C000-$FFFF is the console's own work RAM before this arm. */
+        break;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* No register: a write to the ROM window changes nothing, and the board's 32 KiB RAM
+           window at $8000-$FFFF is answered in src/bus.c before the mapper (MAME
+           sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at the pinned commit,
+           BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* No register: a write to the ROM window changes nothing, and the 8 KiB RAM window at
+           $8000-$9FFF is answered in src/bus.c before the mapper (MAME sega8_music_editor_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_TEREBI:
+        /* A write to $6000 latches the sample: bit 0 clear latches the Y axis (y - 1 clamped to
+           0..191, then + $20), bit 0 set latches the X axis (x - 1 clamped to 4..251). The core's
+           aim is 1-based field coordinates while MAME's ports are 0..255 and 0..191, so the same
+           subtraction and clamp apply. A $A000 write is a no-op because MAME records its effect as
+           unknown, and every other write below $C000 changes nothing (MAME sega8_terebi_device at
+           the pinned commit, BSD-3-Clause). */
+        if (addr == 0x6000u) {
+            if ((v & 1u) != 0u) {
+                m->mapper.ctrl = (uint8_t)clamp_int(m->input.x1 - 1, 4, 251);
+            } else {
+                m->mapper.ctrl = (uint8_t)(clamp_int(m->input.y1 - 1, 0, 191) + 0x20);
+            }
+        }
         break;
     default:
         cogmaster__mapext_write(m, addr, v);

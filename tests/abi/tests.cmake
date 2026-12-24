@@ -305,3 +305,11 @@ target_link_libraries(cogmaster-test-api-v25 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v25)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v25 COMMAND cogmaster-test-api-v25 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the public SG-1000 Card Catcher board name going unpinned, so a host built
+# against the previous header cannot name board 16 and its $8000-$BFFF $FF window goes unasserted.
+add_executable(cogmaster-test-api-v26 ${PROJECT_SOURCE_DIR}/tests/api/v26.c)
+target_link_libraries(cogmaster-test-api-v26 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v26)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v26 COMMAND cogmaster-test-api-v26 LABELS abi portable TIMEOUT 10)

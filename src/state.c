@@ -411,11 +411,13 @@ static void eeprom_io(struct cogmaster__sio *io, struct cogmaster__eeprom *e)
    The table is indexed by board and sized by the board count, so a board appended after 188-in-1
    fails the assertion below until it is classified here: an omission cannot be silent. */
 static const uint8_t mapper_bank8_boards[] = {
-    [COGMASTER__BOARD_KOREAN] = 1u,     [COGMASTER__BOARD_KOREAN_NB] = 1u,
-    [COGMASTER__BOARD_HICOM] = 1u,      [COGMASTER__BOARD_ZEMINA] = 1u,
-    [COGMASTER__BOARD_NEMESIS] = 1u,    [COGMASTER__BOARD_4PAK] = 1u,
-    [COGMASTER__BOARD_JANGGUN] = 1u,    [COGMASTER__BOARD_SEOJIN] = 1u,
-    [COGMASTER__BOARD_KOREAN_188] = 1u, [COGMASTER__BOARD_MULTICART] = 0u,
+    [COGMASTER__BOARD_KOREAN] = 1u,       [COGMASTER__BOARD_KOREAN_NB] = 1u,
+    [COGMASTER__BOARD_HICOM] = 1u,        [COGMASTER__BOARD_ZEMINA] = 1u,
+    [COGMASTER__BOARD_NEMESIS] = 1u,      [COGMASTER__BOARD_4PAK] = 1u,
+    [COGMASTER__BOARD_JANGGUN] = 1u,      [COGMASTER__BOARD_SEOJIN] = 1u,
+    [COGMASTER__BOARD_KOREAN_188] = 1u,   [COGMASTER__BOARD_MULTICART] = 0u,
+    [COGMASTER__BOARD_CARDCATCHER] = 0u,  [COGMASTER__BOARD_BASIC_L3] = 0u,
+    [COGMASTER__BOARD_MUSIC_EDITOR] = 0u, [COGMASTER__BOARD_TEREBI] = 0u,
 };
 _Static_assert(sizeof mapper_bank8_boards / sizeof mapper_bank8_boards[0] == COGMASTER__BOARD_COUNT,
                "a board appended after 188-in-1 must be classified in mapper_bank8_boards");
@@ -434,6 +436,7 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
                        : board == COGMASTER__BOARD_SEGA_EEPROM ? 0x88u
                        : board == COGMASTER__BOARD_MEGACART    ? UINT8_MAX
                        : board == COGMASTER__BOARD_MULTICART   ? UINT8_MAX
+                       : board == COGMASTER__BOARD_TEREBI      ? UINT8_MAX
                                                                : 0u;
     uint8_t ctrl = cogmaster__sio_u8(io, "mapper_ctrl", &p->ctrl, 0u, ctrl_max);
     uint8_t bank_max = (uint8_t)(m->cart.pages != 0u ? m->cart.pages - 1u : 0u);

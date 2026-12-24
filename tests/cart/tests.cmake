@@ -234,3 +234,78 @@ target_link_libraries(cogmaster-test-sg-board PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-sg-board)
 cogmaster_add_test(NAME cart.sg_board COMMAND cogmaster-test-sg-board ${PROJECT_BINARY_DIR}/fixtures
   LABELS cart portable TIMEOUT 10)
+
+# The SG-1000 Card Catcher: a 64 KiB owned image whose SHA-1 is its fixture fact probes as board 16
+# and loads on the SG-1000 and the Master System 2. $0000-$7FFF reads the card and $8000-$BFFF reads
+# $FF; there is no register; $C000-$FFFF stays the console's work RAM; and a 48 KiB slice of the
+# same bytes probes ROM_ONLY and answers the image at $8000, so the $FF window is a real difference.
+add_executable(cogmaster-test-cardcatcher ${CMAKE_CURRENT_LIST_DIR}/test_cardcatcher.c)
+target_include_directories(cogmaster-test-cardcatcher PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-cardcatcher PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-cardcatcher)
+# Fault prevented: a board run flat as ROM-only, a $8000-$BFFF window that answers the image, a
+# register that latches a write, a work-RAM shadow, or a state size that carries RAM the board does
+# not map.
+# Timeout: 10 s floor; the body is 64 KiB and the program finishes inside the first frame.
+cogmaster_add_test(NAME cart.cardcatcher.map
+  COMMAND cogmaster-test-cardcatcher ${PROJECT_BINARY_DIR}/fixtures/cardcatcher.bin map
+  LABELS cart portable TIMEOUT 10)
+# Fault prevented: a state that carries board RAM or a card window that does not round-trip, or a
+# state size other than the SG-1000 base.
+# Timeout: 10 s floor; the body is 64 KiB and the state is the SG-1000 base.
+cogmaster_add_test(NAME cart.cardcatcher.state
+  COMMAND cogmaster-test-cardcatcher ${PROJECT_BINARY_DIR}/fixtures/cardcatcher.bin state
+  LABELS cart portable TIMEOUT 10)
+
+# The SC-3000 BASIC Level 3 cartridge: a 32 KiB headerless body carrying the 29 signature bytes at
+# $6A20 probes as board 17 with its own 32 KiB of cartridge RAM answering $8000-$FFFF, the lower
+# 16 KiB through the cartridge path and the upper 16 KiB in place of the console's 2 KiB.
+add_executable(cogmaster-test-basic3 ${CMAKE_CURRENT_LIST_DIR}/test_basic3.c)
+target_include_directories(cogmaster-test-basic3 PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-basic3 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-basic3)
+# Fault prevented: a signature that names the wrong board or machine, a 32 KiB window that stops
+# before $FFFF or answers ROM, an accessor that returns the console's 2 KiB, or a state size that
+# omits the board's RAM.
+# Timeout: 10 s floor; the body is 32 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map window state)
+  cogmaster_add_test(NAME cart.basic3.${case} COMMAND cogmaster-test-basic3 ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()
+
+# The SC-3000 Music Editor: a 32 KiB headerless body carrying "PIANO" at $0841 probes as board 18
+# with 8 KiB of read/write RAM at $8000-$9FFF, a modulo ROM mirror at $A000-$BFFF, and the
+# console's own 2 KiB at $C000-$FFFF, because the 2 KiB MAME places at $C000-$C3FF is deliberately
+# not installed.
+add_executable(cogmaster-test-music_editor ${CMAKE_CURRENT_LIST_DIR}/test_music_editor.c)
+target_include_directories(cogmaster-test-music_editor PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-music_editor PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-music_editor)
+# Fault prevented: a window that reaches $A000-$BFFF or masks by the console's 2 KiB, a ROM arm
+# that answers $FF instead of mirroring, a board that shadows the console's work RAM, an accessor
+# that returns the board's 8 KiB, or a state size that omits the window.
+# Timeout: 10 s floor; the body is 32 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map window state)
+  cogmaster_add_test(NAME cart.music_editor.${case} COMMAND cogmaster-test-music_editor ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()
+
+# The SG-1000 Terebi Oekaki: a headerless 8 KiB body carrying "annakmn" at $13B3 probes as board 19
+# on the SG-1000 with the 16 KiB page mirroring $0000-$3FFF at $4000-$7FFF. A $6000 write with bit 0
+# clear latches the Y sample (y - 1 clamped to 0..191, then + $20) and with bit 0 set the X sample
+# (x - 1 clamped to 4..251); $8000 reads the pen port only (0 touching) with no BUSY bit 7; $A000
+# reads the latched sample unconditionally and a $A000 write is a no-op. The latch lives in
+# mapper.ctrl and survives a save at the SG-1000 base size.
+add_executable(cogmaster-test-terebi ${CMAKE_CURRENT_LIST_DIR}/test_terebi.c)
+target_include_directories(cogmaster-test-terebi PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-terebi PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-terebi)
+# Fault prevented: a signature that names the wrong board or machine, a $6000 write that latches the
+# wrong axis or drops the clamp, a $8000 that synthesizes the BUSY bit 7 its comment describes, a
+# $A000 that returns 0 with the pen up, a $A000 write that changes the latch, a page that reads past
+# the image, or a state size that carries RAM the board does not map.
+# Timeout: 10 s floor; the body is 8 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map latch state)
+  cogmaster_add_test(NAME cart.terebi.${case} COMMAND cogmaster-test-terebi ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()

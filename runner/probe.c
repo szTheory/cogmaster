@@ -164,7 +164,8 @@ const char *cogmaster__board_name(uint32_t board)
     static const char *const names[] = {"unsupported", "none",      "sega",          "codemasters",
                                         "korean",      "korean_nb", "hicom",         "zemina",
                                         "nemesis",     "hes_4pak",  "sega_eeprom",   "megacart",
-                                        "janggun",     "seojin",    "korean_188in1", "multicart"};
+                                        "janggun",     "seojin",    "korean_188in1", "multicart",
+                                        "cardcatcher", "level3",    "music_editor",  "terebi"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 
@@ -213,6 +214,18 @@ static const char *default_name(uint32_t device)
                    device == COGMASTER_DEVICE_LIGHT_PHASER
                ? cogmaster__device_name(device)
                : "pad";
+}
+
+/* The cartridge RAM each board maps, wherever it sits: 32768 for a Survivors board or BASIC Level
+   3, 8192 for the Music Editor's $8000-$9FFF window, and 0 for every other board (the Card Catcher
+   answers no RAM, and the Terebi Oekaki's 8 KiB is the ROM itself, its one-byte latch in
+   mapper.ctrl). */
+static unsigned long board_ram(uint32_t board)
+{
+    if (board == COGMASTER_BOARD_MEGACART || board == COGMASTER_BOARD_MULTICART ||
+        board == COGMASTER_BOARD_BASIC_L3)
+        return 32768ul;
+    return board == COGMASTER_BOARD_MUSIC_EDITOR ? 8192ul : 0ul;
 }
 
 int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
@@ -267,12 +280,12 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
            (unsigned long)info.scan_runner_up, (unsigned long)info.unsupported_id,
            info.unsupported_reason, default_name(info.default_port1),
            default_name(info.default_port2));
-    /* The probe resolves no profile, so it reports only the RAM a board answers as the CPU's whole
-       window. A Survivors board's 32 KiB of cartridge RAM is allocated in src/cart.c and answered
-       at $8000-$FFFF in src/bus.c; every other board reports 0 because the SG-1000 window boards
-       all probe as COGMASTER_BOARD_ROM_ONLY. */
-    unsigned long multicart_ram = info.board == COGMASTER_BOARD_MULTICART ? 32768ul : 0ul;
-    printf("ram_size=%lu\n", info.board == COGMASTER_BOARD_MEGACART ? 32768ul : multicart_ram);
+    /* The probe resolves no profile, so it reports only the cartridge RAM a board maps. The
+       Survivors boards' and BASIC Level 3's 32 KiB is answered at $8000-$FFFF and the Music
+       Editor's 8 KiB at $8000-$9FFF, all allocated in src/cart.c and decoded in src/bus.c; every
+       other board reports 0 because the SG-1000 window boards all probe as COGMASTER_BOARD_ROM_ONLY
+       and the Card Catcher answers no RAM. */
+    printf("ram_size=%lu\n", board_ram(info.board));
     if (st == COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD ||
         st == COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE) {
         return COGMASTER__EXIT_REFUSED;

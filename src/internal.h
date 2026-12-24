@@ -146,7 +146,10 @@ enum {
     COGMASTER__SG_WINDOW_OTHELLO,
     COGMASTER__SG_WINDOW_DAHJEE_A,
     COGMASTER__SG_WINDOW_DAHJEE_B,
-    COGMASTER__SG_WINDOW_TIE
+    COGMASTER__SG_WINDOW_TIE,
+    /* The Music Editor's 8 KiB of read/write RAM at $8000-$9FFF, below the $A000 ROM window (MAME
+       sega8_music_editor_device, src/devices/bus/sega8/rom.cpp at the pinned commit). */
+    COGMASTER__SG_WINDOW_MUSIC
 };
 
 /* The cartridge image, in one allocator buffer padded with $FF to a 16 KiB
@@ -199,6 +202,24 @@ enum {
        src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause, corroborated by the
        board designer's manual's control-byte table). */
     COGMASTER__BOARD_MULTICART = COGMASTER_BOARD_MULTICART,
+    /* The SG-1000 Card Catcher: a passthrough with $0000-$7FFF from the card and $8000-$BFFF
+       reading $FF, and no register (MAME src/devices/bus/sega8/ccatch.cpp at pin
+       1d7a454ed79e, BSD-3-Clause). */
+    COGMASTER__BOARD_CARDCATCHER = COGMASTER_BOARD_CARDCATCHER,
+    /* The SC-3000 BASIC Level 3 cartridge: ROM at $0000-$7FFF and 32 KiB of cartridge RAM at
+       $8000-$FFFF, the upper 16 KiB replacing the console's 2 KiB (MAME sega8_basic_l3_device at
+       pin 1d7a454ed79e, BSD-3-Clause; MAME's own comment carries the question mark). */
+    COGMASTER__BOARD_BASIC_L3 = COGMASTER_BOARD_BASIC_L3,
+    /* The SC-3000 Music Editor: 8 KiB of read/write RAM at $8000-$9FFF and a modulo ROM mirror
+       above it, on that window only; the console's own 2 KiB keeps $C000-$FFFF (MAME
+       sega8_music_editor_device at the pinned commit, BSD-3-Clause; MAME's own comment asks
+       whether its $C000-$C3FF 2 KiB should simply go to the SC-3000's RAM). */
+    COGMASTER__BOARD_MUSIC_EDITOR = COGMASTER_BOARD_MUSIC_EDITOR,
+    /* The SG-1000 Terebi Oekaki drawing tablet: a $6000 axis-select latch, the $8000 pen port and
+       the $A000 latched sample, with no BUSY bit and an unconditional sample (MAME
+       sega8_terebi_device at pin 1d7a454ed79e, BSD-3-Clause; the address-table comment disagrees
+       with the code and the code is copied). */
+    COGMASTER__BOARD_TEREBI = COGMASTER_BOARD_TEREBI,
     /* One past the highest board. Tables indexed by board are sized by this value, so a board
        appended above fails their size assertion until the table is extended. */
     COGMASTER__BOARD_COUNT
@@ -594,6 +615,16 @@ static inline int cogmaster__survivors(const cogmaster *m)
 {
     return m->cart.board == COGMASTER__BOARD_MEGACART ||
            m->cart.board == COGMASTER__BOARD_MULTICART;
+}
+/* The boards whose cartridge RAM answers all of $8000-$FFFF: the two Survivors boards and the
+   SC-3000 BASIC Level 3 cartridge. This is the window fact alone; the block latch the I/O chip
+   answers stays cogmaster__survivors above, so a BASIC Level 3 write to $E0-$FF never latches a
+   block. The 32 KiB window is answered before the mapper and before the console's work RAM, so it
+   shadows the SC-3000's 2 KiB (MAME sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at the
+   pinned commit, BSD-3-Clause). */
+static inline int cogmaster__survivors_window(const cogmaster *m)
+{
+    return cogmaster__survivors(m) || m->cart.board == COGMASTER__BOARD_BASIC_L3;
 }
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {

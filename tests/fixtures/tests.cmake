@@ -1539,15 +1539,18 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m multicart_2m janggun seojin korean_188)
+    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher basic3 music_editor terebi)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart, the 2 MiB MkII Multicart and the 512 KiB Janggun and Seo Jin images are
-  # cartridge bodies with no ROM header, so they are named .bin: tests/cmake/hashes.cmake globs only
-  # .sms/.gg/.sg and skips them, while scripts/fixture-registers.sh globs .bin and requires them in
-  # both registers. All are built only and never committed.
+  # The 4 MiB Megacart, the 2 MiB MkII Multicart, the 512 KiB Janggun and Seo Jin images, the
+  # 64 KiB Card Catcher image, the 32 KiB BASIC Level 3 and Music Editor images and the 8 KiB
+  # Terebi Oekaki image are cartridge bodies with no ROM header, so they are named .bin:
+  # tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them, while
+  # scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built only
+  # and never committed.
   if(name STREQUAL "megacart_4m" OR name STREQUAL "multicart_2m" OR name STREQUAL "janggun" OR
-     name STREQUAL "seojin" OR name STREQUAL "korean_188")
+     name STREQUAL "seojin" OR name STREQUAL "korean_188" OR name STREQUAL "cardcatcher" OR
+     name STREQUAL "basic3" OR name STREQUAL "music_editor" OR name STREQUAL "terebi")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -1573,6 +1576,9 @@ foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_t
       -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
   elseif(name STREQUAL "paddle")
     set(identity_check COMMAND ${owned_fixture_check} -DROW=4
+      -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
+  elseif(name STREQUAL "cardcatcher")
+    set(identity_check COMMAND ${owned_fixture_check} -DROW=9
       -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
   endif()
   # The source directory is the assembler's working directory, so .INCLUDE
@@ -3085,6 +3091,50 @@ cogmaster_add_test(NAME fixtures.multicart_2m.mailbox
     -DOUT=${fixtures_out}/multicart_2m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
 
+# Fault prevented: a Card Catcher window that answers the image at $8000-$BFFF instead of $FF, a
+# card window that stops before $7FFF, a register that latches a write, or a board that shadows the
+# console's work RAM. The image's SHA-1 is checked at build against its fact row and its digest is
+# registered in tests/built/expected.txt; its eight records then report $0000, $7FFF, the three $FF
+# bytes, the two unchanged write-backs and the work-RAM round-trip. Every record is judged against
+# the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 64 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.cardcatcher.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=cardcatcher -DMACHINE=sg1000
+    -DPROFILE=sg1000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/cardcatcher.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/cardcatcher.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a BASIC Level 3 window that answers ROM instead of the board's 32 KiB of RAM, a
+# window whose two 16 KiB halves are the console's 2 KiB mirror, a window that stops before $FFFF,
+# or a board that runs the image as ROM-only. The image's digest is registered in
+# tests/built/expected.txt; its eight records then report the ROM window's two edge bytes, the four
+# RAM round-trips and the two independence pairs. Every record is judged against the rows in
+# tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 32 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.basic3.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=basic3 -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/basic3.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/basic3.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: an 8 KiB window that is read-only or stops before $9FFF, a window that reaches
+# $A000-$BFFF or masks by the console's 2 KiB, a ROM arm that answers $FF instead of mirroring, or a
+# board that shadows the console's work RAM at $C000-$FFFF. The image's digest is registered in
+# tests/built/expected.txt; its eight records then report the ROM window's two bytes, the two RAM
+# round-trips, the 8 KiB independence pair, the ROM's non-write, the work-RAM round-trip and the
+# console's 2 KiB mirror pair. Every record is judged against the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 32 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.music_editor.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=music_editor -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/music_editor.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/music_editor.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 # The two-entry menu's input scripts: exactly COGMASTER_MEGACART_MENU_FRAMES
 # records each, the first holding button 1 (block 0) or button 2 (block 64) and
 # every later record released. Every line is the runner's full 35-byte form; a
@@ -4205,6 +4255,59 @@ foreach(control IN ITEMS left parked pad)
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
+
+# The Terebi Oekaki fixture's per-frame input script: one record a frame, the pen (p1 bit 4) and the
+# aim supplied only on the frames the program measures. The program's first wait lands on frame 2
+# (the set-up frame's flag may not be raised, as for the light_phaser fixture), so the pen is down on
+# frame 2 (the touching read), up on frame 3 (the up read) and frame 5 (the held read with the pen
+# up), and down on frames 4, 6 and 7 with the aim the X and Y samples read; the frames after 7 are
+# idle while the mailbox finishes. A record is the runner's full 35-byte form; a shorter line exits 2.
+set(terebi_zero "+00000")
+set(terebi_body "")
+foreach(frame RANGE 1 10)
+  set(terebi_pen 0)
+  set(terebi_x 0)
+  set(terebi_y 0)
+  if(frame EQUAL 2 OR frame EQUAL 4)
+    set(terebi_pen 1)
+    set(terebi_x 100)
+    set(terebi_y 50)
+  elseif(frame EQUAL 6)
+    set(terebi_pen 1)
+    set(terebi_x 1)
+    set(terebi_y 50)
+  elseif(frame EQUAL 7)
+    set(terebi_pen 1)
+    set(terebi_x 256)
+    set(terebi_y 50)
+  endif()
+  sports_axis(terebi_xs ${terebi_x})
+  sports_axis(terebi_ys ${terebi_y})
+  if(terebi_pen)
+    set(terebi_p1 10)
+  else()
+    set(terebi_p1 00)
+  endif()
+  string(APPEND terebi_body
+    "p1=${terebi_p1} p2=00 pause=0 reset=0 start=0 x1=${terebi_xs} y1=${terebi_ys} x2=${terebi_zero} y2=${terebi_zero}\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/terebi.input CONTENT "${terebi_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: a board that runs the Terebi image as ROM-only, a $6000 write that latches the
+# wrong axis or drops the clamp, a $8000 that synthesizes the BUSY bit 7 its comment describes, a
+# $A000 that returns 0 with the pen up instead of the latched sample, or a page that does not mirror
+# $0000 at $4000. The image's digest is registered in tests/built/expected.txt; its eight records
+# then report the two pen states, the Y and X samples, the held sample, the two X clamps and the
+# mirror pair, and every record is judged against the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 10-frame run of an 8 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.terebi.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=terebi -DMACHINE=sg1000
+    -DPROFILE=sg1000 -DPORT1=lphaser -DINPUT=${PROJECT_BINARY_DIR}/tests/terebi.input
+    -DFRAMES=10 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/terebi.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/terebi.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a judge that passes what it should fail. Each control
 # runs the mapper_sega fixture through the judge and must fail with exit 1

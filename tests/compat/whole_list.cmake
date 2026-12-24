@@ -252,7 +252,7 @@ elseif(CASE STREQUAL "sg")
   wl_sg(error info "${OUT}/s/castle.csv" "${OUT}/s/castle.tsv" "${slots}" "${OUT}/s/castle")
   must_pass("SG-1000 verdict on the castle board" "${error}")
   # A verdict on a slot the core refuses would claim a result the core never made: both edits move the slot and its mapper together.
-  foreach(refused IN ITEMS level3 terebi)
+  foreach(refused IN ITEMS mgear xterminator)
     edited("${OUT}/s/catalog.tsv" "${OUT}/s/${refused}.tsv" "${id6}\tsg\tsega\t-" "${id6}\tsg\tsega\t${refused}")
     string(REPLACE ",\"none\"," ",\"${refused}\"," forged "${row_judged}")
     if(forged STREQUAL row_judged)

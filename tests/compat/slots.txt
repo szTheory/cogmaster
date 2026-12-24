@@ -1,6 +1,10 @@
-# The SG-1000 catalog slots the core runs, one per line, from the slot table at tools/cartdb.c:41-63:
-# the four entries whose board is COGMASTER_BOARD_ROM_ONLY under the SG-1000 board list.
+# The SG-1000 catalog slots the core runs, one per line, from the slot table at tools/cartdb.c:41-63.
+# This file is the allowed-slot list the whole-list leg and the ratchet read: a judged verdict on a
+# slot named here is accepted, while a verdict on any other slot is refused.
 castle
 othello
 dahjee_typea
 dahjee_typeb
+cardcatcher
+level3
+terebi

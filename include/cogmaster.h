@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 25
+#define COGMASTER_API_VERSION 26
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 33
+#define COGMASTER_BEHAVIOUR_REVISION 34
 #define COGMASTER_STATE_FORMAT_VERSION 20
 
 typedef uint32_t cogmaster_status;
@@ -91,6 +91,33 @@ typedef struct cogmaster_battery {
 #define COGMASTER_BOARD_SEOJIN 13u      /* $FFF0 game select, first 1 KiB, inverted read */
 #define COGMASTER_BOARD_KOREAN_188 14u  /* one 8 KiB base register, static first 16 KiB */
 #define COGMASTER_BOARD_MULTICART 15u   /* SC-3000 2 MiB board with an I/O latch and 32 KiB SRAM */
+/* SG-1000 Card Catcher: a passthrough with $0000-$7FFF from the card and $8000-$BFFF reading
+   $FF; there is no register (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e,
+   BSD-3-Clause). */
+#define COGMASTER_BOARD_CARDCATCHER 16u
+/* SC-3000 BASIC Level 3: ROM at $0000-$7FFF and 32 KiB of cartridge RAM answering $8000-$FFFF,
+   the lower 16 KiB through the cartridge read path and the upper 16 KiB in place of the console's
+   own 2 KiB (MAME sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e,
+   BSD-3-Clause). MAME's own comment is a question and is recorded as its guess: "BASIC Level III
+   cart featured 32K of oncart RAM, mapped at 0x8000-0xffff?"; its read and write comments still say
+   8K while the code masks 32 KiB. */
+#define COGMASTER_BOARD_BASIC_L3 17u
+/* SC-3000 Music Editor: 8 KiB of read/write RAM at $8000-$9FFF with the ROM above it, modelled on
+   that window only. MAME places a further 2 KiB at $C000-$C3FF, but its own source asks "or should
+   it simply go to the 2K of SC3000 RAM???", so that 2 KiB is deliberately not installed and the
+   console's own 2 KiB keeps $C000-$FFFF (MAME sega8_music_editor_device,
+   src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause). */
+#define COGMASTER_BOARD_MUSIC_EDITOR 18u
+/* SG-1000 Terebi Oekaki: a drawing tablet on its own board. A write to $6000 with bit 0 clear
+   latches the Y sample (y + $20) and with bit 0 set latches the X sample clamped to 4..251;
+   $8000 reads the pen port only (0 touching, 1 up) with no BUSY bit 7; $A000 reads the latched
+   sample unconditionally; a $A000 write is a no-op (MAME sega8_terebi_device,
+   src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause). MAME's address-table comment
+   describes a BUSY bit 7 and "return 0 when the pen is up", which the code it ships does neither
+   of; the code is copied and the two disagreements are recorded in docs/boards.md. The tablet's aim
+   and pen reuse the Light Phaser's input surface, and the Light Phaser is refused on the SC-3000,
+   so the board is drivable on the SG-1000 profile only. */
+#define COGMASTER_BOARD_TEREBI 19u
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u

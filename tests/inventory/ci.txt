@@ -18,6 +18,7 @@ abi.api_v22	abi,portable
 abi.api_v23	abi,portable
 abi.api_v24	abi,portable
 abi.api_v25	abi,portable
+abi.api_v26	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -93,6 +94,11 @@ bus.sg.sc3000_map	bus,portable
 bus.sg.sc3000_ram	bus,portable
 bus.sg.tie	bus,portable
 bus.stamps	bus,portable
+cart.basic3.map	cart,portable
+cart.basic3.state	cart,portable
+cart.basic3.window	cart,portable
+cart.cardcatcher.map	cart,portable
+cart.cardcatcher.state	cart,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable
 cart.device.degrade	cart,portable
@@ -122,12 +128,18 @@ cart.multicart.load	cart,portable
 cart.multicart.refusals	cart,portable
 cart.multicart.state	cart,portable
 cart.multicart.window	cart,portable
+cart.music_editor.map	cart,portable
+cart.music_editor.state	cart,portable
+cart.music_editor.window	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
 cart.seojin.load	cart,portable
 cart.sg_board	cart,portable
+cart.terebi.latch	cart,portable
+cart.terebi.map	cart,portable
+cart.terebi.state	cart,portable
 compat.csv	compat
 compat.device_key	compat
 compat.device_rejected	compat
@@ -238,6 +250,7 @@ fault.not_faults	bus,portable
 fault.rom_write	bus,portable
 fault.unmapped_read	bus,portable
 fault.unmapped_write	bus,portable
+fixtures.basic3.mailbox	fixtures,portable
 fixtures.bios_gg.cart_pin	fixtures,portable
 fixtures.bios_gg.control.handoff	fixtures,portable
 fixtures.bios_gg.hash	fixtures,portable
@@ -276,6 +289,7 @@ fixtures.boot_to_play.input	fixtures,portable
 fixtures.boot_to_play.mailbox	fixtures,portable
 fixtures.boot_to_play.pad2	fixtures,portable
 fixtures.boot_to_play.wrong_hash	fixtures,portable
+fixtures.cardcatcher.mailbox	fixtures,portable
 fixtures.cheat_compare	fixtures,portable
 fixtures.cheat_ram	fixtures,portable
 fixtures.cheat_xt	fixtures,portable
@@ -346,6 +360,7 @@ fixtures.mapper_zemina	fixtures,portable
 fixtures.megacart_4m.mailbox	fixtures,portable
 fixtures.megacart_4m.menu	fixtures,portable
 fixtures.multicart_2m.mailbox	fixtures,portable
+fixtures.music_editor.mailbox	fixtures,portable
 fixtures.paddle.control.degrade	fixtures,portable
 fixtures.paddle.control.dropped_delta	fixtures,portable
 fixtures.paddle.control.frozen	fixtures,portable
@@ -406,6 +421,7 @@ fixtures.status_bits.judge.constant	fixtures,portable
 fixtures.status_bits.judge.forced	fixtures,portable
 fixtures.status_bits.mailbox	fixtures,portable
 fixtures.status_bits.oracle	fixtures,portable
+fixtures.terebi.mailbox	fixtures,portable
 fixtures.vdp_lines.judge.hang	fixtures,portable
 fixtures.vdp_lines.judge.missing_row	fixtures,portable
 fixtures.vdp_lines.judge.wrong_value	fixtures,portable
@@ -565,6 +581,8 @@ libretro.host.sgboard	libretro,portable
 libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
+libretro.host.terebi	libretro,portable
+libretro.host.terebi.self_test	libretro,portable
 libretro.host.vdp_timing.gg.page0	libretro,portable
 libretro.host.vdp_timing.gg.page1	libretro,portable
 libretro.host.vdp_timing.sms-jp.page0	libretro,portable
@@ -887,6 +905,7 @@ runner.probe.digests	portable,runner
 runner.probe.headerless	portable,runner
 runner.probe.keys	portable,runner
 runner.probe.sc3000	portable,runner
+runner.probe.terebi	portable,runner
 runner.probe.unsupported	portable,runner
 runner.refuse.profile	portable,runner
 runner.refuse.size	portable,runner

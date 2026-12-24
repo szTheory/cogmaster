@@ -713,3 +713,35 @@ multicart_2m,05:distinct_blocks,sc3000,0040,derived,64 blocks over 256 values: e
 multicart_2m,06:half0_count,sc3000,0040,derived,blocks 0-31 name EPROM half 0 so 64 of the 256 values read half 0: the 64 D7-set values with D6 clear
 multicart_2m,07:half1_count,sc3000,00C0,derived,blocks 32-63 name EPROM half 1 so 192 of the 256 values read half 1: the 64 D7-set values with D6 set and the 128 D7-clear values which all land on block 63
 multicart_2m,08:top_byte,sc3000,005A,derived,block 63's $7FFF is the image's last byte $5A: a wrong block reads another stamp byte and a read past the image returns $FF
+cardcatcher,01:first_byte,sg1000,00F3,derived,MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e read_cart returns the card below $8000 (BSD-3-Clause): the image's first byte is $F3 (di)
+cardcatcher,02:last_byte,sg1000,005A,derived,the card window reaches $7FFF: the image's last card-window byte is the stamp $5A
+cardcatcher,03:at_8000,sg1000,00FF,derived,MAME ccatch.cpp read_cart returns $FF at and above $8000: $8000 reads $FF on the board
+cardcatcher,04:at_A000,sg1000,00FF,derived,MAME ccatch.cpp read_cart returns $FF at and above $8000: $A000 reads $FF on the board
+cardcatcher,05:at_BFFF,sg1000,00FF,derived,MAME ccatch.cpp read_cart returns $FF at and above $8000: $BFFF reads $FF on the board
+cardcatcher,06:write_below,sg1000,00F3,derived,MAME ccatch.cpp write_cart only logs a write below $8000 and latches nothing: the image byte is unchanged
+cardcatcher,07:write_window,sg1000,00FF,derived,a write to $8000-$BFFF changes nothing: the window still reads $FF
+cardcatcher,08:work_ram,sg1000,00A5,derived,$C000 is the console's work RAM, not the board: the written $A5 round-trips
+basic3,01:first_byte,sc3000,00F3,derived,the ROM window's first byte is the program's di instruction ($F3)
+basic3,02:last_byte,sc3000,005A,derived,the ROM window reaches $7FFF: the image's last ROM byte is the stamp $5A
+basic3,03:at_8000,sc3000,0011,derived,MAME sega8_basic_l3_device answers $8000-$BFFF from the board's RAM: the written $11 round-trips
+basic3,04:at_BFFF,sc3000,0022,derived,the lower half reaches $BFFF: the written $22 round-trips
+basic3,05:at_C000,sc3000,005A,derived,the upper 16 KiB answers $C000 in place of the console's 2 KiB: the written $5A round-trips
+basic3,06:at_FFFF,sc3000,0033,derived,the window reaches $FFFF: the written $33 round-trips
+basic3,07:independence,sc3000,5A11,derived,$8000 and $C000 are independent halves of one 32 KiB buffer, not one shared cell
+basic3,08:not_mirror,sc3000,225A,derived,a write to $C800 does not reach $C000, so the window is not the console's 2 KiB mirror
+music_editor,01:first_byte,sc3000,00F3,derived,the ROM window's first byte is the program's di instruction ($F3)
+music_editor,02:at_A000,sc3000,00C7,derived,MAME sega8_music_editor_device reads m_rom[offset % m_rom_size] so a 32 KiB body's $A000-$BFFF reads offsets $2000-$3FFF (the second 8 KiB of its first 16 KiB)
+music_editor,03:at_8000,sc3000,0011,derived,the 8 KiB window at $8000-$9FFF is read/write: the written $11 round-trips
+music_editor,04:at_9FFF,sc3000,0022,derived,the window's last byte round-trips: the written $22
+music_editor,05:mask_8k,sc3000,5A11,derived,the window masks by 8 KiB, not the console's 2 KiB: $8000 and $8800 are independent
+music_editor,06:rom_not_ram,sc3000,00C7,derived,a write to $A000 changes nothing: the ROM window is not RAM
+music_editor,07:work_ram,sc3000,005A,derived,the 2 KiB MAME places at $C000-$C3FF is not installed: $C000 is the console's work RAM and the written $5A round-trips
+music_editor,08:mirror,sc3000,2222,derived,the console's own 2 KiB keeps $C000-$FFFF: a write to $C800 reaches $C000
+terebi,01:pen_touch,sg1000,0000,derived,the pen port reads 0 while p1 bit 4 (the trigger) is held: $8000 is the pen only, with no BUSY bit 7
+terebi,02:pen_up,sg1000,0001,derived,MAME sega8_terebi_device read_cart returns the pen port value alone: 1 while the pen is up
+terebi,03:y_sample,sg1000,0051,derived,a $6000 write with bit 0 clear latches y - 1 clamped to 0..191 then + $20: aim y 50 latches $51
+terebi,04:x_sample,sg1000,0063,derived,a $6000 write with bit 0 set latches x - 1 clamped to 4..251: aim x 100 latches $63
+terebi,05:held,sg1000,0063,derived,MAME returns the latched sample unconditionally: with the pen up $A000 still reads the last X sample $63
+terebi,06:x_clamp_low,sg1000,0004,derived,the X sample clamps to 4..251: aim x 1 latches 4
+terebi,07:x_clamp_high,sg1000,00FB,derived,the X sample clamps to 4..251: aim x 256 latches 251 ($FB)
+terebi,08:mirror,sg1000,F3F3,derived,MAME sega8_terebi_device reads the ROM through a 16 KiB page: $4000 mirrors $0000, so both read the program's di ($F3)

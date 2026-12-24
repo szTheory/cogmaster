@@ -52,7 +52,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
       "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
-      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|multicart|unsupported)\n"
+      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|multicart|cardcatcher|level3|music_editor|terebi|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
       "crc32_headerless=(${h8}|none)\nmd5_headerless=(${h32}|none)\n"
@@ -1213,6 +1213,26 @@ if(CMAKE_SCRIPT_MODE_FILE)
     # The Megacart's profile refusal names its own cause, not a console that was never made.
     expect_exit(77 "the Megacart is accepted on the SC-3000 only" --frames 1 --machine sms
       "${megacart_image}")
+  elseif(CASE STREQUAL "probe_terebi")
+    # An 8 KiB headerless body carrying "annakmn" at $13B3 probes as the SG-1000 Terebi Oekaki board:
+    # the signature names SG-1000 and the board maps no cartridge RAM, so ram_size is 0. The
+    # body is assembled from filler bytes with the seven signature bytes at the offset, so nothing
+    # else identifies it.
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "a" 5043 terebi_prefix)
+    string(REPEAT "a" 3142 terebi_suffix)
+    # file(WRITE) writes the exact 8192 bytes; write_bytes would append a newline and make it 8193.
+    file(WRITE "${OUT}/terebi.bin" "${terebi_prefix}annakmn${terebi_suffix}")
+    probe("${OUT}/terebi.bin")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a Terebi body: expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    expect_probe_form("${out}")
+    expect_key("${out}" size 8192)
+    expect_key("${out}" machine_guess sg1000)
+    expect_key("${out}" mapper_guess terebi)
+    expect_key("${out}" board_source default)
+    expect_key("${out}" ram_size 0)
   elseif(CASE STREQUAL "refuse_profile")
     # No Game Gear and no Japanese console was made for PAL.
     expect_exit(77 "unsupported" --frames 1 --machine gg --region pal)
@@ -2920,6 +2940,14 @@ cogmaster_add_test(NAME runner.probe.keys
 # Timeout: 10 s floor; one 2 MiB and one 4 MiB file written and three runs that load nothing.
 cogmaster_add_test(NAME runner.probe.sc3000
   COMMAND ${runner_check} -DCASE=probe_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: an 8 KiB body carrying "annakmn" at $13B3 reported as the wrong board or machine,
+# or as carrying cartridge RAM the board does not map.
+# Timeout: 10 s floor; one 8 KiB file written and one probe that loads nothing.
+cogmaster_add_test(NAME runner.probe.terebi
+  COMMAND ${runner_check} -DCASE=probe_terebi -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 

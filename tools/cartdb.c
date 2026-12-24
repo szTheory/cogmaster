@@ -40,20 +40,18 @@ struct slot {
 };
 /* The reason a slot carries while its board is being built; no row may ship with it. */
 #define NOT_YET "mapper arm not present"
-/* The SG-1000 board slots the core does not model: the Card Catcher, Level 3 and Terebi Oekaki. */
-#define SG1000 "SG-1000 board not modelled"
 static const struct slot slots[] = {
     {"codemasters", 1u, COGMASTER_BOARD_CODEMASTERS, ""},
     {"eeprom", 2u, COGMASTER_BOARD_SEGA_EEPROM, ""},
     {"mgear", 3u, 0u, "Master Gear converter, not a game"},
     {"xterminator", 4u, 0u, "X-Terminator cheat device"},
-    {"cardcatcher", 5u, 0u, SG1000},
+    {"cardcatcher", 5u, COGMASTER_BOARD_CARDCATCHER, ""},
     {"castle", 6u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typea", 7u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typeb", 8u, COGMASTER_BOARD_ROM_ONLY, ""},
-    {"level3", 9u, 0u, SG1000},
+    {"level3", 9u, COGMASTER_BOARD_BASIC_L3, ""},
     {"othello", 10u, COGMASTER_BOARD_ROM_ONLY, ""},
-    {"terebi", 11u, 0u, SG1000},
+    {"terebi", 11u, COGMASTER_BOARD_TEREBI, ""},
     {"4pak", 12u, COGMASTER_BOARD_4PAK, ""},
     {"hicom", 13u, COGMASTER_BOARD_HICOM, ""},
     {"janggun", 14u, COGMASTER_BOARD_JANGGUN, ""},
@@ -66,6 +64,7 @@ static const struct slot slots[] = {
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
     {"megacart", 22u, 11u, ""},
     {"multicart", 23u, COGMASTER_BOARD_MULTICART, ""},
+    {"music_editor", 24u, COGMASTER_BOARD_MUSIC_EDITOR, ""},
 };
 #define SLOTS (sizeof slots / sizeof slots[0])
 static uint32_t slot_seen[SLOTS], slot_emitted[SLOTS];
@@ -86,6 +85,10 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_SEOJIN] = "seojin",
     [COGMASTER_BOARD_KOREAN_188] = "korean_188in1",
     [COGMASTER_BOARD_MULTICART] = "multicart",
+    [COGMASTER_BOARD_CARDCATCHER] = "cardcatcher",
+    [COGMASTER_BOARD_BASIC_L3] = "level3",
+    [COGMASTER_BOARD_MUSIC_EDITOR] = "music_editor",
+    [COGMASTER_BOARD_TEREBI] = "terebi",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 
@@ -188,10 +191,10 @@ static uint32_t controller(const char *value)
 
 /* Every slot and default-controller feature of one software record, before
    any multipart or compound exclusion, so the counts see excluded records and
-   an unknown value stops the run. The SC-3000 list's slots map only megacart
-   and multicart through the table; its other values (level3, music_editor,
-   othello) name boards the core does not model, so they are not counted and
-   the record keeps slot 0. */
+   an unknown value stops the run. The SC-3000 list's slots map megacart,
+   multicart, level3 and music_editor through the table; its other values
+   (othello) name a window the core already models on the ROM-only board, so
+   they are not counted and the record keeps slot 0. */
 static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
 {
     uint32_t counted = 0;
@@ -210,7 +213,8 @@ static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
         (void)attr(t, "name", name, sizeof name);
         (void)attr(t, "value", value, sizeof value);
         if (!shared && !strcmp(name, "slot")) {
-            if (sc && strcmp(value, "megacart") && strcmp(value, "multicart"))
+            if (sc && strcmp(value, "megacart") && strcmp(value, "multicart") &&
+                strcmp(value, "level3") && strcmp(value, "music_editor"))
                 continue;
             const struct slot *s = find_slot(value);
             if (!(counted & 1u << s->id)) {
@@ -479,9 +483,11 @@ static void parse(char *s)
             f.board = 0u;
         if (sc)
             f.board = COGMASTER_BOARD_ROM_ONLY;
-        /* The two SC-3000 slot values the table maps: megacart is the modelled board and
-           multicart its named refusal. Every other SC slot value keeps the ROM-only board. */
-        int sc_mapped = sc && *slot && (!strcmp(slot, "megacart") || !strcmp(slot, "multicart"));
+        /* The SC-3000 slot values the table maps: megacart, multicart, level3 and music_editor.
+           Every other SC slot value keeps the ROM-only board. */
+        int sc_mapped = sc && *slot &&
+                        (!strcmp(slot, "megacart") || !strcmp(slot, "multicart") ||
+                         !strcmp(slot, "level3") || !strcmp(slot, "music_editor"));
         if (*slot && (!sc || sc_mapped)) {
             const struct slot *row = find_slot(slot);
             f.slot = row->id;
@@ -498,6 +504,11 @@ static void parse(char *s)
                RAM the load never provides. */
             if (row->board == COGMASTER_BOARD_SEOJIN)
                 f.declared = 0u;
+            /* The Music Editor rows declare MAME's 10240-byte ram_alloc(0x2800), but the modelled
+               board installs the 8 KiB window only: the 2 KiB at $C000-$C3FF is deliberately not
+               installed, so the row must not advertise RAM the load never provides. */
+            if (row->board == COGMASTER_BOARD_MUSIC_EDITOR)
+                f.declared = 8192u;
         }
         if (!sc && (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE)) {
             if (*slot)
@@ -679,9 +690,10 @@ static void write_counts(const char *path)
 /* The owned fixtures, each with its own shape: the Sega battery image (64 KiB, 32 KiB of
    cart RAM) and the Game Gear 93C46 EEPROM image (64 KiB, 128 bytes), neither naming a controller;
    the Sports Pad and Paddle images (32 KiB, a plain ROM board, no save, region left to the
-   header), which name the controller each defaults to; and the four SG-1000 RAM-window board
+   header), which name the controller each defaults to; the four SG-1000 RAM-window board
    images (32 KiB, the ROM-only board, machine 0, one declared RAM window and a slot of 6, 7, 8 or
-   10). Any other row is not an owned fixture. */
+   10); and the Card Catcher image (64 KiB, board 16, no RAM and no save). Any other row is not an
+   owned fixture. */
 static int owned_fixture(const struct fact *f)
 {
     if (!is_hex40(f->sha))
@@ -691,6 +703,13 @@ static int owned_fixture(const struct fact *f)
             return 1;
         return f->board == 10u && f->machine == COGMASTER_MACHINE_GG && f->declared == 128u;
     }
+    /* The Card Catcher image: 64 KiB so a ROM-only map would answer image bytes at $8000-$BFFF
+       where the board answers $FF, board 16, machine 0, no region, video 1, no save, no declared
+       RAM, no controller, slot 5. */
+    if (f->bytes == 65536u && f->board == COGMASTER_BOARD_CARDCATCHER && f->machine == 0u &&
+        f->region == 0u && f->video == 1u && f->persistence == 1u && f->declared == 0u &&
+        f->geometry == 0u && !f->ctrl1 && !f->ctrl2)
+        return f->slot == 5u;
     /* The four SG-1000 board images: a 32 KiB plain ROM of machine 0 with no region, video 1, no
        save, one declared window and no controller. Othello's 2 KiB is slot 10; the 8 KiB windows
        are The Castle and the two Dahjee types, slots 6, 7 and 8. */
