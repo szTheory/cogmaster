@@ -730,7 +730,7 @@ basic3,06:at_FFFF,sc3000,0033,derived,the window reaches $FFFF: the written $33 
 basic3,07:independence,sc3000,5A11,derived,$8000 and $C000 are independent halves of one 32 KiB buffer, not one shared cell
 basic3,08:not_mirror,sc3000,225A,derived,a write to $C800 does not reach $C000, so the window is not the console's 2 KiB mirror
 music_editor,01:first_byte,sc3000,00F3,derived,the ROM window's first byte is the program's di instruction ($F3)
-music_editor,02:at_A000,sc3000,00C7,derived,MAME sega8_music_editor_device reads m_rom[offset % m_rom_size], so a 32 KiB body's second 16 KiB answers at $A000
+music_editor,02:at_A000,sc3000,00C7,derived,MAME sega8_music_editor_device reads m_rom[offset % m_rom_size] so a 32 KiB body's $A000-$BFFF reads offsets $2000-$3FFF (the second 8 KiB of its first 16 KiB)
 music_editor,03:at_8000,sc3000,0011,derived,the 8 KiB window at $8000-$9FFF is read/write: the written $11 round-trips
 music_editor,04:at_9FFF,sc3000,0022,derived,the window's last byte round-trips: the written $22
 music_editor,05:mask_8k,sc3000,5A11,derived,the window masks by 8 KiB, not the console's 2 KiB: $8000 and $8800 are independent

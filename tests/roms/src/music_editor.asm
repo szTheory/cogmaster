@@ -9,15 +9,15 @@
 ; instead of mirroring it.
 ;
 ; Model: 8 KiB of read/write RAM at $8000-$9FFF with the ROM above it. The ROM is a modulo mirror,
-; MAME's m_rom[offset % m_rom_size], so a 32 KiB body reads its second 16 KiB at $A000-$BFFF. The
-; 2 KiB MAME places at $C000-$C3FF is deliberately not installed, because MAME's own source asks
-; "or should it simply go to the 2K of SC3000 RAM???"; the console's own 2 KiB keeps $C000-$FFFF
-; (MAME sega8_music_editor_device, src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e,
-; BSD-3-Clause).
+; MAME's m_rom[offset % m_rom_size], so a 32 KiB body's $A000-$BFFF reads offsets $2000-$3FFF (the
+; second 8 KiB of its first 16 KiB). The 2 KiB MAME places at $C000-$C3FF is deliberately not
+; installed, because MAME's own source asks "or should it simply go to the 2K of SC3000 RAM???";
+; the console's own 2 KiB keeps $C000-$FFFF (MAME sega8_music_editor_device,
+; src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause).
 ;
 ; Records, value low byte first:
 ;   01  the byte at $0000: the ROM window's first byte
-;   02  the byte at $A000: the image's second 16 KiB through the modulo mirror
+;   02  the byte at $A000: the image's offset $2000 (the second 8 KiB of its first 16 KiB)
 ;   03  $8000 after writing $11 there
 ;   04  $9FFF after writing $22 there
 ;   05  $8000 | $8800 << 8 after writing $11 and $5A: the window masks by 8 KiB, not 2 KiB
@@ -57,7 +57,7 @@ BANKS 1
     ld a,$01
     call mb_record
 
-    ; 02: the second 16 KiB of the image, reached at $A000 through the modulo mirror.
+    ; 02: the image's offset $2000, the second 8 KiB of its first 16 KiB, reached at $A000.
     ld a,($A000)
     ld l,a
     ld h,0
@@ -126,7 +126,8 @@ spin:
 
 .INCLUDE "mailbox.inc"
 
-; The image's second 16 KiB begins here, so $A000 answers this byte through the modulo mirror.
+; The image's offset $2000 begins here, the second 8 KiB of its first 16 KiB, so $A000 answers this
+; byte through the modulo mirror.
 .ORG $2000
     .DB $C7
 

@@ -1,8 +1,9 @@
 /* The SC-3000 Music Editor: a 32 KiB headerless body carrying "PIANO" at $0841 probes as board 18
    on the SC-3000. It loads with 8 KiB of read/write RAM at $8000-$9FFF, a modulo ROM mirror above
-   it (a 32 KiB body reads its second 16 KiB at $A000-$BFFF), and the console's own 2 KiB at
-   $C000-$FFFF, because the 2 KiB MAME places at $C000-$C3FF is deliberately not installed. The
-   state is the SC-3000 base plus the 8 KiB window. Run as cogmaster-test-music_editor <case>.
+   it (a 32 KiB body's $A000-$BFFF reads offsets $2000-$3FFF, the second 8 KiB of its first 16 KiB),
+   and the console's own 2 KiB at $C000-$FFFF, because the 2 KiB MAME places at $C000-$C3FF is
+   deliberately not installed. The state is the SC-3000 base plus the 8 KiB window. Run as
+   cogmaster-test-music_editor <case>.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -17,7 +18,7 @@
 #define BODY 32768u
 #define SIG 0x0841u
 #define SIG_LEN 5u
-#define SECOND_HALF 0x2000u
+#define MIRROR_AT_A000 0x2000u
 
 static uint8_t image[BODY];
 static uint32_t allocs, frees;
@@ -37,13 +38,13 @@ static void count_free(void *user, void *p, size_t size)
     free(p);
 }
 
-/* A headerless 32 KiB body whose first byte and second-half first byte are stamps and whose $0841
-   carries the signature. No other byte identifies a board, so the signature is the only route. */
+/* A headerless 32 KiB body whose first byte and $2000 byte are stamps and whose $0841 carries the
+   signature. No other byte identifies a board, so the signature is the only route. */
 static void make_image(void)
 {
     memset(image, 0xFF, BODY);
     image[0x0000u] = 0xF3u;
-    image[SECOND_HALF] = 0xC7u;
+    image[MIRROR_AT_A000] = 0xC7u;
     memcpy(image + SIG, "PIANO", SIG_LEN);
 }
 
@@ -99,7 +100,7 @@ static void test_map(void)
     got.size = (uint32_t)sizeof got;
     CHECK_EQ_U64(cogmaster_get_info(m, &got), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(got.machine, COGMASTER_MACHINE_SC3000);
-    /* The ROM window reads the image, and its second 16 KiB answers at $A000. */
+    /* The ROM window reads the image, and offset $2000 answers at $A000. */
     CHECK_EQ_U64(peek(m, 0x0000u), 0xF3u);
     CHECK_EQ_U64(peek(m, 0xA000u), 0xC7u);
     /* The 8 KiB window is read/write at both edges. */

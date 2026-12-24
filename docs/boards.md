@@ -229,8 +229,9 @@ at the pin in PROVENANCE (BSD-3-Clause).
 ## SC-3000 Music Editor
 
 The Music Editor (`COGMASTER_BOARD_MUSIC_EDITOR`, 18) maps 8 KiB of read/write RAM at `$8000`-`$9FFF` with
-the ROM above it, and the ROM is a modulo mirror (`m_rom[offset % m_rom_size]`), so a 32 KiB body reads its
-second 16 KiB at `$A000`-`$BFFF`. The 2 KiB MAME places at `$C000`-`$C3FF` is deliberately not installed,
+the ROM above it, and the ROM is a modulo mirror (`m_rom[offset % m_rom_size]`): a 32 KiB body mirrors its
+first 16 KiB at `$8000`-`$BFFF`, so `$A000`-`$BFFF` reads offsets `$2000`-`$3FFF` (the second 8 KiB of that
+first 16 KiB). The 2 KiB MAME places at `$C000`-`$C3FF` is deliberately not installed,
 because MAME's own source asks "or should it simply go to the 2K of SC3000 RAM???": the console's own 2 KiB
 keeps `$C000`-`$FFFF`. This is a deliberate deviation, a third shape that is neither the full two-window
 board nor the ROM-only fallback: the 8 KiB window alone, because MAME's own question marks where the second

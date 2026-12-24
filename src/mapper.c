@@ -152,12 +152,13 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
            src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         return m->cart.rom[addr % m->cart.size];
     case COGMASTER__BOARD_MUSIC_EDITOR:
-        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], so a 32 KiB body reads its
-           second 16 KiB at $A000-$BFFF and a smaller rounded body mirrors; this differs from the
-           ROM-only arm's linear-then-$FF. The 8 KiB RAM window at $8000-$9FFF and the console's
-           2 KiB at $C000-$FFFF are answered in src/bus.c before the mapper (MAME
-           sega8_music_editor_device, src/devices/bus/sega8/rom.cpp at the pinned commit,
-           BSD-3-Clause). */
+        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], so a 32 KiB body mirrors
+           its first 16 KiB at $8000-$BFFF and a smaller rounded body mirrors its whole content;
+           this differs from the ROM-only arm's linear-then-$FF. The 8 KiB RAM window answers
+           $8000-$9FFF in src/bus.c before the mapper, so $A000-$BFFF reaches this arm and reads
+           offsets $2000-$3FFF, the second 8 KiB of the first 16 KiB. The console's 2 KiB at
+           $C000-$FFFF is also answered in src/bus.c (MAME sega8_music_editor_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         return m->cart.rom[addr % m->cart.size];
     case COGMASTER__BOARD_TEREBI: {
         /* $8000 is the pen port only (0 touching, 1 up): MAME does not synthesize the BUSY bit 7
