@@ -184,7 +184,7 @@ static void test_load(void)
     body = NULL;
 
     /* The hash path a constructed body cannot reach: the 4 MiB row's board is the Megacart, and
-       the two 2 MiB rows are the named Multicart refusal. */
+       the two 2 MiB rows are the MkII Multicart, which has its own test. */
     const struct cogmaster__cart_fact *row = find_hex("17c226646d937845caa1af0dac356f0ee1fa9677");
     CHECK(row != NULL);
     if (row != NULL) {
@@ -203,11 +203,11 @@ static void test_load(void)
         CHECK(row != NULL);
         if (row == NULL)
             continue;
-        cogmaster_cart_info refused = new_info();
-        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &refused),
-                     COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-        CHECK_EQ_U64(refused.unsupported_id, 23u);
-        CHECK(strncmp(refused.unsupported_reason, "multicart: ", 11u) == 0);
+        cogmaster_cart_info multicart_info = new_info();
+        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &multicart_info), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(multicart_info.board, COGMASTER__BOARD_MULTICART);
+        CHECK_EQ_U64(multicart_info.machine_guess, COGMASTER_MACHINE_SC3000);
+        CHECK_EQ_U64(multicart_info.persistent_size, 32768u);
     }
 }
 
@@ -452,8 +452,9 @@ static void test_latch(void)
     body = NULL;
 }
 
-/* Every length at and around the two exact sizes has one pinned answer, and a 4 MiB body is
-   refused on every profile but the SC-3000 before anything is allocated. */
+/* Every length at and around the 4 MiB exact size has one pinned answer (the 2 MiB Multicart has
+   its own test), and a 4 MiB body is refused on every profile but the SC-3000 before anything is
+   allocated. */
 static void test_refusals(void)
 {
     build();
@@ -466,7 +467,6 @@ static void test_refusals(void)
     } matrix[] = {
         {1048577u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
         {2097151u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
-        {2097152u, COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD, 23u},
         {2097153u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
         {4194303u, COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE, 0u},
         {4194304u, COGMASTER_STATUS_OK, 0u},
@@ -504,7 +504,7 @@ static void test_refusals(void)
         CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
         CHECK_EQ_U64(allocs, before);
     }
-    /* The SC-3000 loads the same body; a 2 MiB body is then refused by name without allocating. */
+    /* The SC-3000 loads the same body. */
     cogmaster_media media;
     memset(&media, 0, sizeof media);
     media.size = (uint32_t)sizeof media;
@@ -512,10 +512,6 @@ static void test_refusals(void)
     media.image_size = BODY;
     media.machine = COGMASTER_MACHINE_SC3000;
     CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
-    uint32_t before = allocs;
-    media.image_size = 2097152u;
-    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-    CHECK_EQ_U64(allocs, before);
     CHECK_EQ_U64(m->cart.size, BODY);
     cogmaster_destroy(m);
     CHECK_EQ_U64(allocs, frees);

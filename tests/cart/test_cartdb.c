@@ -45,7 +45,7 @@ static int row_fits(const struct cogmaster__cart_fact *row)
     uint32_t n = row->bytes;
     if (row->board == COGMASTER_BOARD_MEGACART)
         return n == 4194304u;
-    if (row->slot == 23u)
+    if (row->board == COGMASTER_BOARD_MULTICART)
         return n == 2097152u;
     switch (row->board) {
     case COGMASTER_BOARD_ROM_ONLY:
@@ -185,7 +185,7 @@ int main(int argc, char **argv)
     /* The machine-5 hash path: the 4 MiB row is the Megacart on the SC-3000. Its board is the one
        this phase changes, so the twin pins the machine, the video mode, the source, the 32 KiB
        save and the no-geometry verdict and leaves the board to the catalogue assertions below.
-       The two 2 MiB rows are the named Multicart refusal in slot 23. */
+       The two 2 MiB rows are the MkII Multicart, board 15 with the same SC-3000 pair. */
     {
         const struct cogmaster__cart_fact *row =
             find_hex("17c226646d937845caa1af0dac356f0ee1fa9677");
@@ -208,12 +208,14 @@ int main(int argc, char **argv)
             CHECK(row != NULL);
             if (row == NULL)
                 continue;
-            cogmaster_cart_info refused = {0};
-            refused.size = sizeof refused;
-            CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &refused),
-                         COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-            CHECK_EQ_U64(refused.unsupported_id, 23u);
-            CHECK(strncmp(refused.unsupported_reason, "multicart: ", 11u) == 0);
+            cogmaster_cart_info multicart_info = {0};
+            multicart_info.size = sizeof multicart_info;
+            CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &multicart_info), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(multicart_info.board, COGMASTER_BOARD_MULTICART);
+            CHECK_EQ_U64(multicart_info.machine_guess, COGMASTER_MACHINE_SC3000);
+            CHECK_EQ_U64(multicart_info.video_mode, COGMASTER_VIDEO_SMS);
+            CHECK_EQ_U64(multicart_info.persistent_size, 32768u);
+            CHECK_EQ_U64(multicart_info.persistence, COGMASTER_PERSISTENCE_NONE);
         }
     }
     /* The SC-3000 list's three 2 KiB window rows keep the Othello window even though the converter
@@ -280,7 +282,8 @@ int main(int argc, char **argv)
             refused++;
         }
         CHECK_EQ_U64(graphic_rows, 1u);
-        CHECK(refused >= 6u);
+        /* Slot 23's two rows now carry board 15, so four public board-0 rows remain. */
+        CHECK(refused >= 4u);
     }
     /* The first row of each Korean-family slot probes OK on its board, from the table. */
     static const char *const korean_slot[9] = {"korean",  "korean_nb", "hicom",
@@ -391,24 +394,24 @@ int main(int argc, char **argv)
             CHECK(strcmp(megacart->name, "megacart") == 0);
         }
     }
-    /* Slot 23 is the MkII Multicart: no board and a reason, so its rows are refused by name. */
+    /* Slot 23 is the MkII Multicart: board 15 with an empty reason, so its rows run. */
     {
         const struct cogmaster__cart_slot *multicart = cogmaster__cartdb_slot(23u);
         CHECK(multicart != NULL);
         if (multicart != NULL) {
-            CHECK_EQ_U64(multicart->board, 0u);
-            CHECK(multicart->reason[0] != 0);
+            CHECK_EQ_U64(multicart->board, 15u);
+            CHECK(multicart->reason[0] == 0);
         }
     }
     CHECK(cogmaster__cartdb_slot(24u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[14] = {
-        COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,      COGMASTER_BOARD_CODEMASTERS,
-        COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
-        COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
-        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,  COGMASTER_BOARD_JANGGUN,
-        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188};
+    static const uint8_t supported[15] = {
+        COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,       COGMASTER_BOARD_CODEMASTERS,
+        COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB,  COGMASTER_BOARD_HICOM,
+        COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,    COGMASTER_BOARD_4PAK,
+        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,   COGMASTER_BOARD_JANGGUN,
+        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188, COGMASTER_BOARD_MULTICART};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};
@@ -435,7 +438,7 @@ int main(int argc, char **argv)
     /* Fault prevented: the machine-5 size exemption outliving the board rules. Every real
        SC-3000 row fits under both the old exemption and the new arms, so a 4 MiB row on the
        ROM-only board stands in: the exemption accepts it, while the ROM-only arm refuses it at
-       49,152 bytes. The slot-23 row proves the Multicart arm is reachable on a board 0 row. */
+       49,152 bytes. A 2 MiB row fits only on the Multicart board. */
     {
         struct cogmaster__cart_fact row = {0};
         row.machine = COGMASTER_MACHINE_SC3000;
@@ -444,6 +447,8 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(row_fits(&row), 0u);
         row.slot = 23u;
         row.bytes = 2097152u;
+        CHECK_EQ_U64(row_fits(&row), 0u);
+        row.board = COGMASTER_BOARD_MULTICART;
         CHECK_EQ_U64(row_fits(&row), 1u);
         row.bytes = 2097153u;
         CHECK_EQ_U64(row_fits(&row), 0u);

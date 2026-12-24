@@ -52,7 +52,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
       "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
-      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|unsupported)\n"
+      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|multicart|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
       "crc32_headerless=(${h8}|none)\nmd5_headerless=(${h32}|none)\n"
@@ -1150,8 +1150,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
   elseif(CASE STREQUAL "probe_sc3000")
     # The SC-3000's own Multicart and Megacart are exactly 2 and 4 MiB (MAME
     # src/devices/bus/sega8/rom.cpp at the pinned commit), and nothing else names their
-    # machine: the body length selects the console, then a 4 MiB body probes as the Megacart
-    # while a 2 MiB body is refused by name with its slot rather than run as a Master System
+    # machine: the body length selects the console, then a 2 MiB body probes as the MkII
+    # Multicart and a 4 MiB body as the Megacart, rather than either running as a Master System
     # cartridge.
     file(MAKE_DIRECTORY "${OUT}")
     set(sc_image "${OUT}/sc3000-2m.sc")
@@ -1161,14 +1161,41 @@ if(CMAKE_SCRIPT_MODE_FILE)
       file(APPEND "${sc_image}" "${chunk}")
     endforeach()
     probe("${sc_image}")
-    if(NOT rc STREQUAL "77")
-      message(FATAL_ERROR "--probe of a 2 MiB body: expected exit 77, got ${rc}\n${out}${err}")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a 2 MiB body: expected exit 0, got ${rc}\n${out}${err}")
     endif()
     expect_probe_form("${out}")
     expect_key("${out}" size 2097152)
     expect_key("${out}" machine_guess sc3000)
-    expect_key("${out}" unsupported_id 23)
-    expect_exit(77 "unsupported: board multicart" --frames 1 "${sc_image}")
+    expect_key("${out}" mapper_guess multicart)
+    expect_key("${out}" board_source default)
+    expect_key("${out}" ram_size 32768)
+    # The execution line names the board and the 32 KiB of cartridge RAM the run reads.
+    write_bytes("${OUT}/mc.expect" UNIX "ram@1:$C000=00\n")
+    expect_exit(0 "mapper=15 port1=pad port2=pad .*ram_size=32768" --frames 1
+      --expect "${OUT}/mc.expect" "${sc_image}")
+    # The Multicart's profile refusal names its own cause, not a console that was never made.
+    expect_exit(77 "the Multicart is accepted on the SC-3000 only" --frames 1 --machine sms
+      "${sc_image}")
+    # On the SC-3000 itself the refusal is the FM unit or the Game Gear video mode, never the board:
+    # naming the Multicart there would state a false cause. Each run must print the profile's own
+    # refusal and not the board line.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sc3000 --fm on "${sc_image}"
+      RESULT_VARIABLE fm_rc OUTPUT_VARIABLE fm_out ERROR_VARIABLE fm_out)
+    if(NOT fm_rc STREQUAL "77"
+       OR NOT fm_out MATCHES "no such console was made for this machine, region and FM setting"
+       OR fm_out MATCHES "accepted on the SC-3000 only")
+      message(FATAL_ERROR "--machine sc3000 --fm on of the Multicart: expected exit 77 and the "
+        "profile's own refusal, got exit ${fm_rc}\n${fm_out}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --frames 1 --machine sc3000 --video-mode gg
+      "${sc_image}" RESULT_VARIABLE video_rc OUTPUT_VARIABLE video_out ERROR_VARIABLE video_out)
+    if(NOT video_rc STREQUAL "77"
+       OR NOT video_out MATCHES "no such console was made for this machine, region and FM setting"
+       OR video_out MATCHES "accepted on the SC-3000 only")
+      message(FATAL_ERROR "--machine sc3000 --video-mode gg of the Multicart: expected exit 77 and "
+        "the profile's own refusal, got exit ${video_rc}\n${video_out}")
+    endif()
     set(megacart_image "${OUT}/sc3000-4m.sc")
     file(WRITE "${megacart_image}" "${chunk}")
     foreach(i RANGE 1 255)

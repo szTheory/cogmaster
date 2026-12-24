@@ -373,8 +373,9 @@ static int sc3000_signature(const uint8_t *b, size_t body)
 }
 
 /* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
-   selected by an I/O latch, and the 2 MiB MkII Multicart, whose latch is not modelled and which is
-   refused by name (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause).
+   selected by an I/O latch, and the 2 MiB MkII Multicart, whose 64 blocks are selected the same
+   way over 32 KiB of cartridge RAM (MAME src/devices/bus/sega8/rom.cpp at the pinned commit,
+   BSD-3-Clause).
  */
 #define CART_SC_MEGACART 4194304u
 #define CART_SC_MULTICART 2097152u
@@ -404,9 +405,9 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     if (fact != NULL) {
         /* The catalogue identifies the body before the size gate below, so a hash-identified
            board must take the same 1 MiB refusal here. The Megacart (4 MiB) and the MkII
-           Multicart (2 MiB, slot 23) are the two rows that are not Sega mapper boards; every
-           other board a mapper arm serves addresses at most 1 MiB. */
-        if (fact->board != COGMASTER_BOARD_MEGACART && fact->slot != 23u &&
+           Multicart (2 MiB) are the two rows that are not Sega mapper boards; every other board
+           a mapper arm serves addresses at most 1 MiB. */
+        if (fact->board != COGMASTER_BOARD_MEGACART && fact->board != COGMASTER_BOARD_MULTICART &&
             body > CART_MAPPER_BODY_MAX) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
         }
@@ -414,13 +415,15 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     }
     /* The SC-3000's own two boards are decided by the body's exact length: the 4 MiB Megacart and
        the 2 MiB MkII Multicart (MAME src/devices/bus/sega8/rom.cpp at the pinned commit,
-       BSD-3-Clause). Exact size only, so 4 MiB minus one byte is refused rather than rounded up.
+       BSD-3-Clause). Exact size only, so 2 MiB minus one byte is refused rather than rounded up.
        The band runs after the catalogue hash, whose row reports its header fields, and before the
-       SC-3000 signatures and the board guess; the Megacart overwrites the header's guesses because
-       its region is the embedded game's, not the console's, and every other length over 1 MiB keeps
-       the size refusal. */
-    if (body == CART_SC_MEGACART) {
-        out->board = COGMASTER__BOARD_MEGACART;
+       SC-3000 signatures and the board guess; each board overwrites the header's guesses because
+       its region is the embedded game's, not the console's, and every other length over 1 MiB
+       keeps the size refusal. A hash-miss 2 MiB body is the Multicart too: the vendor's designed
+       use case is an owner-burned EPROM no hash covers. */
+    if (body == CART_SC_MEGACART || body == CART_SC_MULTICART) {
+        out->board =
+            body == CART_SC_MEGACART ? COGMASTER__BOARD_MEGACART : COGMASTER__BOARD_MULTICART;
         out->machine_guess = COGMASTER_MACHINE_SC3000;
         out->video_mode = COGMASTER_VIDEO_SMS;
         out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
@@ -429,10 +432,6 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
         out->persistent_size = 32768u;
         out->persistence_geometry = COGMASTER_GEOMETRY_NONE;
         return COGMASTER_STATUS_OK;
-    }
-    if (body == CART_SC_MULTICART) {
-        name_unsupported(cogmaster__cartdb_slot(23u), out);
-        return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
     }
     if (body > CART_MAPPER_BODY_MAX) {
         return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
@@ -566,17 +565,19 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
                         : p->board == COGMASTER__BOARD_CODEMASTERS ? CART_RAM_CODEMASTERS
                         : p->board == COGMASTER__BOARD_SEGA_EEPROM ? CART_RAM_EEPROM
                         : p->board == COGMASTER__BOARD_MEGACART    ? CART_RAM_SEGA
+                        : p->board == COGMASTER__BOARD_MULTICART   ? CART_RAM_SEGA
                                                                    : 0u;
     if (p->persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
         p->board == COGMASTER__BOARD_SEGA)
         ram_size = p->persistent_size;
     /* An image the host runs as SG-1000 or SC-3000 gets the RAM window its documented signature
        names, and the window's size, before anything is allocated; two signatures at once are
-       refused. The Megacart has its own 32 KiB of cartridge RAM and its block 0 is ordinary game
-       data, so a Castle signature that happens to sit in it must not shrink the RAM. */
+       refused. The Survivors boards have their own 32 KiB of cartridge RAM and their block 0 is
+       ordinary game data, so a Castle signature that happens to sit in it must not shrink the
+       RAM. */
     if ((p->machine_guess == COGMASTER_MACHINE_SG1000 ||
          p->machine_guess == COGMASTER_MACHINE_SC3000) &&
-        p->board != COGMASTER__BOARD_MEGACART) {
+        p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

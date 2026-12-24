@@ -507,12 +507,13 @@ void cogmaster__io_out(cogmaster *m, uint16_t port, uint8_t v)
             cogmaster__ppi_write(m, p, v);
             return;
         }
-        /* The SC-3000 Megacart's block latch is a 74LS373 that any I/O write to $E0-$FF loads with
-           the raw byte; $DC-$DF stay the PPI above, so the arm is after its return. It is a decoded
+        /* The SC-3000 Survivors boards' block latch is a 74LS373 that any I/O write to $E0-$FF
+           loads with the raw byte; the two boards differ only in how the mapper turns that byte
+           into a block. $DC-$DF stay the PPI above, so the arm is after its return. It is a decoded
            cartridge register, not an unmapped port: it records no fault and does not count, and a
            memory write rather than an I/O write reaches only the mapper's no-op arm (MAME
            src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
-        if (m->machine == COGMASTER_MACHINE_SC3000 && cogmaster__megacart(m) && p >= 0xE0u) {
+        if (m->machine == COGMASTER_MACHINE_SC3000 && cogmaster__survivors(m) && p >= 0xE0u) {
             m->mapper.ctrl = v;
             return;
         }

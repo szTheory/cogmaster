@@ -105,9 +105,9 @@ static void expect_refused(const char *what, cogmaster *m, const void *img, size
 }
 
 /* A truncated, oversized or wrongly sized 4 MiB body is refused, the exact
-   size and its copier-header form are accepted, 2 MiB is the named Multicart
-   refusal, a 4 MiB body is refused on every profile but the SC-3000, and a
-   jammed 4 MiB body returns inside the frame bound. */
+   size and its copier-header form are accepted, an exact 2 MiB body is the
+   MkII Multicart and loads, a 4 MiB body is refused on every profile but the
+   SC-3000, and a jammed 4 MiB body returns inside the frame bound. */
 static void test_limits(void)
 {
     build();
@@ -131,10 +131,10 @@ static void test_limits(void)
     CHECK_EQ_U64(info.body_offset, HEADER);
     CHECK_EQ_U64(info.board, COGMASTER__BOARD_MEGACART);
     CHECK_EQ_U64(info.machine_guess, COGMASTER_MACHINE_SC3000);
-    /* Exactly 2 MiB is the MkII Multicart, refused by name with its slot. */
-    CHECK_EQ_U64(cogmaster_probe(image, 2097152u, &info), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-    CHECK_EQ_U64(info.unsupported_id, 23u);
-    CHECK(strncmp(info.unsupported_reason, "multicart: ", 11u) == 0);
+    /* Exactly 2 MiB is the MkII Multicart, which loads on the SC-3000 with its own board. */
+    CHECK_EQ_U64(cogmaster_probe(image, 2097152u, &info), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(info.board, COGMASTER__BOARD_MULTICART);
+    CHECK_EQ_U64(info.machine_guess, COGMASTER_MACHINE_SC3000);
 
     cogmaster *m = make_instance();
     CHECK(m != NULL);
@@ -144,16 +144,20 @@ static void test_limits(void)
         return;
     }
 
-    /* Refusals on the SC-3000: the three lengths around the exact size, the
-       copier-strip boundary and the named Multicart. */
+    /* Refusals on the SC-3000: the three lengths around the exact size and the copier-strip
+       boundary. */
     expect_refused("4 MiB - 1", m, image, BODY - 1u, COGMASTER_MACHINE_SC3000,
                    COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
     expect_refused("4 MiB + 1", m, image, BODY + 1u, COGMASTER_MACHINE_SC3000,
                    COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
     expect_refused("4 MiB - 512", m, image, BODY - HEADER, COGMASTER_MACHINE_SC3000,
                    COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE);
-    expect_refused("2 MiB", m, image, 2097152u, COGMASTER_MACHINE_SC3000,
-                   COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+    /* Exactly 2 MiB is the MkII Multicart, a load on the SC-3000, not a refusal. */
+    cogmaster_media multicart_media = image_media(image, 2097152u, COGMASTER_MACHINE_SC3000);
+    CHECK_EQ_U64(cogmaster_load(m, &multicart_media), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_MULTICART);
+    CHECK_EQ_U64(m->cart.size, 2097152u);
+    CHECK_EQ_U64(m->cart.ram_size, 32768u);
     /* A NULL image with a 4 MiB size is an argument error, not a size. */
     expect_refused("NULL 4 MiB", m, NULL, BODY, COGMASTER_MACHINE_SC3000,
                    COGMASTER_STATUS_ERR_ARGUMENT);

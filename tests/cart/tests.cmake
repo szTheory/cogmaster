@@ -185,6 +185,46 @@ cogmaster_warnings(cogmaster-test-megacart-load)
 cogmaster_add_test(NAME cart.megacart.limits COMMAND cogmaster-test-megacart-load limits
   LABELS cart portable TIMEOUT 30)
 
+# The SC-3000's 2 MiB MkII Multicart, identified by its exact body size: the board loads with its
+# own 32 KiB of cartridge RAM, its power-on reset selects block 63, a soft reset holds the latch,
+# D7 is a latch enable rather than an address bit, and the 32 KiB window's two halves are not
+# mirrors.
+add_executable(cogmaster-test-multicart ${CMAKE_CURRENT_LIST_DIR}/test_multicart.c)
+target_include_directories(cogmaster-test-multicart PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-multicart PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-multicart)
+# Fault prevented: a 2 MiB body run flat as a ROM-only image, a power-on that does not select block
+# 63, a soft reset that clears a latch with no reset line, or a probe that names another board.
+# Timeout: 30 s floor; the body is 2 MiB, so the SHA-1, the copy and the CRC-32 are linear over it.
+cogmaster_add_test(NAME cart.multicart.load COMMAND cogmaster-test-multicart load
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a D7 that acts as an address bit instead of the latch enable, a D5 that moves the
+# block, a D6 that does not add 32, or a latch value selecting a block other than the stamp names.
+# Timeout: 30 s floor; the body is 2 MiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.multicart.latch COMMAND cogmaster-test-multicart latch
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a 32 KiB window whose two halves are mirrors (the console's own 2 KiB), a $C800
+# write reaching $C000, $8000 answering ROM instead of the board's RAM, or a full round-trip that
+# does not match the accessor's buffer.
+# Timeout: 30 s floor; the body is 2 MiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.multicart.window COMMAND cogmaster-test-multicart window
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a latch or a RAM byte that does not round-trip through a saved state, or a state
+# size other than the pinned 320,228 bytes.
+# Timeout: 30 s floor; the body is 2 MiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.multicart.state COMMAND cogmaster-test-multicart state
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a length rounded to 2 MiB, a size at the exact boundary accepted on the wrong
+# side, the copier strip applying at the wrong offset, a 2 MiB body loaded on a profile that is not
+# the SC-3000, a NULL image or a zero-length body accepted, or a refused load that allocates.
+# Timeout: 30 s floor; the body is 2 MiB, so the probe hash and the copy are linear over it.
+cogmaster_add_test(NAME cart.multicart.refusals COMMAND cogmaster-test-multicart refusals
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: a jammed 2 MiB guest holding a frame past its deadline.
+# Timeout: 30 s floor; the body is 2 MiB, so the hash, the copy and the frame are linear over it.
+cogmaster_add_test(NAME cart.multicart.limits COMMAND cogmaster-test-multicart limits
+  LABELS cart portable TIMEOUT 30)
+
 # Fault prevented: a sourced SG-1000 board selected by the wrong path (a registered image probed
 # instead of taken from its row, or an unregistered one missed by the scan), a window that reads
 # back the wrong byte or mirror, and a tie image that loads instead of being refused.

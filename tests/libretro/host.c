@@ -391,6 +391,9 @@ static char last_log[128];
 /* Set when the adapter's fixed Megacart load line was seen, so the refused-load
    control can prove no board was named. */
 static int log_megacart;
+/* Set when the adapter's fixed Multicart load line was seen: the success report
+   for the 2 MiB board, so a core that stops logging it fails the load test. */
+static int log_multicart;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -437,6 +440,8 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
     CHECK(level >= RETRO_LOG_DEBUG && strncmp(last_log, "cogmaster: ", 11u) == 0);
     if (strstr(last_log, "board megacart ram 32768") != NULL)
         log_megacart = 1;
+    if (strstr(last_log, "board multicart ram 32768") != NULL)
+        log_multicart = 1;
     log_lines++;
 }
 
@@ -1502,8 +1507,8 @@ static int sc3000_test(const char *dir)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
-/* The adapter's 2 MiB refusal: an image the probe refuses by name logs the one fixed SC-3000
-   line and fails the load, so the Multicart refusal is observable and never silent. */
+/* The adapter's 2 MiB load: an exact 2 MiB body is the MkII Multicart on the SC-3000, so the load
+   succeeds and the old "not modelled" refusal line never appears. */
 static int sc3000_length_test(void)
 {
     static uint8_t image[2097152];
@@ -1518,14 +1523,17 @@ static int sc3000_length_test(void)
     game.data = image;
     game.size = sizeof image;
     bool loaded = p_load_game(&game);
-    CHECK(!loaded);
-    CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
-    CHECK(strstr(last_log, "2 MiB Multicart is not modelled") != NULL);
-    /* The control: the 2 MiB Multicart is refused before the board line's guard,
-       so a core that logs the board for every load fails here. */
+    CHECK(loaded);
+    CHECK(strstr(last_log, "2 MiB Multicart is not modelled") == NULL);
+    /* The success report names the board and its RAM. A core that stops logging it, or logs only
+       the Megacart for every Survivors board, fails here. */
+    CHECK(log_multicart != 0);
+    /* The control: the board line still names only the Megacart, so a core that logs the
+       Megacart for every Survivors board fails here. */
     CHECK(log_megacart == 0);
     CHECK(strstr(last_log, "board megacart") == NULL);
     p_deinit();
+    log_multicart = 0;
     return check_failures == 0 ? 0 : 1;
 }
 
