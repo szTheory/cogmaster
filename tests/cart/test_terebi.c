@@ -77,7 +77,8 @@ static uint32_t peek(cogmaster *m, uint16_t addr)
 }
 
 /* Stores one frame's input through the public call and advances the frame snapshot, so the board
-   reads it. A Light Phaser port keeps its absolute aim; a device other than the phaser would drop it.
+   reads it. A Light Phaser port keeps its absolute aim; a device other than the phaser would drop
+   it.
  */
 static void set_pen(cogmaster *m, uint32_t pen, int32_t x, int32_t y)
 {
@@ -151,7 +152,8 @@ static void test_map(void)
     CHECK_EQ_U64(m->mapper.ctrl, 99u); /* 100 - 1 */
     CHECK_EQ_U64(peek(m, 0xA000u), 99u);
 
-    /* $A000 is the latched sample unconditionally, even with the pen up; a write changes nothing. */
+    /* $A000 is the latched sample unconditionally, even with the pen up; a write changes nothing.
+     */
     set_pen(m, 0u, 0, 0);
     CHECK_EQ_U64(peek(m, 0xA000u), 99u);
     cogmaster__bus_write(m, 0xA000u, 0x00u);
