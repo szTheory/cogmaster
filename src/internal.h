@@ -193,7 +193,10 @@ enum {
        stay static, and $4000-$BFFF show four consecutive banks of the base exclusive-or $1F reduced
        modulo twice the page count (MAME src/devices/bus/sega8/rom.cpp, sega8_korean_188_device, and
        ares ares/ms/cartridge/board/k188in1.cpp, ISC, at their pins). */
-    COGMASTER__BOARD_KOREAN_188 = COGMASTER_BOARD_KOREAN_188
+    COGMASTER__BOARD_KOREAN_188 = COGMASTER_BOARD_KOREAN_188,
+    /* One past the highest board. Tables indexed by board are sized by this value, so a board
+       appended above fails their size assertion until the table is extended. */
+    COGMASTER__BOARD_COUNT
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
