@@ -77,7 +77,7 @@ cogmaster-run --help | --version
 
 | Option | Meaning |
 |---|---|
-| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 4 MiB, optionally after a 512-byte copier header; a body over 1 MiB is accepted only at exactly 4 MiB, the Megacart on the SC-3000, while an exact 2 MiB body is refused by name and any other body over 1 MiB is refused by size. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
+| `FILE`, `--rom FILE` | The cartridge image to run: a Master System, Game Gear, SG-1000 or SC-3000 ROM (`.sms`, `.gg`, `.sg` or `.sc`) from 1,024 bytes to 4 MiB, optionally after a 512-byte copier header; a body over 1 MiB is accepted at exactly 2 MiB, the MkII Multicart on the SC-3000, or exactly 4 MiB, the Megacart on the SC-3000, and any other body over 1 MiB is refused by size. A 24 KiB or 40 KiB SG-1000 body behind a copier prefix is not stripped, because the prefix is recognised only when the size is 512 bytes past a multiple of 16 KiB. Give one file. Without one, the test card shows, or a BIOS-only boot when `--boot bios` is given. |
 | `--machine NAME` | `sms` selects SMS2, `sms1` selects SMS1, `gg` selects Game Gear, `sg1000` selects the SG-1000, `sc3000` selects the SC-3000. `auto` uses the public probe's hash metadata/header facts, then an exact 2 or 4 MiB body, then the `.gg`, `.sg` or `.sc` filename fallback. With no file, `auto` selects SMS2. |
 | `--region NAME` | Region and TV standard together: `ntsc-u` is export NTSC, `ntsc-j` Japanese NTSC and `pal` export PAL. `auto` uses probe metadata/header region when present, otherwise export NTSC. |
 | `--fm NAME` | `auto` (the default), `on` or `off`, given once, spelt exactly. `auto` turns the FM sound unit on for a Japanese Master System and off elsewhere. `on` with `--machine gg` exits 77, and a run option is a usage error with `--probe`. |
@@ -234,7 +234,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `unsupported_id` | the number of the named unsupported board a database row or the scan matched, 0 for none |
 | `unsupported_reason` | that board's name and the reason, empty for none |
 | `port1_default`, `port2_default` | the controller each port's table row names: `pad`, `paddle`, `sports` or `lphaser` |
-| `ram_size` | the RAM the board answers in the CPU's window: 32768 on the Megacart and 0 on every other board, whose window the profile rather than the board decides |
+| `ram_size` | the RAM the board answers in the CPU's window: 32768 on the Megacart, the MkII Multicart and BASIC Level 3, 8192 on the Music Editor, and 0 on every other board, whose window the profile rather than the board decides |
 
 Each header field from `checksum` to `rom_size_code` is `none` when the image has no ROM header. `md5` is the
 RetroAchievements hash for both machines: the MD5 of the whole file, copier header included. `crc32` is the value
