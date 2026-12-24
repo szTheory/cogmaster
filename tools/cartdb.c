@@ -65,7 +65,7 @@ static const struct slot slots[] = {
     {"zemina", 20u, COGMASTER_BOARD_ZEMINA, ""},
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
     {"megacart", 22u, 11u, ""},
-    {"multicart", 23u, 0u, "MkII Multicart latch semantics not modelled"},
+    {"multicart", 23u, COGMASTER_BOARD_MULTICART, ""},
 };
 #define SLOTS (sizeof slots / sizeof slots[0])
 static uint32_t slot_seen[SLOTS], slot_emitted[SLOTS];
@@ -85,6 +85,7 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_JANGGUN] = "janggun",
     [COGMASTER_BOARD_SEOJIN] = "seojin",
     [COGMASTER_BOARD_KOREAN_188] = "korean_188in1",
+    [COGMASTER_BOARD_MULTICART] = "multicart",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 

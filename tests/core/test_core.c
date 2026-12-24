@@ -454,7 +454,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 32u);
+    CHECK_EQ_U64(v.behaviour, 33u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
@@ -1131,9 +1131,9 @@ static void expect_loaded(cogmaster *m, size_t n, size_t header, uint32_t padded
 
 /* The size rules: 1 KiB to 4 MiB + 512 bytes, a 512-byte copier header
    stripped when the size is 512 past a whole page, $FF padding to a page. A
-   body over 1 MiB is accepted only at exactly 4 MiB (the SC-3000 Megacart) or
-   refused by name at exactly 2 MiB (the Multicart); every other length over
-   1 MiB keeps the size refusal. */
+   body over 1 MiB is accepted at exactly 4 MiB (the SC-3000 Megacart) or
+   exactly 2 MiB (the MkII Multicart); every other length over 1 MiB keeps the
+   size refusal. */
 static void test_load_sizes(void)
 {
     fill_big();
@@ -1185,10 +1185,14 @@ static void test_load_sizes(void)
         expect_status("load", 4194304u, cogmaster_load(m, &media), COGMASTER_STATUS_OK);
         CHECK_EQ_U64(m->cart.ram_size, 32768u);
         CHECK_EQ_U64(m->cart.sg_window, COGMASTER__SG_WINDOW_NONE);
-        /* Exactly 2 MiB is the Multicart, refused by name rather than by size. */
+        /* Exactly 2 MiB is the MkII Multicart: a load on the SC-3000 with its own board and the
+           same 32 KiB of cartridge RAM, not a size refusal. */
         media = image_media(sc_body, 2097152u, COGMASTER_MACHINE_SC3000);
-        expect_status("load", 2097152u, cogmaster_load(m, &media),
-                      COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+        expect_status("load", 2097152u, cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(m->cart.size, 2097152u);
+        CHECK_EQ_U64(m->cart.pages, 128u);
+        CHECK_EQ_U64(m->cart.ram_size, 32768u);
+        CHECK_EQ_U64(m->cart.board, COGMASTER__BOARD_MULTICART);
         free(sc_body);
     }
     /* Loading the test card again frees the image. */

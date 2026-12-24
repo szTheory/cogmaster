@@ -49,8 +49,8 @@ static uint8_t rom_at(const cogmaster *m, uint32_t bank, uint16_t addr)
 void cogmaster__mapper_reset(cogmaster *m, int power)
 {
     struct cogmaster__mapper *p = &m->mapper;
-    /* The Megacart's block latch is a 74LS373 with no reset line, so a soft reset holds it while
-       every other board's registers come up fresh. */
+    /* The Survivors boards' block latch is a 74LS373 with no reset line, so a soft reset holds it
+       while every other board's registers come up fresh. */
     uint8_t held = p->ctrl;
     memset(p, 0, sizeof *p);
     switch (m->cart.board) {
@@ -70,6 +70,14 @@ void cogmaster__mapper_reset(cogmaster *m, int power)
     case COGMASTER__BOARD_MEGACART:
         /* Power-on selects block 127, the top 32 KiB of the second EPROM at offset $3F8000
            (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        p->ctrl = power ? 0xFFu : held;
+        break;
+    case COGMASTER__BOARD_MULTICART:
+        /* Power-on leaves the 74LS373 with all bits set, so the block is $FF = 63: the top 32 KiB
+           of the second EPROM, where the boot menu lives. The 74LS373 has no reset line, so a
+           console soft reset holds the latch; only the cart's own reset switch forces the block,
+           which the core does not model (MAME src/devices/bus/sega8/rom.cpp at the pinned commit,
+           BSD-3-Clause; the board designer's manual states the same in ROM 1 block 31 terms). */
         p->ctrl = power ? 0xFFu : held;
         break;
     default:
@@ -114,6 +122,25 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
         if (addr >= 0x8000u)
             return 0xFFu;
         uint32_t block = (uint32_t)(p->ctrl & 0x1Fu) | (uint32_t)((p->ctrl & 0xC0u) >> 1);
+        uint32_t off = (block << 15) | (addr & 0x7FFFu);
+        return off < m->cart.size ? m->cart.rom[off] : 0xFFu;
+    }
+    case COGMASTER__BOARD_MULTICART: {
+        /* One of 64 32 KiB blocks across the two EPROM halves. D7 is the latch enable, not an
+           address bit, so a byte with D7 clear selects block 63 whatever D0-D6 say; with D7 set,
+           D4-D0 are A15-A19 and D6 selects the EPROM half, while D5 is not connected (MAME
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause; the board designer's
+           manual prints the same Q0-Q7 table and its worked examples agree). MAME's expression is
+           (offset & 0x7fff) | ((m_block << 15) % m_rom_size): the modulo wraps the reset value
+           $FF onto block 63, and for a 2 MiB image the other binding agrees. The board's 32 KiB
+           RAM window at $8000-$FFFF is answered in src/bus.c before the mapper, so the guard
+           below only keeps a stray caller from reading ROM. */
+        if (addr >= 0x8000u)
+            return 0xFFu;
+        uint32_t block =
+            (p->ctrl & 0x80u) != 0u
+                ? ((uint32_t)(p->ctrl & 0x1Fu) | ((p->ctrl & 0x40u) != 0u ? 0x20u : 0u))
+                : 0x3Fu;
         uint32_t off = (block << 15) | (addr & 0x7FFFu);
         return off < m->cart.size ? m->cart.rom[off] : 0xFFu;
     }
@@ -174,6 +201,10 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
     case COGMASTER__BOARD_MEGACART:
         /* The block latch is an I/O write to $E0-$FF, so a memory write below $C000 reaches this
            arm and changes nothing: it can never latch a block (MAME
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_MULTICART:
+        /* As the Megacart: the latch is an I/O write to $E0-$FF, never a memory write (MAME
            src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         break;
     default:

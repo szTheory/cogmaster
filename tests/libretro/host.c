@@ -1502,8 +1502,8 @@ static int sc3000_test(const char *dir)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
-/* The adapter's 2 MiB refusal: an image the probe refuses by name logs the one fixed SC-3000
-   line and fails the load, so the Multicart refusal is observable and never silent. */
+/* The adapter's 2 MiB load: an exact 2 MiB body is the MkII Multicart on the SC-3000, so the load
+   succeeds and the old "not modelled" refusal line never appears. */
 static int sc3000_length_test(void)
 {
     static uint8_t image[2097152];
@@ -1518,11 +1518,10 @@ static int sc3000_length_test(void)
     game.data = image;
     game.size = sizeof image;
     bool loaded = p_load_game(&game);
-    CHECK(!loaded);
-    CHECK(strstr(last_log, "SC-3000 content identified") != NULL);
-    CHECK(strstr(last_log, "2 MiB Multicart is not modelled") != NULL);
-    /* The control: the 2 MiB Multicart is refused before the board line's guard,
-       so a core that logs the board for every load fails here. */
+    CHECK(loaded);
+    CHECK(strstr(last_log, "2 MiB Multicart is not modelled") == NULL);
+    /* The control: the board line still names only the Megacart, so a core that logs the
+       Megacart for every Survivors board fails here. */
     CHECK(log_megacart == 0);
     CHECK(strstr(last_log, "board megacart") == NULL);
     p_deinit();

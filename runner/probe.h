@@ -29,8 +29,9 @@ const char *cogmaster__board_name(uint32_t board);
    row's slot and reason, or the scan's candidate and counts. Returns 1 when it printed, else 0. */
 int cogmaster__refusal_board(const uint8_t *image, size_t n);
 
-/* 1 when the image probes to the Megacart board, the one profile refusal that is not a console. */
-int cogmaster__megacart_refused(const uint8_t *image, size_t n);
+/* The COGMASTER_BOARD_* a Survivors board's profile refusal names, or 0 for any other image: the
+   one profile refusal that is not a console. */
+uint32_t cogmaster__survivors_refused(const uint8_t *image, size_t n);
 
 /* Prints the --probe report, one key=value per line in a fixed order.
    Returns 0, the refusal status for an image the core will not load, or

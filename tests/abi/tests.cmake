@@ -296,3 +296,12 @@ target_link_libraries(cogmaster-test-api-v24 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v24)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v24 COMMAND cogmaster-test-api-v24 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the public MkII Multicart board name going unpinned, so a host built against the
+# previous header cannot name board 15 and a 2 MiB body's latch, 32 KiB RAM window or profile
+# refusal goes unasserted.
+add_executable(cogmaster-test-api-v25 ${PROJECT_SOURCE_DIR}/tests/api/v25.c)
+target_link_libraries(cogmaster-test-api-v25 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v25)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v25 COMMAND cogmaster-test-api-v25 LABELS abi portable TIMEOUT 10)

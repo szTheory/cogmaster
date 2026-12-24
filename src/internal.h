@@ -194,6 +194,11 @@ enum {
        modulo twice the page count (MAME src/devices/bus/sega8/rom.cpp, sega8_korean_188_device, and
        ares ares/ms/cartridge/board/k188in1.cpp, ISC, at their pins). */
     COGMASTER__BOARD_KOREAN_188 = COGMASTER_BOARD_KOREAN_188,
+    /* The SC-3000 Survivors MkII Multicart: a 2 MiB body of 64 32 KiB blocks whose latch is an
+       I/O write to $E0-$FF and whose 32 KiB SRAM answers $8000-$FFFF (MAME
+       src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause, corroborated by the
+       board designer's manual's control-byte table). */
+    COGMASTER__BOARD_MULTICART = COGMASTER_BOARD_MULTICART,
     /* One past the highest board. Tables indexed by board are sized by this value, so a board
        appended above fails their size assertion until the table is extended. */
     COGMASTER__BOARD_COUNT
@@ -203,7 +208,7 @@ enum {
    CPU writes. */
 struct cogmaster__mapper {
     uint8_t ctrl;    /* Sega: $FFFC. Codemasters: $80 while RAM is at $A000.
-                        Megacart: the block latch an I/O write to $E0-$FF sets. */
+                        Survivors boards: the block latch an I/O write to $E0-$FF sets. */
     uint8_t bank[3]; /* the bank in each 16 KiB slot, each below the page count */
     /* boards 4 and up: the 8 KiB bank in each of the six slots of $0000-$BFFF,
        each below twice the page count */
@@ -581,12 +586,14 @@ static inline int cogmaster__tms(const cogmaster *m)
 {
     return m->machine == COGMASTER_MACHINE_SG1000 || m->machine == COGMASTER_MACHINE_SC3000;
 }
-/* The SC-3000's Megacart, whose block latch is an I/O register the I/O chip must answer before its
-   unmapped counter. The board dispatch stays in the mapper; this is the one board fact the chip
-   needs, kept here so io.c never reads the cartridge record (the no_title_table gate). */
-static inline int cogmaster__megacart(const cogmaster *m)
+/* The SC-3000 Survivors boards, whose block latch is an I/O register the I/O chip must answer
+   before its unmapped counter, and whose 32 KiB of cartridge RAM answers $8000-$FFFF. The board
+   dispatch stays in the mapper; this is the one board fact the chip needs, kept here so io.c
+   never reads the cartridge record (the no_title_table gate). */
+static inline int cogmaster__survivors(const cogmaster *m)
 {
-    return m->cart.board == COGMASTER__BOARD_MEGACART;
+    return m->cart.board == COGMASTER__BOARD_MEGACART ||
+           m->cart.board == COGMASTER__BOARD_MULTICART;
 }
 static inline struct cogmaster__profile cogmaster__profile(const cogmaster *m)
 {

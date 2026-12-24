@@ -161,10 +161,10 @@ static void print_field(const char *key, uint32_t value, int header)
  */
 const char *cogmaster__board_name(uint32_t board)
 {
-    static const char *const names[] = {"unsupported", "none",      "sega",         "codemasters",
-                                        "korean",      "korean_nb", "hicom",        "zemina",
-                                        "nemesis",     "hes_4pak",  "sega_eeprom",  "megacart",
-                                        "janggun",     "seojin",    "korean_188in1"};
+    static const char *const names[] = {"unsupported", "none",      "sega",          "codemasters",
+                                        "korean",      "korean_nb", "hicom",         "zemina",
+                                        "nemesis",     "hes_4pak",  "sega_eeprom",   "megacart",
+                                        "janggun",     "seojin",    "korean_188in1", "multicart"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 
@@ -190,15 +190,19 @@ int cogmaster__refusal_board(const uint8_t *image, size_t n)
     return 1;
 }
 
-/* The one refusal that is not a console: the image probes to the Megacart board, which the load
-   refused on a profile other than the SC-3000. Prints nothing. */
-int cogmaster__megacart_refused(const uint8_t *image, size_t n)
+/* The one refusal that is not a console: the image probes to a Survivors board, which the load
+   refused on a profile other than the SC-3000. Returns that board, or 0. Prints nothing. */
+uint32_t cogmaster__survivors_refused(const uint8_t *image, size_t n)
 {
     cogmaster_cart_info info;
     memset(&info, 0, sizeof info);
     info.size = (uint32_t)sizeof info;
-    return cogmaster_probe(image, n, &info) == COGMASTER_STATUS_OK &&
-           info.board == COGMASTER_BOARD_MEGACART;
+    if (cogmaster_probe(image, n, &info) != COGMASTER_STATUS_OK) {
+        return 0u;
+    }
+    return info.board == COGMASTER_BOARD_MEGACART || info.board == COGMASTER_BOARD_MULTICART
+               ? info.board
+               : 0u;
 }
 
 /* The table's raw intent: a pad for any code other than the paddle, the sports pad and the
@@ -264,10 +268,11 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
            info.unsupported_reason, default_name(info.default_port1),
            default_name(info.default_port2));
     /* The probe resolves no profile, so it reports only the RAM a board answers as the CPU's whole
-       window. The Megacart's 32 KiB of cartridge RAM is allocated in src/cart.c and answered at
-       $8000-$FFFF in src/bus.c; every other board reports 0 because the SG-1000 window boards all
-       probe as COGMASTER_BOARD_ROM_ONLY. */
-    printf("ram_size=%lu\n", info.board == COGMASTER_BOARD_MEGACART ? 32768ul : 0ul);
+       window. A Survivors board's 32 KiB of cartridge RAM is allocated in src/cart.c and answered
+       at $8000-$FFFF in src/bus.c; every other board reports 0 because the SG-1000 window boards
+       all probe as COGMASTER_BOARD_ROM_ONLY. */
+    unsigned long multicart_ram = info.board == COGMASTER_BOARD_MULTICART ? 32768ul : 0ul;
+    printf("ram_size=%lu\n", info.board == COGMASTER_BOARD_MEGACART ? 32768ul : multicart_ram);
     if (st == COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD ||
         st == COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE) {
         return COGMASTER__EXIT_REFUSED;

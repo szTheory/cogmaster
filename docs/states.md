@@ -155,9 +155,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 20 pairs with behaviour revision 32. Both numbers are in the header, and a state loads only
+State format 20 pairs with behaviour revision 33. Both numbers are in the header, and a state loads only
 into the exact pair; a format or behaviour bump refuses older state bytes. Record format 20 with
-behaviour revision 32 together once, as this section does.
+behaviour revision 33 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
@@ -183,17 +183,18 @@ header does not know stays at the zero you wrote.
   the state calls and `cogmaster_get_system_ram`; API 16 adds `COGMASTER_MACHINE_SG1000`; API 21 adds
   `COGMASTER_MACHINE_SC3000`; API 22 adds the `keys[3]` keyboard-matrix bitmap and the public key input;
   API 23 adds `COGMASTER_BOARD_MEGACART`; API 24 adds `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN`
-  and `COGMASTER_BOARD_KOREAN_188`. See
+  and `COGMASTER_BOARD_KOREAN_188`; API 25 adds `COGMASTER_BOARD_MULTICART`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 32 changed rendering, input, sound, fault recording, the SG-1000 status bits,
+- Behaviour revisions 10 to 33 changed rendering, input, sound, fault recording, the SG-1000 status bits,
   the BIOS window and its page registers, and the sprite state that this format carries, and revision 29
   adds the SC-3000 machine, its PAL timing and the PAL lift for the SG-1000 family, revision 30 adds
   its keyboard matrix and the writable PPI, revision 31 adds the Megacart board, its I/O latch and
-  its 32 KiB ROM window, and routes a Game Gear's `$FFFC-$FFFF` writes through the Sega mapper, and
+  its 32 KiB ROM window, and routes a Game Gear's `$FFFC-$FFFF` writes through the Sega mapper,
   revision 32 adds the Korean Janggun board, its four 8 KiB bank registers and its bit-reversed read
-  (the Seo Jin and 188-in-1 boards share this revision); [video](hardware/video.md),
+  (the Seo Jin and 188-in-1 boards share this revision), and revision 33 adds the MkII Multicart,
+  its I/O latch and its 32 KiB RAM window; [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 
 State format 10 saved battery generations; from format 18 the generation is derived on apply as above, so

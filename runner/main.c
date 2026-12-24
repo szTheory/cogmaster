@@ -249,8 +249,8 @@ static int load_status(cogmaster_status st, const uint8_t *image, size_t image_s
     case COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE:
         fprintf(stderr,
                 "cogmaster-run: unsupported: an image of %lu bytes; the body after any 512-byte "
-                "copier header must be 1024 bytes to 4 MiB, where an exact 2 MiB body is refused "
-                "by name and an exact 4 MiB body is the Megacart\n",
+                "copier header must be 1024 bytes to 4 MiB, where an exact 2 MiB body is the "
+                "MkII Multicart and an exact 4 MiB body is the Megacart\n",
                 (unsigned long)image_size);
         return COGMASTER__EXIT_REFUSED;
     case COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD:
@@ -258,17 +258,19 @@ static int load_status(cogmaster_status st, const uint8_t *image, size_t image_s
             fprintf(stderr, "cogmaster-run: unsupported: the cartridge's board\n");
         }
         return COGMASTER__EXIT_REFUSED;
-    case COGMASTER_STATUS_ERR_PROFILE_REJECTED:
-        /* The Megacart's refusal is its own cause, not a console that was never made: the same
+    case COGMASTER_STATUS_ERR_PROFILE_REJECTED: {
+        /* A Survivors board's refusal is its own cause, not a console that was never made: the same
            machine/region/FM setting loads every other SC-3000 image. */
-        if (image != NULL && cogmaster__megacart_refused(image, image_size)) {
-            fprintf(stderr, "cogmaster-run: unsupported: the Megacart is accepted on the SC-3000 "
-                            "only\n");
+        uint32_t survivor = image != NULL ? cogmaster__survivors_refused(image, image_size) : 0u;
+        if (survivor != 0u) {
+            fprintf(stderr, "cogmaster-run: unsupported: the %s is accepted on the SC-3000 only\n",
+                    survivor == COGMASTER_BOARD_MEGACART ? "Megacart" : "Multicart");
         } else {
             fprintf(stderr, "cogmaster-run: unsupported: no such console was made for this "
                             "machine, region and FM setting\n");
         }
         return COGMASTER__EXIT_REFUSED;
+    }
     default:
         fprintf(stderr, "cogmaster-run: cogmaster_load failed with status %lu\n",
                 (unsigned long)st);

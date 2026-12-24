@@ -227,11 +227,11 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     default:
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
-    /* The Megacart is the SC-3000's own board: every other profile refuses it after the machine
-       switch and before the copy, so a refused load allocates nothing. The probe takes no machine,
-       so the refusal is a status rather than a string. */
-    if (has_image && probe.board == COGMASTER__BOARD_MEGACART &&
-        machine != COGMASTER_MACHINE_SC3000) {
+    /* The Survivors boards are the SC-3000's own: every other profile refuses them after the
+       machine switch and before the copy, so a refused load allocates nothing. The probe takes no
+       machine, so the refusal is a status rather than a string. */
+    if (has_image && machine != COGMASTER_MACHINE_SC3000 &&
+        (probe.board == COGMASTER__BOARD_MEGACART || probe.board == COGMASTER__BOARD_MULTICART)) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
     /* A BIOS belongs to a machine: a 1 KiB image only on the Game Gear, and the 8, 128 and 256 KiB
@@ -510,16 +510,18 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     /* The writable RAM the CPU sees at $C000-$FFFF. On every profile that is the
        machine's inline work RAM. A Dahjee B SG-1000 cartridge replaces that window
        with its own 8 KiB buffer (src/bus.c, sg_window_at), so the accessor must
-       return that buffer or a host would patch memory the CPU never reads; a
-       Megacart's 32 KiB of cartridge RAM is the whole $8000-$FFFF window
-       (src/bus.c, megacart_window_at), shadowing the SC-3000's 2 KiB. The work
+       return that buffer or a host would patch memory the CPU never reads; a Survivors board's
+       32 KiB of cartridge RAM is the whole $8000-$FFFF window (src/bus.c, survivors_window_at),
+       shadowing the SC-3000's 2 KiB. The work
        RAM pointer lives from create to destroy; a board's cartridge RAM is
        stable across a state load and both resets but not across a new load,
        which frees and reallocates the cartridge buffer. The pointer is copied,
        not cast, to discard const for this intentionally mutable view. */
     uint8_t *writable;
     const uint8_t *base;
-    if (m->cart.board == COGMASTER__BOARD_MEGACART && m->cart.ram != NULL) {
+    if ((m->cart.board == COGMASTER__BOARD_MEGACART ||
+         m->cart.board == COGMASTER__BOARD_MULTICART) &&
+        m->cart.ram != NULL) {
         base = m->cart.ram;
         *length = m->cart.ram_size;
     } else if (m->cart.sg_window == COGMASTER__SG_WINDOW_DAHJEE_B && m->cart.ram != NULL) {

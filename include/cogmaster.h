@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 24
+#define COGMASTER_API_VERSION 25
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 32
+#define COGMASTER_BEHAVIOUR_REVISION 33
 #define COGMASTER_STATE_FORMAT_VERSION 20
 
 typedef uint32_t cogmaster_status;
@@ -90,6 +90,7 @@ typedef struct cogmaster_battery {
 #define COGMASTER_BOARD_JANGGUN 12u     /* six 8 KiB banks, four registers, a reversed read */
 #define COGMASTER_BOARD_SEOJIN 13u      /* $FFF0 game select, first 1 KiB, inverted read */
 #define COGMASTER_BOARD_KOREAN_188 14u  /* one 8 KiB base register, static first 16 KiB */
+#define COGMASTER_BOARD_MULTICART 15u   /* SC-3000 2 MiB board with an I/O latch and 32 KiB SRAM */
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u
