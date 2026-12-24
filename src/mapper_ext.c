@@ -18,7 +18,9 @@
 #define EXT_BANK_BITS 13u
 #define EXT_BANK_MASK 0x1FFFu
 
-/* The 8 KiB bank number i reduced onto the image; 0 when there is no image. */
+/* The 8 KiB bank number i reduced onto the image; 0 when there is no image. The probe and the
+   catalogue cap a mapper body at 1 MiB, so n is at most 128 and the uint8_t return holds every
+   reduced bank. */
 static uint8_t ext_bank(const cogmaster *m, uint32_t i)
 {
     uint32_t n = 2u * m->cart.pages;

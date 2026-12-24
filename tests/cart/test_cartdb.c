@@ -37,8 +37,9 @@ static const struct cogmaster__cart_fact *find_hex(const char *hex)
    is at most 48 KiB. The Sega and Codemasters boards need no 8 KiB multiple:
    17 Game Gear rows on the Sega board measure 514313 to 524282 bytes on the
    pinned data. The Megacart is exactly 4 MiB on its own board and the two
-   Multicart rows are exactly 2 MiB in slot 23; every other row is at most
-   1 MiB, which the default arm enforces. */
+   Multicart rows are exactly 2 MiB in slot 23; every other row, including the
+   Korean-family arms below, is at most 1 MiB, and each arm that has no other
+   upper bound states that cap. */
 static int row_fits(const struct cogmaster__cart_fact *row)
 {
     uint32_t n = row->bytes;
@@ -52,7 +53,7 @@ static int row_fits(const struct cogmaster__cart_fact *row)
     case COGMASTER_BOARD_KOREAN:
     case COGMASTER_BOARD_4PAK:
     case COGMASTER_BOARD_SEOJIN:
-        return n % 16384u == 0u;
+        return n % 16384u == 0u && n <= 1048576u;
     case COGMASTER_BOARD_KOREAN_NB:
         return n % 8192u == 0u && n <= 49152u;
     case COGMASTER_BOARD_HICOM:
@@ -62,9 +63,9 @@ static int row_fits(const struct cogmaster__cart_fact *row)
     case COGMASTER_BOARD_NEMESIS:
         return n == 131072u;
     case COGMASTER_BOARD_JANGGUN:
-        return n % 8192u == 0u;
+        return n % 8192u == 0u && n <= 1048576u;
     case COGMASTER_BOARD_KOREAN_188:
-        return n % 8192u == 0u;
+        return n % 8192u == 0u && n <= 1048576u;
     default:
         return n <= 1048576u;
     }

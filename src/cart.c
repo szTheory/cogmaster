@@ -402,6 +402,14 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     read_header(b, body, out);
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
+        /* The catalogue identifies the body before the size gate below, so a hash-identified
+           board must take the same 1 MiB refusal here. The Megacart (4 MiB) and the MkII
+           Multicart (2 MiB, slot 23) are the two rows that are not Sega mapper boards; every
+           other board a mapper arm serves addresses at most 1 MiB. */
+        if (fact->board != COGMASTER_BOARD_MEGACART && fact->slot != 23u &&
+            body > CART_MAPPER_BODY_MAX) {
+            return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
+        }
         return cogmaster__cart_fact_to_info(fact, out);
     }
     /* The SC-3000's own two boards are decided by the body's exact length: the 4 MiB Megacart and
