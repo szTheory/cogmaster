@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/szTheory/cogmaster/compare/v0.40.1...v0.41.0) (2026-12-24)
+
+
+### Features
+
+* **boards:** run the Korean Janggun, Seo Jin and 188-in-1 boards ([#182](https://github.com/szTheory/cogmaster/issues/182)) ([d080505](https://github.com/szTheory/cogmaster/commit/d0805058a4f0c3d2ec77d52bdc55b61d548f4d19))
+
 ## [0.40.1](https://github.com/szTheory/cogmaster/compare/v0.40.0...v0.40.1) (2026-12-24)
 
 
