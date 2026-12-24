@@ -116,6 +116,12 @@ cart.megacart.refusals	cart,portable
 cart.megacart.reset	cart,portable
 cart.megacart.state	cart,portable
 cart.megacart.window	cart,portable
+cart.multicart.latch	cart,portable
+cart.multicart.limits	cart,portable
+cart.multicart.load	cart,portable
+cart.multicart.refusals	cart,portable
+cart.multicart.state	cart,portable
+cart.multicart.window	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
@@ -339,6 +345,7 @@ fixtures.mapper_sega	fixtures,portable
 fixtures.mapper_zemina	fixtures,portable
 fixtures.megacart_4m.mailbox	fixtures,portable
 fixtures.megacart_4m.menu	fixtures,portable
+fixtures.multicart_2m.mailbox	fixtures,portable
 fixtures.paddle.control.degrade	fixtures,portable
 fixtures.paddle.control.dropped_delta	fixtures,portable
 fixtures.paddle.control.frozen	fixtures,portable

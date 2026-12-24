@@ -23,4 +23,9 @@
    instance. */
 #define STATE_MEGACART_SIZE 320228u
 
+/* MkII Multicart: the SC-3000 base plus the board's 32 KiB of cartridge RAM.
+   The layout is identical to the Megacart's, so the value is the same; measured
+   2026-12-24 from build/ci/libcogmaster.a on a fresh 2 MiB Multicart instance. */
+#define STATE_MULTICART_SIZE 320228u
+
 #endif /* COGMASTER_STATE_SIZE_H */

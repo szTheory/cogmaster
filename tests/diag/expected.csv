@@ -705,3 +705,11 @@ megacart_4m,05:distinct_blocks,sc3000,0080,derived,128 blocks over 256 values: e
 megacart_4m,06:half0_count,sc3000,0080,derived,blocks 0-63 name EPROM half 0 so 128 of the 256 values read half 0
 megacart_4m,07:half1_count,sc3000,0080,derived,blocks 64-127 name EPROM half 1 so 128 of the 256 values read half 1
 megacart_4m,08:top_byte,sc3000,00A5,derived,block 127's $7FFF is the image's last byte $A5: a wrong block reads another stamp byte and a read past the image returns $FF
+multicart_2m,01:reset_block,sc3000,003F,derived,MAME src/devices/bus/sega8/rom.cpp device_reset at pin 1d7a454ed79e sets the latch to $FF (BSD-3-Clause): power-on selects block 63 the top 32 KiB of the second EPROM and block 63's $0000 holds $3F
+multicart_2m,02:d7_disabled_63,sc3000,0000,derived,the stamps are the ground truth: every latch value with D7 clear must read block 63 whatever D0-D6 say because D7 is the latch enable and not an address bit (MAME write_io at the pin and the manual's Q7 row). the sweep counts the 128 such values whose stamp is not $3F
+multicart_2m,03:d5_mismatches,sc3000,0000,derived,the stamps are the ground truth: every latch value and its v ^ $20 partner must read the same block because Q5 is not connected to anything (the manual's Q5 row and MAME write_io at the pin). the sweep counts the disagreements
+multicart_2m,04:d6_plus32,sc3000,0001,derived,D6 is the ROM 0/1 select (the manual's Q6 row and MAME write_io at the pin): a D7-set value and its D6 partner differ by exactly 32 so the sweep reports 1 when every pair holds
+multicart_2m,05:distinct_blocks,sc3000,0040,derived,64 blocks over 256 values: every D7-set value reaches one of the 64 blocks and the D7-clear values all land on block 63 so the count of distinct blocks is $40
+multicart_2m,06:half0_count,sc3000,0040,derived,blocks 0-31 name EPROM half 0 so 64 of the 256 values read half 0: the 64 D7-set values with D6 clear
+multicart_2m,07:half1_count,sc3000,00C0,derived,blocks 32-63 name EPROM half 1 so 192 of the 256 values read half 1: the 64 D7-set values with D6 set and the 128 D7-clear values which all land on block 63
+multicart_2m,08:top_byte,sc3000,005A,derived,block 63's $7FFF is the image's last byte $5A: a wrong block reads another stamp byte and a read past the image returns $FF

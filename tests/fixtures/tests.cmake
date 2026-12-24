@@ -1539,15 +1539,15 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m janggun seojin korean_188)
+    megacart_4m multicart_2m janggun seojin korean_188)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart and the 512 KiB Janggun and Seo Jin images are cartridge bodies with no ROM
-  # header, so they are named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them,
-  # while scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built
-  # only and never committed.
-  if(name STREQUAL "megacart_4m" OR name STREQUAL "janggun" OR name STREQUAL "seojin" OR
-     name STREQUAL "korean_188")
+  # The 4 MiB Megacart, the 2 MiB MkII Multicart and the 512 KiB Janggun and Seo Jin images are
+  # cartridge bodies with no ROM header, so they are named .bin: tests/cmake/hashes.cmake globs only
+  # .sms/.gg/.sg and skips them, while scripts/fixture-registers.sh globs .bin and requires them in
+  # both registers. All are built only and never committed.
+  if(name STREQUAL "megacart_4m" OR name STREQUAL "multicart_2m" OR name STREQUAL "janggun" OR
+     name STREQUAL "seojin" OR name STREQUAL "korean_188")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -3066,6 +3066,23 @@ cogmaster_add_test(NAME fixtures.megacart_4m.mailbox
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DSAVE_DIR=${fixtures_out}/megacart_save
     -DOUT=${fixtures_out}/megacart_4m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 30)
+
+# Fault prevented: a MkII Multicart latch, block formula or 32 KiB window that is right for one value
+# and wrong for another, or a power-on block other than 63. The 2 MiB image's digest is checked
+# against tests/built/expected.txt, then its 256-value OUT sweep reports the power-on block, the
+# D7-enable/D5-unconnected/D6-half stamp relations, the distinct-block and per-half counts and the
+# $5A top-of-image marker. Every record is judged against the stamp-relational rows in
+# tests/diag/expected.csv; the oracle never recomputes the block formula. The --save-dir leg fails if
+# the board's NONE persistence writes a .srm file.
+# Timeout: 30 s floor; one 8-frame run of a 2 MiB image (the mailbox reads done at frame 5), provisional.
+cogmaster_add_test(NAME fixtures.multicart_2m.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=multicart_2m -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/multicart_2m.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DSAVE_DIR=${fixtures_out}/multicart_save
+    -DOUT=${fixtures_out}/multicart_2m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
 
 # The two-entry menu's input scripts: exactly COGMASTER_MEGACART_MENU_FRAMES
