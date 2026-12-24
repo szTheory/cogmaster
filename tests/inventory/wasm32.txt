@@ -96,6 +96,9 @@ bus.sg.sc3000_map	bus,portable
 bus.sg.sc3000_ram	bus,portable
 bus.sg.tie	bus,portable
 bus.stamps	bus,portable
+cart.basic3.map	cart,portable
+cart.basic3.state	cart,portable
+cart.basic3.window	cart,portable
 cart.cardcatcher.map	cart,portable
 cart.cardcatcher.state	cart,portable
 cart.database	cart,portable
@@ -127,6 +130,9 @@ cart.multicart.load	cart,portable
 cart.multicart.refusals	cart,portable
 cart.multicart.state	cart,portable
 cart.multicart.window	cart,portable
+cart.music_editor.map	cart,portable
+cart.music_editor.state	cart,portable
+cart.music_editor.window	cart,portable
 cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
@@ -243,6 +249,7 @@ fault.not_faults	bus,portable
 fault.rom_write	bus,portable
 fault.unmapped_read	bus,portable
 fault.unmapped_write	bus,portable
+fixtures.basic3.mailbox	fixtures,portable
 fixtures.bios_gg.cart_pin	fixtures,portable
 fixtures.bios_gg.control.handoff	fixtures,portable
 fixtures.bios_gg.hash	fixtures,portable
@@ -352,6 +359,7 @@ fixtures.mapper_zemina	fixtures,portable
 fixtures.megacart_4m.mailbox	fixtures,portable
 fixtures.megacart_4m.menu	fixtures,portable
 fixtures.multicart_2m.mailbox	fixtures,portable
+fixtures.music_editor.mailbox	fixtures,portable
 fixtures.paddle.control.degrade	fixtures,portable
 fixtures.paddle.control.dropped_delta	fixtures,portable
 fixtures.paddle.control.frozen	fixtures,portable

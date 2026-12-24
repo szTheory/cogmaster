@@ -40,7 +40,7 @@ struct slot {
 };
 /* The reason a slot carries while its board is being built; no row may ship with it. */
 #define NOT_YET "mapper arm not present"
-/* The SG-1000 board slots the core does not model: the Card Catcher, Level 3 and Terebi Oekaki. */
+/* The SG-1000 board slots the core does not model: the Terebi Oekaki. */
 #define SG1000 "SG-1000 board not modelled"
 static const struct slot slots[] = {
     {"codemasters", 1u, COGMASTER_BOARD_CODEMASTERS, ""},
@@ -51,7 +51,7 @@ static const struct slot slots[] = {
     {"castle", 6u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typea", 7u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typeb", 8u, COGMASTER_BOARD_ROM_ONLY, ""},
-    {"level3", 9u, 0u, SG1000},
+    {"level3", 9u, COGMASTER_BOARD_BASIC_L3, ""},
     {"othello", 10u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"terebi", 11u, 0u, SG1000},
     {"4pak", 12u, COGMASTER_BOARD_4PAK, ""},
@@ -66,6 +66,7 @@ static const struct slot slots[] = {
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
     {"megacart", 22u, 11u, ""},
     {"multicart", 23u, COGMASTER_BOARD_MULTICART, ""},
+    {"music_editor", 24u, COGMASTER_BOARD_MUSIC_EDITOR, ""},
 };
 #define SLOTS (sizeof slots / sizeof slots[0])
 static uint32_t slot_seen[SLOTS], slot_emitted[SLOTS];
@@ -87,6 +88,8 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_KOREAN_188] = "korean_188in1",
     [COGMASTER_BOARD_MULTICART] = "multicart",
     [COGMASTER_BOARD_CARDCATCHER] = "cardcatcher",
+    [COGMASTER_BOARD_BASIC_L3] = "level3",
+    [COGMASTER_BOARD_MUSIC_EDITOR] = "music_editor",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 
@@ -189,10 +192,10 @@ static uint32_t controller(const char *value)
 
 /* Every slot and default-controller feature of one software record, before
    any multipart or compound exclusion, so the counts see excluded records and
-   an unknown value stops the run. The SC-3000 list's slots map only megacart
-   and multicart through the table; its other values (level3, music_editor,
-   othello) name boards the core does not model, so they are not counted and
-   the record keeps slot 0. */
+   an unknown value stops the run. The SC-3000 list's slots map megacart,
+   multicart, level3 and music_editor through the table; its other values
+   (othello) name a window the core already models on the ROM-only board, so
+   they are not counted and the record keeps slot 0. */
 static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
 {
     uint32_t counted = 0;
@@ -211,7 +214,8 @@ static void scan_features(char *p, uint32_t *ctrl1, uint32_t *ctrl2, int sc)
         (void)attr(t, "name", name, sizeof name);
         (void)attr(t, "value", value, sizeof value);
         if (!shared && !strcmp(name, "slot")) {
-            if (sc && strcmp(value, "megacart") && strcmp(value, "multicart"))
+            if (sc && strcmp(value, "megacart") && strcmp(value, "multicart") &&
+                strcmp(value, "level3") && strcmp(value, "music_editor"))
                 continue;
             const struct slot *s = find_slot(value);
             if (!(counted & 1u << s->id)) {
@@ -480,9 +484,11 @@ static void parse(char *s)
             f.board = 0u;
         if (sc)
             f.board = COGMASTER_BOARD_ROM_ONLY;
-        /* The two SC-3000 slot values the table maps: megacart is the modelled board and
-           multicart its named refusal. Every other SC slot value keeps the ROM-only board. */
-        int sc_mapped = sc && *slot && (!strcmp(slot, "megacart") || !strcmp(slot, "multicart"));
+        /* The SC-3000 slot values the table maps: megacart, multicart, level3 and music_editor.
+           Every other SC slot value keeps the ROM-only board. */
+        int sc_mapped = sc && *slot &&
+                        (!strcmp(slot, "megacart") || !strcmp(slot, "multicart") ||
+                         !strcmp(slot, "level3") || !strcmp(slot, "music_editor"));
         if (*slot && (!sc || sc_mapped)) {
             const struct slot *row = find_slot(slot);
             f.slot = row->id;
@@ -499,6 +505,11 @@ static void parse(char *s)
                RAM the load never provides. */
             if (row->board == COGMASTER_BOARD_SEOJIN)
                 f.declared = 0u;
+            /* The Music Editor rows declare MAME's 10240-byte ram_alloc(0x2800), but the modelled
+               board installs the 8 KiB window only: the 2 KiB at $C000-$C3FF is deliberately not
+               installed, so the row must not advertise RAM the load never provides. */
+            if (row->board == COGMASTER_BOARD_MUSIC_EDITOR)
+                f.declared = 8192u;
         }
         if (!sc && (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE)) {
             if (*slot)

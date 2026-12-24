@@ -33,7 +33,7 @@ every other field filled when no supported board fits.
 | `product_code`, `version` | the product number (decimal) and the version nibble |
 | `region_code`, `rom_size_code` | the header's region and size nibbles |
 | `machine_guess`, `region_guess` | the machine and region the region code names (`COGMASTER_MACHINE_*`, `COGMASTER_REGION_*`), or 0; an exact 4 MiB body sets `COGMASTER_MACHINE_SC3000` and region 0 |
-| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10), `COGMASTER_BOARD_MEGACART` (11), COGMASTER_BOARD_JANGGUN (12), COGMASTER_BOARD_SEOJIN (13), COGMASTER_BOARD_KOREAN_188 (14), COGMASTER_BOARD_MULTICART (15) or COGMASTER_BOARD_CARDCATCHER (16); 0 for none |
+| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10), `COGMASTER_BOARD_MEGACART` (11), COGMASTER_BOARD_JANGGUN (12), COGMASTER_BOARD_SEOJIN (13), COGMASTER_BOARD_KOREAN_188 (14), COGMASTER_BOARD_MULTICART (15), COGMASTER_BOARD_CARDCATCHER (16), COGMASTER_BOARD_BASIC_L3 (17) or COGMASTER_BOARD_MUSIC_EDITOR (18); 0 for none |
 | `board_source` | what chose the board: `COGMASTER_BOARD_SOURCE_DB` (1, the table), `COGMASTER_BOARD_SOURCE_HEADER` (2), `COGMASTER_BOARD_SOURCE_HEURISTIC` (3, the scan) or `COGMASTER_BOARD_SOURCE_DEFAULT` (4, a size rule or no sign of another board); 0 when no board was chosen |
 | `board_candidate` | the board the scan pointed at, 0 for none; named even when the scan refused |
 | `scan_sega`, `scan_candidate`, `scan_runner_up` | store sites counted for the Sega registers, for the leading family and for the runner-up; 0 when the scan did not run |
@@ -172,9 +172,9 @@ report `COGMASTER_BOARD_ROM_ONLY`, and the machine stays `COGMASTER_MACHINE_SG10
 API and the state layout do not change.
 
 The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
-three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above;
-only the BASIC Level III and Music Editor boards remain
-outside the model. The other three SG-1000 boards remain unsupported, below. Sources: preparation
+three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above; its
+BASIC Level III rows now run on the BASIC Level 3 board and its Music Editor rows on the Music Editor
+board, both described below. The Terebi Oekaki remains unsupported, below. Sources: preparation
 SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
 PROVENANCE.
 
@@ -211,6 +211,26 @@ the board designer's `SC3000Multicart_User_Manual_v1_01c.pdf` V1.01 pp.15-16 con
 its two worked examples; ares has no Multicart board and MEKA was not opened. The board is accepted
 on the SC-3000 profile only.
 
+## SC-3000 BASIC Level 3
+
+The BASIC Level 3 cartridge (`COGMASTER_BOARD_BASIC_L3`, 17) is ROM at `$0000`-`$7FFF` with 32 KiB of
+cartridge RAM answering `$8000`-`$FFFF`: the lower 16 KiB through the cartridge path and the upper 16 KiB in
+place of the console's own 2 KiB, so `$8000` and `$C000` are independent and `$C800` is not a mirror of
+`$C000`. `cogmaster_get_system_ram` returns the board's 32 KiB. The board is found by the 29 ASCII bytes
+`SC-3000 BASIC Level 3 ver 1.0` at body `$6A20`, or by a table row. MAME's own comment is a question and is
+recorded as its guess: "BASIC Level III cart featured 32K of oncart RAM, mapped at 0x8000-0xffff?"; its read
+and write comments still say 8K while the code masks 32 KiB. Source: MAME's `src/devices/bus/sega8/rom.cpp`
+at the pin in PROVENANCE (BSD-3-Clause).
+
+## SC-3000 Music Editor
+
+The Music Editor (`COGMASTER_BOARD_MUSIC_EDITOR`, 18) maps 8 KiB of read/write RAM at `$8000`-`$9FFF` with
+the ROM above it, and the ROM is a modulo mirror (`m_rom[offset % m_rom_size]`), so a 32 KiB body reads its
+second 16 KiB at `$A000`-`$BFFF`. The 2 KiB MAME places at `$C000`-`$C3FF` is deliberately not installed,
+because MAME's own source asks "or should it simply go to the 2K of SC3000 RAM???": the console's own 2 KiB
+keeps `$C000`-`$FFFF`. The board is found by `PIANO` or `music` at body `$0841`, or by a table row. Source:
+MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause).
+
 The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one of eight keyboard
 rows and ports A and B return its twelve columns, with row 7 returning the two gamepads instead. The
 matrix, the ghosting model and the sources are in [hardware/keyboard.md](hardware/keyboard.md).
@@ -221,11 +241,8 @@ A table row can name a cartridge this core does not run. The probe returns the u
 `board` 0, the slot's number in `unsupported_id` and `<slot>: <reason>` in `unsupported_reason`, and the runner
 turns that status into exit 77. The slots and their reasons as the table states them:
 
-- **SG-1000 boards** (BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
-  the four RAM-window boards above are emulated; the BASIC Level 3 board and the Terebi
-  Oekaki board are not.
-- **SC-3000 boards** (BASIC Level III, Music Editor): the BASIC Level III and Music
-  Editor rows run on the ROM-only board with the 2 KiB window where they declare one.
+- **SG-1000 boards** (Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs, the four RAM-window boards
+  above are emulated, and the Terebi Oekaki board is not.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.
@@ -256,7 +273,8 @@ API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
 API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHINE_SC3000`; API 22
 appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`;
 API 24 appends `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN` and `COGMASTER_BOARD_KOREAN_188`;
-API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARDCATCHER`.
+API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARDCATCHER`,
+`COGMASTER_BOARD_BASIC_L3` and `COGMASTER_BOARD_MUSIC_EDITOR`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and

@@ -411,12 +411,13 @@ static void eeprom_io(struct cogmaster__sio *io, struct cogmaster__eeprom *e)
    The table is indexed by board and sized by the board count, so a board appended after 188-in-1
    fails the assertion below until it is classified here: an omission cannot be silent. */
 static const uint8_t mapper_bank8_boards[] = {
-    [COGMASTER__BOARD_KOREAN] = 1u,      [COGMASTER__BOARD_KOREAN_NB] = 1u,
-    [COGMASTER__BOARD_HICOM] = 1u,       [COGMASTER__BOARD_ZEMINA] = 1u,
-    [COGMASTER__BOARD_NEMESIS] = 1u,     [COGMASTER__BOARD_4PAK] = 1u,
-    [COGMASTER__BOARD_JANGGUN] = 1u,     [COGMASTER__BOARD_SEOJIN] = 1u,
-    [COGMASTER__BOARD_KOREAN_188] = 1u,  [COGMASTER__BOARD_MULTICART] = 0u,
-    [COGMASTER__BOARD_CARDCATCHER] = 0u,
+    [COGMASTER__BOARD_KOREAN] = 1u,       [COGMASTER__BOARD_KOREAN_NB] = 1u,
+    [COGMASTER__BOARD_HICOM] = 1u,        [COGMASTER__BOARD_ZEMINA] = 1u,
+    [COGMASTER__BOARD_NEMESIS] = 1u,      [COGMASTER__BOARD_4PAK] = 1u,
+    [COGMASTER__BOARD_JANGGUN] = 1u,      [COGMASTER__BOARD_SEOJIN] = 1u,
+    [COGMASTER__BOARD_KOREAN_188] = 1u,   [COGMASTER__BOARD_MULTICART] = 0u,
+    [COGMASTER__BOARD_CARDCATCHER] = 0u,  [COGMASTER__BOARD_BASIC_L3] = 0u,
+    [COGMASTER__BOARD_MUSIC_EDITOR] = 0u,
 };
 _Static_assert(sizeof mapper_bank8_boards / sizeof mapper_bank8_boards[0] == COGMASTER__BOARD_COUNT,
                "a board appended after 188-in-1 must be classified in mapper_bank8_boards");

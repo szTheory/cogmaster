@@ -95,6 +95,19 @@ typedef struct cogmaster_battery {
    $FF; there is no register (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e,
    BSD-3-Clause). */
 #define COGMASTER_BOARD_CARDCATCHER 16u
+/* SC-3000 BASIC Level 3: ROM at $0000-$7FFF and 32 KiB of cartridge RAM answering $8000-$FFFF,
+   the lower 16 KiB through the cartridge read path and the upper 16 KiB in place of the console's
+   own 2 KiB (MAME sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e,
+   BSD-3-Clause). MAME's own comment is a question and is recorded as its guess: "BASIC Level III
+   cart featured 32K of oncart RAM, mapped at 0x8000-0xffff?"; its read and write comments still say
+   8K while the code masks 32 KiB. */
+#define COGMASTER_BOARD_BASIC_L3 17u
+/* SC-3000 Music Editor: 8 KiB of read/write RAM at $8000-$9FFF with the ROM above it, modelled on
+   that window only. MAME places a further 2 KiB at $C000-$C3FF, but its own source asks "or should
+   it simply go to the 2K of SC3000 RAM???", so that 2 KiB is deliberately not installed and the
+   console's own 2 KiB keeps $C000-$FFFF (MAME sega8_music_editor_device,
+   src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause). */
+#define COGMASTER_BOARD_MUSIC_EDITOR 18u
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u

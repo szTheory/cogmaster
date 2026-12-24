@@ -1539,16 +1539,18 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher)
+    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher basic3 music_editor)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart, the 2 MiB MkII Multicart, the 512 KiB Janggun and Seo Jin images and the
-  # 64 KiB Card Catcher image are cartridge bodies with no ROM header, so they are named .bin:
+  # The 4 MiB Megacart, the 2 MiB MkII Multicart, the 512 KiB Janggun and Seo Jin images, the
+  # 64 KiB Card Catcher image and the 32 KiB BASIC Level 3 and Music Editor images are cartridge
+  # bodies with no ROM header, so they are named .bin:
   # tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them, while
   # scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built only
   # and never committed.
   if(name STREQUAL "megacart_4m" OR name STREQUAL "multicart_2m" OR name STREQUAL "janggun" OR
-     name STREQUAL "seojin" OR name STREQUAL "korean_188" OR name STREQUAL "cardcatcher")
+     name STREQUAL "seojin" OR name STREQUAL "korean_188" OR name STREQUAL "cardcatcher" OR
+     name STREQUAL "basic3" OR name STREQUAL "music_editor")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -3102,6 +3104,36 @@ cogmaster_add_test(NAME fixtures.cardcatcher.mailbox
     -DIMAGE=${COGMASTER_FIXTURES_DIR}/cardcatcher.bin
     -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
     -DOUT=${fixtures_out}/cardcatcher.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: a BASIC Level 3 window that answers ROM instead of the board's 32 KiB of RAM, a
+# window whose two 16 KiB halves are the console's 2 KiB mirror, a window that stops before $FFFF,
+# or a board that runs the image as ROM-only. The image's digest is registered in
+# tests/built/expected.txt; its eight records then report the ROM window's two edge bytes, the four
+# RAM round-trips and the two independence pairs. Every record is judged against the rows in
+# tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 32 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.basic3.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=basic3 -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/basic3.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/basic3.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
+
+# Fault prevented: an 8 KiB window that is read-only or stops before $9FFF, a window that reaches
+# $A000-$BFFF or masks by the console's 2 KiB, a ROM arm that answers $FF instead of mirroring, or a
+# board that shadows the console's work RAM at $C000-$FFFF. The image's digest is registered in
+# tests/built/expected.txt; its eight records then report the ROM window's two bytes, the two RAM
+# round-trips, the 8 KiB independence pair, the ROM's non-write, the work-RAM round-trip and the
+# console's 2 KiB mirror pair. Every record is judged against the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 32 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.music_editor.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=music_editor -DMACHINE=sc3000
+    -DPROFILE=sc3000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/music_editor.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/music_editor.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 20)
 # The two-entry menu's input scripts: exactly COGMASTER_MEGACART_MENU_FRAMES
 # records each, the first holding button 1 (block 0) or button 2 (block 64) and

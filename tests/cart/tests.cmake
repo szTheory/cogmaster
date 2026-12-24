@@ -256,3 +256,36 @@ cogmaster_add_test(NAME cart.cardcatcher.map
 cogmaster_add_test(NAME cart.cardcatcher.state
   COMMAND cogmaster-test-cardcatcher ${PROJECT_BINARY_DIR}/fixtures/cardcatcher.bin state
   LABELS cart portable TIMEOUT 10)
+
+# The SC-3000 BASIC Level 3 cartridge: a 32 KiB headerless body carrying the 29 signature bytes at
+# $6A20 probes as board 17 with its own 32 KiB of cartridge RAM answering $8000-$FFFF, the lower
+# 16 KiB through the cartridge path and the upper 16 KiB in place of the console's 2 KiB.
+add_executable(cogmaster-test-basic3 ${CMAKE_CURRENT_LIST_DIR}/test_basic3.c)
+target_include_directories(cogmaster-test-basic3 PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-basic3 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-basic3)
+# Fault prevented: a signature that names the wrong board or machine, a 32 KiB window that stops
+# before $FFFF or answers ROM, an accessor that returns the console's 2 KiB, or a state size that
+# omits the board's RAM.
+# Timeout: 10 s floor; the body is 32 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map window state)
+  cogmaster_add_test(NAME cart.basic3.${case} COMMAND cogmaster-test-basic3 ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()
+
+# The SC-3000 Music Editor: a 32 KiB headerless body carrying "PIANO" at $0841 probes as board 18
+# with 8 KiB of read/write RAM at $8000-$9FFF, a modulo ROM mirror at $A000-$BFFF, and the
+# console's own 2 KiB at $C000-$FFFF, because the 2 KiB MAME places at $C000-$C3FF is deliberately
+# not installed.
+add_executable(cogmaster-test-music_editor ${CMAKE_CURRENT_LIST_DIR}/test_music_editor.c)
+target_include_directories(cogmaster-test-music_editor PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-music_editor PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-music_editor)
+# Fault prevented: a window that reaches $A000-$BFFF or masks by the console's 2 KiB, a ROM arm
+# that answers $FF instead of mirroring, a board that shadows the console's work RAM, an accessor
+# that returns the board's 8 KiB, or a state size that omits the window.
+# Timeout: 10 s floor; the body is 32 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map window state)
+  cogmaster_add_test(NAME cart.music_editor.${case} COMMAND cogmaster-test-music_editor ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()

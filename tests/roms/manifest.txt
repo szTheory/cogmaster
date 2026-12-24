@@ -113,3 +113,5 @@ tests/vectors/z80/sst-sample.bin	https://github.com/SingleStepTests/z80	ebe1875d
 # built: seojin
 # built: korean_188
 # built: cardcatcher
+# built: basic3
+# built: music_editor

@@ -373,8 +373,34 @@ int main(int argc, char **argv)
             CHECK_EQ_U64(card_info.board_source, COGMASTER_BOARD_SOURCE_DB);
             CHECK_EQ_U64(card_info.video_mode, COGMASTER_VIDEO_SMS);
         }
-        static const char *const sg_unsupported[2] = {"level3", "terebi"};
-        for (size_t k = 0; k < 2u; k++) {
+        /* Slot 9 is BASIC Level 3: board 17 with an empty reason, so its two SG rows probe OK on
+           the board and report machine sg. */
+        {
+            const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("level3");
+            CHECK(slot != NULL);
+            if (slot != NULL) {
+                CHECK_EQ_U64(slot->board, COGMASTER_BOARD_BASIC_L3);
+                CHECK(slot->reason[0] == 0);
+                uint32_t rows = 0u;
+                for (size_t i = 0;; i++) {
+                    const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
+                    if (row == NULL)
+                        break;
+                    if (row->slot != slot->id || !(row->flags & 1u) || row->machine != 0u)
+                        continue;
+                    CHECK_EQ_U64(row->board, COGMASTER_BOARD_BASIC_L3);
+                    cogmaster_cart_info info = {0};
+                    info.size = sizeof info;
+                    CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &info), COGMASTER_STATUS_OK);
+                    CHECK_EQ_U64(info.machine_guess, COGMASTER_MACHINE_SG1000);
+                    CHECK_EQ_U64(info.board, COGMASTER_BOARD_BASIC_L3);
+                    rows++;
+                }
+                CHECK_EQ_U64(rows, 2u);
+            }
+        }
+        static const char *const sg_unsupported[1] = {"terebi"};
+        for (size_t k = 0; k < 1u; k++) {
             const struct cogmaster__cart_slot *slot =
                 cogmaster__cartdb_slot_named(sg_unsupported[k]);
             CHECK(slot != NULL);
@@ -397,8 +423,31 @@ int main(int argc, char **argv)
             }
         }
     }
+    /* The SC-3000 rows that ran on the ROM-only fallback now name their boards: the three level3
+       rows carry board 17 and slot 9, and the two music_editor rows carry board 18 and slot 24 with
+       the modelled board's 8192-byte window, not MAME's 10240-byte declaration. */
+    {
+        uint32_t level3_rows = 0u, music_rows = 0u;
+        for (size_t i = 0;; i++) {
+            const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
+            if (row == NULL)
+                break;
+            if (row->machine != COGMASTER_MACHINE_SC3000 || !(row->flags & 1u))
+                continue;
+            if (row->board == COGMASTER_BOARD_BASIC_L3) {
+                CHECK_EQ_U64(row->slot, 9u);
+                level3_rows++;
+            } else if (row->board == COGMASTER_BOARD_MUSIC_EDITOR) {
+                CHECK_EQ_U64(row->slot, 24u);
+                CHECK_EQ_U64(row->ram_bytes, 8192u);
+                music_rows++;
+            }
+        }
+        CHECK_EQ_U64(level3_rows, 3u);
+        CHECK_EQ_U64(music_rows, 2u);
+    }
     /* A slot is a board or a reason, never both. */
-    for (uint32_t id = 1; id <= 23u; id++) {
+    for (uint32_t id = 1; id <= 24u; id++) {
         const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot(id);
         CHECK(slot != NULL);
         if (slot != NULL)
@@ -424,16 +473,26 @@ int main(int argc, char **argv)
             CHECK(multicart->reason[0] == 0);
         }
     }
-    CHECK(cogmaster__cartdb_slot(24u) == NULL);
+    /* Slot 24 is the Music Editor: board 18 with an empty reason, so its SC rows run. */
+    {
+        const struct cogmaster__cart_slot *music = cogmaster__cartdb_slot(24u);
+        CHECK(music != NULL);
+        if (music != NULL) {
+            CHECK_EQ_U64(music->board, COGMASTER_BOARD_MUSIC_EDITOR);
+            CHECK(strcmp(music->name, "music_editor") == 0);
+            CHECK(music->reason[0] == 0);
+        }
+    }
+    CHECK(cogmaster__cartdb_slot(25u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[16] = {
+    static const uint8_t supported[18] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,       COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB,  COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,    COGMASTER_BOARD_4PAK,
         COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,   COGMASTER_BOARD_JANGGUN,
         COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188, COGMASTER_BOARD_MULTICART,
-        COGMASTER_BOARD_CARDCATCHER};
+        COGMASTER_BOARD_CARDCATCHER, COGMASTER_BOARD_BASIC_L3,   COGMASTER_BOARD_MUSIC_EDITOR};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};

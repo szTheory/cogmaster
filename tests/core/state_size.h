@@ -33,4 +33,14 @@
    instance. */
 #define STATE_CARDCATCHER_SG1000_SIZE 286436u
 
+/* BASIC Level 3: the machine base plus the board's 32 KiB of cartridge RAM. The same board has
+   two sizes, because the base is the machine's work RAM (1 KiB SG-1000, 2 KiB SC-3000).
+   Measured 2026-12-24 from build/ci/libcogmaster.a on a fresh 32 KiB BASIC Level 3 instance. */
+#define STATE_BASIC3_SC3000_SIZE 320228u
+#define STATE_BASIC3_SG1000_SIZE 319204u
+
+/* Music Editor: the SC-3000 base plus the board's 8 KiB window. Measured 2026-12-24 from
+   build/ci/libcogmaster.a on a fresh 32 KiB Music Editor instance. */
+#define STATE_MUSIC_EDITOR_SC3000_SIZE 295652u
+
 #endif /* COGMASTER_STATE_SIZE_H */

@@ -84,6 +84,15 @@ void cogmaster__mapper_reset(cogmaster *m, int power)
         /* No register: the card window and the $FF window are fixed, so the reset above is the
            whole of it (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e, BSD-3-Clause). */
         break;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* No register: the ROM window and the 32 KiB RAM window are fixed, so the reset above is
+           the whole of it (MAME sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at the pinned
+           commit, BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* No register: the ROM window and the 8 KiB RAM window are fixed, so the reset above is the
+           whole of it (MAME sega8_music_editor_device at the pinned commit, BSD-3-Clause). */
+        break;
     default:
         cogmaster__mapext_reset(m);
         break;
@@ -124,6 +133,20 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
         if (addr >= 0x8000u)
             return 0xFFu;
         return addr < m->cart.size ? m->cart.rom[addr] : 0xFFu;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], not the ROM-only arm's
+           linear-then-$FF; the board's 32 KiB RAM window at $8000-$FFFF is answered in src/bus.c
+           before the mapper, so only $0000-$7FFF reaches this arm (MAME sega8_basic_l3_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+        return m->cart.rom[addr % m->cart.size];
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* The ROM is a modulo mirror, MAME's m_rom[offset % m_rom_size], so a 32 KiB body reads its
+           second 16 KiB at $A000-$BFFF and a smaller rounded body mirrors; this differs from the
+           ROM-only arm's linear-then-$FF. The 8 KiB RAM window at $8000-$9FFF and the console's
+           2 KiB at $C000-$FFFF are answered in src/bus.c before the mapper (MAME
+           sega8_music_editor_device, src/devices/bus/sega8/rom.cpp at the pinned commit,
+           BSD-3-Clause). */
+        return m->cart.rom[addr % m->cart.size];
     case COGMASTER__BOARD_MEGACART: {
         /* One of the 128 32 KiB blocks of the two EPROM halves: D4-D0 are the low five block
            bits, D7-D6 the top two through a shift of one, so D6 is A20 and D7 selects the half
@@ -222,6 +245,17 @@ void cogmaster__mapper_write(cogmaster *m, uint16_t addr, uint8_t v)
         /* No register: a write below $8000 is a logged error in MAME, not a latch, and a write to
            $8000-$BFFF is a no-op (MAME src/devices/bus/sega8/ccatch.cpp at pin 1d7a454ed79e,
            BSD-3-Clause). $C000-$FFFF is the console's own work RAM before this arm. */
+        break;
+    case COGMASTER__BOARD_BASIC_L3:
+        /* No register: a write to the ROM window changes nothing, and the board's 32 KiB RAM
+           window at $8000-$FFFF is answered in src/bus.c before the mapper (MAME
+           sega8_basic_l3_device, src/devices/bus/sega8/rom.cpp at the pinned commit,
+           BSD-3-Clause). */
+        break;
+    case COGMASTER__BOARD_MUSIC_EDITOR:
+        /* No register: a write to the ROM window changes nothing, and the 8 KiB RAM window at
+           $8000-$9FFF is answered in src/bus.c before the mapper (MAME sega8_music_editor_device,
+           src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
         break;
     default:
         cogmaster__mapext_write(m, addr, v);

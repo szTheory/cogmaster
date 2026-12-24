@@ -721,3 +721,19 @@ cardcatcher,05:at_BFFF,sg1000,00FF,derived,MAME ccatch.cpp read_cart returns $FF
 cardcatcher,06:write_below,sg1000,00F3,derived,MAME ccatch.cpp write_cart only logs a write below $8000 and latches nothing: the image byte is unchanged
 cardcatcher,07:write_window,sg1000,00FF,derived,a write to $8000-$BFFF changes nothing: the window still reads $FF
 cardcatcher,08:work_ram,sg1000,00A5,derived,$C000 is the console's work RAM, not the board: the written $A5 round-trips
+basic3,01:first_byte,sc3000,00F3,derived,the ROM window's first byte is the program's di instruction ($F3)
+basic3,02:last_byte,sc3000,005A,derived,the ROM window reaches $7FFF: the image's last ROM byte is the stamp $5A
+basic3,03:at_8000,sc3000,0011,derived,MAME sega8_basic_l3_device answers $8000-$BFFF from the board's RAM: the written $11 round-trips
+basic3,04:at_BFFF,sc3000,0022,derived,the lower half reaches $BFFF: the written $22 round-trips
+basic3,05:at_C000,sc3000,005A,derived,the upper 16 KiB answers $C000 in place of the console's 2 KiB: the written $5A round-trips
+basic3,06:at_FFFF,sc3000,0033,derived,the window reaches $FFFF: the written $33 round-trips
+basic3,07:independence,sc3000,5A11,derived,$8000 and $C000 are independent halves of one 32 KiB buffer, not one shared cell
+basic3,08:not_mirror,sc3000,225A,derived,a write to $C800 does not reach $C000, so the window is not the console's 2 KiB mirror
+music_editor,01:first_byte,sc3000,00F3,derived,the ROM window's first byte is the program's di instruction ($F3)
+music_editor,02:at_A000,sc3000,00C7,derived,MAME sega8_music_editor_device reads m_rom[offset % m_rom_size], so a 32 KiB body's second 16 KiB answers at $A000
+music_editor,03:at_8000,sc3000,0011,derived,the 8 KiB window at $8000-$9FFF is read/write: the written $11 round-trips
+music_editor,04:at_9FFF,sc3000,0022,derived,the window's last byte round-trips: the written $22
+music_editor,05:mask_8k,sc3000,5A11,derived,the window masks by 8 KiB, not the console's 2 KiB: $8000 and $8800 are independent
+music_editor,06:rom_not_ram,sc3000,00C7,derived,a write to $A000 changes nothing: the ROM window is not RAM
+music_editor,07:work_ram,sc3000,005A,derived,the 2 KiB MAME places at $C000-$C3FF is not installed: $C000 is the console's work RAM and the written $5A round-trips
+music_editor,08:mirror,sc3000,2222,derived,the console's own 2 KiB keeps $C000-$FFFF: a write to $C800 reaches $C000

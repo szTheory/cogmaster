@@ -512,7 +512,9 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
        with its own 8 KiB buffer (src/bus.c, sg_window_at), so the accessor must
        return that buffer or a host would patch memory the CPU never reads; a Survivors board's
        32 KiB of cartridge RAM is the whole $8000-$FFFF window (src/bus.c, survivors_window_at),
-       shadowing the SC-3000's 2 KiB. The work
+       shadowing the SC-3000's 2 KiB, and the SC-3000 BASIC Level 3 cartridge's 32 KiB is the same
+       window. The Music Editor's 8 KiB is at $8000-$9FFF and does not join, because this accessor
+       documents the $C000-$FFFF view. The work
        RAM pointer lives from create to destroy; a board's cartridge RAM is
        stable across a state load and both resets but not across a new load,
        which frees and reallocates the cartridge buffer. The pointer is copied,
@@ -520,7 +522,8 @@ cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, si
     uint8_t *writable;
     const uint8_t *base;
     if ((m->cart.board == COGMASTER__BOARD_MEGACART ||
-         m->cart.board == COGMASTER__BOARD_MULTICART) &&
+         m->cart.board == COGMASTER__BOARD_MULTICART ||
+         m->cart.board == COGMASTER__BOARD_BASIC_L3) &&
         m->cart.ram != NULL) {
         base = m->cart.ram;
         *length = m->cart.ram_size;
