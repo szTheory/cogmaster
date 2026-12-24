@@ -62,7 +62,7 @@ It sorts the targets into families: Sega `$FFFC`-`$FFFF`, Korean `$A000`, Zemina
 the Sega count plus two, at least twice the runner-up's count plus two, and a size that fits its board (Korean and
 4 PAK in whole 16 KiB pages; Zemina in whole 8 KiB banks and over 64 KiB). A Game Gear region in the header, valid
 or not, never selects one of them. A 128 KiB Zemina image with `$00 $00 $00` at the start
-and `DI; IM 1` (`F3 ED 56`) at `$1E000` is Nemesis. Janggun is named and refused. The Sega mapper wins when its count is at least twice the
+and `DI; IM 1` (`F3 ED 56`) at `$1E000` is Nemesis. Janggun is found by the scan on its `$6000` store sites and runs. The Sega mapper wins when its count is at least twice the
 leader's plus two. Anything in between, a tie included, is refused with the leader in `board_candidate`: a doubtful
 image never plays. With no store sites at all the image gets the Sega mapper.
 
@@ -90,13 +90,23 @@ The boards:
 - **4 PAK.** Three registers pick 16 KiB banks, each modulo the bank count: `$3FFE` for `$0000`-`$3FFF`, `$7FFF` for
   `$4000`-`$7FFF` and `$BFFF` for `$8000`-`$BFFF`, where bits 5 and 4 of the `$3FFE` value are added to the `$BFFF`
   value. Every slot starts on bank 0. The Sega registers at `$FFFD`-`$FFFF` also page it, as MAME does.
+- **Janggun** (`COGMASTER_BOARD_JANGGUN`, 12). Six 8 KiB banks in `$0000`-`$BFFF`, paged by four registers: a write to
+  exactly `$4000` selects the bank of `$4000`-`$5FFF`, `$6000` that of `$6000`-`$7FFF`, `$8000` that of
+  `$8000`-`$9FFF` and `$A000` that of `$A000`-`$BFFF`; `$0000`-`$3FFF` stay on banks 0 and 1, and the banks start at
+  0 to 5. The raw bank byte's low six bits are the bank number; when bit 7 is set every byte read comes back with its
+  eight bits reversed (sprite flipping for free), so bit 6 is not wired. MAME tests the byte against `$80` and masks
+  the bank to six bits (MAME src/devices/bus/sega8/rom.cpp, `sega8_janggun_device`, pin `1d7a454ed79e`, BSD-3-Clause);
+  SMS Power's note says bit 6 reverses instead; ares implements no reverse and corroborates only the four writes
+  (ares/ms/cartridge/board/janggun.cpp, pin `9408cb43d494`, ISC). MAME's `$FFFD`-`$FFFF` 16 KiB pair registers are not
+  modelled.
 
 The SC-3000's 4 MiB Megacart banks in 32 KiB steps and is described under the SG-1000 RAM-window section below.
 
-The six boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the image. On an
+The seven boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the image. On an
 image whose size is not a power of two a register write past the end also records a `mapper_range` fault. Korean
-no-bank, Hi-Com, Seo Jin and 188-in-1 are found by their hash only: nothing in the image names them. Zemina, Nemesis and 4 PAK load
-from their table rows with no setting. The seven Game Gear cartridges with a 93C46 save chip load on the Sega
+no-bank, Hi-Com, Seo Jin and 188-in-1 are found by their hash only: nothing in the image names them. Zemina, Nemesis,
+4 PAK and Janggun load from their table rows or the scan with no setting. The seven Game Gear cartridges with a 93C46
+save chip load on the Sega
 EEPROM board the same way, with a 128-byte save; the chip is described in [saves.md](saves.md).
 
 The image is padded with `$FF` to whole 16 KiB banks, and a bank number past the end selects the bank number
@@ -161,7 +171,6 @@ A table row can name a cartridge this core does not run. The probe returns the u
 `board` 0, the slot's number in `unsupported_id` and `<slot>: <reason>` in `unsupported_reason`, and the runner
 turns that status into exit 77. The slots and their reasons as the table states them:
 
-- **Janggun:** reverse bit 6 vs 7 unresolved (MAME and SMS Power disagree).
 - **Seo Jin:** game select at `$FFF0` and data bit 7 inverted; no hardware dump evidence.
 - **188-in-1:** menu entries 6 and 13 fail in MAME and ares.
 - **SG-1000 boards** (Card Catcher, BASIC Level 3, Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs and
@@ -198,11 +207,12 @@ API 17 appends the cheat registration surface, `cogmaster_cheat`, `cogmaster_che
 `COGMASTER_CHEAT_KIND_GAME_GENIE` and `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`.
 API 19 appends `COGMASTER_CHEAT_KIND_X_TERMINATOR`, a work-RAM write.
 API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHINE_SC3000`; API 22
-appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`.
+appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`;
+API 24 appends `COGMASTER_BOARD_JANGGUN`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and
-behaviour-31 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+behaviour-32 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
 and survive a revision change.
