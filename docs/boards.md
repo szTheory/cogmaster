@@ -53,8 +53,12 @@ step decided:
 6. A valid ROM header at `$7FF0`, `$3FF0` or `$1FF0` (the magic, a region code of 3 to 7, a matching checksum and a
    checksum range inside the image) settles it: no mapper up to 48 KiB, else the Sega mapper (header). A header
    with a wrong checksum counts for nothing here.
-7. An image of at most 48 KiB has no mapper (default).
-8. Otherwise the first 32 KiB are scanned (heuristic, or default when nothing points elsewhere).
+7. When no table row or header named a machine, a headerless body carrying the Terebi Oekaki's seven ASCII
+   bytes `annakmn` at `$13B3` is the Terebi board (default); otherwise the SC-3000 signatures decide:
+   `SC-3000 BASIC Level 3 ver 1.0` at `$6A20` is BASIC Level 3, and `PIANO` or `music` at `$0841` is the
+   Music Editor (default).
+8. An image of at most 48 KiB has no mapper (default).
+9. Otherwise the first 32 KiB are scanned (heuristic, or default when nothing points elsewhere).
 
 The scan counts `LD (nn),A` store sites at instruction boundaries, so a `$32` that is an operand does not count.
 It sorts the targets into families: Sega `$FFFC`-`$FFFF`, Korean `$A000`, Zemina and Nemesis `$0001`-`$0003`,
@@ -72,11 +76,11 @@ wins when its count is at least twice the leader's plus two. Anything in between
 the leader in `board_candidate`: a doubtful image never plays. With no store sites at all the image gets the Sega
 mapper.
 
-The SG-1000 Card Catcher has no signature and no catalogue image row, so its owned fixture's hash is the
-only route to the board: a real MyCard dump is not identified and keeps the ROM-only fallback. A later
-signature would need a sourced rule. The board is a passthrough with `$0000-$7FFF` from the card and
-`$8000-$BFFF` reading `$FF`, with no register (MAME `src/devices/bus/sega8/ccatch.cpp` at pin
-`1d7a454ed79e`, BSD-3-Clause); ares has no such board.
+The SG-1000 Card Catcher (`COGMASTER_BOARD_CARDCATCHER`, 16) has no signature and no catalogue image
+row, so its owned fixture's hash is the only route to the board: a real MyCard dump is not identified
+and keeps the ROM-only fallback. A later signature would need a sourced rule. The board is a
+passthrough with `$0000`-`$7FFF` from the card and `$8000`-`$BFFF` reading `$FF`, with no register
+(MAME `src/devices/bus/sega8/ccatch.cpp` at pin `1d7a454ed79e`, BSD-3-Clause).
 
 The boards:
 
@@ -174,9 +178,9 @@ API and the state layout do not change.
 The SC-3000's 2 KiB work RAM and PAL SG-1000 are modelled, PAL at 313 lines and 50.1589737 Hz. Its
 three `othello`-slot rows (BASIC Level 2) declare a 2 KiB window and keep the Othello board above; its
 BASIC Level III rows now run on the BASIC Level 3 board and its Music Editor rows on the Music Editor
-board, both described below. The Terebi Oekaki remains unsupported, below. Sources: preparation
-SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at the pin in
-PROVENANCE.
+board, both described below. The Terebi Oekaki is an SG-1000 board, also described below. Sources:
+preparation SMS-CARTRIDGES-AND-PERIPHERALS section 2.2 and MAME's `src/devices/bus/sega8/rom.cpp` at
+the pin in PROVENANCE.
 
 An SC-3000 image is identified by its catalog hash, an exact 2 or 4 MiB body, a valid ROM header,
 then the two SC-3000 signatures, in that order: a 4 MiB body is the Megacart and a 2 MiB body is
@@ -228,7 +232,9 @@ The Music Editor (`COGMASTER_BOARD_MUSIC_EDITOR`, 18) maps 8 KiB of read/write R
 the ROM above it, and the ROM is a modulo mirror (`m_rom[offset % m_rom_size]`), so a 32 KiB body reads its
 second 16 KiB at `$A000`-`$BFFF`. The 2 KiB MAME places at `$C000`-`$C3FF` is deliberately not installed,
 because MAME's own source asks "or should it simply go to the 2K of SC3000 RAM???": the console's own 2 KiB
-keeps `$C000`-`$FFFF`. The board is found by `PIANO` or `music` at body `$0841`, or by a table row. Source:
+keeps `$C000`-`$FFFF`. This is a deliberate deviation, a third shape that is neither the full two-window
+board nor the ROM-only fallback: the 8 KiB window alone, because MAME's own question marks where the second
+window belongs. The board is found by `PIANO` or `music` at body `$0841`, or by a table row. Source:
 MAME's `src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause).
 
 The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one of eight keyboard
@@ -247,14 +253,16 @@ input field of its own: the pen is the phaser's trigger (`p1` bit 4) and the axe
 which both hosts already supply. The board is found by the 7 ASCII bytes `annakmn` at body `$13B3`, or
 by a table row.
 
-Two MAME disagreements are recorded, not smoothed over. MAME's address-table comment describes a BUSY
-bit 7 at `$8000` and "return 0 when the pen is up" at `$A000`, but the code the core copies does
+Two MAME disagreements are recorded, not smoothed over. MAME's address-table comment describes a
+BUSY bit 7 at `$8000` and "return 0 when the pen is up" at `$A000`, but the code the core copies does
 neither: `$8000` returns the pen port value alone, and `$A000` returns the latched sample
 unconditionally. A write to `$A000` is a no-op, because MAME records its effect as unknown. The latched
 sample lives in the mapper's one-byte `ctrl` register, saved unconditionally, so the state format does
 not move. Because the Light Phaser is refused on the SC-3000 profile, the tablet is drivable on the
 SG-1000 only, which is correct: it is an SG-1000 board. Source: MAME's
-`src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause).
+`src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause). ares implements none of these
+four boards: its cartridge board list at pin `9408cb43d494` (ISC) has no Card Catcher, BASIC Level 3,
+Music Editor or Terebi Oekaki device.
 
 ## Unsupported by design
 
