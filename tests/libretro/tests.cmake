@@ -443,12 +443,33 @@ if(TARGET cogmaster_libretro)
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000
         ${PROJECT_BINARY_DIR}/tests/libretro-sc3000-bios
       LABELS libretro portable TIMEOUT 10)
-    # Fault prevented: a 2 or 4 MiB SC-3000 image failing the load with no word naming why, so the
-    # length rule and the cap refusal are invisible to the frontend user.
-    # Timeout: 10 s floor; one 2 MiB image refused before any of it is read.
+    # Fault prevented: an exact 2 MiB body refused, or loaded without its board named, so the
+    # board stays invisible to the frontend user. The exact 2 MiB body loads as the MkII Multicart
+    # now, and the old "not modelled" refusal line is gone.
+    # Timeout: 10 s floor; one 2 MiB load and no frames.
     cogmaster_add_test(NAME libretro.host.sc3000_length
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000_length
       LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a refused load returning false with no line, so a frontend user who changed
+    # the machine option and loaded a refused image sees a silent black screen. The line must carry
+    # the runner's own token at the probe-failure and load-failure returns.
+    # Timeout: 10 s floor; one 2 MiB and one 4 MiB-plus-one load, and no frames.
+    cogmaster_add_test(NAME libretro.host.refusal
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> refusal
+        "accepted on the SC-3000 only"
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a refusal assertion that can never fail. The same run with a token the
+    # adapter never logs must fail naming the failed check.
+    # Timeout: 10 s floor; the same two loads, expected to fail.
+    set(refusal_wrong_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
+      $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> refusal
+      "no such console")
+    string(REPLACE ";" "$<SEMICOLON>" refusal_wrong_cmd "${refusal_wrong_cmd}")
+    cogmaster_add_test(NAME libretro.host.refusal.self_test
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${refusal_wrong_cmd}" -DCODE=1 "-DREGEX=CHECK\\("
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 10)
+    set_tests_properties(libretro.host.refusal.self_test PROPERTIES DEPENDS libretro.host.refusal)
     # Fault prevented: the keyboard poll gated on a joypad port, or a RETROK_* map that never
     # reaches the PPI, so a key is unreachable on a console whose ports hold nothing.
     # Timeout: 10 s floor; two 2 KiB loads and four frames.

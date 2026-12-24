@@ -400,6 +400,9 @@ static int log_megacart;
 /* Set when the adapter's fixed Multicart load line was seen: the success report
    for the 2 MiB board, so a core that stops logging it fails the load test. */
 static int log_multicart;
+/* Set when a log line carried the refusal token `unsupported:`, so a refused
+   load that names nothing leaves this zero and the refusal test goes red. */
+static int log_refusal;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -448,6 +451,8 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
         log_megacart = 1;
     if (strstr(last_log, "board multicart ram 32768") != NULL)
         log_multicart = 1;
+    if (strstr(last_log, "unsupported:") != NULL)
+        log_refusal = 1;
     log_lines++;
 }
 
@@ -1362,9 +1367,12 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
     {
         unsigned before = log_lines;
         CHECK_EQ_U64(cheat_refuse_load(&game), 0u);
-        CHECK_EQ_U64(log_lines, before + 1u);
+        /* The refusal line and then the cheat-clear word: two lines, not one. */
+        CHECK_EQ_U64(log_lines, before + 2u);
+        CHECK(log_refusal != 0);
         CHECK(strstr(last_log, "cheat clear") != NULL);
         CHECK(strstr(last_log, CHEAT_ON) == NULL);
+        log_refusal = 0;
     }
 
     /* The refused load ran lr_unload, so a later successful load starts with
@@ -1564,8 +1572,57 @@ static int sc3000_length_test(void)
        Megacart for every Survivors board fails here. */
     CHECK(log_megacart == 0);
     CHECK(strstr(last_log, "board megacart") == NULL);
+    /* The absence control: a successful load never names a refusal, so a test that asserts the
+       refusal token unconditionally cannot pass. */
+    CHECK(log_refusal == 0);
+    CHECK(strstr(last_log, "unsupported:") == NULL);
     p_deinit();
     log_multicart = 0;
+    log_refusal = 0;
+    return check_failures == 0 ? 0 : 1;
+}
+
+/* A refused load names its refusal in the runner's own words: the profile refusal for a 2 MiB
+   Survivors board on a non-SC machine (the load-failure return) and the size refusal for an
+   oversized body (the probe-failure return). Deleting the adapter's logging call leaves
+   log_refusal zero and this case red. */
+static int refusal_test(const char *expected)
+{
+    static uint8_t survivors[2097152];
+    static uint8_t oversized[4194305];
+    struct retro_game_info game = {0};
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    memset(survivors, 0, sizeof survivors);
+    memset(oversized, 0, sizeof oversized);
+
+    /* The load-failure return: a 2 MiB Multicart body on a Game Gear is a profile refusal. */
+    option_machine = "gg";
+    game.path = "game.bin";
+    game.data = survivors;
+    game.size = sizeof survivors;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, expected) != NULL);
+    option_machine = NULL;
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The probe-failure return: a body one byte over 4 MiB is refused by size. */
+    game.path = NULL;
+    game.data = oversized;
+    game.size = sizeof oversized;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, "an image of") != NULL);
+    log_refusal = 0;
+    last_log[0] = '\0';
+    p_deinit();
     return check_failures == 0 ? 0 : 1;
 }
 
@@ -2535,6 +2592,15 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sc3000_length_test();
+        module_close();
+        return rc;
+    }
+    if (argc == 4 && strcmp(argv[2], "refusal") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : refusal_test(argv[3]);
         module_close();
         return rc;
     }

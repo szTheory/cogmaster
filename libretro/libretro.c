@@ -384,15 +384,6 @@ unsigned retro_api_version(void)
     return RETRO_API_VERSION;
 }
 
-/* Whether a content size is the SC-3000's own Multicart or Megacart: exactly 2 or
-   4 MiB, measured on the body after a 512-byte copier header (MAME
-   src/devices/bus/sega8/sega8_slot.cpp at the pinned commit, BSD-3-Clause). */
-static int lr_sc3000_length(size_t size)
-{
-    size_t body = size % 16384u == 512u ? size - 512u : size;
-    return body == 2097152u || body == 4194304u;
-}
-
 /* Whether a content path ends in ext, case-insensitively. The frontend may give
    in-memory content with no path. */
 static int lr_has_extension(const char *path, const char *ext)
@@ -978,6 +969,61 @@ static void lr_apply_profile(cogmaster_media *media)
         media->fm = COGMASTER_FM_ON;
 }
 
+/* Names a refused load in the runner's own words (runner/main.c load_status), so a frontend and
+   the runner cannot describe the same refusal differently. Prints the status, the image size and
+   the probe's unsupported_reason only: never a path, digest or image byte. */
+static void lr_refusal(cogmaster_status st, const uint8_t *image, size_t size, uint32_t machine)
+{
+    char line[256];
+    switch (st) {
+    case COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE:
+        (void)snprintf(line, sizeof line,
+                       "unsupported: an image of %lu bytes; the body after any 512-byte copier "
+                       "header must be 1024 bytes to 4 MiB, where an exact 2 MiB body is the MkII "
+                       "Multicart and an exact 4 MiB body is the Megacart",
+                       (unsigned long)size);
+        lr_log(line);
+        return;
+    case COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD: {
+        cogmaster_cart_info cart = {0};
+        cart.size = (uint32_t)sizeof cart;
+        if (image != NULL) {
+            (void)cogmaster_probe(image, size, &cart);
+        }
+        if (cart.unsupported_reason[0] != '\0') {
+            (void)snprintf(line, sizeof line, "unsupported: board %s", cart.unsupported_reason);
+        } else {
+            (void)snprintf(line, sizeof line, "unsupported: the cartridge's board");
+        }
+        lr_log(line);
+        return;
+    }
+    case COGMASTER_STATUS_ERR_PROFILE_REJECTED: {
+        cogmaster_cart_info cart = {0};
+        cart.size = (uint32_t)sizeof cart;
+        uint32_t survivor = 0u;
+        if (image != NULL && machine != COGMASTER_MACHINE_SC3000 &&
+            cogmaster_probe(image, size, &cart) == COGMASTER_STATUS_OK)
+            survivor = cart.board;
+        if (survivor == COGMASTER_BOARD_MEGACART || survivor == COGMASTER_BOARD_MULTICART) {
+            (void)snprintf(line, sizeof line, "unsupported: the %s is accepted on the SC-3000 only",
+                           survivor == COGMASTER_BOARD_MEGACART ? "Megacart" : "Multicart");
+        } else {
+            (void)snprintf(line, sizeof line,
+                           "unsupported: no such console was made for this machine, region and FM "
+                           "setting");
+        }
+        lr_log(line);
+        return;
+    }
+    default:
+        (void)snprintf(line, sizeof line, "cogmaster_load failed with status %lu",
+                       (unsigned long)st);
+        lr_log(line);
+        return;
+    }
+}
+
 /* L7761. A NULL game loads the test card; content uses game.data and size.
    XRGB8888, or RGB565 in the test build, is requested here (L865);
    the default 0RGB1555 is deprecated. The frame buffers are allocated once,
@@ -1017,13 +1063,11 @@ bool retro_load_game(const struct retro_game_info *game)
     if (game != NULL) {
         cogmaster_cart_info cart = {0};
         cart.size = sizeof cart;
-        if (cogmaster_probe(game->data, game->size, &cart) != COGMASTER_STATUS_OK) {
-            /* The probe no longer caps the body at 1 MiB: a 4 MiB body probes OK as the
-               Megacart, so only the 2 MiB Multicart reaches this refusal, and it is refused by
-               name rather than by length. */
-            if (lr_sc3000_length(game->size)) {
-                lr_log("SC-3000 content identified; the 2 MiB Multicart is not modelled");
-            }
+        cogmaster_status probe_status = cogmaster_probe(game->data, game->size, &cart);
+        if (probe_status != COGMASTER_STATUS_OK) {
+            /* A refused probe names its refusal in the runner's own words and never a board: the
+               board line below runs only on a successful load. */
+            lr_refusal(probe_status, game->data, game->size, media.machine);
             if (had) {
                 lr_log("cheat clear");
             }
@@ -1077,6 +1121,8 @@ bool retro_load_game(const struct retro_game_info *game)
     if (st != COGMASTER_STATUS_OK || cogmaster_get_info(inst, &info) != COGMASTER_STATUS_OK ||
         info.fps_num == 0u) {
         lr_unload();
+        lr_refusal(st, game != NULL ? game->data : NULL, game != NULL ? game->size : 0u,
+                   media.machine);
         if (had) {
             lr_log("cheat clear");
         }
@@ -1129,7 +1175,7 @@ bool retro_load_game(const struct retro_game_info *game)
     /* The libretro API exposes no board field, so the adapter reports it in its
        one-line load style. The line names only the board and its RAM, never a
        path, digest or image byte. It sits after every refusal return and before
-       `loaded`, so a refused load never names a board. */
+       `loaded`: a refused load names its refusal and never a board. */
     if (megacart)
         lr_log("board megacart ram 32768");
     if (multicart)
