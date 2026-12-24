@@ -289,6 +289,9 @@ fixtures.janggun_probe	fixtures,portable
 fixtures.judge.hang	fixtures,portable
 fixtures.judge.missing_row	fixtures,portable
 fixtures.judge.wrong_value	fixtures,portable
+fixtures.korean_188	fixtures,portable
+fixtures.korean_188.menu	fixtures,portable
+fixtures.korean_188_probe	fixtures,portable
 fixtures.korean_probe	fixtures,portable
 fixtures.korean_probe_control	fixtures,portable
 fixtures.legacy.oracle	fixtures,portable

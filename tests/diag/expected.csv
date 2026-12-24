@@ -317,6 +317,13 @@ seojin,07:bank2_page5,*,0005,doc,MAME rom.cpp sega8_seojin_device::read_cart and
 seojin,08:bank0_page0,*,0000,doc,MAME rom.cpp sega8_seojin_device::read_cart at 1d7a454ed79e. Game 0 with bank[0] 0 selects page 0 whose $0400 holds 0
 seojin,09:bank0_page1,*,0001,doc,MAME rom.cpp sega8_seojin_device::read_cart and write_mapper at 1d7a454ed79e. Game 0 with bank[0] 1 selects page 1 whose $4400 holds 1
 seojin,0A:inverted_raw,*,0080,doc,MAME rom.cpp sega8_seojin_device::device_start sets m_readxor to $80 at 1d7a454ed79e. The raw read at $0380 is $80 the inversion of the stamp 0 so a core without the inversion would not run this image at all
+korean_188,01:power_on_31_32,*,201F,doc,MAME src/devices/bus/sega8/rom.cpp sega8_korean_188_device::device_reset at 1d7a454ed79e sets m_rom_bank_base to 0. The read is base exclusive-or $1F so base 0 shows bank 31 at $4000 and 32 at $6000
+korean_188,02:power_on_33_34,*,2221,doc,MAME rom.cpp sega8_korean_188_device::read_cart at 1d7a454ed79e. The four windows above $4000 are consecutive banks so $8000 and $A000 show 33 and 34
+korean_188,03:consecutive_mismatches,*,0000,derived,the stamps are the ground truth. For every base value the four $4000-$BFFF windows are consecutive banks modulo 128 and the sweep counts the disagreements
+korean_188,04:xor_mismatches,*,0000,derived,a base B and the same base B exclusive-or $1F must display banks whose numbers exclusive-or to $1F (MAME rom.cpp read_cart and ares k188in1.cpp at 9408cb43d494). The sweep counts the disagreements without recomputing the formula
+korean_188,05:base0_pair,*,001F,doc,MAME rom.cpp sega8_korean_188_device::read_cart at 1d7a454ed79e. Base 0 shows bank 31 and base $1F shows bank 0 the pair exclusive-oring to $1F
+korean_188,06:base1_pair,*,011E,doc,MAME rom.cpp sega8_korean_188_device::read_cart at 1d7a454ed79e. Base 1 shows bank 30 and base $1E shows bank 1
+korean_188,07:static_first16k,*,FFC3,derived,$0000-$3FFF stay static. The reset vector JP opcode $C3 at $0000 and bank 1 $FF fill at $2000 are unchanged after the whole sweep
 sports_pad,01:frame_01_plain_sum,sms-export,03FB,doc,SMS-CARTRIDGES section 3.5
 sports_pad,02:frame_02_idle,sms-export,0000,doc,SMS-CARTRIDGES section 3.5
 sports_pad,03:frame_03_saturated,sms-export,7F81,doc,SMS-CARTRIDGES section 3.5
