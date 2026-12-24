@@ -584,6 +584,7 @@ libretro.host.options	libretro,portable
 libretro.host.oracle	libretro,portable
 libretro.host.oracle.control	libretro,portable
 libretro.host.refusal	libretro,portable
+libretro.host.refusal.board_control	libretro,portable
 libretro.host.refusal.self_test	libretro,portable
 libretro.host.rgb565	libretro,portable
 libretro.host.sc3000	libretro,portable

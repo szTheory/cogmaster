@@ -452,24 +452,39 @@ if(TARGET cogmaster_libretro)
       LABELS libretro portable TIMEOUT 10)
     # Fault prevented: a refused load returning false with no line, so a frontend user who changed
     # the machine option and loaded a refused image sees a silent black screen. The line must carry
-    # the runner's own token at the probe-failure and load-failure returns.
-    # Timeout: 10 s floor; one 2 MiB and one 4 MiB-plus-one load, and no frames.
+    # the runner's own token at the probe-failure, load-failure and board returns, including the
+    # doubtful-scan sentence.
+    # Timeout: 10 s floor; one 2 MiB, one 4 MiB-plus-one, one 8 KiB and one 64 KiB load, and no
+    # frames.
     cogmaster_add_test(NAME libretro.host.refusal
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> refusal
-        "accepted on the SC-3000 only"
+        "accepted on the SC-3000 only" "the board scan is not sure about korean"
       LABELS libretro portable TIMEOUT 10)
-    # Fault prevented: a refusal assertion that can never fail. The same run with a token the
-    # adapter never logs must fail naming the failed check.
-    # Timeout: 10 s floor; the same two loads, expected to fail.
+    # Fault prevented: a refusal assertion that can never fail. The same run with a profile token
+    # the adapter never logs must fail naming the failed check.
+    # Timeout: 10 s floor; the same four loads, expected to fail.
     set(refusal_wrong_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
       $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> refusal
-      "no such console")
+      "no such console" "the board scan is not sure about korean")
     string(REPLACE ";" "$<SEMICOLON>" refusal_wrong_cmd "${refusal_wrong_cmd}")
     cogmaster_add_test(NAME libretro.host.refusal.self_test
       COMMAND ${CMAKE_COMMAND} "-DCMD=${refusal_wrong_cmd}" -DCODE=1 "-DREGEX=CHECK\\("
         -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
       LABELS libretro portable TIMEOUT 10)
     set_tests_properties(libretro.host.refusal.self_test PROPERTIES DEPENDS libretro.host.refusal)
+    # Fault prevented: a board-refusal assertion that can never fail. The same run with a
+    # doubtful-scan token the adapter never logs must fail naming the failed check.
+    # Timeout: 10 s floor; the same four loads, expected to fail.
+    set(refusal_board_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
+      $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> refusal
+      "accepted on the SC-3000 only" "no such board")
+    string(REPLACE ";" "$<SEMICOLON>" refusal_board_cmd "${refusal_board_cmd}")
+    cogmaster_add_test(NAME libretro.host.refusal.board_control
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${refusal_board_cmd}" -DCODE=1 "-DREGEX=CHECK\\("
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 10)
+    set_tests_properties(libretro.host.refusal.board_control
+      PROPERTIES DEPENDS libretro.host.refusal)
     # Fault prevented: the keyboard poll gated on a joypad port, or a RETROK_* map that never
     # reaches the PPI, so a key is unreachable on a console whose ports hold nothing.
     # Timeout: 10 s floor; two 2 KiB loads and four frames.

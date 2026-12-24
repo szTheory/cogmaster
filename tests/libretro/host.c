@@ -1599,13 +1599,17 @@ static int sc3000_length_test(void)
 }
 
 /* A refused load names its refusal in the runner's own words: the profile refusal for a 2 MiB
-   Survivors board on a non-SC machine (the load-failure return) and the size refusal for an
-   oversized body (the probe-failure return). Deleting the adapter's logging call leaves
-   log_refusal zero and this case red. */
-static int refusal_test(const char *expected)
+   Survivors board on a non-SC machine (the load-failure return), the size refusal for an
+   oversized body (the probe-failure return), the generic board refusal for the 8 KiB Game Gear
+   cheat device, and the doubtful-scan sentence for an image the scan cannot settle. expected is
+   the profile sentence; board_expected is the doubtful-scan sentence. Deleting the adapter's
+   logging call leaves log_refusal zero and this case red. */
+static int refusal_test(const char *expected, const char *board_expected)
 {
     static uint8_t survivors[2097152];
     static uint8_t oversized[4194305];
+    static uint8_t gg_device[8192];
+    static uint8_t doubtful[65536];
     struct retro_game_info game = {0};
     want_w = 256u;
     want_h = 192u;
@@ -1614,6 +1618,8 @@ static int refusal_test(const char *expected)
     set_callbacks();
     memset(survivors, 0, sizeof survivors);
     memset(oversized, 0, sizeof oversized);
+    memset(gg_device, 0, sizeof gg_device);
+    memset(doubtful, 0, sizeof doubtful);
 
     /* The load-failure return: a 2 MiB Multicart body on a Game Gear is a profile refusal. */
     option_machine = "gg";
@@ -1636,6 +1642,37 @@ static int refusal_test(const char *expected)
     CHECK(log_refusal != 0);
     CHECK(strstr(last_log, "unsupported:") != NULL);
     CHECK(strstr(last_log, "an image of") != NULL);
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The generic board refusal: an 8 KiB image on a Game Gear is the X-Terminator cheat device.
+       The probe has no machine option, so the refused load re-probes to an ordinary small image
+       and names the board only in the generic form. */
+    option_machine = "gg";
+    game.path = "game.gg";
+    game.data = gg_device;
+    game.size = sizeof gg_device;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, "the cartridge's board") != NULL);
+    option_machine = NULL;
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The doubtful-scan sentence: one Korean store site (LD ($A000),A) in a 64 KiB body is not
+       enough to name the board, so the adapter prints the runner's scan sentence rather than the
+       generic form. */
+    doubtful[0] = 0x32u;
+    doubtful[1] = 0x00u;
+    doubtful[2] = 0xA0u;
+    game.path = "game.bin";
+    game.data = doubtful;
+    game.size = sizeof doubtful;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, board_expected) != NULL);
     log_refusal = 0;
     last_log[0] = '\0';
     p_deinit();
@@ -2614,12 +2651,12 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if (argc == 4 && strcmp(argv[2], "refusal") == 0) {
+    if (argc == 5 && strcmp(argv[2], "refusal") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL ? 1 : refusal_test(argv[3]);
+        int rc = missing != NULL ? 1 : refusal_test(argv[3], argv[4]);
         module_close();
         return rc;
     }
