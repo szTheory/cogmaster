@@ -456,6 +456,31 @@ if(TARGET cogmaster_libretro)
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> keyboard
         ${COGMASTER_FIXTURES_DIR}/sc3000_keyboard.sg ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
       LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the tablet's pen and axes unreachable through the frontend, or a host that
+    # reads the lightgun without setting the core's port option to the phaser, so the fixture's
+    # mailbox never matches the runner's. The same terebi.bin the runner leg judges is loaded on the
+    # SG-1000 with port 0 a lightgun and the port option lphaser.
+    # Timeout: 20 s floor; one 8 KiB load and ten frames, provisional.
+    cogmaster_add_test(NAME libretro.host.terebi
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> terebi
+        ${COGMASTER_FIXTURES_DIR}/terebi.bin ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+      LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: a terebi mode that passes whatever mailbox the fixture reports. The same run
+    # against a CSV whose X-sample row holds a wrong value must fail naming that record.
+    file(READ ${PROJECT_SOURCE_DIR}/tests/diag/expected.csv terebi_csv_text)
+    string(REPLACE "terebi,04:x_sample,sg1000,0063," "terebi,04:x_sample,sg1000,0064,"
+      terebi_csv_wrong "${terebi_csv_text}")
+    file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/terebi-wrong.csv
+      CONTENT "${terebi_csv_wrong}" NEWLINE_STYLE UNIX @ONLY)
+    set(terebi_wrong_cmd ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:cogmaster-test-libretro-host>
+      $<TARGET_FILE:cogmaster_libretro> terebi ${COGMASTER_FIXTURES_DIR}/terebi.bin
+      ${PROJECT_BINARY_DIR}/tests/terebi-wrong.csv)
+    string(REPLACE ";" "$<SEMICOLON>" terebi_wrong_cmd "${terebi_wrong_cmd}")
+    cogmaster_add_test(NAME libretro.host.terebi.self_test
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${terebi_wrong_cmd}" -DCODE=1 "-DREGEX=record 04="
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 20)
+    set_tests_properties(libretro.host.terebi.self_test PROPERTIES DEPENDS libretro.host.terebi)
     # Fault prevented: a machine option missing a profile or resolving to the wrong work-RAM size,
     # so a console the loader supports is unreachable or sized wrong from the frontend.
     # Timeout: 10 s floor; six 2 KiB loads and no frames.

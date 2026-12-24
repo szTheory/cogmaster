@@ -215,6 +215,11 @@ enum {
        sega8_music_editor_device at the pinned commit, BSD-3-Clause; MAME's own comment asks
        whether its $C000-$C3FF 2 KiB should simply go to the SC-3000's RAM). */
     COGMASTER__BOARD_MUSIC_EDITOR = COGMASTER_BOARD_MUSIC_EDITOR,
+    /* The SG-1000 Terebi Oekaki drawing tablet: a $6000 axis-select latch, the $8000 pen port and
+       the $A000 latched sample, with no BUSY bit and an unconditional sample (MAME
+       sega8_terebi_device at pin 1d7a454ed79e, BSD-3-Clause; the address-table comment disagrees
+       with the code and the code is copied). */
+    COGMASTER__BOARD_TEREBI = COGMASTER_BOARD_TEREBI,
     /* One past the highest board. Tables indexed by board are sized by this value, so a board
        appended above fails their size assertion until the table is extended. */
     COGMASTER__BOARD_COUNT

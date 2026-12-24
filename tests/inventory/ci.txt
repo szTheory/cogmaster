@@ -137,6 +137,9 @@ cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
 cart.seojin.load	cart,portable
 cart.sg_board	cart,portable
+cart.terebi.latch	cart,portable
+cart.terebi.map	cart,portable
+cart.terebi.state	cart,portable
 compat.csv	compat
 compat.device_key	compat
 compat.device_rejected	compat
@@ -418,6 +421,7 @@ fixtures.status_bits.judge.constant	fixtures,portable
 fixtures.status_bits.judge.forced	fixtures,portable
 fixtures.status_bits.mailbox	fixtures,portable
 fixtures.status_bits.oracle	fixtures,portable
+fixtures.terebi.mailbox	fixtures,portable
 fixtures.vdp_lines.judge.hang	fixtures,portable
 fixtures.vdp_lines.judge.missing_row	fixtures,portable
 fixtures.vdp_lines.judge.wrong_value	fixtures,portable
@@ -577,6 +581,8 @@ libretro.host.sgboard	libretro,portable
 libretro.host.sgboard.self_test	libretro,portable
 libretro.host.stereo.alternate	libretro,portable
 libretro.host.stereo.one_eye	libretro,portable
+libretro.host.terebi	libretro,portable
+libretro.host.terebi.self_test	libretro,portable
 libretro.host.vdp_timing.gg.page0	libretro,portable
 libretro.host.vdp_timing.gg.page1	libretro,portable
 libretro.host.vdp_timing.sms-jp.page0	libretro,portable
@@ -899,6 +905,7 @@ runner.probe.digests	portable,runner
 runner.probe.headerless	portable,runner
 runner.probe.keys	portable,runner
 runner.probe.sc3000	portable,runner
+runner.probe.terebi	portable,runner
 runner.probe.unsupported	portable,runner
 runner.refuse.profile	portable,runner
 runner.refuse.size	portable,runner

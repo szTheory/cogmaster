@@ -40,8 +40,6 @@ struct slot {
 };
 /* The reason a slot carries while its board is being built; no row may ship with it. */
 #define NOT_YET "mapper arm not present"
-/* The SG-1000 board slots the core does not model: the Terebi Oekaki. */
-#define SG1000 "SG-1000 board not modelled"
 static const struct slot slots[] = {
     {"codemasters", 1u, COGMASTER_BOARD_CODEMASTERS, ""},
     {"eeprom", 2u, COGMASTER_BOARD_SEGA_EEPROM, ""},
@@ -53,7 +51,7 @@ static const struct slot slots[] = {
     {"dahjee_typeb", 8u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"level3", 9u, COGMASTER_BOARD_BASIC_L3, ""},
     {"othello", 10u, COGMASTER_BOARD_ROM_ONLY, ""},
-    {"terebi", 11u, 0u, SG1000},
+    {"terebi", 11u, COGMASTER_BOARD_TEREBI, ""},
     {"4pak", 12u, COGMASTER_BOARD_4PAK, ""},
     {"hicom", 13u, COGMASTER_BOARD_HICOM, ""},
     {"janggun", 14u, COGMASTER_BOARD_JANGGUN, ""},
@@ -90,6 +88,7 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_CARDCATCHER] = "cardcatcher",
     [COGMASTER_BOARD_BASIC_L3] = "level3",
     [COGMASTER_BOARD_MUSIC_EDITOR] = "music_editor",
+    [COGMASTER_BOARD_TEREBI] = "terebi",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 

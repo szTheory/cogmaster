@@ -165,7 +165,7 @@ const char *cogmaster__board_name(uint32_t board)
                                         "korean",      "korean_nb", "hicom",         "zemina",
                                         "nemesis",     "hes_4pak",  "sega_eeprom",   "megacart",
                                         "janggun",     "seojin",    "korean_188in1", "multicart",
-                                        "cardcatcher", "level3",    "music_editor"};
+                                        "cardcatcher", "level3",    "music_editor",  "terebi"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 
@@ -218,7 +218,8 @@ static const char *default_name(uint32_t device)
 
 /* The cartridge RAM each board maps, wherever it sits: 32768 for a Survivors board or BASIC Level
    3, 8192 for the Music Editor's $8000-$9FFF window, and 0 for every other board (the Card Catcher
-   answers no RAM). */
+   answers no RAM, and the Terebi Oekaki's 8 KiB is the ROM itself, its one-byte latch in
+   mapper.ctrl). */
 static unsigned long board_ram(uint32_t board)
 {
     if (board == COGMASTER_BOARD_MEGACART || board == COGMASTER_BOARD_MULTICART ||

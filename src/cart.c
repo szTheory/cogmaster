@@ -38,6 +38,10 @@
 #define CART_SC_BASIC_LEN 29u
 #define CART_SC_MUSIC_SIG 0x0841u
 #define CART_SC_MUSIC_LEN 5u
+/* The Terebi Oekaki's seven ASCII bytes at body offset $13B3, an SG-1000 board
+   (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
+#define CART_SG_TEREBI_SIG 0x13B3u
+#define CART_SG_TEREBI_LEN 7u
 
 /* The ROM header's 16 bytes, its magic and the places it may sit
    (SMS-CARTRIDGES section 1.1). The magic is the ASCII text the BIOS
@@ -378,6 +382,15 @@ static uint32_t sc3000_signature(const uint8_t *b, size_t body)
     return 0u;
 }
 
+/* The SG-1000 Terebi Oekaki's 7 bytes "annakmn" at body offset $13B3 (MAME
+   src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). It is an
+   SG-1000 board, so it is decided before the SC-3000 pair and sets SG-1000. */
+static int terebi_signature(const uint8_t *b, size_t body)
+{
+    return body >= CART_SG_TEREBI_SIG + CART_SG_TEREBI_LEN &&
+           memcmp(b + CART_SG_TEREBI_SIG, "annakmn", CART_SG_TEREBI_LEN) == 0;
+}
+
 /* The SC-3000's own boards by exact body length: the 4 MiB Megacart, whose 128 32 KiB blocks are
    selected by an I/O latch, and the 2 MiB MkII Multicart, whose 64 blocks are selected the same
    way over 32 KiB of cartridge RAM (MAME src/devices/bus/sega8/rom.cpp at the pinned commit,
@@ -447,6 +460,15 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
        catalogue hash identifies the real SC-3000 rows before this fallback runs. The owned
        fixtures are headerless, so they take the signature. */
     if (out->machine_guess == COGMASTER_MACHINE_AUTO) {
+        /* MAME checks the Terebi before the SC-3000 pair, and it is an SG-1000 board, so it names
+           SG-1000 rather than SC-3000. */
+        if (terebi_signature(b, body)) {
+            out->machine_guess = COGMASTER_MACHINE_SG1000;
+            out->board = COGMASTER__BOARD_TEREBI;
+            out->board_source = COGMASTER_BOARD_SOURCE_DEFAULT;
+            out->video_mode = COGMASTER_VIDEO_SMS;
+            return COGMASTER_STATUS_OK;
+        }
         uint32_t board = sc3000_signature(b, body);
         if (board != 0u) {
             out->machine_guess = COGMASTER_MACHINE_SC3000;
@@ -596,13 +618,14 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
        names, and the window's size, before anything is allocated; two signatures at once are
        refused. The Survivors boards and BASIC Level 3 have their own 32 KiB of cartridge RAM and
        their block 0 is ordinary game data, so a Castle signature that happens to sit in it must not
-       shrink the RAM. The Card Catcher maps no RAM and its $8000-$BFFF window answers $FF, and the
-       Music Editor's window comes from its board, so the probe must not run for either. */
+       shrink the RAM. The Card Catcher maps no RAM and its $8000-$BFFF window answers $FF, the
+       Music Editor's window comes from its board, and the Terebi's 8 KiB is the ROM itself with no
+       RAM window, so the probe must not run for any of them. */
     if ((p->machine_guess == COGMASTER_MACHINE_SG1000 ||
          p->machine_guess == COGMASTER_MACHINE_SC3000) &&
         p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART &&
         p->board != COGMASTER__BOARD_CARDCATCHER && p->board != COGMASTER__BOARD_BASIC_L3 &&
-        p->board != COGMASTER__BOARD_MUSIC_EDITOR) {
+        p->board != COGMASTER__BOARD_MUSIC_EDITOR && p->board != COGMASTER__BOARD_TEREBI) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

@@ -1539,18 +1539,18 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher basic3 music_editor)
+    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher basic3 music_editor terebi)
   set(extension sms)
   set(image_name ${name})
   # The 4 MiB Megacart, the 2 MiB MkII Multicart, the 512 KiB Janggun and Seo Jin images, the
-  # 64 KiB Card Catcher image and the 32 KiB BASIC Level 3 and Music Editor images are cartridge
-  # bodies with no ROM header, so they are named .bin:
+  # 64 KiB Card Catcher image, the 32 KiB BASIC Level 3 and Music Editor images and the 8 KiB
+  # Terebi Oekaki image are cartridge bodies with no ROM header, so they are named .bin:
   # tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them, while
   # scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built only
   # and never committed.
   if(name STREQUAL "megacart_4m" OR name STREQUAL "multicart_2m" OR name STREQUAL "janggun" OR
      name STREQUAL "seojin" OR name STREQUAL "korean_188" OR name STREQUAL "cardcatcher" OR
-     name STREQUAL "basic3" OR name STREQUAL "music_editor")
+     name STREQUAL "basic3" OR name STREQUAL "music_editor" OR name STREQUAL "terebi")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -4255,6 +4255,59 @@ foreach(control IN ITEMS left parked pad)
       -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
     LABELS fixtures portable TIMEOUT 10)
 endforeach()
+
+# The Terebi Oekaki fixture's per-frame input script: one record a frame, the pen (p1 bit 4) and the
+# aim supplied only on the frames the program measures. The program's first wait lands on frame 2
+# (the set-up frame's flag may not be raised, as for the light_phaser fixture), so the pen is down on
+# frame 2 (the touching read), up on frame 3 (the up read) and frame 5 (the held read with the pen
+# up), and down on frames 4, 6 and 7 with the aim the X and Y samples read; the frames after 7 are
+# idle while the mailbox finishes. A record is the runner's full 35-byte form; a shorter line exits 2.
+set(terebi_zero "+00000")
+set(terebi_body "")
+foreach(frame RANGE 1 10)
+  set(terebi_pen 0)
+  set(terebi_x 0)
+  set(terebi_y 0)
+  if(frame EQUAL 2 OR frame EQUAL 4)
+    set(terebi_pen 1)
+    set(terebi_x 100)
+    set(terebi_y 50)
+  elseif(frame EQUAL 6)
+    set(terebi_pen 1)
+    set(terebi_x 1)
+    set(terebi_y 50)
+  elseif(frame EQUAL 7)
+    set(terebi_pen 1)
+    set(terebi_x 256)
+    set(terebi_y 50)
+  endif()
+  sports_axis(terebi_xs ${terebi_x})
+  sports_axis(terebi_ys ${terebi_y})
+  if(terebi_pen)
+    set(terebi_p1 10)
+  else()
+    set(terebi_p1 00)
+  endif()
+  string(APPEND terebi_body
+    "p1=${terebi_p1} p2=00 pause=0 reset=0 start=0 x1=${terebi_xs} y1=${terebi_ys} x2=${terebi_zero} y2=${terebi_zero}\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/terebi.input CONTENT "${terebi_body}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: a board that runs the Terebi image as ROM-only, a $6000 write that latches the
+# wrong axis or drops the clamp, a $8000 that synthesizes the BUSY bit 7 its comment describes, a
+# $A000 that returns 0 with the pen up instead of the latched sample, or a page that does not mirror
+# $0000 at $4000. The image's digest is registered in tests/built/expected.txt; its eight records
+# then report the two pen states, the Y and X samples, the held sample, the two X clamps and the
+# mirror pair, and every record is judged against the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 10-frame run of an 8 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.terebi.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=terebi -DMACHINE=sg1000
+    -DPROFILE=sg1000 -DPORT1=lphaser -DINPUT=${PROJECT_BINARY_DIR}/tests/terebi.input
+    -DFRAMES=10 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/terebi.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/terebi.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 
 # Fault prevented: a judge that passes what it should fail. Each control
 # runs the mapper_sega fixture through the judge and must fail with exit 1

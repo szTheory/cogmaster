@@ -108,6 +108,16 @@ typedef struct cogmaster_battery {
    console's own 2 KiB keeps $C000-$FFFF (MAME sega8_music_editor_device,
    src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause). */
 #define COGMASTER_BOARD_MUSIC_EDITOR 18u
+/* SG-1000 Terebi Oekaki: a drawing tablet on its own board. A write to $6000 with bit 0 clear
+   latches the Y sample (y + $20) and with bit 0 set latches the X sample clamped to 4..251;
+   $8000 reads the pen port only (0 touching, 1 up) with no BUSY bit 7; $A000 reads the latched
+   sample unconditionally; a $A000 write is a no-op (MAME sega8_terebi_device,
+   src/devices/bus/sega8/rom.cpp at pin 1d7a454ed79e, BSD-3-Clause). MAME's address-table comment
+   describes a BUSY bit 7 and "return 0 when the pen is up", which the code it ships does neither
+   of; the code is copied and the two disagreements are recorded in docs/boards.md. The tablet's aim
+   and pen reuse the Light Phaser's input surface, and the Light Phaser is refused on the SC-3000,
+   so the board is drivable on the SG-1000 profile only. */
+#define COGMASTER_BOARD_TEREBI 19u
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u

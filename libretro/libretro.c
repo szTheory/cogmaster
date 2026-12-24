@@ -994,6 +994,7 @@ bool retro_load_game(const struct retro_game_info *game)
     int cardcatcher = 0;
     int level3 = 0;
     int music_editor = 0;
+    int terebi = 0;
 
     /* The leading unload cleans the previous game and clears the cheat mirror,
        so record here whether a code is about to be dropped. The word is logged
@@ -1033,6 +1034,7 @@ bool retro_load_game(const struct retro_game_info *game)
         cardcatcher = cart.board == COGMASTER_BOARD_CARDCATCHER;
         level3 = cart.board == COGMASTER_BOARD_BASIC_L3;
         music_editor = cart.board == COGMASTER_BOARD_MUSIC_EDITOR;
+        terebi = cart.board == COGMASTER_BOARD_TEREBI;
         media.machine = cart.machine_guess;
         media.region = cart.region_guess;
         /* A .sg or .sc content name selects the SG-1000 when the probe and the
@@ -1138,6 +1140,8 @@ bool retro_load_game(const struct retro_game_info *game)
         lr_log("board level3 ram 32768");
     if (music_editor)
         lr_log("board music_editor ram 8192");
+    if (terebi)
+        lr_log("board terebi ram 0");
     loaded = 1;
     lr_presentation();
     geometry = lr_geometry(

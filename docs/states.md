@@ -32,7 +32,9 @@ a state is never extended or migrated in place. A format-20 state of a test-card
 size plus the board's 32 KiB of cartridge RAM, of a Card Catcher on the SG-1000 286436, the SG-1000
 base because the board maps no RAM, of BASIC Level 3 320228 on the SC-3000 and 319204 on the SG-1000,
 the machine base plus the board's 32 KiB, and of a Music Editor on the SC-3000 295652, the SC-3000 base
-plus the board's 8 KiB window. States saved in the previous format are refused with a version error; battery saves are
+plus the board's 8 KiB window. A Terebi Oekaki on the SG-1000 is 286436, the SG-1000 base, because its
+one-byte latched sample rides in the mapper register the base already saves. States saved in the
+previous format are refused with a version error; battery saves are
 unaffected.
 
 ## What a state is

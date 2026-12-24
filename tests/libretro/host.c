@@ -382,6 +382,12 @@ static int kb_fixture_mode;
 static unsigned kb_keys[8];
 static int kb_key_count;
 static unsigned kb_p1, kb_p2, kb_reset;
+/* The Terebi Oekaki mode: the SG-1000 tablet driven through the frontend lightgun, the pen as its
+   trigger and the aim as its screen pointer, one scripted frame at a time, so the fixture's mailbox
+   must match the runner's. */
+static int terebi_mode;
+static unsigned terebi_pen;
+static uint32_t terebi_aim_x, terebi_aim_y;
 static unsigned descriptors_calls, controllers_calls;
 static unsigned options_calls;
 static const char *option_machine, *option_mode, *option_region, *option_aspect, *option_view,
@@ -591,8 +597,34 @@ static void RETRO_CALLCONV on_poll(void)
     poll_calls++;
 }
 
+/* The frontend's screen coordinate (-32767 to 32767, 0 the centre) that the adapter's
+   cogmaster__aim_from_screen maps through a size-dot crop to the 1-based field dot aim. Its
+   aim_axis is origin + ((u * size) >> 16) + 1 with u = s + 32768, so u is the smallest integer
+   whose product reaches (aim - 1) * 65536 / size; aim 1 is the first dot and never the parked 0 0.
+ */
+static int32_t screen_for_aim(uint32_t size, uint32_t aim)
+{
+    uint32_t u = aim <= 1u ? 1u : ((aim - 1u) * 65536u + size - 1u) / size;
+    return (int32_t)u - 32768;
+}
+
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
+    if (terebi_mode && port == 0u && device == RETRO_DEVICE_LIGHTGUN && index == 0u) {
+        if (id == (unsigned)RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN) {
+            return (int16_t)(terebi_pen ? 0 : 1);
+        }
+        if (id == (unsigned)RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X) {
+            return (int16_t)screen_for_aim(256u, terebi_aim_x);
+        }
+        if (id == (unsigned)RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y) {
+            return (int16_t)screen_for_aim(192u, terebi_aim_y);
+        }
+        if (id == (unsigned)RETRO_DEVICE_ID_LIGHTGUN_TRIGGER) {
+            return (int16_t)(terebi_pen ? 1 : 0);
+        }
+        return 0;
+    }
     if (kb_fixture_mode) {
         if (device == RETRO_DEVICE_KEYBOARD && port == 0u && index == 0u) {
             for (int i = 0; i < kb_key_count; i++) {
@@ -1734,6 +1766,152 @@ static int keyboard_fixture(const char *image_path, const char *csv_path)
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
+/* Reads the terebi rows of the CSV (rom terebi, profile sg1000) into value[id]; 1 when the file
+   opens. */
+static int terebi_csv(const char *path, unsigned *value, int *present)
+{
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        return 0;
+    }
+    char line[1024];
+    if (fgets(line, sizeof line, f) == NULL) {
+        fclose(f);
+        return 0;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "terebi,", 7u) != 0) {
+            continue;
+        }
+        char *p = line + 7;
+        char *c1 = strchr(p, ',');
+        if (c1 == NULL) {
+            continue;
+        }
+        *c1 = '\0';
+        unsigned id = (unsigned)strtoul(p, NULL, 16);
+        char *prof = c1 + 1;
+        if (strncmp(prof, "sg1000,", 7u) != 0) {
+            continue;
+        }
+        char *exp = prof + 7;
+        char *c2 = strchr(exp, ',');
+        if (c2 != NULL) {
+            *c2 = '\0';
+        }
+        if (id <= 0x2Cu) {
+            value[id] = (unsigned)strtoul(exp, NULL, 16);
+            present[id] = 1;
+        }
+    }
+    fclose(f);
+    return 1;
+}
+
+/* The Terebi fixture's per-frame input: the pen down on the touching read (frame 2) and the samples
+   (frames 4, 6 and 7), the pen up on the up and held reads (frames 3 and 5), and the aim the
+   samples clamp. The program's first wait lands on frame 2, so frame 1 is set-up; the frames after
+   7 are idle while the mailbox finishes. */
+static void terebi_set_frame(unsigned f)
+{
+    terebi_pen = 0u;
+    terebi_aim_x = 0u;
+    terebi_aim_y = 0u;
+    if (f == 2u || f == 4u) {
+        terebi_pen = 1u;
+        terebi_aim_x = 100u;
+        terebi_aim_y = 50u;
+    } else if (f == 6u) {
+        terebi_pen = 1u;
+        terebi_aim_x = 1u;
+        terebi_aim_y = 50u;
+    } else if (f == 7u) {
+        terebi_pen = 1u;
+        terebi_aim_x = 256u;
+        terebi_aim_y = 50u;
+    }
+}
+
+/* The Terebi Oekaki fixture leg: the same assembled terebi.bin the runner's mailbox test judges is
+   loaded on the SG-1000 with the core's port option set to the phaser and the frontend's port 0 a
+   lightgun, its 10-frame script supplied through the lightgun's screen aim and trigger. Every
+   record of the resulting mailbox must equal the CSV row the runner leg uses, so the tablet's pen
+   and both axes are reachable through the libretro host as well as the runner. */
+static int terebi_test(const char *image_path, const char *csv_path)
+{
+    static uint8_t image[8192];
+    FILE *file = fopen(image_path, "rb");
+    if (file == NULL) {
+        fprintf(stderr, "terebi: cannot open %s\n", image_path);
+        return 1;
+    }
+    if (fread(image, 1u, sizeof image, file) != sizeof image) {
+        fprintf(stderr, "terebi: %s is not 8 KiB\n", image_path);
+        fclose(file);
+        return 1;
+    }
+    fclose(file);
+    unsigned value[0x2D] = {0};
+    int present[0x2D] = {0};
+    if (!terebi_csv(csv_path, value, present)) {
+        fprintf(stderr, "terebi: cannot read %s\n", csv_path);
+        return 1;
+    }
+    option_machine = "sg1000";
+    option_port1 = "lphaser";
+    option_boot = "fast";
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    p_set_controller_port_device(0u, RETRO_DEVICE_LIGHTGUN);
+    p_set_controller_port_device(1u, RETRO_DEVICE_NONE);
+    struct retro_game_info game = {0};
+    game.path = "game.sg";
+    game.data = image;
+    game.size = sizeof image;
+    bool loaded = p_load_game(&game);
+    CHECK(loaded);
+    if (loaded) {
+        terebi_mode = 1;
+        for (unsigned f = 1u; f <= 10u; f++) {
+            terebi_set_frame(f);
+            (void)run_one();
+        }
+        terebi_mode = 0;
+        const uint8_t *ram = (const uint8_t *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(ram != NULL);
+        if (ram != NULL) {
+            const uint8_t *mb = ram + 0x100u;
+            CHECK(memcmp(mb, "CMDG", 4u) == 0);
+            CHECK_EQ_HEX(mb[5], 0x00u);
+            CHECK_EQ_HEX(mb[7], 6u);
+            unsigned count = mb[6];
+            CHECK_EQ_U64(count, 8u);
+            for (unsigned r = 0u; r < count && r < 60u; r++) {
+                const uint8_t *rec = mb + 0x10u + 4u * r;
+                unsigned id = rec[0];
+                unsigned val = rec[2] | (unsigned)rec[3] << 8;
+                if (id > 0x2Cu || !present[id]) {
+                    fprintf(stderr, "terebi: record %02X has no csv row\n", id);
+                    check_failures++;
+                    continue;
+                }
+                if (val != value[id]) {
+                    fprintf(stderr, "terebi: record %02X=%04X expected %04X\n", id, val, value[id]);
+                    check_failures++;
+                }
+            }
+        }
+        p_unload_game();
+    }
+    p_deinit();
+    option_machine = NULL;
+    option_port1 = NULL;
+    return loaded && check_failures == 0 ? 0 : 1;
+}
+
 /* The machine option resolves to a console whose work RAM is the profile's: auto/sms2/sms1/gg are
    8 KiB, sg1000 is 1 KiB and sc3000 is 2 KiB. The value list is asserted once, at registration. */
 static int options_test(void)
@@ -2369,6 +2547,15 @@ int main(int argc, char **argv)
         int fixture = missing != NULL ? 1 : keyboard_fixture(argv[3], argv[4]);
         module_close();
         return rc || fixture;
+    }
+    if (argc == 5 && strcmp(argv[2], "terebi") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : terebi_test(argv[3], argv[4]);
+        module_close();
+        return rc;
     }
     if (argc == 3 && strcmp(argv[2], "options") == 0) {
         if (!module_open(argv[1])) {

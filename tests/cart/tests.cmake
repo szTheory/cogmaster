@@ -289,3 +289,23 @@ foreach(case IN ITEMS map window state)
   cogmaster_add_test(NAME cart.music_editor.${case} COMMAND cogmaster-test-music_editor ${case}
     LABELS cart portable TIMEOUT 10)
 endforeach()
+
+# The SG-1000 Terebi Oekaki: a headerless 8 KiB body carrying "annakmn" at $13B3 probes as board 19
+# on the SG-1000 with the 16 KiB page mirroring $0000-$3FFF at $4000-$7FFF. A $6000 write with bit 0
+# clear latches the Y sample (y - 1 clamped to 0..191, then + $20) and with bit 0 set the X sample
+# (x - 1 clamped to 4..251); $8000 reads the pen port only (0 touching) with no BUSY bit 7; $A000
+# reads the latched sample unconditionally and a $A000 write is a no-op. The latch lives in
+# mapper.ctrl and survives a save at the SG-1000 base size.
+add_executable(cogmaster-test-terebi ${CMAKE_CURRENT_LIST_DIR}/test_terebi.c)
+target_include_directories(cogmaster-test-terebi PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-terebi PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-terebi)
+# Fault prevented: a signature that names the wrong board or machine, a $6000 write that latches the
+# wrong axis or drops the clamp, a $8000 that synthesizes the BUSY bit 7 its comment describes, a
+# $A000 that returns 0 with the pen up, a $A000 write that changes the latch, a page that reads past
+# the image, or a state size that carries RAM the board does not map.
+# Timeout: 10 s floor; the body is 8 KiB, so the probe hash and the copy are linear over it.
+foreach(case IN ITEMS map latch state)
+  cogmaster_add_test(NAME cart.terebi.${case} COMMAND cogmaster-test-terebi ${case}
+    LABELS cart portable TIMEOUT 10)
+endforeach()

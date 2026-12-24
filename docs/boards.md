@@ -33,7 +33,7 @@ every other field filled when no supported board fits.
 | `product_code`, `version` | the product number (decimal) and the version nibble |
 | `region_code`, `rom_size_code` | the header's region and size nibbles |
 | `machine_guess`, `region_guess` | the machine and region the region code names (`COGMASTER_MACHINE_*`, `COGMASTER_REGION_*`), or 0; an exact 4 MiB body sets `COGMASTER_MACHINE_SC3000` and region 0 |
-| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10), `COGMASTER_BOARD_MEGACART` (11), COGMASTER_BOARD_JANGGUN (12), COGMASTER_BOARD_SEOJIN (13), COGMASTER_BOARD_KOREAN_188 (14), COGMASTER_BOARD_MULTICART (15), COGMASTER_BOARD_CARDCATCHER (16), COGMASTER_BOARD_BASIC_L3 (17) or COGMASTER_BOARD_MUSIC_EDITOR (18); 0 for none |
+| `board` | `COGMASTER_BOARD_ROM_ONLY` (1), `COGMASTER_BOARD_SEGA` (2), `COGMASTER_BOARD_CODEMASTERS` (3), `COGMASTER_BOARD_KOREAN` (4), `COGMASTER_BOARD_KOREAN_NB` (5), `COGMASTER_BOARD_HICOM` (6), `COGMASTER_BOARD_ZEMINA` (7), `COGMASTER_BOARD_NEMESIS` (8), `COGMASTER_BOARD_4PAK` (9), `COGMASTER_BOARD_SEGA_EEPROM` (10), `COGMASTER_BOARD_MEGACART` (11), COGMASTER_BOARD_JANGGUN (12), COGMASTER_BOARD_SEOJIN (13), COGMASTER_BOARD_KOREAN_188 (14), COGMASTER_BOARD_MULTICART (15), COGMASTER_BOARD_CARDCATCHER (16), COGMASTER_BOARD_BASIC_L3 (17), COGMASTER_BOARD_MUSIC_EDITOR (18) or COGMASTER_BOARD_TEREBI (19); 0 for none |
 | `board_source` | what chose the board: `COGMASTER_BOARD_SOURCE_DB` (1, the table), `COGMASTER_BOARD_SOURCE_HEADER` (2), `COGMASTER_BOARD_SOURCE_HEURISTIC` (3, the scan) or `COGMASTER_BOARD_SOURCE_DEFAULT` (4, a size rule or no sign of another board); 0 when no board was chosen |
 | `board_candidate` | the board the scan pointed at, 0 for none; named even when the scan refused |
 | `scan_sega`, `scan_candidate`, `scan_runner_up` | store sites counted for the Sega registers, for the leading family and for the runner-up; 0 when the scan did not run |
@@ -235,17 +235,39 @@ The SC-3000's 8255 PPI at `$DC`-`$DF` is writable: a write to port C selects one
 rows and ports A and B return its twelve columns, with row 7 returning the two gamepads instead. The
 matrix, the ghosting model and the sources are in [hardware/keyboard.md](hardware/keyboard.md).
 
+## SG-1000 Terebi Oekaki
+
+The Terebi Oekaki drawing tablet (`COGMASTER_BOARD_TEREBI`, 19) is an SG-1000 board: ROM at
+`$0000`-`$7FFF` through the 16 KiB page mirror, with the pen and the latched sample in the upper
+half. A write to `$6000` selects and latches an axis: bit 0 clear latches the Y sample
+(`y - 1` clamped to 0..191, then `+ $20`), and bit 0 set latches the X sample (`x - 1` clamped to
+4..251). `$8000` reads the pen port only, 0 while touching and 1 while up, and `$A000` reads the
+latched sample. The core's aim is the Light Phaser's 1-based field coordinates, so the tablet needs no
+input field of its own: the pen is the phaser's trigger (`p1` bit 4) and the axes are its absolute aim,
+which both hosts already supply. The board is found by the 7 ASCII bytes `annakmn` at body `$13B3`, or
+by a table row.
+
+Two MAME disagreements are recorded, not smoothed over. MAME's address-table comment describes a BUSY
+bit 7 at `$8000` and "return 0 when the pen is up" at `$A000`, but the code the core copies does
+neither: `$8000` returns the pen port value alone, and `$A000` returns the latched sample
+unconditionally. A write to `$A000` is a no-op, because MAME records its effect as unknown. The latched
+sample lives in the mapper's one-byte `ctrl` register, saved unconditionally, so the state format does
+not move. Because the Light Phaser is refused on the SC-3000 profile, the tablet is drivable on the
+SG-1000 only, which is correct: it is an SG-1000 board. Source: MAME's
+`src/devices/bus/sega8/rom.cpp` at the pin in PROVENANCE (BSD-3-Clause).
+
 ## Unsupported by design
 
 A table row can name a cartridge this core does not run. The probe returns the unsupported-board status with
 `board` 0, the slot's number in `unsupported_id` and `<slot>: <reason>` in `unsupported_reason`, and the runner
 turns that status into exit 77. The slots and their reasons as the table states them:
 
-- **SG-1000 boards** (Terebi Oekaki): a plain SG-1000 ROM-only cartridge runs, the four RAM-window boards
-  above are emulated, and the Terebi Oekaki board is not.
 - **Master Gear:** a converter, not a game.
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.
+
+Every SG-1000 board slot the list names now runs: the four RAM-window boards, the Card Catcher and the
+Terebi Oekaki, so no SG-1000 slot stays unsupported.
 
 ## API history
 
@@ -274,7 +296,7 @@ API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHIN
 appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`;
 API 24 appends `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN` and `COGMASTER_BOARD_KOREAN_188`;
 API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARDCATCHER`,
-`COGMASTER_BOARD_BASIC_L3` and `COGMASTER_BOARD_MUSIC_EDITOR`.
+`COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and `COGMASTER_BOARD_TEREBI`.
 `retro_serialize` and `retro_unserialize` call `cogmaster_state_save` and
 `cogmaster_state_load` over the size `cogmaster_state_size` reports, and `cogmaster_get_system_ram` backs the
 `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the frozen behaviour, the format-20 and

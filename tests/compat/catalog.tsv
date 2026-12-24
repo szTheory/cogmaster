@@ -120,7 +120,7 @@
 11773e7eb2dca727ea293b5aa50ed8094df29f41	sg	unsupported	-	GP World (Taiwan)	excluded	-	export	pad	pad
 11cb726c497482895f4f6f6b424615fe52f18a18	gg	none	-	Seishun Scandal (Taiwan, SMS mode)	unknown	-	export	pad	pad
 11f4c2cf945486844d71899e366578cc1cfbfc4f	sms	compound	sms/psychofp	Psycho Fox (prototype)	skipped	multi_chip	export	pad	pad
-12296f2bb57d80d1774749d3002a039e0940c6fa	sg	unsupported	terebi	Terebi Oekaki (Japan)	excluded	-	japan	pad	pad
+12296f2bb57d80d1774749d3002a039e0940c6fa	sg	terebi	terebi	Terebi Oekaki (Japan)	excluded	-	japan	pad	pad
 127a7e6706f6d9b129d5cf0dd2bb417e9b108748	gg	sega_eeprom	eeprom	Nomo's World Series Baseball (Japan)	unknown	-	japan	pad	pad
 12877c1c9bfba6462606717cf0a94f700ac970e4	sms	sega	-	Dynamite Headdy (Brazil)	unknown	-	export	pad	pad
 1298aab2a29071e258dcbb962c3b80f8fc337b7a	sms	none	-	Fushigi no Oshiro Pit Pot (Japan, pirate?)	unknown	-	export	pad	pad

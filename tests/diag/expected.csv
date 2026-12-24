@@ -737,3 +737,11 @@ music_editor,05:mask_8k,sc3000,5A11,derived,the window masks by 8 KiB, not the c
 music_editor,06:rom_not_ram,sc3000,00C7,derived,a write to $A000 changes nothing: the ROM window is not RAM
 music_editor,07:work_ram,sc3000,005A,derived,the 2 KiB MAME places at $C000-$C3FF is not installed: $C000 is the console's work RAM and the written $5A round-trips
 music_editor,08:mirror,sc3000,2222,derived,the console's own 2 KiB keeps $C000-$FFFF: a write to $C800 reaches $C000
+terebi,01:pen_touch,sg1000,0000,derived,the pen port reads 0 while p1 bit 4 (the trigger) is held: $8000 is the pen only, with no BUSY bit 7
+terebi,02:pen_up,sg1000,0001,derived,MAME sega8_terebi_device read_cart returns the pen port value alone: 1 while the pen is up
+terebi,03:y_sample,sg1000,0051,derived,a $6000 write with bit 0 clear latches y - 1 clamped to 0..191 then + $20: aim y 50 latches $51
+terebi,04:x_sample,sg1000,0063,derived,a $6000 write with bit 0 set latches x - 1 clamped to 4..251: aim x 100 latches $63
+terebi,05:held,sg1000,0063,derived,MAME returns the latched sample unconditionally: with the pen up $A000 still reads the last X sample $63
+terebi,06:x_clamp_low,sg1000,0004,derived,the X sample clamps to 4..251: aim x 1 latches 4
+terebi,07:x_clamp_high,sg1000,00FB,derived,the X sample clamps to 4..251: aim x 256 latches 251 ($FB)
+terebi,08:mirror,sg1000,F3F3,derived,MAME sega8_terebi_device reads the ROM through a 16 KiB page: $4000 mirrors $0000, so both read the program's di ($F3)

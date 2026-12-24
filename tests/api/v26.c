@@ -1,10 +1,11 @@
-/* API v26: the public SG-1000 Card Catcher and SC-3000 BASIC Level 3 board constants. This pins
-   API 26, behaviour revision 34, ABI 1 and state format 20. The Card Catcher is reachable only
-   through its owned fixture's hash, so a constructed body cannot probe to it: its map ($0000-$7FFF
-   from the card and $8000-$BFFF reading $FF) is proved against the built fixture in
-   tests/cart/test_cardcatcher.c, and this case pins the constant and the version pair. BASIC Level
-   3 is decided by its 29-byte signature, so a constructed body probes to it here. Every value here
-   is the public surface, never src/. */
+/* API v26: the public SG-1000 Card Catcher, SC-3000 BASIC Level 3 and Music Editor, and SG-1000
+   Terebi Oekaki board constants. This pins API 26, behaviour revision 34, ABI 1 and state
+   format 20. The Card Catcher is reachable only through its owned fixture's hash, so a constructed
+   body cannot probe to it: its map ($0000-$7FFF from the card and $8000-$BFFF reading $FF) is
+   proved against the built fixture in tests/cart/test_cardcatcher.c, and this case pins the
+   constant and the version pair. BASIC Level 3 is decided by its 29-byte signature, the Music
+   Editor by "PIANO"/"music", and the Terebi by "annakmn", so constructed bodies probe to each here.
+   Every value here is the public surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@ int main(void)
     CHECK_EQ_U64(COGMASTER_BOARD_CARDCATCHER, 16u);
     CHECK_EQ_U64(COGMASTER_BOARD_BASIC_L3, 17u);
     CHECK_EQ_U64(COGMASTER_BOARD_MUSIC_EDITOR, 18u);
+    CHECK_EQ_U64(COGMASTER_BOARD_TEREBI, 19u);
 
     /* No constructed body probes to the Card Catcher: a 64 KiB body of $FF has no fixture hash and
        is not identified as the Card Catcher. */
@@ -87,6 +89,25 @@ int main(void)
     CHECK_EQ_U64(cogmaster_probe(music, 32768u, &editor), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(editor.board, COGMASTER_BOARD_MUSIC_EDITOR);
     free(music);
+
+    /* An 8 KiB headerless body carrying "annakmn" at $13B3 probes as the Terebi Oekaki on the
+       SG-1000 by default: the board is an SG-1000 board, so the signature names SG-1000 rather
+       than the SC-3000 the two SC-3000 signatures do. */
+    uint8_t *terebi = (uint8_t *)malloc(8192u);
+    if (terebi == NULL) {
+        return 1;
+    }
+    memset(terebi, 0xFF, 8192u);
+    memcpy(terebi + 0x13B3u, "annakmn", 7u);
+    cogmaster_cart_info tablet;
+    memset(&tablet, 0, sizeof tablet);
+    tablet.size = (uint32_t)sizeof tablet;
+    CHECK_EQ_U64(cogmaster_probe(terebi, 8192u, &tablet), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(tablet.board, COGMASTER_BOARD_TEREBI);
+    CHECK_EQ_U64(tablet.board_source, COGMASTER_BOARD_SOURCE_DEFAULT);
+    CHECK_EQ_U64(tablet.machine_guess, COGMASTER_MACHINE_SG1000);
+    CHECK_EQ_U64(tablet.video_mode, COGMASTER_VIDEO_SMS);
+    free(terebi);
 
     CHECK_DONE();
 }

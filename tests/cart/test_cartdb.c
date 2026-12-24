@@ -329,7 +329,8 @@ int main(int argc, char **argv)
         }
     }
     /* The four sourced SG-1000 window boards sit on the ROM-only board: their rows probe as machine
-       sg with board_source DB. The three remaining SG board slots stay unsupported with a reason.
+       sg with board_source DB. The Card Catcher, BASIC Level 3 and the Terebi Oekaki each name
+       their own board, so no SG board slot stays unsupported.
      */
     {
         static const char *const sg_supported[4] = {"castle", "othello", "dahjee_typea",
@@ -399,27 +400,33 @@ int main(int argc, char **argv)
                 CHECK_EQ_U64(rows, 2u);
             }
         }
-        static const char *const sg_unsupported[1] = {"terebi"};
-        for (size_t k = 0; k < 1u; k++) {
-            const struct cogmaster__cart_slot *slot =
-                cogmaster__cartdb_slot_named(sg_unsupported[k]);
+        /* Slot 11 is the Terebi Oekaki: board 19 with an empty reason, so its SG row probes OK on
+           the board and reports machine sg. The tablet is an SG-1000 board; the Light Phaser it
+           drives is refused on the SC-3000 profile, which is documented rather than worked around.
+         */
+        {
+            const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("terebi");
             CHECK(slot != NULL);
-            if (slot == NULL)
-                continue;
-            CHECK_EQ_U64(slot->board, 0u);
-            CHECK(slot->reason[0] != 0);
-            for (size_t i = 0;; i++) {
-                const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
-                if (row == NULL)
-                    break;
-                if (row->slot != slot->id || !(row->flags & 1u))
-                    continue;
-                cogmaster_cart_info refusal = {0};
-                refusal.size = sizeof refusal;
-                CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &refusal),
-                             COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-                CHECK_EQ_U64(refusal.unsupported_id, slot->id);
-                CHECK(strncmp(refusal.unsupported_reason, slot->name, strlen(slot->name)) == 0);
+            if (slot != NULL) {
+                CHECK_EQ_U64(slot->board, COGMASTER_BOARD_TEREBI);
+                CHECK(slot->reason[0] == 0);
+                uint32_t rows = 0u;
+                for (size_t i = 0;; i++) {
+                    const struct cogmaster__cart_fact *row = cogmaster__cartdb_row(i);
+                    if (row == NULL)
+                        break;
+                    if (row->slot != slot->id || !(row->flags & 1u))
+                        continue;
+                    CHECK_EQ_U64(row->board, COGMASTER_BOARD_TEREBI);
+                    cogmaster_cart_info info = {0};
+                    info.size = sizeof info;
+                    CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &info), COGMASTER_STATUS_OK);
+                    CHECK_EQ_U64(info.machine_guess, COGMASTER_MACHINE_SG1000);
+                    CHECK_EQ_U64(info.board, COGMASTER_BOARD_TEREBI);
+                    CHECK_EQ_U64(info.video_mode, COGMASTER_VIDEO_SMS);
+                    rows++;
+                }
+                CHECK_EQ_U64(rows, 1u);
             }
         }
     }
@@ -486,13 +493,14 @@ int main(int argc, char **argv)
     CHECK(cogmaster__cartdb_slot(25u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[18] = {
+    static const uint8_t supported[19] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,       COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB,  COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,    COGMASTER_BOARD_4PAK,
         COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,   COGMASTER_BOARD_JANGGUN,
         COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188, COGMASTER_BOARD_MULTICART,
-        COGMASTER_BOARD_CARDCATCHER, COGMASTER_BOARD_BASIC_L3,   COGMASTER_BOARD_MUSIC_EDITOR};
+        COGMASTER_BOARD_CARDCATCHER, COGMASTER_BOARD_BASIC_L3,   COGMASTER_BOARD_MUSIC_EDITOR,
+        COGMASTER_BOARD_TEREBI};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};
