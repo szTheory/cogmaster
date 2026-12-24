@@ -161,10 +161,10 @@ static void print_field(const char *key, uint32_t value, int header)
  */
 const char *cogmaster__board_name(uint32_t board)
 {
-    static const char *const names[] = {"unsupported", "none",      "sega",          "codemasters",
-                                        "korean",      "korean_nb", "hicom",         "zemina",
-                                        "nemesis",     "hes_4pak",  "sega_eeprom",   "megacart",
-                                        "janggun",     "seojin",    "korean_188in1", "multicart"};
+    static const char *const names[] = {
+        "unsupported", "none",   "sega",          "codemasters", "korean",      "korean_nb",
+        "hicom",       "zemina", "nemesis",       "hes_4pak",    "sega_eeprom", "megacart",
+        "janggun",     "seojin", "korean_188in1", "multicart",   "cardcatcher"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 
@@ -213,6 +213,13 @@ static const char *default_name(uint32_t device)
                    device == COGMASTER_DEVICE_LIGHT_PHASER
                ? cogmaster__device_name(device)
                : "pad";
+}
+
+/* The RAM a board answers as the CPU's whole $C000-$FFFF window: 32768 for a Survivors board,
+   0 for every other board (the Card Catcher answers no RAM). */
+static unsigned long board_ram(uint32_t board)
+{
+    return board == COGMASTER_BOARD_MEGACART || board == COGMASTER_BOARD_MULTICART ? 32768ul : 0ul;
 }
 
 int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
@@ -270,9 +277,8 @@ int cogmaster__probe_print(const char *path, const uint8_t *image, size_t n)
     /* The probe resolves no profile, so it reports only the RAM a board answers as the CPU's whole
        window. A Survivors board's 32 KiB of cartridge RAM is allocated in src/cart.c and answered
        at $8000-$FFFF in src/bus.c; every other board reports 0 because the SG-1000 window boards
-       all probe as COGMASTER_BOARD_ROM_ONLY. */
-    unsigned long multicart_ram = info.board == COGMASTER_BOARD_MULTICART ? 32768ul : 0ul;
-    printf("ram_size=%lu\n", info.board == COGMASTER_BOARD_MEGACART ? 32768ul : multicart_ram);
+       all probe as COGMASTER_BOARD_ROM_ONLY and the Card Catcher answers no RAM. */
+    printf("ram_size=%lu\n", board_ram(info.board));
     if (st == COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD ||
         st == COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE) {
         return COGMASTER__EXIT_REFUSED;

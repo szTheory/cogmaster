@@ -199,6 +199,10 @@ enum {
        src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause, corroborated by the
        board designer's manual's control-byte table). */
     COGMASTER__BOARD_MULTICART = COGMASTER_BOARD_MULTICART,
+    /* The SG-1000 Card Catcher: a passthrough with $0000-$7FFF from the card and $8000-$BFFF
+       reading $FF, and no register (MAME src/devices/bus/sega8/ccatch.cpp at pin
+       1d7a454ed79e, BSD-3-Clause). */
+    COGMASTER__BOARD_CARDCATCHER = COGMASTER_BOARD_CARDCATCHER,
     /* One past the highest board. Tables indexed by board are sized by this value, so a board
        appended above fails their size assertion until the table is extended. */
     COGMASTER__BOARD_COUNT

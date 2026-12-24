@@ -52,7 +52,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
       "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
-      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|multicart|unsupported)\n"
+      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|multicart|cardcatcher|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
       "crc32_headerless=(${h8}|none)\nmd5_headerless=(${h32}|none)\n"

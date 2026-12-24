@@ -47,7 +47,7 @@ static const struct slot slots[] = {
     {"eeprom", 2u, COGMASTER_BOARD_SEGA_EEPROM, ""},
     {"mgear", 3u, 0u, "Master Gear converter, not a game"},
     {"xterminator", 4u, 0u, "X-Terminator cheat device"},
-    {"cardcatcher", 5u, 0u, SG1000},
+    {"cardcatcher", 5u, COGMASTER_BOARD_CARDCATCHER, ""},
     {"castle", 6u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typea", 7u, COGMASTER_BOARD_ROM_ONLY, ""},
     {"dahjee_typeb", 8u, COGMASTER_BOARD_ROM_ONLY, ""},
@@ -86,6 +86,7 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_SEOJIN] = "seojin",
     [COGMASTER_BOARD_KOREAN_188] = "korean_188in1",
     [COGMASTER_BOARD_MULTICART] = "multicart",
+    [COGMASTER_BOARD_CARDCATCHER] = "cardcatcher",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 
@@ -679,9 +680,10 @@ static void write_counts(const char *path)
 /* The owned fixtures, each with its own shape: the Sega battery image (64 KiB, 32 KiB of
    cart RAM) and the Game Gear 93C46 EEPROM image (64 KiB, 128 bytes), neither naming a controller;
    the Sports Pad and Paddle images (32 KiB, a plain ROM board, no save, region left to the
-   header), which name the controller each defaults to; and the four SG-1000 RAM-window board
+   header), which name the controller each defaults to; the four SG-1000 RAM-window board
    images (32 KiB, the ROM-only board, machine 0, one declared RAM window and a slot of 6, 7, 8 or
-   10). Any other row is not an owned fixture. */
+   10); and the Card Catcher image (64 KiB, board 16, no RAM and no save). Any other row is not an
+   owned fixture. */
 static int owned_fixture(const struct fact *f)
 {
     if (!is_hex40(f->sha))
@@ -691,6 +693,13 @@ static int owned_fixture(const struct fact *f)
             return 1;
         return f->board == 10u && f->machine == COGMASTER_MACHINE_GG && f->declared == 128u;
     }
+    /* The Card Catcher image: 64 KiB so a ROM-only map would answer image bytes at $8000-$BFFF
+       where the board answers $FF, board 16, machine 0, no region, video 1, no save, no declared
+       RAM, no controller, slot 5. */
+    if (f->bytes == 65536u && f->board == COGMASTER_BOARD_CARDCATCHER && f->machine == 0u &&
+        f->region == 0u && f->video == 1u && f->persistence == 1u && f->declared == 0u &&
+        f->geometry == 0u && !f->ctrl1 && !f->ctrl2)
+        return f->slot == 5u;
     /* The four SG-1000 board images: a 32 KiB plain ROM of machine 0 with no region, video 1, no
        save, one declared window and no controller. Othello's 2 KiB is slot 10; the 8 KiB windows
        are The Castle and the two Dahjee types, slots 6, 7 and 8. */

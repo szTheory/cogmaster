@@ -28,8 +28,9 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 
 A state is one contiguous buffer a host owns. `cogmaster_state_size` is 0 before a load and then constant;
 a state is never extended or migrated in place. A format-20 state of a test-card Master System 2 is
-293604 bytes, of an SG-1000 286436, of an SC-3000 287460 and of a 4 MiB Megacart 320228, the SC-3000's
-size plus the board's 32 KiB of cartridge RAM. States saved in the previous format are refused with a version error; battery saves are
+293604 bytes, of an SG-1000 286436, of an SC-3000 287460, of a 4 MiB Megacart 320228, the SC-3000's
+size plus the board's 32 KiB of cartridge RAM, and of a Card Catcher on the SG-1000 286436, the SG-1000
+base because the board maps no RAM. States saved in the previous format are refused with a version error; battery saves are
 unaffected.
 
 ## What a state is
@@ -155,9 +156,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 20 pairs with behaviour revision 33. Both numbers are in the header, and a state loads only
-into the exact pair; a format or behaviour bump refuses older state bytes. Record format 20 with
-behaviour revision 33 together once, as this section does.
+State format 20 pairs with behaviour revision 34. Both numbers are in the header, and a state loads only
+into the exact pair; a format or behaviour bump refuses older state bytes. Record format 20 and
+behaviour 34 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and

@@ -18,6 +18,7 @@ abi.api_v22	abi,portable
 abi.api_v23	abi,portable
 abi.api_v24	abi,portable
 abi.api_v25	abi,portable
+abi.api_v26	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -93,6 +94,8 @@ bus.sg.sc3000_map	bus,portable
 bus.sg.sc3000_ram	bus,portable
 bus.sg.tie	bus,portable
 bus.stamps	bus,portable
+cart.cardcatcher.map	cart,portable
+cart.cardcatcher.state	cart,portable
 cart.database	cart,portable
 cart.device.defaults	cart,portable
 cart.device.degrade	cart,portable
@@ -276,6 +279,7 @@ fixtures.boot_to_play.input	fixtures,portable
 fixtures.boot_to_play.mailbox	fixtures,portable
 fixtures.boot_to_play.pad2	fixtures,portable
 fixtures.boot_to_play.wrong_hash	fixtures,portable
+fixtures.cardcatcher.mailbox	fixtures,portable
 fixtures.cheat_compare	fixtures,portable
 fixtures.cheat_ram	fixtures,portable
 fixtures.cheat_xt	fixtures,portable

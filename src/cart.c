@@ -338,13 +338,15 @@ cogmaster_status cogmaster__cart_fact_to_info(const struct cogmaster__cart_fact 
     }
     out->sha1[40] = 0;
     out->title[0] = 0;
-    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on the
-       ROM-only board a sourced SG-1000 RAM-window board reports (its slot is 6, 7, 8 or 10). The
-       probe names SG and the ROM-only board. A board-specific slot the core does not model keeps
-       its own refusal below. */
-    if (fact->machine == 0u && (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY)) {
+    /* An SG-1000 or SC-3000 cartridge: machine 0 on the plain cartridge slot, or machine 0 on a
+       board the core models (the ROM-only RAM-window boards and the Card Catcher). The probe
+       names SG and keeps the row's board, naming the ROM-only board only for the plain slot or a
+       ROM-only row. A board-specific slot the core does not model keeps its own refusal below. */
+    if (fact->machine == 0u && (fact->slot == 0u || fact->board != 0u)) {
         out->machine_guess = COGMASTER_MACHINE_SG1000;
-        out->board = COGMASTER_BOARD_ROM_ONLY;
+        if (fact->slot == 0u || fact->board == COGMASTER_BOARD_ROM_ONLY) {
+            out->board = COGMASTER_BOARD_ROM_ONLY;
+        }
         out->board_source = COGMASTER_BOARD_SOURCE_DB;
         out->video_mode = COGMASTER_VIDEO_SMS;
         return COGMASTER_STATUS_OK;
@@ -574,10 +576,12 @@ cogmaster_status cogmaster__cart_copy(cogmaster *m, const uint8_t *image, size_t
        names, and the window's size, before anything is allocated; two signatures at once are
        refused. The Survivors boards have their own 32 KiB of cartridge RAM and their block 0 is
        ordinary game data, so a Castle signature that happens to sit in it must not shrink the
-       RAM. */
+       RAM. The Card Catcher maps no RAM and its $8000-$BFFF window answers $FF, so the probe must
+       not run for it either. */
     if ((p->machine_guess == COGMASTER_MACHINE_SG1000 ||
          p->machine_guess == COGMASTER_MACHINE_SC3000) &&
-        p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART) {
+        p->board != COGMASTER__BOARD_MEGACART && p->board != COGMASTER__BOARD_MULTICART &&
+        p->board != COGMASTER__BOARD_CARDCATCHER) {
         sg_window = cogmaster__sg_window(image + off, body);
         if (sg_window == COGMASTER__SG_WINDOW_TIE) {
             return COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;

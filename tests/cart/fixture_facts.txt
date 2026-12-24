@@ -6,3 +6,4 @@ d9f9fbc463a136cdd5349da772abd0b4347787cb 65536 2 1 1 1 2 32768 1 0 0 0 cogmaster
 03a4a8efcde978c4cd7c5b332a5b27f6510a9166 32768 1 0 0 1 1 2048 0 0 0 10 cogmaster othello board fixture
 5c6003527ef84faffe7b5102de8db00960163e8e 32768 1 0 0 1 1 8192 0 0 0 7 cogmaster dahjee a board fixture
 b916174caaeb3e85207ba8aededa27be41c9c6e2 32768 1 0 0 1 1 8192 0 0 0 8 cogmaster dahjee b board fixture
+78b12f6046e17627bd5e14fa30384afd364027a3 65536 16 0 0 1 1 0 0 0 0 5 cogmaster cardcatcher fixture

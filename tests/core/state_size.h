@@ -28,4 +28,9 @@
    2026-12-24 from build/ci/libcogmaster.a on a fresh 2 MiB Multicart instance. */
 #define STATE_MULTICART_SIZE 320228u
 
+/* Card Catcher: the SG-1000 base, because the board maps no RAM and adds no state field.
+   Measured 2026-12-24 from build/ci/libcogmaster.a on a fresh 64 KiB Card Catcher
+   instance. */
+#define STATE_CARDCATCHER_SG1000_SIZE 286436u
+
 #endif /* COGMASTER_STATE_SIZE_H */

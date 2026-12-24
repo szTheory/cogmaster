@@ -150,7 +150,7 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(f->flags & 1u, 1u);
     }
     /* The library hash path: a machine-0/slot-0 row is an SG-1000 ROM-only cartridge, while a
-       fact on a board-specific SG slot still refuses with its own reason. */
+       fact on a board-specific SG slot that stays unsupported still refuses with its own reason. */
     {
         struct cogmaster__cart_fact fact = {0};
         fact.machine = 0u;
@@ -163,7 +163,7 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(sg_info.board, COGMASTER_BOARD_ROM_ONLY);
         CHECK_EQ_U64(sg_info.board_source, COGMASTER_BOARD_SOURCE_DB);
         CHECK_EQ_U64(sg_info.video_mode, COGMASTER_VIDEO_SMS);
-        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("cardcatcher");
+        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("mgear");
         CHECK(slot != NULL && slot->board == 0u);
         fact.slot = slot != NULL ? slot->id : 1u;
         cogmaster_cart_info refused = {0};
@@ -352,8 +352,29 @@ int main(int argc, char **argv)
             CHECK_EQ_U64(sg_board_info.board_source, COGMASTER_BOARD_SOURCE_DB);
             CHECK_EQ_U64(sg_board_info.video_mode, COGMASTER_VIDEO_SMS);
         }
-        static const char *const sg_unsupported[3] = {"cardcatcher", "level3", "terebi"};
-        for (size_t k = 0; k < 3u; k++) {
+        /* Slot 5 is the Card Catcher: board 16 with an empty reason. Its only row is the owned
+           fixture's fact, so a machine-0 fact on board 16 reports SG-1000 and keeps the board. */
+        {
+            const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("cardcatcher");
+            CHECK(slot != NULL);
+            if (slot != NULL) {
+                CHECK_EQ_U64(slot->board, COGMASTER_BOARD_CARDCATCHER);
+                CHECK(slot->reason[0] == 0);
+            }
+            struct cogmaster__cart_fact fact = {0};
+            fact.machine = 0u;
+            fact.slot = 5u;
+            fact.board = COGMASTER_BOARD_CARDCATCHER;
+            cogmaster_cart_info card_info = {0};
+            card_info.size = sizeof card_info;
+            CHECK_EQ_U64(cogmaster__cart_fact_to_info(&fact, &card_info), COGMASTER_STATUS_OK);
+            CHECK_EQ_U64(card_info.machine_guess, COGMASTER_MACHINE_SG1000);
+            CHECK_EQ_U64(card_info.board, COGMASTER_BOARD_CARDCATCHER);
+            CHECK_EQ_U64(card_info.board_source, COGMASTER_BOARD_SOURCE_DB);
+            CHECK_EQ_U64(card_info.video_mode, COGMASTER_VIDEO_SMS);
+        }
+        static const char *const sg_unsupported[2] = {"level3", "terebi"};
+        for (size_t k = 0; k < 2u; k++) {
             const struct cogmaster__cart_slot *slot =
                 cogmaster__cartdb_slot_named(sg_unsupported[k]);
             CHECK(slot != NULL);
@@ -406,12 +427,13 @@ int main(int argc, char **argv)
     CHECK(cogmaster__cartdb_slot(24u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[15] = {
+    static const uint8_t supported[16] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,       COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB,  COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,    COGMASTER_BOARD_4PAK,
         COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,   COGMASTER_BOARD_JANGGUN,
-        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188, COGMASTER_BOARD_MULTICART};
+        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188, COGMASTER_BOARD_MULTICART,
+        COGMASTER_BOARD_CARDCATCHER};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};
@@ -456,12 +478,12 @@ int main(int argc, char **argv)
     /* Row counts from the pinned lists: EEPROM, battery, and the controller defaults. */
     CHECK_EQ_U64(per_persistence[2], 71u);
     CHECK_EQ_U64(per_persistence[3], 0u);
-    CHECK_EQ_U64(per_ctrl1[0], 1671u);
+    CHECK_EQ_U64(per_ctrl1[0], 1672u);
     CHECK_EQ_U64(per_ctrl1[1], 13u);
     CHECK_EQ_U64(per_ctrl1[2], 5u);
     CHECK_EQ_U64(per_ctrl1[3], 4u);
     CHECK_EQ_U64(per_ctrl1[4], 1u);
-    CHECK_EQ_U64(per_ctrl2[0], 1688u);
+    CHECK_EQ_U64(per_ctrl2[0], 1689u);
     CHECK_EQ_U64(per_ctrl2[1], 1u);
     CHECK_EQ_U64(per_ctrl2[2], 1u);
     CHECK_EQ_U64(per_ctrl2[3], 4u);

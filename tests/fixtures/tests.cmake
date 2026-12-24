@@ -1539,15 +1539,16 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m multicart_2m janggun seojin korean_188)
+    megacart_4m multicart_2m janggun seojin korean_188 cardcatcher)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart, the 2 MiB MkII Multicart and the 512 KiB Janggun and Seo Jin images are
-  # cartridge bodies with no ROM header, so they are named .bin: tests/cmake/hashes.cmake globs only
-  # .sms/.gg/.sg and skips them, while scripts/fixture-registers.sh globs .bin and requires them in
-  # both registers. All are built only and never committed.
+  # The 4 MiB Megacart, the 2 MiB MkII Multicart, the 512 KiB Janggun and Seo Jin images and the
+  # 64 KiB Card Catcher image are cartridge bodies with no ROM header, so they are named .bin:
+  # tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them, while
+  # scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built only
+  # and never committed.
   if(name STREQUAL "megacart_4m" OR name STREQUAL "multicart_2m" OR name STREQUAL "janggun" OR
-     name STREQUAL "seojin" OR name STREQUAL "korean_188")
+     name STREQUAL "seojin" OR name STREQUAL "korean_188" OR name STREQUAL "cardcatcher")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -1573,6 +1574,9 @@ foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_t
       -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
   elseif(name STREQUAL "paddle")
     set(identity_check COMMAND ${owned_fixture_check} -DROW=4
+      -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
+  elseif(name STREQUAL "cardcatcher")
+    set(identity_check COMMAND ${owned_fixture_check} -DROW=9
       -P ${PROJECT_SOURCE_DIR}/tests/cart/fixture.cmake)
   endif()
   # The source directory is the assembler's working directory, so .INCLUDE
@@ -3085,6 +3089,20 @@ cogmaster_add_test(NAME fixtures.multicart_2m.mailbox
     -DOUT=${fixtures_out}/multicart_2m.sc3000.txt -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable TIMEOUT 30)
 
+# Fault prevented: a Card Catcher window that answers the image at $8000-$BFFF instead of $FF, a
+# card window that stops before $7FFF, a register that latches a write, or a board that shadows the
+# console's work RAM. The image's SHA-1 is checked at build against its fact row and its digest is
+# registered in tests/built/expected.txt; its eight records then report $0000, $7FFF, the three $FF
+# bytes, the two unchanged write-backs and the work-RAM round-trip. Every record is judged against
+# the rows in tests/diag/expected.csv.
+# Timeout: 20 s floor; one 8-frame run of a 64 KiB image, provisional.
+cogmaster_add_test(NAME fixtures.cardcatcher.mailbox
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=cardcatcher -DMACHINE=sg1000
+    -DPROFILE=sg1000 -DFRAMES=8 -DWANT_RECORDS=8
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/cardcatcher.bin
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv
+    -DOUT=${fixtures_out}/cardcatcher.sg1000.txt -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 # The two-entry menu's input scripts: exactly COGMASTER_MEGACART_MENU_FRAMES
 # records each, the first holding button 1 (block 0) or button 2 (block 64) and
 # every later record released. Every line is the runner's full 35-byte form; a

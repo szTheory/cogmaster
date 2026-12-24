@@ -234,3 +234,25 @@ target_link_libraries(cogmaster-test-sg-board PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-sg-board)
 cogmaster_add_test(NAME cart.sg_board COMMAND cogmaster-test-sg-board ${PROJECT_BINARY_DIR}/fixtures
   LABELS cart portable TIMEOUT 10)
+
+# The SG-1000 Card Catcher: a 64 KiB owned image whose SHA-1 is its fixture fact probes as board 16
+# and loads on the SG-1000 and the Master System 2. $0000-$7FFF reads the card and $8000-$BFFF reads
+# $FF; there is no register; $C000-$FFFF stays the console's work RAM; and a 48 KiB slice of the
+# same bytes probes ROM_ONLY and answers the image at $8000, so the $FF window is a real difference.
+add_executable(cogmaster-test-cardcatcher ${CMAKE_CURRENT_LIST_DIR}/test_cardcatcher.c)
+target_include_directories(cogmaster-test-cardcatcher PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-cardcatcher PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-cardcatcher)
+# Fault prevented: a board run flat as ROM-only, a $8000-$BFFF window that answers the image, a
+# register that latches a write, a work-RAM shadow, or a state size that carries RAM the board does
+# not map.
+# Timeout: 10 s floor; the body is 64 KiB and the program finishes inside the first frame.
+cogmaster_add_test(NAME cart.cardcatcher.map
+  COMMAND cogmaster-test-cardcatcher ${PROJECT_BINARY_DIR}/fixtures/cardcatcher.bin map
+  LABELS cart portable TIMEOUT 10)
+# Fault prevented: a state that carries board RAM or a card window that does not round-trip, or a
+# state size other than the SG-1000 base.
+# Timeout: 10 s floor; the body is 64 KiB and the state is the SG-1000 base.
+cogmaster_add_test(NAME cart.cardcatcher.state
+  COMMAND cogmaster-test-cardcatcher ${PROJECT_BINARY_DIR}/fixtures/cardcatcher.bin state
+  LABELS cart portable TIMEOUT 10)
