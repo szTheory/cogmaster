@@ -65,10 +65,12 @@ static int uses_hl_memory(uint8_t op)
    ($0000 is also the Codemasters register, so it counts for neither). 4 PAK:
    $3FFE, $7FFF, $BFFF. Janggun: $6000 ($4000 and $8000 are Codemasters
    registers, $A000 is Korean's). Seo Jin: $FFF0, the game select, which no
-   other board decodes. That family only decides an unregistered body whose
-   store sites are stored in ordinary form: a real Seo Jin dump is byte-inverted
-   on disk (MAME's m_readxor is $80), so its LD ($FFF0),A bytes do not appear as
-   $32 $F0 $FF and the table hash identifies the image first.
+   other board decodes. 188-in-1: any store in $2000-$3FFF, the board's write
+   range (the 4 PAK check runs first, so $3FFE stays 4 PAK). That Seo Jin family
+   only decides an unregistered body whose store sites are stored in ordinary
+   form: a real Seo Jin dump is byte-inverted on disk (MAME's m_readxor is $80),
+   so its LD ($FFF0),A bytes do not appear as $32 $F0 $FF and the table hash
+   identifies the image first.
    MAME src/devices/bus/sega8/rom.cpp at the pinned commit, SMS-CARTRIDGES
    section 1.4. */
 static int family_of(uint32_t t)
@@ -88,7 +90,10 @@ static int family_of(uint32_t t)
     if (t == 0x6000u) {
         return COGMASTER__SCAN_JANGGUN;
     }
-    return t == 0xFFF0u ? COGMASTER__SCAN_SEOJIN : -1;
+    if (t == 0xFFF0u) {
+        return COGMASTER__SCAN_SEOJIN;
+    }
+    return t >= 0x2000u && t <= 0x3FFFu ? COGMASTER__SCAN_188 : -1;
 }
 
 /* The length of the instruction at b[i], with at least one more byte ahead

@@ -128,6 +128,34 @@ static void build_seojin(uint8_t *body)
     }
 }
 
+/* The 188-in-1 body: 128 8 KiB banks of a 1 MiB image, each carrying its number at its start.
+   Bank 0's opening writes three $2000 store sites, so the scan names board 14; the last write
+   leaves the base at 7, so a run shows bank 7 ^ $1F = 24 at $4000. */
+#define B188_BANKS 128u
+#define B188_SIZE (BANK * B188_BANKS)
+
+static const uint8_t bank0_188[] = {
+    0x00,             /* $0000: NOP, bank 0's number */
+    0xF3,             /* di */
+    0x31, 0xF0, 0xDF, /* ld sp,$DFF0 */
+    0x3E, 0x05,       /* ld a,5 */
+    0x32, 0x00, 0x20, /* ld ($2000),a */
+    0x3E, 0x06,       /* ld a,6 */
+    0x32, 0x00, 0x20, /* ld ($2000),a */
+    0x3E, 0x07,       /* ld a,7 */
+    0x32, 0x00, 0x20, /* ld ($2000),a */
+    0x18, 0xFE,       /* jr $ */
+};
+
+static void build_188(uint8_t *body)
+{
+    memset(body, 0x00, B188_SIZE);
+    for (uint32_t b = 0; b < B188_BANKS; b++) {
+        body[b * BANK] = (uint8_t)b;
+    }
+    memcpy(body, bank0_188, sizeof bank0_188);
+}
+
 int main(void)
 {
     CHECK_EQ_U64(COGMASTER_API_VERSION, 24u);
@@ -209,6 +237,41 @@ int main(void)
     result.size = (uint32_t)sizeof result;
     CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
     CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0380u), 0x81u);
+
+    /* 188-in-1: board 14 from a 1 MiB body of 128 8 KiB banks. The scan names it by the three
+       $2000 store sites, the load runs on the SMS, power-on shows bank 31 at $4000 (base 0 ^ $1F)
+       with 32, 33 and 34 above it and the static first 16 KiB on banks 0 and 1, and one frame runs
+       the program, whose last $2000 write leaves the base at 7, so $4000 then shows bank 24. */
+    CHECK_EQ_U64(COGMASTER_BOARD_KOREAN_188, 14u);
+    uint8_t *body188 = (uint8_t *)malloc(B188_SIZE);
+    if (body188 == NULL) {
+        free(body);
+        cogmaster_destroy(m);
+        return 1;
+    }
+    build_188(body188);
+    memset(&cart, 0, sizeof cart);
+    cart.size = (uint32_t)sizeof cart;
+    CHECK_EQ_U64(cogmaster_probe(body188, B188_SIZE, &cart), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cart.board, 14u);
+    CHECK_EQ_U64(cart.board_source, COGMASTER_BOARD_SOURCE_HEURISTIC);
+    CHECK_EQ_U64(load_machine(m, body188, B188_SIZE, COGMASTER_MACHINE_SMS2), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), 0u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 1u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x4000u), 31u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x6000u), 32u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 33u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 34u);
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(cogmaster_run_frame(m, &result), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x4000u), 24u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x6000u), 25u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x8000u), 26u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xA000u), 27u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x0000u), 0u);
+    CHECK_EQ_U64(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0x2000u), 1u);
+    free(body188);
 
     free(body);
     cogmaster_destroy(m);

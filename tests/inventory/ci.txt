@@ -107,6 +107,7 @@ cart.fixture_wrong_hash.sports	cart,portable
 cart.generator	cart,portable
 cart.generator.catalog	cart
 cart.janggun.load	cart,portable
+cart.korean_188.load	cart,portable
 cart.megacart.latch	cart,portable
 cart.megacart.limits	cart,portable
 cart.megacart.load	cart,portable
@@ -591,6 +592,7 @@ mapper.ext.hes_4pak	mapper,portable
 mapper.ext.hicom	mapper,portable
 mapper.ext.janggun_state	mapper,portable
 mapper.ext.korean	mapper,portable
+mapper.ext.korean_188_state	mapper,portable
 mapper.ext.korean_nb	mapper,portable
 mapper.ext.nemesis	mapper,portable
 mapper.ext.seojin_state	mapper,portable

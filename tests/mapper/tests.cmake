@@ -34,7 +34,7 @@ cogmaster_warnings(cogmaster-test-mapper-ext)
 # that runs past the end of the image, a documented register write recorded as
 # a fault, or a bank state that a saved state restores out of range.
 foreach(case IN ITEMS korean korean_nb hicom zemina nemesis hes_4pak state janggun_state
-                      seojin_state)
+                      seojin_state korean_188_state)
   # Timeout: 10 s floor; 7 x 0.27 s, slowest of 3 runs, provisional.
   cogmaster_add_test(NAME mapper.ext.${case} COMMAND cogmaster-test-mapper-ext ${case}
     LABELS mapper portable TIMEOUT 10)

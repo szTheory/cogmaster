@@ -42,7 +42,7 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 | sg/castle/unknown | 1 |
 | gg/codemasters/unknown | 16 |
 | sms/hes_4pak/pass | 2 |
-| sms/unsupported/skipped | 1 |
+| sms/korean_188in1/skipped | 1 |
 | gg/unsupported/skipped | 1 |
 | sms/zemina/pass | 14 |
 | sms/sega/fail | 3 |

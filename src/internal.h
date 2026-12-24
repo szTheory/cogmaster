@@ -188,7 +188,12 @@ enum {
     /* The Korean Seo Jin board: a $FFF0 game select folded into the bank number, the first
        1 KiB from the selected game and every read with bit 7 inverted (MAME rom.cpp,
        sega8_seojin_device). Single source: ares has no Seo Jin board. */
-    COGMASTER__BOARD_SEOJIN = COGMASTER_BOARD_SEOJIN
+    COGMASTER__BOARD_SEOJIN = COGMASTER_BOARD_SEOJIN,
+    /* The Korean 188-in-1 board: a write in $2000-$3FFF sets one 8 KiB base register, $0000-$3FFF
+       stay static, and $4000-$BFFF show four consecutive banks of the base exclusive-or $1F reduced
+       modulo twice the page count (MAME src/devices/bus/sega8/rom.cpp, sega8_korean_188_device, and
+       ares ares/ms/cartridge/board/k188in1.cpp, ISC, at their pins). */
+    COGMASTER__BOARD_KOREAN_188 = COGMASTER_BOARD_KOREAN_188
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
@@ -952,6 +957,7 @@ enum {
     COGMASTER__SCAN_4PAK,
     COGMASTER__SCAN_JANGGUN,
     COGMASTER__SCAN_SEOJIN,
+    COGMASTER__SCAN_188,
     COGMASTER__SCAN_FAMILIES
 };
 struct cogmaster__scan {

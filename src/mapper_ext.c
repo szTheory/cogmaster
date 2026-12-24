@@ -77,6 +77,7 @@ uint8_t cogmaster__mapext_read(const cogmaster *m, uint16_t addr)
     case COGMASTER__BOARD_ZEMINA:
     case COGMASTER__BOARD_NEMESIS:
     case COGMASTER__BOARD_4PAK:
+    case COGMASTER__BOARD_KOREAN_188:
         return m->cart.rom[((uint32_t)m->mapper.bank8[addr >> EXT_BANK_BITS] << EXT_BANK_BITS) |
                            (addr & EXT_BANK_MASK)];
     case COGMASTER__BOARD_JANGGUN: {
@@ -233,6 +234,28 @@ void cogmaster__mapext_write(cogmaster *m, uint16_t addr, uint8_t v)
             p->bank[addr - 0xFFFDu] = ext_page(m, addr, v);
         }
         break;
+    case COGMASTER__BOARD_KOREAN_188:
+        /* A write whose (addr & $6000) == $2000 sets the single 8 KiB base register. The mask also
+           decodes $A000-$BFFF, but the read-only scan family and the owned fixture exercise only
+           the $2000-$3FFF half, because a $A000 store would raise the Korean family's scan count
+           and muddy the board guess. The displayed bank is the base exclusive-or $1F reduced modulo
+           twice the page count, and $4000-$BFFF show four consecutive banks from it, so $0000-$3FFF
+           stay static (MAME src/devices/bus/sega8/rom.cpp, sega8_korean_188_device::write_cart and
+           read_cart, pin 1d7a454ed79e; ares ares/ms/cartridge/board/k188in1.cpp at 9408cb43d494,
+           ISC). MAME computes the exclusive-or at read time and ares pre-exclusive-ors at write
+           time, so every written value agrees and only the untouched power-on differs: ares powers
+           up at bank 0, MAME and this board at bank 31 on a 1 MiB image. The menu entries 6 and 13
+           fail in both siblings and the cause is undiagnosed in both; it is recorded here and never
+           as a property of the board. Every bank is reduced onto the image, so no register value
+           reads past the padding. */
+        if ((addr & 0x6000u) == 0x2000u) {
+            p->raw[0] = v;
+            uint32_t bank = ext_bank(m, (uint32_t)v ^ 0x1Fu);
+            for (uint32_t i = 0; i < 4u; i++) {
+                p->bank8[2u + i] = ext_bank(m, bank + i);
+            }
+        }
+        break;
     case COGMASTER__BOARD_SEGA_EEPROM:
         /* $FFFC bit 3 opens the window and bit 7 resets the chip, dropping
            chip select; $FFFD-$FFFF page 16 KiB banks, value modulo the page
@@ -317,6 +340,21 @@ void cogmaster__mapext_reset(cogmaster *m)
         p->raw[0] = 0u;
         for (uint32_t i = 0; i < 3u; i++) {
             p->bank[i] = (uint8_t)(m->cart.pages != 0u ? i % m->cart.pages : 0u);
+        }
+        break;
+    case COGMASTER__BOARD_KOREAN_188:
+        /* Base 0, the static first 16 KiB on banks 0 and 1, and the four windows from the same
+           formula (sega8_korean_188_device::device_reset sets m_rom_bank_base to 0, MAME rom.cpp,
+           pin 1d7a454ed79e). Base 0 shows bank $1F, so an untouched 1 MiB power-on reads bank 31 at
+           $4000 and 32, 33 and 34 above it. */
+        p->raw[0] = 0u;
+        p->bank8[0] = 0u;
+        p->bank8[1] = 1u;
+        {
+            uint32_t bank = ext_bank(m, 0u ^ 0x1Fu);
+            for (uint32_t i = 0; i < 4u; i++) {
+                p->bank8[2u + i] = ext_bank(m, bank + i);
+            }
         }
         break;
     case COGMASTER__BOARD_SEGA_EEPROM:

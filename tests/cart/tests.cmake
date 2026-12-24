@@ -119,6 +119,20 @@ cogmaster_warnings(cogmaster-test-seojin)
 cogmaster_add_test(NAME cart.seojin.load COMMAND cogmaster-test-seojin load
   LABELS cart portable TIMEOUT 30)
 
+# The Korean 188-in-1 board, identified by its $2000-$3FFF store sites: a constructed 1 MiB body
+# loads on the SMS, one base register pages the four windows above $4000 from the shared formula
+# (the base exclusive-or $1F reduced modulo twice the page count), and $0000-$3FFF stay static.
+add_executable(cogmaster-test-korean-188 ${CMAKE_CURRENT_LIST_DIR}/test_korean_188.c)
+target_include_directories(cogmaster-test-korean-188 PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-korean-188 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-korean-188)
+# Fault prevented: a $2000-$3FFF base write that pages the wrong bank, an exclusive-or other than
+# $1F, four windows that are not consecutive, a $0000-$3FFF window that moves, or a register value
+# that reads past the padded image.
+# Timeout: 30 s floor; the body is 1 MiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.korean_188.load COMMAND cogmaster-test-korean-188 load
+  LABELS cart portable TIMEOUT 30)
+
 # The SC-3000's 4 MiB Megacart, identified by its exact body size: the board loads with its own
 # 32 KiB of cartridge RAM, its power-on reset selects block 127, a soft reset holds the latch, and
 # the catalogue's 4 MiB digest names the same board.

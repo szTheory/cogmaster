@@ -182,7 +182,8 @@ header does not know stays at the zero you wrote.
   the axis fields, the Light Phaser, `bios` and `bios_size`, and the size-tagged struct rules. API 15 adds
   the state calls and `cogmaster_get_system_ram`; API 16 adds `COGMASTER_MACHINE_SG1000`; API 21 adds
   `COGMASTER_MACHINE_SC3000`; API 22 adds the `keys[3]` keyboard-matrix bitmap and the public key input;
-  API 23 adds `COGMASTER_BOARD_MEGACART`; API 24 adds `COGMASTER_BOARD_JANGGUN`. See
+  API 23 adds `COGMASTER_BOARD_MEGACART`; API 24 adds `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN`
+  and `COGMASTER_BOARD_KOREAN_188`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.

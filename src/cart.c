@@ -179,13 +179,15 @@ static void name_unsupported(const struct cogmaster__cart_slot *slot, cogmaster_
 
 /* The board a family of store sites points at. */
 static const uint8_t family_board[COGMASTER__SCAN_FAMILIES] = {
-    COGMASTER__BOARD_SEGA, COGMASTER__BOARD_KOREAN,  COGMASTER__BOARD_ZEMINA,
-    COGMASTER__BOARD_4PAK, COGMASTER__BOARD_JANGGUN, COGMASTER__BOARD_SEOJIN,
+    COGMASTER__BOARD_SEGA,       COGMASTER__BOARD_KOREAN,  COGMASTER__BOARD_ZEMINA,
+    COGMASTER__BOARD_4PAK,       COGMASTER__BOARD_JANGGUN, COGMASTER__BOARD_SEOJIN,
+    COGMASTER__BOARD_KOREAN_188,
 };
 
 /* Whether the image size fits the family's board: Korean, 4 PAK and Seo Jin
-   page 16 KiB, Zemina and Janggun page 8 KiB, and Zemina has more than 64 KiB
-   to page (MAME src/devices/bus/sms_cart/rom.cpp at the pinned commit). */
+   page 16 KiB, Zemina and Janggun page 8 KiB, 188-in-1 pages 8 KiB, and Zemina
+   has more than 64 KiB to page (MAME src/devices/bus/sms_cart/rom.cpp at the
+   pinned commit). */
 static int geometry_fits(uint32_t family, size_t body)
 {
     switch (family) {
@@ -193,6 +195,8 @@ static int geometry_fits(uint32_t family, size_t body)
     case COGMASTER__SCAN_4PAK:
     case COGMASTER__SCAN_SEOJIN:
         return (body & (CART_PAGE - 1u)) == 0u;
+    case COGMASTER__SCAN_188:
+        return (body & (CART_BANK - 1u)) == 0u;
     case COGMASTER__SCAN_ZEMINA:
         return (body & (CART_BANK - 1u)) == 0u && body > 65536u;
     default:
@@ -201,8 +205,9 @@ static int geometry_fits(uint32_t family, size_t body)
 }
 
 /* The scan decides what no database row, header or size settled. F is the
-   family with the most store sites (Korean, Zemina, 4 PAK, Janggun, Seo Jin in
-   that order break a tie), x its count, y the runner-up's and s the Sega count.
+   family with the most store sites (Korean, Zemina, 4 PAK, Janggun, Seo Jin and
+   188-in-1 in that order break a tie), x its count, y the runner-up's and s the
+   Sega count.
    F wins with at least 3 sites, at least 2s + 2 over the Sega count, at least
    2y + 2 over the runner-up, a fitting geometry and no Game Gear header. The
    Sega board wins by the same margin over F. Anything between refuses naming

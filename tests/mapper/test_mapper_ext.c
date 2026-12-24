@@ -614,6 +614,66 @@ static void test_seojin_state(void)
     rig_close(&r);
 }
 
+/* 188-in-1's base register is raw[0] and its six banks are bank8[6], so a saved state restores the
+   base and the four consecutive windows rather than zeroing them. The case fails if board 14 is
+   dropped from the explicit Korean-family set, because the registers would then never be recorded.
+ */
+static void test_korean_188_state(void)
+{
+    struct rig r;
+    rig_open(&r, COGMASTER__BOARD_KOREAN_188, 1024u);
+    size_t n = cogmaster__state_size(r.m);
+    uint8_t *buf = (uint8_t *)malloc(n);
+    if (n == 0u || buf == NULL) {
+        exit(1);
+    }
+    /* Base 5 shows bank 5 ^ $1F = 26 at $4000 and 27, 28 and 29 above it. */
+    cogmaster__bus_write(r.m, 0x2000u, 5u);
+    CHECK_EQ_U64(r.m->mapper.raw[0], 5u);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 26u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 27u);
+    CHECK_EQ_U64(r.m->mapper.bank8[4], 28u);
+    CHECK_EQ_U64(r.m->mapper.bank8[5], 29u);
+    CHECK_EQ_U64(cogmaster__state_save(r.m, buf, n), COGMASTER_STATUS_OK);
+    /* Base 9 shows bank 22, then the save restores base 5 and its four windows. */
+    cogmaster__bus_write(r.m, 0x2000u, 9u);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 22u);
+    CHECK_EQ_U64(cogmaster__state_load(r.m, buf, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(r.m->mapper.raw[0], 5u);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 26u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 27u);
+    CHECK_EQ_U64(r.m->mapper.bank8[4], 28u);
+    CHECK_EQ_U64(r.m->mapper.bank8[5], 29u);
+    /* The restored base reads the saved bank: $4000 is bank 26's first byte. */
+    CHECK_EQ_HEX(cogmaster__bus_read(r.m, 0x4000u), r.img[26u * SLOT]);
+
+    /* The raw register is in the explicit set, so its bound is the whole byte; every other board
+       keeps twice the page count minus one, which is 127 for a 1 MiB image. */
+    size_t fields = cogmaster__state_record(r.m, NULL, 0u);
+    struct cogmaster__state_field *rec =
+        (struct cogmaster__state_field *)malloc(fields * sizeof *rec);
+    if (rec == NULL) {
+        exit(1);
+    }
+    CHECK_EQ_U64(cogmaster__state_record(r.m, rec, fields), fields);
+    uint32_t found_raw = 0, found_bank = 0;
+    for (size_t i = 0; i < fields; i++) {
+        if (strcmp(rec[i].name, "mapper_raw") == 0 && found_raw == 0u) {
+            found_raw = 1u;
+            CHECK_EQ_U64(rec[i].max, 255u);
+        }
+        if (strcmp(rec[i].name, "mapper_bank8") == 0 && found_bank == 0u) {
+            found_bank = 1u;
+            CHECK_EQ_U64(rec[i].max, 127u);
+        }
+    }
+    CHECK_EQ_U64(found_raw, 1);
+    CHECK_EQ_U64(found_bank, 1);
+    free(rec);
+    free(buf);
+    rig_close(&r);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -621,6 +681,7 @@ static const struct {
     {"hes_4pak", test_hes_4pak},
     {"hicom", test_hicom},
     {"korean", test_korean},
+    {"korean_188_state", test_korean_188_state},
     {"korean_nb", test_korean_nb},
     {"nemesis", test_nemesis},
     {"state", test_state},

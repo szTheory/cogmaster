@@ -63,6 +63,8 @@ static int row_fits(const struct cogmaster__cart_fact *row)
         return n == 131072u;
     case COGMASTER_BOARD_JANGGUN:
         return n % 8192u == 0u;
+    case COGMASTER_BOARD_KOREAN_188:
+        return n % 8192u == 0u;
     default:
         return n <= 1048576u;
     }
@@ -145,31 +147,6 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(f->video, COGMASTER_VIDEO_SMS);
         CHECK_EQ_U64(f->persistence, COGMASTER_PERSISTENCE_NONE);
         CHECK_EQ_U64(f->flags & 1u, 1u);
-    }
-    /* The named unsupported rows probe through the real table: board 0, the slot id and a reason.
-     */
-    static const char *const named[1] = {"korean_188in1"};
-    static const char *const reason[1] = {"menu entries 6 and 13"};
-    for (size_t k = 0; k < 1u; k++) {
-        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(named[k]);
-        CHECK(slot != NULL);
-        const struct cogmaster__cart_fact *row = NULL;
-        for (size_t i = 0; slot != NULL && (row = cogmaster__cartdb_row(i)) != NULL; i++)
-            if (row->slot == slot->id)
-                break;
-        CHECK(row != NULL);
-        if (slot == NULL || row == NULL)
-            continue;
-        cogmaster_cart_info named_info = {0};
-        named_info.size = sizeof named_info;
-        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &named_info),
-                     COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-        CHECK_EQ_U64(named_info.board, 0u);
-        CHECK_EQ_U64(named_info.unsupported_id, slot->id);
-        CHECK(strncmp(named_info.unsupported_reason, named[k], strlen(named[k])) == 0);
-        CHECK(strstr(named_info.unsupported_reason, reason[k]) != NULL);
-        CHECK_EQ_U64(named_info.title[0], 0u);
-        CHECK_EQ_U64(named_info.board_source, COGMASTER_BOARD_SOURCE_DB);
     }
     /* The library hash path: a machine-0/slot-0 row is an SG-1000 ROM-only cartridge, while a
        fact on a board-specific SG slot still refuses with its own reason. */
@@ -302,16 +279,17 @@ int main(int argc, char **argv)
             refused++;
         }
         CHECK_EQ_U64(graphic_rows, 1u);
-        CHECK(refused >= 7u);
+        CHECK(refused >= 6u);
     }
     /* The first row of each Korean-family slot probes OK on its board, from the table. */
-    static const char *const korean_slot[8] = {"korean",  "korean_nb", "hicom",   "zemina",
-                                               "nemesis", "4pak",      "janggun", "seojin"};
-    static const uint8_t korean_board[8] = {COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB,
-                                            COGMASTER_BOARD_HICOM,   COGMASTER_BOARD_ZEMINA,
-                                            COGMASTER_BOARD_NEMESIS, COGMASTER_BOARD_4PAK,
-                                            COGMASTER_BOARD_JANGGUN, COGMASTER_BOARD_SEOJIN};
-    for (size_t k = 0; k < 8u; k++) {
+    static const char *const korean_slot[9] = {"korean",  "korean_nb", "hicom",
+                                               "zemina",  "nemesis",   "4pak",
+                                               "janggun", "seojin",    "korean_188in1"};
+    static const uint8_t korean_board[9] = {
+        COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
+        COGMASTER_BOARD_ZEMINA,  COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
+        COGMASTER_BOARD_JANGGUN, COGMASTER_BOARD_SEOJIN,    COGMASTER_BOARD_KOREAN_188};
+    for (size_t k = 0; k < 9u; k++) {
         const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(korean_slot[k]);
         CHECK(slot != NULL);
         const struct cogmaster__cart_fact *row = NULL;
@@ -424,12 +402,12 @@ int main(int argc, char **argv)
     CHECK(cogmaster__cartdb_slot(24u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[13] = {
+    static const uint8_t supported[14] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,      COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
         COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,  COGMASTER_BOARD_JANGGUN,
-        COGMASTER_BOARD_SEOJIN};
+        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};
