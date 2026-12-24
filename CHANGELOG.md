@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.1](https://github.com/szTheory/cogmaster/compare/v0.40.0...v0.40.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **tune-up:** harden the release firmware scan and close the last tune-up seeds ([#180](https://github.com/szTheory/cogmaster/issues/180)) ([53d0a03](https://github.com/szTheory/cogmaster/commit/53d0a034fa2194a0b7bc9efb1dd4da98c995fe9d))
+
 ## [0.40.0](https://github.com/szTheory/cogmaster/compare/v0.39.0...v0.40.0) (2026-12-23)
 
 
