@@ -343,7 +343,7 @@
 35141a11fff42ff33b9154e030501656925d271c	sg	unsupported	-	SG-1000 M2 Check Program	excluded	-	export	pad	pad
 356db6edcd337a06063957bd8cb27edeb7160f6c	sg	unsupported	-	Pitfall II - The Lost Caverns (Japan, v0)	excluded	-	export	pad	pad
 35954b7e65e663fba3066046e971316d5e573158	gg	sega	-	Sonic Spinball (prototype 0429, 19940429, 06.01)	unknown	-	export	pad	pad
-35a5f9a52cce6d702ba7e68daa7b5a07bce5ca87	sms	korean_188in1	korean_188in1	Game Mo-eumjip 188 Hap (Korea)	skipped	mame_no	export	pad	pad
+35a5f9a52cce6d702ba7e68daa7b5a07bce5ca87	sms	korean_188in1	korean_188in1	Game Mo-eumjip 188 Hap (Korea)	unknown	-	export	pad	pad
 35e882723189178c1dc811a04125daec4487e693	sms	sega	-	Nekkyuu Koushien (Japan)	unknown	-	japan	pad	pad
 35ed35fda5fc8d5f1ac1068157c176bb216769e4	gg	sega	-	Sonic Spinball (prototype 0405, 19940405, 18.07)	unknown	-	export	pad	pad
 360073cb28e87a05b7f3a5922a24601981330046	sms	sega	-	FIFA International Soccer (Brazil)	unknown	-	export	pad	pad

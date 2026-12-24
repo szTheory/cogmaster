@@ -10,7 +10,7 @@ A row names its setting: machine, region, tv, mapper, fm and the check with its 
 Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 - pass=1118 fail=7 infrastructure_error=0
-- unevaluated: unknown=1048 unsupported=3 skipped=24
+- unevaluated: unknown=1049 unsupported=3 skipped=23
 - pal rows judged: 512; fm=on rows judged: 53
 - predicates: frame=1 ram=1 mailbox=1 boots=2192 audio=5
 - SG-1000 rows: 214 judged: 0 unknown: 214 (no owner dump)
@@ -42,7 +42,7 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 | sg/castle/unknown | 1 |
 | gg/codemasters/unknown | 16 |
 | sms/hes_4pak/pass | 2 |
-| sms/korean_188in1/skipped | 1 |
+| sms/korean_188in1/unknown | 1 |
 | gg/unsupported/skipped | 1 |
 | sms/zemina/pass | 14 |
 | sms/sega/fail | 3 |
@@ -62,7 +62,7 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 | token | status | rows |
 |---|---|---:|
-| mame_no | skipped | 6 |
+| mame_no | skipped | 5 |
 | short_dump | skipped | 3 |
 | multi_chip | skipped | 12 |
 | bad_dump | skipped | 2 |
