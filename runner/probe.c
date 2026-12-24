@@ -163,7 +163,8 @@ const char *cogmaster__board_name(uint32_t board)
 {
     static const char *const names[] = {"unsupported", "none",      "sega",        "codemasters",
                                         "korean",      "korean_nb", "hicom",       "zemina",
-                                        "nemesis",     "hes_4pak",  "sega_eeprom", "megacart"};
+                                        "nemesis",     "hes_4pak",  "sega_eeprom", "megacart",
+                                        "janggun"};
     return names[board < sizeof names / sizeof names[0] ? board : 0u];
 }
 

@@ -25,6 +25,17 @@ static uint8_t ext_bank(const cogmaster *m, uint32_t i)
     return (uint8_t)(n != 0u ? i % n : 0u);
 }
 
+/* The eight bits of v in reverse order, as a fixed loop. */
+static uint8_t ext_reverse(uint8_t v)
+{
+    uint32_t r = 0u;
+    for (uint32_t i = 0; i < 8u; i++) {
+        r = (r << 1) | (uint32_t)(v & 1u);
+        v = (uint8_t)(v >> 1);
+    }
+    return (uint8_t)r;
+}
+
 /* Records mapper_range when the highest 8 KiB bank a register write selects is
    past the end of an image whose page count is not a power of two. */
 static void ext_check(cogmaster *m, uint16_t addr, uint32_t highest)
@@ -68,6 +79,20 @@ uint8_t cogmaster__mapext_read(const cogmaster *m, uint16_t addr)
     case COGMASTER__BOARD_4PAK:
         return m->cart.rom[((uint32_t)m->mapper.bank8[addr >> EXT_BANK_BITS] << EXT_BANK_BITS) |
                            (addr & EXT_BANK_MASK)];
+    case COGMASTER__BOARD_JANGGUN: {
+        /* The bank byte is the raw register value: its low six bits select the 8 KiB bank, and
+           bit 7 selects a read with every byte's eight bits reversed (MAME
+           src/devices/bus/sega8/rom.cpp, sega8_janggun_device::read_cart, pin 1d7a454ed79e). Bit 6
+           is masked away, so it is not wired; SMS Power's note says bit 6 reverses, and ares
+           (ares/ms/cartridge/board/janggun.cpp at 9408cb43d494, ISC) implements no reverse at all.
+           MAME's write_mapper also decodes $FFFD-$FFFF as three 16 KiB pair registers; this board
+           does not model those, and the gap is left out of scope rather than dropped silently. The
+           masked bank is reduced onto the image, so no register value reads past the padding. */
+        uint32_t raw = m->mapper.bank8[addr >> EXT_BANK_BITS];
+        uint32_t bank = ext_bank(m, raw & 0x3Fu);
+        uint8_t v = m->cart.rom[(bank << EXT_BANK_BITS) | (addr & EXT_BANK_MASK)];
+        return (raw & 0x80u) != 0u ? ext_reverse(v) : v;
+    }
     case COGMASTER__BOARD_SEGA_EEPROM:
         /* The window shows the chip's last written bits with bit 1 set and
            Data Out in bit 0; the first 1 KiB is always the first 1 KiB of the
@@ -153,6 +178,24 @@ void cogmaster__mapext_write(cogmaster *m, uint16_t addr, uint8_t v)
             ext_pak_slot(m, addr, (uint32_t)addr - 0xFFFDu, v);
         }
         break;
+    case COGMASTER__BOARD_JANGGUN:
+        /* Four registers, each a store to exactly one address: $4000 selects the 8 KiB bank of
+           $4000-$5FFF, $6000 that of $6000-$7FFF, $8000 that of $8000-$9FFF and $A000 that of
+           $A000-$BFFF (MAME src/devices/bus/sega8/rom.cpp, sega8_janggun_device::write_cart, pin
+           1d7a454ed79e; ares ares/ms/cartridge/board/janggun.cpp at 9408cb43d494 corroborates the
+           same four writes). Each register keeps the raw byte, so bit 7 survives for the reversed
+           read. $0000-$3FFF stay on banks 0 and 1. Any other write below $C000 is a write to ROM
+           and changes nothing. */
+        if (addr == 0x4000u) {
+            p->bank8[2] = v;
+        } else if (addr == 0x6000u) {
+            p->bank8[3] = v;
+        } else if (addr == 0x8000u) {
+            p->bank8[4] = v;
+        } else if (addr == 0xA000u) {
+            p->bank8[5] = v;
+        }
+        break;
     case COGMASTER__BOARD_SEGA_EEPROM:
         /* $FFFC bit 3 opens the window and bit 7 resets the chip, dropping
            chip select; $FFFD-$FFFF page 16 KiB banks, value modulo the page
@@ -221,6 +264,13 @@ void cogmaster__mapext_reset(cogmaster *m)
            MAME rom.cpp), so each 16 KiB slot shows page 0: banks 0 and 1. */
         for (uint32_t i = 0; i < EXT_SLOTS; i++) {
             p->bank8[i] = ext_bank(m, i & 1u);
+        }
+        break;
+    case COGMASTER__BOARD_JANGGUN:
+        /* Banks 0 to 5 in order (sega8_janggun_device::late_bank_setup, MAME rom.cpp, pin
+           1d7a454ed79e). */
+        for (uint32_t i = 0; i < EXT_SLOTS; i++) {
+            p->bank8[i] = (uint8_t)i;
         }
         break;
     case COGMASTER__BOARD_SEGA_EEPROM:

@@ -114,7 +114,7 @@ END {
 set(wl_table_awk [==[
 function bad(m) { if(++errs<=3) print "catalog differs from src/cartdb.inc: " m }
 function num(k) { return match($0, "\\." k " = [0-9]+u") ? substr($0,RSTART+length(k)+4,RLENGTH-length(k)-5)+0 : -1 }
-BEGIN { split("unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom megacart", x, " "); for(i=1;i<=12;i++) bn[i-1]=x[i]; mn[0]="sg"; mn[1]="sms"; mn[2]="gg"; mn[3]="sms"; mn[5]="sc"; split("pad lphaser paddle sports pad", pn, " ") }
+BEGIN { split("unsupported none sega codemasters korean korean_nb hicom zemina nemesis hes_4pak sega_eeprom megacart janggun", x, " "); for(i=1;i<=13;i++) bn[i-1]=x[i]; mn[0]="sg"; mn[1]="sms"; mn[2]="gg"; mn[3]="sms"; mn[5]="sc"; split("pad lphaser paddle sports pad", pn, " ") }
 FNR==1 { fi++ }
 fi==1 {
   if(match($0,/^\{[0-9]+u, [0-9]+u, "/)) { split($0,q,"\""); sn[substr($0,2)+0]=q[2]; next }

@@ -433,7 +433,9 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 31 adds the Megacart board, its $E0-$FF I/O latch and its
+    /* Revision 32 adds the Korean Janggun board, its four 8 KiB bank registers and its bit-reversed
+       read, so a $6000/$A000 image produces a different picture; revision 31 adds the Megacart
+       board, its $E0-$FF I/O latch and its
        32 KiB ROM window, and routes a Game Gear's $FFFC-$FFFF writes through
        the Sega mapper, so a 4 MiB image produces a different picture;
        revision 30 reads the public keyboard matrix on the SC-3000, so the same
@@ -452,7 +454,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 31u);
+    CHECK_EQ_U64(v.behaviour, 32u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 

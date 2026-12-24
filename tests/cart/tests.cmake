@@ -90,6 +90,20 @@ foreach(case IN ITEMS defaults region degrade none)
     LABELS cart portable TIMEOUT 20)
 endforeach()
 
+# The Korean Janggun board, identified by its $6000 store sites: a constructed 512 KiB body loads
+# on the SMS, its four registers page slots 2 to 5, power-on shows banks 0 to 5, bit 6 of a bank
+# byte is not wired and bit 7 reads every byte bit-reversed.
+add_executable(cogmaster-test-janggun ${CMAKE_CURRENT_LIST_DIR}/test_janggun.c)
+target_include_directories(cogmaster-test-janggun PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-janggun PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-janggun)
+# Fault prevented: a $6000/$A000/$8000/$4000 register that pages the wrong slot, a power-on bank
+# other than 0 to 5, bit 6 moving the bank, bit 7 not reversing every byte, or a bank byte reading
+# past the padded image.
+# Timeout: 30 s floor; the body is 512 KiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.janggun.load COMMAND cogmaster-test-janggun load
+  LABELS cart portable TIMEOUT 30)
+
 # The SC-3000's 4 MiB Megacart, identified by its exact body size: the board loads with its own
 # 32 KiB of cartridge RAM, its power-on reset selects block 127, a soft reset holds the latch, and
 # the catalogue's 4 MiB digest names the same board.

@@ -181,7 +181,10 @@ enum {
     COGMASTER__BOARD_SEGA_EEPROM = COGMASTER_BOARD_SEGA_EEPROM,
     /* The SC-3000's Megacart: a 4 MiB body whose 128 blocks of 32 KiB are selected by an I/O
        latch (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
-    COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART
+    COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART,
+    /* The Korean Janggun board: six 8 KiB banks paged by four registers, with a bit-reversed
+       read selected by bit 7 of the bank byte (MAME rom.cpp, sega8_janggun_device). */
+    COGMASTER__BOARD_JANGGUN = COGMASTER_BOARD_JANGGUN
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the

@@ -426,8 +426,20 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     for (uint32_t i = 0; i < 3u; i++) {
         cogmaster__sio_u8(io, "mapper_bank", &p->bank[i], 0u, bank_max);
     }
-    if (board >= COGMASTER__BOARD_KOREAN && board <= COGMASTER__BOARD_4PAK) {
-        uint8_t bank8_max = (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
+    /* The boards that page 8 KiB banks keep the six bank registers and the two raw bytes. An
+       explicit set, not a range over enum values: a board appended after 4 PAK would otherwise be
+       swallowed silently and save its banks as zero. Janggun's bank8 holds the raw register byte,
+       so its bound is UINT8_MAX and the reverse bit (bit 7) survives VALIDATE; every other board
+       keeps twice the page count minus one. */
+    int korean_banks = board == COGMASTER__BOARD_KOREAN || board == COGMASTER__BOARD_KOREAN_NB ||
+                       board == COGMASTER__BOARD_HICOM || board == COGMASTER__BOARD_ZEMINA ||
+                       board == COGMASTER__BOARD_NEMESIS || board == COGMASTER__BOARD_4PAK ||
+                       board == COGMASTER__BOARD_JANGGUN;
+    if (korean_banks) {
+        uint8_t bank8_max =
+            board == COGMASTER__BOARD_JANGGUN
+                ? UINT8_MAX
+                : (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
         for (uint32_t i = 0; i < 6u; i++) {
             cogmaster__sio_u8(io, "mapper_bank8", &p->bank8[i], 0u, bank8_max);
         }

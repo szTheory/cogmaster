@@ -459,6 +459,66 @@ static void test_hes_4pak(void)
     rig_close(&r);
 }
 
+/* The eight bits of v in reverse order, as the Janggun board's reversed read does it. */
+static uint8_t reverse8(uint8_t v)
+{
+    uint32_t r = 0u;
+    for (uint32_t i = 0; i < 8u; i++) {
+        r = (r << 1) | (uint32_t)(v & 1u);
+        v = (uint8_t)(v >> 1);
+    }
+    return (uint8_t)r;
+}
+
+/* Janggun's bank registers are the raw bytes, so a saved state restores bit 7 with the bank rather
+   than zeroing it. The case fails if board 12 is dropped from the explicit Korean-family set, since
+   the registers would then never be recorded. */
+static void test_janggun_state(void)
+{
+    struct rig r;
+    rig_open(&r, COGMASTER__BOARD_JANGGUN, 512u);
+    size_t n = cogmaster__state_size(r.m);
+    uint8_t *buf = (uint8_t *)malloc(n);
+    if (n == 0u || buf == NULL) {
+        exit(1);
+    }
+    /* Slot 2 shows bank 5 with bit 7, slot 3 bank 10 with bit 7. */
+    cogmaster__bus_write(r.m, 0x4000u, 0x85u);
+    cogmaster__bus_write(r.m, 0x6000u, 0x8Au);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 0x85u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 0x8Au);
+    CHECK_EQ_U64(cogmaster__state_save(r.m, buf, n), COGMASTER_STATUS_OK);
+    cogmaster__bus_write(r.m, 0x4000u, 0u);
+    cogmaster__bus_write(r.m, 0x6000u, 1u);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 0u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 1u);
+    CHECK_EQ_U64(cogmaster__state_load(r.m, buf, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(r.m->mapper.bank8[2], 0x85u);
+    CHECK_EQ_U64(r.m->mapper.bank8[3], 0x8Au);
+    /* The restored reverse bit reads slot 2 as bank 5's first byte, bit-reversed. */
+    CHECK_EQ_HEX(cogmaster__bus_read(r.m, 0x4000u), reverse8(r.img[5u * SLOT]));
+
+    /* The bank8 bound is the whole byte for Janggun, so the reverse bit is a valid saved value. */
+    size_t fields = cogmaster__state_record(r.m, NULL, 0u);
+    struct cogmaster__state_field *rec =
+        (struct cogmaster__state_field *)malloc(fields * sizeof *rec);
+    if (rec == NULL) {
+        exit(1);
+    }
+    CHECK_EQ_U64(cogmaster__state_record(r.m, rec, fields), fields);
+    uint32_t found = 0;
+    for (size_t i = 0; i < fields; i++) {
+        if (strcmp(rec[i].name, "mapper_bank8") == 0 && found == 0u) {
+            found = 1u;
+            CHECK_EQ_U64(rec[i].max, 255u);
+        }
+    }
+    CHECK_EQ_U64(found, 1);
+    free(rec);
+    free(buf);
+    rig_close(&r);
+}
+
 /* The bank state round-trips, and a state whose bank is past the image is
    refused. */
 static void test_state(void)
@@ -509,7 +569,7 @@ static const struct {
 } cases[] = {
     {"hes_4pak", test_hes_4pak},   {"hicom", test_hicom},     {"korean", test_korean},
     {"korean_nb", test_korean_nb}, {"nemesis", test_nemesis}, {"state", test_state},
-    {"zemina", test_zemina},
+    {"zemina", test_zemina},       {"janggun_state", test_janggun_state},
 };
 
 int main(int argc, char **argv)

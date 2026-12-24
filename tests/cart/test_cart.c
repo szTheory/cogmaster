@@ -349,13 +349,11 @@ static void test_scan(void)
     pak_stores(10u, 0x100u);
     expect_scan("4 PAK", 128u * KIB, COGMASTER_STATUS_OK, COGMASTER_BOARD_4PAK,
                 COGMASTER_BOARD_SOURCE_HEURISTIC, COGMASTER_BOARD_4PAK);
-    /* Janggun is named, not played. */
+    /* Janggun is played: ten $6000 stores name board 12 by the scan. */
     fill(128u * KIB);
     stores(0x6000u, 10u, 0x100u);
-    expect_scan("janggun", 128u * KIB, refused, 0u, COGMASTER_BOARD_SOURCE_HEURISTIC, 0u);
-    (void)probe(128u * KIB, &info);
-    CHECK(info.unsupported_id != 0u);
-    CHECK(strstr(info.unsupported_reason, "reverse bit") != NULL);
+    expect_scan("janggun", 128u * KIB, COGMASTER_STATUS_OK, COGMASTER_BOARD_JANGGUN,
+                COGMASTER_BOARD_SOURCE_HEURISTIC, COGMASTER_BOARD_JANGGUN);
     /* A Game Gear region header, bad checksum, never selects a Korean board. */
     fill(128u * KIB);
     stores(0xA000u, 10u, 0x100u);

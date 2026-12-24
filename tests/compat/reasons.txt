@@ -7,7 +7,7 @@ no_rom open
 bad_dump open
 multi_chip open
 short_dump open
-janggun open
+janggun retired
 seojin open
 xterminator open
 graphic open

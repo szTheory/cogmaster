@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 23
+#define COGMASTER_API_VERSION 24
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 31
+#define COGMASTER_BEHAVIOUR_REVISION 32
 #define COGMASTER_STATE_FORMAT_VERSION 20
 
 typedef uint32_t cogmaster_status;
@@ -87,6 +87,9 @@ typedef struct cogmaster_battery {
 #define COGMASTER_BOARD_4PAK 9u
 #define COGMASTER_BOARD_SEGA_EEPROM 10u /* Sega board with a 93C46 save chip */
 #define COGMASTER_BOARD_MEGACART 11u    /* SC-3000 4 MiB board with a 32 KiB block latch */
+#define COGMASTER_BOARD_JANGGUN 12u     /* six 8 KiB banks, four registers, a reversed read
+                                           (MAME src/devices/bus/sega8/rom.cpp at 1d7a454ed79e,
+                                           BSD-3-Clause) */
 
 #define COGMASTER_BOARD_SOURCE_DB 1u
 #define COGMASTER_BOARD_SOURCE_HEADER 2u
