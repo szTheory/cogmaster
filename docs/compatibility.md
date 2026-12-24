@@ -7,19 +7,21 @@ Pass and fail describe accepted checks only (boots is a sampled display and firs
 A 40-hex id of a compound entry is derived from the text `mame/<list>/<name>` and is not an image hash.
 A row names its setting: machine, region, tv, mapper, fm and the check with its frame; tv is a setting of the run, not a fact about the cartridge.
 
-Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
+Rows: 2230. Evaluated coverage: 1125. Own fixtures: 4.
 
 - pass=1118 fail=7 infrastructure_error=0
-- unevaluated: unknown=1049 unsupported=3 skipped=23
+- unevaluated: unknown=1078 unsupported=3 skipped=24
 - pal rows judged: 512; fm=on rows judged: 53
-- predicates: frame=1 ram=1 mailbox=1 boots=2192 audio=5
+- predicates: frame=1 ram=1 mailbox=1 boots=2222 audio=5
 - SG-1000 rows: 214 judged: 0 unknown: 214 (no owner dump)
+- SC-3000 rows: 30 judged: 0 unknown: 30 (no owner dump)
 
 ## Groups
 
 | Machine/mapper/status | Rows |
 |---|---:|
 | gg/sega/unknown | 755 |
+| sc/none/unknown | 22 |
 | sms/none/pass | 133 |
 | sms/sega/pass | 891 |
 | sg/none/unknown | 192 |
@@ -37,17 +39,21 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 | gg/sega_eeprom/unknown | 7 |
 | sms/none/unknown | 14 |
 | gg/sega/pass | 27 |
+| sc/megacart/unknown | 1 |
 | sms/korean_nb/pass | 10 |
 | sg/othello/unknown | 2 |
 | sg/castle/unknown | 1 |
 | gg/codemasters/unknown | 16 |
 | sms/hes_4pak/pass | 2 |
-| sms/korean_188in1/unknown | 1 |
+| sms/korean_188in1/skipped | 1 |
 | gg/unsupported/skipped | 1 |
 | sms/zemina/pass | 14 |
+| sc/multicart/unknown | 2 |
 | sms/sega/fail | 3 |
 | sms/zemina/fail | 2 |
 | sms/hicom/pass | 18 |
+| sc/music_editor/unknown | 2 |
+| sc/level3/unknown | 3 |
 | sms/seojin/unknown | 1 |
 | sms/none/fail | 2 |
 | gg/sega/skipped | 1 |
@@ -62,7 +68,7 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 | token | status | rows |
 |---|---|---:|
-| mame_no | skipped | 5 |
+| mame_no | skipped | 6 |
 | short_dump | skipped | 3 |
 | multi_chip | skipped | 12 |
 | bad_dump | skipped | 2 |

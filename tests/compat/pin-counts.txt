@@ -8,4 +8,4 @@ merged_sc 0
 compound_sms_gg 19
 compound_sg 2
 compound_sc 0
-mame_no 5
+mame_no 6

@@ -23,18 +23,18 @@ fi==2 {
   next
 }
 {
-  split($0,t,"\t"); if(t[2]!="sms" && t[2]!="gg" && t[2]!="sg") next
-  if(t[2]=="sg") {
+  split($0,t,"\t"); if(t[2]!="sms" && t[2]!="gg" && t[2]!="sg" && t[2]!="sc") next
+  if(t[2]=="sg" || t[2]=="sc") {
     if(t[6]=="excluded") st="unknown"
     else if(t[6]=="unknown" || t[6]=="unsupported" || t[6]=="skipped") st=t[6]
     else { print "compat-seed: catalog status " t[6] " of " t[1] " is not a ledger status" > "/dev/stderr"; failed=1; exit 1 }
-    ++nsg
+    if(t[2]=="sg") ++nsg; else ++nsc
   } else {
     if(t[6]!="unknown" && t[6]!="unsupported" && t[6]!="skipped") { print "compat-seed: catalog status " t[6] " of " t[1] " is not a ledger status" > "/dev/stderr"; failed=1; exit 1 }
     st=t[6]
   }
   ++nc; cid[nc]=t[1]; cm[nc]=t[2]; ct[nc]=t[5]; cs[nc]=st; cr[nc]=t[8]
-  if(t[2]=="sg") {
+  if(t[2]=="sg" || t[2]=="sc") {
     cb[nc]=(t[4] ~ /^[a-z][a-z0-9_-]*$/ ? t[4] : "none")
     ce[nc]="no owner dump"
     cp[nc]="cfg:video=sms;fm=off;port1=" t[9] ";port2=" t[10] ";script=none;sha256=" empty
@@ -57,7 +57,7 @@ END {
   }
   for(k=1;k<=nc;k++) if(!(dkey[k] in have)) { keep[++no]=row(k,date); tally[cs[k]]++ }
   print "id,title,machine,region,tv,mapper,predicate,status,evidence,date"; for(i=1;i<=no;i++) print keep[i]
-  print "compat-seed: identities=" nc " rows=" no " sg_identities=" nsg+0 " unknown=" tally["unknown"]+0 " unsupported=" tally["unsupported"]+0 " skipped=" tally["skipped"]+0 > summary
+  print "compat-seed: identities=" nc " rows=" no " sg_identities=" nsg+0 " sc_identities=" nsc+0 " unknown=" tally["unknown"]+0 " unsupported=" tally["unsupported"]+0 " skipped=" tally["skipped"]+0 > summary
 }' "$tmp/norm" "$tmp/cases" "$catalog" > "$tmp/cand"
 sh "$here/compat-common.sh" normalize "$tmp/cand"
 cat "$tmp/summary" >&2
