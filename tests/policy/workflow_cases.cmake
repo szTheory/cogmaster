@@ -58,6 +58,46 @@ if(COMMAND cogmaster_add_test)
       -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/expect_fail.cmake
     LABELS hygiene policy TIMEOUT 30)
 
+  # Fault prevented: the changes job's 3000-file cap sentinel being dropped or
+  # inverted with no red test. The case drives the two real sentinel lines over a
+  # 3001-line listing at the cap with CHANGED=3000; a rename over-counts lines, so
+  # the count line passes and only the cap line can append the sentinel.
+  file(READ ${PROJECT_SOURCE_DIR}/.github/workflows/ci.yml gate_cap_ci)
+  string(REPLACE "\n" ";" gate_cap_lines "${gate_cap_ci}")
+  set(gate_cap_count "")
+  set(gate_cap_cap "")
+  foreach(line IN LISTS gate_cap_lines)
+    if(gate_cap_count STREQUAL "" AND line MATCHES [=[wc -l < "\$RUNNER_TEMP/changed.txt"]=])
+      set(gate_cap_count "${line}")
+    endif()
+    if(gate_cap_cap STREQUAL "" AND line MATCHES [=[-lt 3000]=])
+      set(gate_cap_cap "${line}")
+    endif()
+  endforeach()
+  if(gate_cap_count STREQUAL "" OR gate_cap_cap STREQUAL "")
+    message(FATAL_ERROR "policy.gate_base_copy.cap: ci.yml is missing a sentinel line (wc -l or -lt 3000)")
+  endif()
+  file(CONFIGURE OUTPUT ${workflow_fixtures}/sentinel.sh
+    CONTENT "${gate_cap_count}\n${gate_cap_cap}\n" @ONLY NEWLINE_STYLE UNIX)
+  set(gate_cap_run [=[
+set -u
+sentinel=$1
+run=$2
+mkdir -p "$run"
+seq 1 3001 > "$run/changed.txt"
+RUNNER_TEMP="$run" CHANGED=3000 sh "$sentinel"
+last=$(tail -n 1 "$run/changed.txt")
+if [ "$last" != '(listing failed)' ]; then
+  echo "policy.gate_base_copy.cap: last line is '$last', want '(listing failed)'"
+  exit 1
+fi
+echo "policy.gate_base_copy.cap: the cap line appends the sentinel"
+]=])
+  cogmaster_add_test(NAME policy.gate_base_copy.cap
+    COMMAND ${COGMASTER_SH} -c "${gate_cap_run}" sh
+      ${workflow_fixtures}/sentinel.sh ${workflow_fixtures}/run
+    LABELS hygiene policy TIMEOUT 30)
+
   file(WRITE ${workflow_fixtures}/comment-ci.yml [=[jobs:
   changes:
     permissions:  # least privilege; not a separator

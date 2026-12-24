@@ -471,7 +471,7 @@ struct cogmaster {
     uint32_t loaded;  /* 1 after a successful load */
     uint32_t fm_unit; /* resolved fm: 1 when the YM2413 is attached, else 0; valid while loaded */
     uint32_t fm_mask; /* the $F2 bits the profile keeps: 3 with the unit, else 0 */
-    /* Work RAM: the SG-1000 has 1 KiB mirrored through $FFFF, every other profile 8 KiB. */
+    /* Work RAM: 1 KiB on the SG-1000, 2 KiB on the SC-3000, 8 KiB otherwise. */
     uint32_t ram_mask;
     uint32_t ram_length;
     struct cogmaster__counters counters;

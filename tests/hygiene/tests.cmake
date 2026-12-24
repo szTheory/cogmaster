@@ -2,6 +2,7 @@
 set(hygiene_scripts ${CMAKE_CURRENT_LIST_DIR}/../cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../policy/budget_cases.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../policy/firmware_window_cases.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/firmware_controls.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../policy/workflow_cases.cmake)
 
 # Fault prevented: a personal path or address, an unlisted binary, a game
@@ -446,6 +447,11 @@ cogmaster_add_test(NAME policy.publish.version
   COMMAND ${COGMASTER_SH} -c "${hygiene_version}" sh ${CMAKE_SOURCE_DIR}/scripts/publish.sh
     ${hygiene_publish}/full ${CMAKE_SOURCE_DIR}
   LABELS hygiene policy TIMEOUT 30)
+
+# Fault prevented: a parallel run reading a half-written full/SHA256SUMS (0 archives, want 18).
+# Both tests run scripts/publish.sh prepare over the shared full subtree; version rewrites
+# full/SHA256SUMS while publish_set reads it, so serialise the two that touch that file.
+set_tests_properties(policy.publish_set policy.publish.version PROPERTIES RESOURCE_LOCK publish_full)
 
 # Fault prevented: a release that verifies against a pull request's
 # attestation. verify on a release tag with a pull request's ref must refuse

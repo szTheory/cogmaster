@@ -33,7 +33,7 @@ foreach(file IN LISTS files)
   file(SIZE "${file}" size)
   # A copier-headered image is a 512-byte header then the image, so its size is
   # the image size plus 512 and a NUL appears in the first 4096 bytes. A bare
-  # 128/256 KiB member is code at the reset vector, not zeros (the BIOS runs
+  # 128 KiB, 256 KiB, 2 MiB or 4 MiB member is code at the reset vector, not zeros (the BIOS runs
   # di; im 1 at $0000; docs/bios.md, .planning/research/FEATURES.md 4.1), so
   # both size arms flag a NUL in the head. An ar archive's padding and a known
   # executable head (ELF, PE, Mach-O, WebAssembly) are exempt; digests still see.
@@ -41,9 +41,9 @@ foreach(file IN LISTS files)
   set(exempt_head "^(7f454c46|4d5a|cffaedfe|cefaedfe|cafebabe|feedface|feedfacf|0061736d|213c617263683e0a)")
   if(label MATCHES "\\.zip:" AND NOT head MATCHES "${exempt_head}"
       AND head MATCHES "^([0-9a-f][0-9a-f])*00")
-    if(size MATCHES "^(131072|262144)$")
+    if(size MATCHES "^(131072|262144|2097152|4194304)$")
       message(FATAL_ERROR "firmware_scan: ${label}: bare firmware-class size with a NUL")
-    elseif(size MATCHES "^(1536|8704|16896|131584|262656)$")
+    elseif(size MATCHES "^(1536|8704|16896|131584|262656|2097664|4194816)$")
       message(FATAL_ERROR "firmware_scan: ${label}: copier-headered firmware-class size with a NUL")
     endif()
   endif()
