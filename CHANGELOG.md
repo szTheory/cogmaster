@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/szTheory/cogmaster/compare/v0.41.0...v0.42.0) (2026-12-24)
+
+
+### Features
+
+* **boards:** run the MkII Multicart ([#184](https://github.com/szTheory/cogmaster/issues/184)) ([ef943bd](https://github.com/szTheory/cogmaster/commit/ef943bd589d573288bc0b5c2f91b38f5c6f80fda))
+
 ## [0.41.0](https://github.com/szTheory/cogmaster/compare/v0.40.1...v0.41.0) (2026-12-24)
 
 
