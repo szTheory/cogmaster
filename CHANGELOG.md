@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0](https://github.com/szTheory/cogmaster/compare/v0.42.0...v0.43.0) (2026-12-24)
+
+
+### Features
+
+* **boards:** run the SG-1000 and SC-3000 boards ([#186](https://github.com/szTheory/cogmaster/issues/186)) ([c558c8b](https://github.com/szTheory/cogmaster/commit/c558c8b572890e4e9153017772ddbbb1b7638f1f))
+
 ## [0.42.0](https://github.com/szTheory/cogmaster/compare/v0.41.0...v0.42.0) (2026-12-24)
 
 
