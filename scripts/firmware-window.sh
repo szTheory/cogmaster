@@ -3,8 +3,9 @@
 # be committed or shipped, and a silent pass: only no dump configured says 0 compared and exits 0; a configured directory
 # that is unusable or holds no dump, an unreadable target and a zip that will not open all fail, while an unreadable dump
 # file is counted ignored. Prints ordinals, sizes and target names, the name last so a tab cannot truncate it. A dump
-# window is dropped when it holds at most 8 distinct values and one byte's run of 24 or more fills it or ended within
-# the last 8 bytes (the padding-plus-digit shape); a false positive is loud, a false negative is a leak. The window set
+# window is compared when it holds more than 8 distinct values, or exactly 8 with no single byte's run of 24 or more
+# filling it or ended within the last 8 bytes; a sparser window (7 or fewer values) and the padding-plus-digit shape are
+# dropped. A false positive is loud, a false negative is a leak. The window set
 # is written as 16-hex-digit hashes and
 # sorted on disk, so RAM does not grow with the dump; a hash collision can only add a match, never drop one. Usage:
 # firmware-window.sh [DUMPDIR [FILE...]]. Not covered: base64, decimal lists, XOR, compression, xxd and hexdump -C
@@ -56,7 +57,7 @@ targets() {
         h1=((h1-b0*A31)%P1+P1)%P1; h1=(h1*131+b)%P1
         h2=((h2-b0*B31)%P2+P2)%P2; h2=(h2*137+b)%P2
         if (d && c[b]++==0) u++ }
-      if (n==32) { h=sprintf("%08x%08x",h1,h2); if (d) { if (u>=8 && run<24 && !(big>=24 && age<=8 && u<=8)) print h, nd, dsz[nd] >> dumps } else print h, t >> tgts } } }
+      if (n==32) { h=sprintf("%08x%08x",h1,h2); if (d) { if (u>=8 && !(u<=8 && (run>=24 || (big>=24 && age<=8)))) print h, nd, dsz[nd] >> dumps } else print h, t >> tgts } } }
   END { printf "%d %d %d\n", z+0, nd+0, ig+0 }' > "$T/status"
 tab=$(printf '\t')
 LC_ALL=C sort -u -S 32M -T "${TMPDIR:-/tmp}" "$T/dumps" -o "$T/dumps.s"
