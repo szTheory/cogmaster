@@ -391,6 +391,9 @@ static char last_log[128];
 /* Set when the adapter's fixed Megacart load line was seen, so the refused-load
    control can prove no board was named. */
 static int log_megacart;
+/* Set when the adapter's fixed Multicart load line was seen: the success report
+   for the 2 MiB board, so a core that stops logging it fails the load test. */
+static int log_multicart;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -437,6 +440,8 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
     CHECK(level >= RETRO_LOG_DEBUG && strncmp(last_log, "cogmaster: ", 11u) == 0);
     if (strstr(last_log, "board megacart ram 32768") != NULL)
         log_megacart = 1;
+    if (strstr(last_log, "board multicart ram 32768") != NULL)
+        log_multicart = 1;
     log_lines++;
 }
 
@@ -1520,11 +1525,15 @@ static int sc3000_length_test(void)
     bool loaded = p_load_game(&game);
     CHECK(loaded);
     CHECK(strstr(last_log, "2 MiB Multicart is not modelled") == NULL);
+    /* The success report names the board and its RAM. A core that stops logging it, or logs only
+       the Megacart for every Survivors board, fails here. */
+    CHECK(log_multicart != 0);
     /* The control: the board line still names only the Megacart, so a core that logs the
        Megacart for every Survivors board fails here. */
     CHECK(log_megacart == 0);
     CHECK(strstr(last_log, "board megacart") == NULL);
     p_deinit();
+    log_multicart = 0;
     return check_failures == 0 ? 0 : 1;
 }
 
