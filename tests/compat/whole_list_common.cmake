@@ -15,7 +15,7 @@ fi==2 {
   split($0,t,"\t")
   if(t[2]=="sms" || t[2]=="gg") { cat[t[1]]=1; cmach[t[1]]=t[2]; ncat++; if(t[3]=="compound") compc++; else img++ }
   else if(t[2]=="sg") { cat[t[1]]=1; cmach[t[1]]="sg"; sg++; if(t[3]=="compound") sgc++ }
-  else if(t[2]=="sc") { scline++; if(t[3]=="compound") scc++ }
+  else if(t[2]=="sc") { cat[t[1]]=1; cmach[t[1]]="sc"; scline++; if(t[3]=="compound") scc++ }
   next
 }
 FNR>1 {
@@ -27,7 +27,7 @@ FNR>1 {
 END {
   n=split("entries_sms entries_gg entries_sg entries_sc merged_sms_gg merged_sg merged_sc compound_sms_gg compound_sg compound_sc", need, " ")
   for(i=1;i<=n;i++) if(!(need[i] in pc)) bad("pin-counts.txt lacks " need[i])
-  for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else ncart++ }
+  for(id in lid) { if(!(id in cat)) bad("ledger id " id " is absent from the catalog"); if(cmach[id]=="sg") nsg++; else if(cmach[id]=="sc") nsc++; else ncart++ }
   for(id in cat) if(!(id in lid)) bad("catalog identity " id " has no ledger row")
   want=pc["entries_sms"]+pc["entries_gg"]-pc["merged_sms_gg"]
   if(ncart!=want) bad("ledger cart identities " ncart " differ from the pin counts " want)
@@ -35,13 +35,14 @@ END {
   if(nsg!=want_sg) bad("ledger SG-1000 identities " nsg " differ from the pin counts " want_sg)
   want_sc=pc["entries_sc"]-pc["merged_sc"]
   if(scline!=want_sc) bad("catalog SC-3000 identities " scline " differ from the pin counts " want_sc)
+  if(nsc!=want_sc) bad("ledger SC-3000 identities " nsc " differ from the pin counts " want_sc)
   if(ncat!=want) bad("catalog identities " ncat " differ from the pin counts " want)
   if(compc!=pc["compound_sms_gg"]) bad("catalog compound identities " compc " differ from the pin counts " pc["compound_sms_gg"])
   if(img!=want-pc["compound_sms_gg"]) bad("catalog images " img " differ from the pin counts " want-pc["compound_sms_gg"])
   if(sg!=pc["entries_sg"]-pc["merged_sg"] || sgc!=pc["compound_sg"]) bad("catalog SG-1000 lines " sg " (compound " sgc ") differ from the pin counts")
   if(scc!=pc["compound_sc"]) bad("catalog SC-3000 compound identities " scc+0 " differ from the pin counts " pc["compound_sc"])
   if(rows*2>=8192) bad("ledger rows " rows " are not below half of the 8192 row cap")
-  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " sc3000=" scline " fixture_rows=" nfx+0
+  print "info rows=" rows " cart_identities=" ncart " images=" img " compound=" compc " sg1000=" sg " sg_ledger=" nsg " sc3000=" scline " sc_ledger=" nsc " fixture_rows=" nfx+0
 }
 ]==])
 
@@ -54,27 +55,29 @@ set(wl_sg_awk [==[
 function bad(m) { if(++errs<=3) print m }
 FNR==1 { fi++ }
 fi==1 {
-  split($0,t,"\t"); if(t[2]=="sg") { ncat++; cslot[t[1]]=t[4] }
+  split($0,t,"\t"); if(t[2]=="sg" || t[2]=="sc") { ncat++; cslot[t[1]]=t[4]; cmach[t[1]]=t[2]; if(t[2]=="sg") sgcat++; else sccat++ }
   next
 }
 FNR>1 {
   n=split($0,q,"\""); id=q[2]; if(!(id in cslot)) next
-  nrow++; if(++seen[id]>1) bad("SG-1000 identity " id " has more than one ledger row")
+  nrow++; if(++seen[id]>1) bad("SG-1000 or SC-3000 identity " id " has more than one ledger row")
   m=q[n-9]; s=q[n-5]; e=q[n-3]; slot=cslot[id]; want=(slot ~ /^[a-z][a-z0-9_-]*$/ ? slot : "none")
-  if(s !~ /^(pass|fail|unknown|unsupported|infrastructure_error|skipped)$/) bad("SG-1000 row " id " has status " s)
-  if(s=="unknown" && e!="no owner dump") bad("SG-1000 row " id " evidence is not no owner dump")
+  lab=(cmach[id]=="sc" ? "SC-3000" : "SG-1000")
+  if(s !~ /^(pass|fail|unknown|unsupported|infrastructure_error|skipped)$/) bad(lab " row " id " has status " s)
+  if(s=="unknown" && e!="no owner dump") bad(lab " row " id " evidence is not no owner dump")
   # A judged row's evidence may carry one or more optional oracle suffixes after the core revision,
   # each ` oracle=<lane>:<agree|diverge>@<frame>` with a lower-case lane token and a numeric frame.
-  if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+( oracle=[a-z]+:(agree|diverge)@[0-9]+)*$/) bad("SG-1000 row " id " judged evidence is not core=<revision>")
-  if(m!=want) bad("SG-1000 row " id " mapper " m " differs from the catalog slot " want)
-  # Fault prevented: a hand-written verdict for an identity whose catalog slot the core refuses.
-  if(s ~ /^(pass|fail)$/ && slot !~ /^(-|@wl_allow@)$/)
+  if(s ~ /^(pass|fail)$/ && e !~ /^core=[0-9a-f]+( oracle=[a-z]+:(agree|diverge)@[0-9]+)*$/) bad(lab " row " id " judged evidence is not core=<revision>")
+  if(m!=want) bad(lab " row " id " mapper " m " differs from the catalog slot " want)
+  # Fault prevented: a hand-written verdict for an identity whose catalog slot the core refuses. The
+  # ratchet does not gate an SC-3000 row while it is unknown, so the slot gate stays an SG-1000 rule.
+  if(cmach[id]=="sg" && s ~ /^(pass|fail)$/ && slot !~ /^(-|@wl_allow@)$/)
     bad("SG-1000 row " id " is " s " on a catalog slot the core refuses: " slot)
 }
 END {
-  for(id in cslot) if(!(id in seen)) bad("SG-1000 identity " id " has no ledger row")
-  if(!ncat || !nrow) bad("no SG-1000 catalog identity or ledger row was compared")
-  print "info sg_catalog=" ncat " sg_rows=" nrow
+  for(id in cslot) if(!(id in seen)) bad("SG-1000 or SC-3000 identity " id " has no ledger row")
+  if(!ncat || !nrow) bad("no SG-1000 or SC-3000 catalog identity or ledger row was compared")
+  print "info sg_sc_catalog=" ncat " sg_sc_rows=" nrow " sg_catalog=" sgcat+0 " sc_catalog=" sccat+0
 }
 ]==])
 
@@ -104,6 +107,23 @@ END {
   if(nmame!=pc["mame_no"]) bad("catalog mame_no lines " nmame+0 " differ from the pin counts " pc["mame_no"]+0)
   if(!ncat || !nrow) bad("no catalog line or no ledger row was compared")
   print "info mame_no=" nmame+0 " catalog_lines=" ncat " cart_rows=" nrow
+}
+]==])
+
+# The live ledger's unsupported table is exactly three rows, each with a reason token the catalog still
+# refuses by name (xterminator or graphic). A retired token or a missing row would make the table look
+# complete. This leg runs on the live files only: the synthetic stand-in holds one unsupported row.
+set(wl_unsupported_awk [==[
+function bad(m) { if(++errs<=3) print m }
+FNR>1 {
+  n=split($0,q,"\""); s=q[n-5]; e=q[n-3]
+  if(s!="unsupported") next
+  nrow++
+  if(e !~ /^reason=(xterminator|graphic)$/) bad("unsupported row " q[2] " carries the evidence " e " instead of reason=xterminator or reason=graphic")
+}
+END {
+  if(nrow!=3) bad("the ledger holds " nrow+0 " unsupported rows, not exactly three")
+  print "info unsupported_rows=" nrow+0
 }
 ]==])
 
@@ -192,6 +212,12 @@ endfunction()
 
 function(wl_reason out info ledger catalog counts work)
   wl_awk(errors infotext "${work}" reason "${wl_reason_awk}" "${counts}" "${catalog}" "${ledger}")
+  set(${out} "${errors}" PARENT_SCOPE)
+  set(${info} "${infotext}" PARENT_SCOPE)
+endfunction()
+
+function(wl_unsupported out info ledger work)
+  wl_awk(errors infotext "${work}" unsupported "${wl_unsupported_awk}" "${ledger}")
   set(${out} "${errors}" PARENT_SCOPE)
   set(${info} "${infotext}" PARENT_SCOPE)
 endfunction()

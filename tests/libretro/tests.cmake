@@ -443,12 +443,48 @@ if(TARGET cogmaster_libretro)
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000
         ${PROJECT_BINARY_DIR}/tests/libretro-sc3000-bios
       LABELS libretro portable TIMEOUT 10)
-    # Fault prevented: a 2 or 4 MiB SC-3000 image failing the load with no word naming why, so the
-    # length rule and the cap refusal are invisible to the frontend user.
-    # Timeout: 10 s floor; one 2 MiB image refused before any of it is read.
+    # Fault prevented: an exact 2 MiB body refused, or loaded without its board named, so the
+    # board stays invisible to the frontend user. The exact 2 MiB body loads as the MkII Multicart
+    # now, and the old "not modelled" refusal line is gone.
+    # Timeout: 10 s floor; one 2 MiB load and no frames.
     cogmaster_add_test(NAME libretro.host.sc3000_length
       COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> sc3000_length
       LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a refused load returning false with no line, so a frontend user who changed
+    # the machine option and loaded a refused image sees a silent black screen. The line must carry
+    # the runner's own token at the probe-failure, load-failure and board returns, including the
+    # doubtful-scan sentence.
+    # Timeout: 10 s floor; one 2 MiB, one 4 MiB-plus-one, one 8 KiB and one 64 KiB load, and no
+    # frames.
+    cogmaster_add_test(NAME libretro.host.refusal
+      COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> refusal
+        "accepted on the SC-3000 only" "the board scan is not sure about korean"
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: a refusal assertion that can never fail. The same run with a profile token
+    # the adapter never logs must fail naming the failed check.
+    # Timeout: 10 s floor; the same four loads, expected to fail.
+    set(refusal_wrong_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
+      $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> refusal
+      "no such console" "the board scan is not sure about korean")
+    string(REPLACE ";" "$<SEMICOLON>" refusal_wrong_cmd "${refusal_wrong_cmd}")
+    cogmaster_add_test(NAME libretro.host.refusal.self_test
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${refusal_wrong_cmd}" -DCODE=1 "-DREGEX=CHECK\\("
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 10)
+    set_tests_properties(libretro.host.refusal.self_test PROPERTIES DEPENDS libretro.host.refusal)
+    # Fault prevented: a board-refusal assertion that can never fail. The same run with a
+    # doubtful-scan token the adapter never logs must fail naming the failed check.
+    # Timeout: 10 s floor; the same four loads, expected to fail.
+    set(refusal_board_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
+      $<TARGET_FILE:cogmaster-test-libretro-host> $<TARGET_FILE:cogmaster_libretro> refusal
+      "accepted on the SC-3000 only" "no such board")
+    string(REPLACE ";" "$<SEMICOLON>" refusal_board_cmd "${refusal_board_cmd}")
+    cogmaster_add_test(NAME libretro.host.refusal.board_control
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${refusal_board_cmd}" -DCODE=1 "-DREGEX=CHECK\\("
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 10)
+    set_tests_properties(libretro.host.refusal.board_control
+      PROPERTIES DEPENDS libretro.host.refusal)
     # Fault prevented: the keyboard poll gated on a joypad port, or a RETROK_* map that never
     # reaches the PPI, so a key is unreachable on a console whose ports hold nothing.
     # Timeout: 10 s floor; two 2 KiB loads and four frames.
@@ -635,12 +671,135 @@ endif()
         -DIMAGE=${PROJECT_BINARY_DIR}/fixtures/megacart_4m.bin
         -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
         -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u
-        -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES} -DHOST_MACHINE=sc3000 -DPAD=0x10 -DCHECK_RAM=1
+        -DFRAMES=${COGMASTER_MEGACART_MENU_FRAMES} -DHOST_MACHINE=sc3000 -DPAD=0x10
+        -DBOARD=megacart -DRAM=32768 -DCHECK_RAM=1
         -DINPUT=${PROJECT_BINARY_DIR}/tests/megacart_menu_block0.input
         -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
         -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
         -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
       LABELS libretro portable TIMEOUT 30)
+    # Fault prevented: a board that runs in the runner but not in the in-process host, or one
+    # that loads as a different board, so one image is not one board and one hash in both hosts.
+    # Each row probes the runner's board name, hashes the same frame at the same machine, and
+    # requires the host's load to log that board and its cartridge RAM.
+    # Timeout: 10 s floor; one 2 MiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.multicart_2m
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=multicart_2m
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/multicart_2m.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sc3000
+        -DBOARD=multicart -DRAM=32768
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the Janggun board running in one host only, or loading as another board.
+    # Timeout: 10 s floor; one 64 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.janggun
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=janggun
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/janggun.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sms2
+        -DBOARD=janggun -DRAM=0
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the Seojin board running in one host only, or loading as another board.
+    # Timeout: 10 s floor; one 64 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.seojin
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=seojin
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/seojin.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sms2
+        -DBOARD=seojin -DRAM=0
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the 188-in-1 board running in one host only, or loading as another board,
+    # and the adapter naming it anything but the runner's own `korean_188in1`.
+    # Timeout: 10 s floor; one 128 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.korean_188
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=korean_188
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/korean_188.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sms -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sms2
+        -DBOARD=korean_188in1 -DRAM=0
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the Card Catcher running in one host only, or loading as another board.
+    # Timeout: 10 s floor; one 64 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.cardcatcher
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=cardcatcher
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/cardcatcher.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sg1000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sg1000
+        -DBOARD=cardcatcher -DRAM=0
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: BASIC Level 3 running in one host only, or loading as another board, and
+    # its 32 KiB cartridge RAM not named.
+    # Timeout: 10 s floor; one 32 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.basic3
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=basic3
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/basic3.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sc3000
+        -DBOARD=level3 -DRAM=32768
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the Music Editor running in one host only, or loading as another board, and
+    # its 8 KiB cartridge RAM not named.
+    # Timeout: 10 s floor; one 32 KiB load and eight frames.
+    cogmaster_add_test(NAME libretro.host.board.music_editor
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=music_editor
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/music_editor.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sc3000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=8 -DHOST_MACHINE=sc3000
+        -DBOARD=music_editor -DRAM=8192
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 10)
+    # Fault prevented: the Terebi Oekaki running in one host only, or loading as another board.
+    # Timeout: 20 s floor; one 8 KiB load and ten frames.
+    cogmaster_add_test(NAME libretro.host.board.terebi
+      COMMAND ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=terebi
+        -DIMAGE=${COGMASTER_FIXTURES_DIR}/terebi.bin
+        -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+        -DMACHINE=sg1000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=10 -DHOST_MACHINE=sg1000
+        -DBOARD=terebi -DRAM=0
+        -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+        -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake
+      LABELS libretro portable TIMEOUT 20)
+    # Fault prevented: a board assertion that can never fail. The Terebi row with a deliberately
+    # wrong board name in the host argument must fail naming the failed CHECK, while the probe
+    # still asserts the real board.
+    # Timeout: 20 s floor; the same load and ten frames, expected to fail.
+    string(REPLACE ";" "\;" board_wrong_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+    set(board_wrong_cmd ${CMAKE_COMMAND} -DCASE=host_frame -DNAME=terebi
+      -DIMAGE=${COGMASTER_FIXTURES_DIR}/terebi.bin
+      -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+      -DMACHINE=sg1000 -DVIDEO=sms -DREGION=ntsc-u -DFRAMES=10 -DHOST_MACHINE=sg1000
+      -DBOARD=terebi -DRAM=0 -DWRONG_BOARD=megacart
+      -DRUN=$<TARGET_FILE:cogmaster-run> -DHOST=$<TARGET_FILE:cogmaster-test-libretro-host>
+      -DMODULE=$<TARGET_FILE:cogmaster_libretro> "-DEMULATOR=${board_wrong_emulator}"
+      -P ${PROJECT_SOURCE_DIR}/tests/fixtures/tests.cmake)
+    string(REPLACE ";" "$<SEMICOLON>" board_wrong_cmd "${board_wrong_cmd}")
+    cogmaster_add_test(NAME libretro.host.board.terebi.self_test
+      COMMAND ${CMAKE_COMMAND} "-DCMD=${board_wrong_cmd}" -DCODE=1 "-DREGEX=CHECK"
+        -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+      LABELS libretro portable TIMEOUT 20)
+    set_tests_properties(libretro.host.board.terebi.self_test
+      PROPERTIES DEPENDS libretro.host.board.terebi)
     # Fault prevented: an adapter that drops a typed code, applies it to the
     # wrong picture, keeps it after it is disabled, accepts a decodable code the
     # core cannot patch instead of dropping it, does not accept both the nine-

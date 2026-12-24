@@ -82,8 +82,9 @@ return NULL/0. The adapter performs no filesystem I/O.
 `RETRO_MEMORY_SAVE_RAM` is the persistent battery bytes above. `RETRO_MEMORY_SYSTEM_RAM` is the writable
 RAM the CPU sees at `$C000-$FFFF`, which the frontend exports for achievements and cheats: 8 KiB of work
 RAM on the Master System and Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, and the 8 KiB cartridge RAM on a Dahjee B
-SG-1000 board, which replaces the machine's 1 KiB window and mirrors through `$C000-$FFFF`, or a Megacart's 32 KiB of
-cartridge RAM, the whole `$8000-$FFFF` window, which shadows the SC-3000's 2 KiB. It is NULL with length 0 before a load and
+SG-1000 board, which replaces the machine's 1 KiB window and mirrors through `$C000-$FFFF`, or the 32 KiB of
+cartridge RAM on the Megacart, the MkII Multicart or BASIC Level 3, the whole `$8000-$FFFF` window, which
+shadows the SC-3000's 2 KiB. It is NULL with length 0 before a load and
 after an unload, a stable non-NULL pointer after a load, and a write through it is carried by a save-state
 round trip. Neither is a save file; the frontend decides whether and where to write either one. A cheat is host
 configuration, not a save; [the cheats guide](cheats.md) states the contract.

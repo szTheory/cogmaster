@@ -254,6 +254,14 @@ jobs:
             base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
             sh scripts/compat-ratchet.sh "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
               tests/compat/allow.txt "$date" "$base_rev" "$head_rev" build/ci/tests/compat-fixtures/results.csv
+          # Fault prevented: the base judge reads only the old machine vocabulary, so a ledger naming a machine term it has never
+          # heard of could never pass. Only the exact old-to-new machine set takes the head judge; an unreadable grammar, a term the
+          # head grammar rejects, a dropped base term or no new term still goes to the base judge and fails closed.
+          elif [ -f "$trusted/scripts/compat-ratchet.sh" ] && sh scripts/compat-ratchet.sh vocabulary "$trusted/scripts/compat-common.sh" tests/compat/ledger.csv; then
+            echo 'compat: machine vocabulary migration'
+            base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
+            sh scripts/compat-ratchet.sh "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
+              tests/compat/allow.txt "$date" "$base_rev" "$head_rev" build/ci/tests/compat-fixtures/results.csv
           elif [ -f "$trusted/scripts/compat-ratchet.sh" ]; then
             base_rev=$(awk '/^#define COGMASTER_BEHAVIOUR_REVISION / {print $3}' "$trusted/include/cogmaster.h")
             sh "$trusted/scripts/compat-ratchet.sh" "$trusted/tests/compat/ledger.csv" tests/compat/ledger.csv \
@@ -383,6 +391,7 @@ jobs:
             build/ci/fixtures/battery.sms
             build/ci/fixtures/eeprom.gg
             build/ci/fixtures/sg_modes_g2.sg
+            build/ci/fixtures/terebi.bin
             build/ci/tests/play.input
             build/ci/tests/play-gg.input
           if-no-files-found: error
@@ -650,6 +659,18 @@ jobs:
           grep -Eq '256x192.*pixel.*equal' build/frames/sg-compare.txt
           cmake "-DCMD=build/frames/compare;build/frames/sg-shot.bmp;build/frames/sg-runner.bmp;--flip" \
             -DCODE=1 "-DREGEX=first difference at 7,3:" -P tests/cmake/expect_fail.cmake
+      # One real frontend proves one representative board: the Terebi Oekaki, the widest input
+      # surface. The in-process host carries the parity for every board; this step only proves
+      # RetroArch loads the owned image and the adapter names the board. No pixel comparison: the
+      # diagnostic fixture draws no picture, so a uniform-frame flip control could not fail.
+      - name: Terebi Oekaki board line
+        run: |
+          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
+            -DCORE=build/libretro/cores/cogmaster_libretro.dylib \
+            -DINFO=build/libretro/info/cogmaster_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in \
+            "-DRA_DIR=$PWD/build/ra-terebi" -DFRAMES=20 "-DSHOT=$PWD/build/frames/terebi-shot.png" \
+            -DCONTENT=build/owned/fixtures/terebi.bin -P tests/retroarch/run_retroarch.cmake
+          grep -Eq 'board terebi ram 0' build/ra-terebi/retroarch.log
       - name: Master System sound recording is non-silent
         run: |
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \

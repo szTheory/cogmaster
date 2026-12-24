@@ -67,7 +67,10 @@ results with the candidate judge, and establishes protected-baseline comparison 
 not claim that an absent baseline judge ran. To reproduce a protected comparison locally, use
 `sh scripts/compat-ratchet.sh BASE.csv HEAD.csv ALLOW.txt YYYY-MM-DD BASE_REV HEAD_REV RESULTS.csv`.
 While the base ledger has the format 1 header and the head has the format 2 header, the step reports a format
-migration and runs the head's judge, which reads both formats; once the headers match this never applies. A pull
+migration and runs the head's judge, which reads both formats; once the headers match this never applies. When the
+base grammar lacks machine terms the head ledger uses and the head grammar is exactly the base grammar plus those
+terms, the step reports a machine vocabulary migration and runs the head's judge; any other grammar difference,
+including a term the head grammar rejects, still runs the base judge and fails closed. A pull
 request runs its own ci.yml, so this adds no power beyond a ci.yml edit, which already forces the rehearsal, and the
 judge reads the catalog and reasons of the checkout it judges. The comparison guards against accidental or unreviewed
 flips, not against an author who can edit those or ci.yml; the merge itself is the owner's.

@@ -400,6 +400,14 @@ static int log_megacart;
 /* Set when the adapter's fixed Multicart load line was seen: the success report
    for the 2 MiB board, so a core that stops logging it fails the load test. */
 static int log_multicart;
+/* Set when a log line carried the refusal token `unsupported:`, so a refused
+   load that names nothing leaves this zero and the refusal test goes red. */
+static int log_refusal;
+/* The adapter's board line, parsed into its name and RAM, so a parity row can
+   assert the host loaded the same board the runner probed. Other lines leave
+   the capture untouched; it is cleared with the board flags below. */
+static char log_board[64];
+static unsigned log_board_ram;
 /* The system folder the frontend answers, how many times it was asked, and whether it answers false
    while still filling the path in. The boot option is the player's choice: fast unless a case says.
  */
@@ -448,6 +456,9 @@ static void RETRO_CALLCONV log_line(enum retro_log_level level, const char *fmt,
         log_megacart = 1;
     if (strstr(last_log, "board multicart ram 32768") != NULL)
         log_multicart = 1;
+    if (strstr(last_log, "unsupported:") != NULL)
+        log_refusal = 1;
+    (void)sscanf(last_log, "cogmaster: board %63s ram %u", log_board, &log_board_ram);
     log_lines++;
 }
 
@@ -1362,9 +1373,12 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
     {
         unsigned before = log_lines;
         CHECK_EQ_U64(cheat_refuse_load(&game), 0u);
-        CHECK_EQ_U64(log_lines, before + 1u);
+        /* The refusal line and then the cheat-clear word: two lines, not one. */
+        CHECK_EQ_U64(log_lines, before + 2u);
+        CHECK(log_refusal != 0);
         CHECK(strstr(last_log, "cheat clear") != NULL);
         CHECK(strstr(last_log, CHEAT_ON) == NULL);
+        log_refusal = 0;
     }
 
     /* The refused load ran lr_unload, so a later successful load starts with
@@ -1385,13 +1399,14 @@ static int cheat_failed_load_test(const char *path, const char *baseline, const 
 
 /* The core plays the image with MACHINE set when one is given (sms1, sms2 or gg, the Game Gear
    in Master System video mode) and with no option set otherwise: the frame after the given number
-   of runs hashes to digest, the runner's digest of the same run. With PAD set (a held pad byte,
-   base 0), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after the digest check, a
-   save, run, load and run must restore the same digest. With CHECK_RAM set, the load must also log
-   the Megacart board line and export a 32 KiB SYSTEM_RAM with a non-NULL pointer and an empty
-   SAVE_RAM with NULL, the persistence NONE fact. */
+   of runs hashes to digest, the runner's digest of the same run. With PAD set to a held pad byte
+   (base 0; `-` means no pad), the frontend holds bit 4 as B and bit 5 as A on port 0 and, after
+   the digest check, a save, run, load and run must restore the same digest. With BOARD set, the
+   load must log that board and its RAM, so one image is one board in both hosts; with SYS RAM
+   set, the load must also log the Megacart line and export a 32 KiB SYSTEM_RAM with a non-NULL
+   pointer and an empty SAVE_RAM with NULL, the persistence NONE fact. */
 static int frame_test(const char *path, const char *frames, const char *digest, const char *machine,
-                      const char *pad, int check_ram)
+                      const char *pad, const char *board, const char *ram, int check_sysram)
 {
     static uint8_t image[4194816];
     FILE *f = fopen(path, "rb");
@@ -1405,8 +1420,9 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     /* Text and multicolour draw only in Master System video mode, so the Game Gear profile asks
        for sms rather than its native screen. */
     option_mode = machine != NULL ? "sms" : NULL;
-    frame_pad = pad != NULL ? (unsigned)strtoul(pad, NULL, 0) : 0u;
-    frame_pad_set = pad != NULL ? 1 : 0;
+    int pad_held = pad != NULL && strcmp(pad, "-") != 0;
+    frame_pad = pad_held ? (unsigned)strtoul(pad, NULL, 0) : 0u;
+    frame_pad_set = pad_held ? 1 : 0;
     want_w = 256u;
     want_h = 192u;
     p_set_environment(env);
@@ -1420,7 +1436,13 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     if (loaded) {
         char hex[65];
         unsigned count = parse(frames);
-        if (check_ram) {
+        if (board != NULL) {
+            /* The parity assertion: the host loaded the same board the runner probed, with the
+               same cartridge RAM, so one image is one board and one hash in both hosts. */
+            CHECK(strcmp(log_board, board) == 0);
+            CHECK_EQ_U64(log_board_ram, parse(ram));
+        }
+        if (check_sysram) {
             /* The board line and the two memory descriptors: the Megacart reports
                32 KiB of system RAM and no battery-backed save. */
             CHECK(log_megacart != 0);
@@ -1462,6 +1484,8 @@ static int frame_test(const char *path, const char *frames, const char *digest, 
     frame_pad = 0u;
     frame_pad_set = 0;
     log_megacart = 0;
+    log_board[0] = '\0';
+    log_board_ram = 0u;
     return loaded && check_failures == 0 ? 0 : 1;
 }
 
@@ -1564,8 +1588,94 @@ static int sc3000_length_test(void)
        Megacart for every Survivors board fails here. */
     CHECK(log_megacart == 0);
     CHECK(strstr(last_log, "board megacart") == NULL);
+    /* The absence control: a successful load never names a refusal, so a test that asserts the
+       refusal token unconditionally cannot pass. */
+    CHECK(log_refusal == 0);
+    CHECK(strstr(last_log, "unsupported:") == NULL);
     p_deinit();
     log_multicart = 0;
+    log_refusal = 0;
+    return check_failures == 0 ? 0 : 1;
+}
+
+/* A refused load names its refusal in the runner's own words: the profile refusal for a 2 MiB
+   Survivors board on a non-SC machine (the load-failure return), the size refusal for an
+   oversized body (the probe-failure return), the generic board refusal for the 8 KiB Game Gear
+   cheat device, and the doubtful-scan sentence for an image the scan cannot settle. expected is
+   the profile sentence; board_expected is the doubtful-scan sentence. Deleting the adapter's
+   logging call leaves log_refusal zero and this case red. */
+static int refusal_test(const char *expected, const char *board_expected)
+{
+    static uint8_t survivors[2097152];
+    static uint8_t oversized[4194305];
+    static uint8_t gg_device[8192];
+    static uint8_t doubtful[65536];
+    struct retro_game_info game = {0};
+    want_w = 256u;
+    want_h = 192u;
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    memset(survivors, 0, sizeof survivors);
+    memset(oversized, 0, sizeof oversized);
+    memset(gg_device, 0, sizeof gg_device);
+    memset(doubtful, 0, sizeof doubtful);
+
+    /* The load-failure return: a 2 MiB Multicart body on a Game Gear is a profile refusal. */
+    option_machine = "gg";
+    game.path = "game.bin";
+    game.data = survivors;
+    game.size = sizeof survivors;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, expected) != NULL);
+    option_machine = NULL;
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The probe-failure return: a body one byte over 4 MiB is refused by size. */
+    game.path = NULL;
+    game.data = oversized;
+    game.size = sizeof oversized;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, "an image of") != NULL);
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The generic board refusal: an 8 KiB image on a Game Gear is the X-Terminator cheat device.
+       The probe has no machine option, so the refused load re-probes to an ordinary small image
+       and names the board only in the generic form. */
+    option_machine = "gg";
+    game.path = "game.gg";
+    game.data = gg_device;
+    game.size = sizeof gg_device;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, "the cartridge's board") != NULL);
+    option_machine = NULL;
+    log_refusal = 0;
+    last_log[0] = '\0';
+
+    /* The doubtful-scan sentence: one Korean store site (LD ($A000),A) in a 64 KiB body is not
+       enough to name the board, so the adapter prints the runner's scan sentence rather than the
+       generic form. */
+    doubtful[0] = 0x32u;
+    doubtful[1] = 0x00u;
+    doubtful[2] = 0xA0u;
+    game.path = "game.bin";
+    game.data = doubtful;
+    game.size = sizeof doubtful;
+    CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(log_refusal != 0);
+    CHECK(strstr(last_log, "unsupported:") != NULL);
+    CHECK(strstr(last_log, board_expected) != NULL);
+    log_refusal = 0;
+    last_log[0] = '\0';
+    p_deinit();
     return check_failures == 0 ? 0 : 1;
 }
 
@@ -2499,15 +2609,18 @@ int main(int argc, char **argv)
         module_close();
         return rc;
     }
-    if ((argc == 6 || argc == 7 || argc == 8 || (argc == 9 && strcmp(argv[8], "ram") == 0)) &&
+    if ((argc == 6 || argc == 7 || argc == 8 || argc == 10 ||
+         (argc == 11 && strcmp(argv[10], "sysram") == 0)) &&
         strcmp(argv[2], "frame") == 0) {
         if (!module_open(argv[1])) {
             return 1;
         }
         resolve_all();
-        int rc = missing != NULL ? 1
-                                 : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
-                                              argc >= 8 ? argv[7] : NULL, argc == 9);
+        int rc = missing != NULL
+                     ? 1
+                     : frame_test(argv[3], argv[4], argv[5], argc >= 7 ? argv[6] : NULL,
+                                  argc >= 8 ? argv[7] : NULL, argc >= 10 ? argv[8] : NULL,
+                                  argc >= 10 ? argv[9] : NULL, argc == 11);
         module_close();
         return rc;
     }
@@ -2535,6 +2648,15 @@ int main(int argc, char **argv)
         }
         resolve_all();
         int rc = missing != NULL ? 1 : sc3000_length_test();
+        module_close();
+        return rc;
+    }
+    if (argc == 5 && strcmp(argv[2], "refusal") == 0) {
+        if (!module_open(argv[1])) {
+            return 1;
+        }
+        resolve_all();
+        int rc = missing != NULL ? 1 : refusal_test(argv[3], argv[4]);
         module_close();
         return rc;
     }
