@@ -490,6 +490,13 @@ static void parse(char *s)
                 f.persistence = 2u;
                 f.declared = 128u;
             }
+            /* The Seo Jin list's 16 KiB RAM is the Japanese cartridge slot's external-RAM window
+               (MAME sega8_slot.cpp setup_ram and sms_m.cpp setup_media_slots at the pin), not a
+               cartridge RAM the core maps: no modelled machine enables that window, and the board's
+               $FFF0 game select is decoded by the mapper, so the row must not advertise persistent
+               RAM the load never provides. */
+            if (row->board == COGMASTER_BOARD_SEOJIN)
+                f.declared = 0u;
         }
         if (!sc && (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE)) {
             if (*slot)

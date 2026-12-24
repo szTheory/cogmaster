@@ -113,6 +113,8 @@ The boards:
   the inversion as it copies the program to work RAM. The rule is single-source MAME (MAME src/devices/bus/sega8/rom.cpp,
   `sega8_seojin_device`, pin `1d7a454ed79e`, BSD-3-Clause): ares has no Seo Jin board (ares board list at
   `9408cb43d494`, ISC), so the fixture fails if the inversion is dropped rather than relying on a second source.
+  The list's 16 KiB RAM is the Japanese cartridge slot's external-RAM window, which no modelled machine enables;
+  the board maps no cartridge RAM, and its catalogue row declares none.
 - **188-in-1** (`COGMASTER_BOARD_KOREAN_188`, 14). One 8 KiB base register: a write whose `(addr & $6000) == $2000`
   sets it, which decodes `$2000`-`$3FFF` and `$A000`-`$BFFF`; `$0000`-`$3FFF` stay static, and `$4000`-`$BFFF` show
   four consecutive banks of the base exclusive-or `$1F` reduced modulo twice the page count. The scan and the owned
