@@ -969,9 +969,23 @@ static void lr_apply_profile(cogmaster_media *media)
         media->fm = COGMASTER_FM_ON;
 }
 
+/* The names the catalog uses for COGMASTER_BOARD_*, copied from runner/probe.c's
+   cogmaster__board_name so the adapter's doubtful-scan sentence matches the runner's byte for
+   byte. 0 and anything out of range read unsupported. */
+static const char *lr_board_name(uint32_t board)
+{
+    static const char *const names[] = {"unsupported", "none",      "sega",          "codemasters",
+                                        "korean",      "korean_nb", "hicom",         "zemina",
+                                        "nemesis",     "hes_4pak",  "sega_eeprom",   "megacart",
+                                        "janggun",     "seojin",    "korean_188in1", "multicart",
+                                        "cardcatcher", "level3",    "music_editor",  "terebi"};
+    return names[board < sizeof names / sizeof names[0] ? board : 0u];
+}
+
 /* Names a refused load in the runner's own words (runner/main.c load_status), so a frontend and
-   the runner cannot describe the same refusal differently. Prints the status, the image size and
-   the probe's unsupported_reason only: never a path, digest or image byte. */
+   the runner cannot describe the same refusal differently. Prints the status, the image size, the
+   probe's unsupported_reason or, for a doubtful scan, the runner's scan sentence: never a path,
+   digest or image byte. */
 static void lr_refusal(cogmaster_status st, const uint8_t *image, size_t size, uint32_t machine)
 {
     char line[256];
@@ -992,6 +1006,15 @@ static void lr_refusal(cogmaster_status st, const uint8_t *image, size_t size, u
         }
         if (cart.unsupported_reason[0] != '\0') {
             (void)snprintf(line, sizeof line, "unsupported: board %s", cart.unsupported_reason);
+        } else if (cart.board_candidate != 0u) {
+            /* The runner's third board sentence (runner/probe.c cogmaster__refusal_board): a
+               doubtful image never plays, and both hosts name the board the scan pointed at. */
+            const char *name = lr_board_name(cart.board_candidate);
+            (void)snprintf(line, sizeof line,
+                           "unsupported: the board scan is not sure about %s (sega %lu, %s %lu, "
+                           "runner-up %lu)",
+                           name, (unsigned long)cart.scan_sega, name,
+                           (unsigned long)cart.scan_candidate, (unsigned long)cart.scan_runner_up);
         } else {
             (void)snprintf(line, sizeof line, "unsupported: the cartridge's board");
         }
