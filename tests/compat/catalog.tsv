@@ -343,7 +343,7 @@
 35141a11fff42ff33b9154e030501656925d271c	sg	unsupported	-	SG-1000 M2 Check Program	excluded	-	export	pad	pad
 356db6edcd337a06063957bd8cb27edeb7160f6c	sg	unsupported	-	Pitfall II - The Lost Caverns (Japan, v0)	excluded	-	export	pad	pad
 35954b7e65e663fba3066046e971316d5e573158	gg	sega	-	Sonic Spinball (prototype 0429, 19940429, 06.01)	unknown	-	export	pad	pad
-35a5f9a52cce6d702ba7e68daa7b5a07bce5ca87	sms	unsupported	korean_188in1	Game Mo-eumjip 188 Hap (Korea)	skipped	mame_no	export	pad	pad
+35a5f9a52cce6d702ba7e68daa7b5a07bce5ca87	sms	korean_188in1	korean_188in1	Game Mo-eumjip 188 Hap (Korea)	unknown	-	export	pad	pad
 35e882723189178c1dc811a04125daec4487e693	sms	sega	-	Nekkyuu Koushien (Japan)	unknown	-	japan	pad	pad
 35ed35fda5fc8d5f1ac1068157c176bb216769e4	gg	sega	-	Sonic Spinball (prototype 0405, 19940405, 18.07)	unknown	-	export	pad	pad
 360073cb28e87a05b7f3a5922a24601981330046	sms	sega	-	FIFA International Soccer (Brazil)	unknown	-	export	pad	pad
@@ -884,7 +884,7 @@
 839da36557b494299b427bda4e32d2ba61977b25	sms	none	-	Teddy Boy Blues (Japan, pirate?)	unknown	-	export	pad	pad
 839e19487b96d02222ff397b047cbc6a0fbc08ff	sg	unsupported	-	Exerion (Europe, Japan)	excluded	-	export	pad	pad
 83bc52f669183f99accb078a454f786b5e320e40	gg	sega	-	Quest for the Shaven Yak Starring Ren Hoëk & Stimpy (Europe, USA)	unknown	-	export	pad	pad
-83d6f261471dca20f8d2e33b9807d670e9b4eb9c	sms	unsupported	seojin	Super Game 11-in-1 (Korea)	unsupported	seojin	export	pad	pad
+83d6f261471dca20f8d2e33b9807d670e9b4eb9c	sms	seojin	seojin	Super Game 11-in-1 (Korea)	unknown	-	export	pad	pad
 83e3d4ed1437b6ed042b88129f3c1fb3d1846c94	gg	sega	-	The Berenstain Bears' Camping Adventure (prototype, 19940722)	unknown	-	export	pad	pad
 841844e847de742fa62f2afb185aa7bea7f1951e	gg	sega	-	Earthworm Jim (Europe)	unknown	-	export	pad	pad
 84b59a9f855ef5e953c43495d7a15dd78386d0a8	sg	unsupported	-	Pop Flamer (Europe, Japan)	excluded	-	export	pad	pad
@@ -1070,7 +1070,7 @@ a2137e818242e8b361d5d5677797034c55fb1a2d	sc	none	-	Music (Japan)	unknown	-	japan
 a24fd153669e0c38d55ff939e1ea52b6a316ad0d	gg	sega	-	Krusty's Fun House (Europe, USA)	unknown	-	export	pad	pad
 a253283456010bd73d3bde209566f26b6f8c582f	gg	sega	-	Desert Speedtrap Starring Road Runner and Wile E. Coyote (Europe)	unknown	-	export	pad	pad
 a2665093b8588d5d6f24c6b329080fb3ebee896e	sms	sega	-	Montezuma's Revenge Featuring Panama Joe (USA)	unknown	-	export	pad	pad
-a290e41e0218dd54c7774229a7bf77c0e6b037f9	sms	unsupported	janggun	Janggun ui Adeul (Korea)	unsupported	janggun	export	pad	pad
+a290e41e0218dd54c7774229a7bf77c0e6b037f9	sms	janggun	janggun	Janggun ui Adeul (Korea)	unknown	-	export	pad	pad
 a29dabb90532ff6114437f28970203e16003c11e	gg	sega	-	Bugs Bunny in Double Trouble (Europe, USA)	unknown	-	export	pad	pad
 a2a06e7545ca1e0d522d0eb75a72b5b520f42330	sg	unsupported	-	Star Jacker (Europe, Japan, v1.2)	excluded	-	export	pad	pad
 a2cd356826c8116178394d8aba444cb636ef784e	sms	sega	-	Fantasy Zone: The Maze (Europe, USA)	unknown	-	export	pad	pad

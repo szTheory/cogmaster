@@ -82,3 +82,9 @@ set(COGMASTER_VDP_TIMING_LATCH_CONTROL_SCROLLED_SHA256 ${COGMASTER_VDP_TIMING_LA
 # COGMASTER_BOOT_FRAME_SHA256_SMS.
 set(COGMASTER_MEGACART_MENU_BLOCK0_SHA256 3741e8e4a108fc5bfc1f7825d8de7857c5d3b2b8314523d3bf8340badf5f8d44)
 set(COGMASTER_MEGACART_MENU_BLOCK64_SHA256 e8f4df5a33f4d8cb2c9be9d0fd9d0f85c0dd2fcfd251da9e0253f76718620838)
+# SHA-256 of the 188-in-1 fixture's menu at COGMASTER_KOREAN_188_MENU_FRAMES (10)
+# frames, with button 1 held on frame 1: the runner's crop hash for --frames 10
+# --hash. A runner-output regression lock, not an independent oracle: the proof
+# is the held-button frame differing from the released-button frame, which the
+# released-button control asserts by failing against this pin.
+set(COGMASTER_KOREAN_188_MENU_SHA256 3a0d0f6aef935eed38a347e563987e4106c23b5bed908ef30be17bf36b928e0b)

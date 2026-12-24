@@ -10,7 +10,7 @@ A row names its setting: machine, region, tv, mapper, fm and the check with its 
 Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 - pass=1118 fail=7 infrastructure_error=0
-- unevaluated: unknown=1046 unsupported=5 skipped=24
+- unevaluated: unknown=1049 unsupported=3 skipped=23
 - pal rows judged: 512; fm=on rows judged: 53
 - predicates: frame=1 ram=1 mailbox=1 boots=2192 audio=5
 - SG-1000 rows: 214 judged: 0 unknown: 214 (no owner dump)
@@ -42,17 +42,19 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 | sg/castle/unknown | 1 |
 | gg/codemasters/unknown | 16 |
 | sms/hes_4pak/pass | 2 |
-| sms/unsupported/skipped | 1 |
+| sms/korean_188in1/unknown | 1 |
 | gg/unsupported/skipped | 1 |
 | sms/zemina/pass | 14 |
 | sms/sega/fail | 3 |
 | sms/zemina/fail | 2 |
 | sms/hicom/pass | 18 |
-| sms/unsupported/unsupported | 3 |
+| sms/seojin/unknown | 1 |
 | sms/none/fail | 2 |
 | gg/sega/skipped | 1 |
+| sms/janggun/unknown | 1 |
 | gg/unsupported/unsupported | 2 |
 | sg/level3/unknown | 2 |
+| sms/unsupported/unsupported | 1 |
 | sms/none/skipped | 1 |
 | sms/nemesis/pass | 2 |
 
@@ -60,12 +62,10 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 | token | status | rows |
 |---|---|---:|
-| mame_no | skipped | 6 |
+| mame_no | skipped | 5 |
 | short_dump | skipped | 3 |
 | multi_chip | skipped | 12 |
 | bad_dump | skipped | 2 |
-| seojin | unsupported | 1 |
-| janggun | unsupported | 1 |
 | xterminator | unsupported | 2 |
 | graphic | unsupported | 1 |
 | no_rom | skipped | 1 |
@@ -88,8 +88,6 @@ Rows: 2200. Evaluated coverage: 1125. Own fixtures: 4.
 
 | ID | Title | Profile | Status | Date |
 |---|---|---|---|---|
-| 83d6f261471d | Super Game 11-in-1 &#40;Korea&#41; | sms/export/ntsc/unsupported fm=off boots@600 | unsupported | 2026-11-12 |
-| a290e41e0218 | Janggun ui Adeul &#40;Korea&#41; | sms/export/ntsc/unsupported fm=off boots@600 | unsupported | 2026-11-12 |
 | b6664c21a99a | X-Terminator v2.1 for Game Gear &#40;USA, Europe&#41; | gg/export/ntsc/unsupported fm=off boots@600 | unsupported | 2026-11-12 |
 | d04ea11e1f67 | Sega Graphic Board &#40;Japan, prototype v2.0&#41; | sms/export/ntsc/unsupported fm=off boots@600 | unsupported | 2026-11-12 |
 | ee2123cc2add | X-Terminator v2.1J for Game Gear &#40;Japan&#41; | gg/japan/ntsc/unsupported fm=off boots@600 | unsupported | 2026-11-12 |

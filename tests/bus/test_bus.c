@@ -369,14 +369,17 @@ static void test_fault_unmapped_write(void)
 }
 
 /* A write to $0000-$BFFF that is neither a mapper register nor cartridge
-   RAM records nothing and changes no bank: LD ($2000),A on a Sega image
-   after LD ($FFFF),A, which sets bank 2, and LD ($2000),A on an image with no
-   mapper. Cartridge RAM mapped by $FFFC b3 takes writes.
-     $0000  LD A,$12; LD ($FFFF),A; LD ($2000),A; HALT
+   RAM records nothing and changes no bank: a write to $2000 on a Sega image
+   after LD ($FFFF),A, which sets bank 2, and the same write on an image with no
+   mapper. The $2000 write goes through HL, so it is not a store site for the
+   188-in-1 scan family and does not make this 128 KiB image doubtful.
+   Cartridge RAM mapped by $FFFC b3 takes writes.
+     $0000  LD A,$12; LD ($FFFF),A; LD HL,$2000; LD (HL),A; HALT
      $0000  LD A,$08; LD ($FFFC),A; LD ($8000),A; HALT */
 static void test_fault_rom_write(void)
 {
-    static const uint8_t sega[] = {0x3Eu, 0x12u, 0x32u, 0xFFu, 0xFFu, 0x32u, 0x00u, 0x20u, 0x76u};
+    static const uint8_t sega[] = {0x3Eu, 0x12u, 0x32u, 0xFFu, 0xFFu,
+                                   0x21u, 0x00u, 0x20u, 0x77u, 0x76u};
     cogmaster *m = load_sega(sega, sizeof sega, 128u * 1024u);
     (void)run(m);
     CHECK_EQ_U64(fault_of(m).present, 0);

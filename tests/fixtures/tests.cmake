@@ -884,24 +884,67 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "menu: block 64 was accepted against block 0's pin: exit ${rc}\n${out}${err}")
     endif()
     message(STATUS "menu: both selections pinned, blank guard and wrong-selection control refused")
+  elseif(CASE STREQUAL "menu_single")
+    # One menu path pinned by a frame hash: a held-button run must equal PIN, and a
+    # released-button control must fail naming the hash, so a display-off menu that
+    # equals the boot field cannot pass. MACHINE defaults to sms.
+    get_filename_component(menu_cmake_dir "${CMAKE_CURRENT_LIST_DIR}/../cmake" ABSOLUTE)
+    set(menu_check_hash ${menu_cmake_dir}/check_hash.cmake)
+    set(menu_expect_fail ${menu_cmake_dir}/expect_fail.cmake)
+    set(menu_machine sms)
+    if(MACHINE)
+      set(menu_machine ${MACHINE})
+    endif()
+    set(menu_run ${EMULATOR} ${RUN} ${IMAGE} --machine ${menu_machine} --video-mode sms
+      --region ntsc-u --frames ${FRAMES} --input ${INPUT} --hash)
+    execute_process(COMMAND ${CMAKE_COMMAND} "-DCMD=${menu_run}" -DEXPECTED=${PIN}
+        -P ${menu_check_hash}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "menu_single: the held-button frame does not match its pin: exit ${rc}\n${out}${err}")
+    endif()
+    # Released-button control: the same image with the button released must differ
+    # from the pin, so check_hash fails naming the hash.
+    set(control_run ${EMULATOR} ${RUN} ${IMAGE} --machine ${menu_machine} --video-mode sms
+      --region ntsc-u --frames ${FRAMES} --input ${INPUT_RELEASED} --hash)
+    string(REPLACE ";" "\\;" control_inner "${control_run}")
+    set(control_check ${CMAKE_COMMAND} "-DCMD=${control_inner}" -DEXPECTED=${PIN}
+      -P ${menu_check_hash})
+    execute_process(COMMAND ${CMAKE_COMMAND} "-DCMD=${control_check}" -DCODE=1 "-DREGEX=hash mismatch"
+        -P ${menu_expect_fail}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "menu_single: the released-button control did not fail naming the hash: exit ${rc}\n${out}${err}")
+    endif()
+    message(STATUS "menu_single: held-button frame pinned, released-button control refused")
   elseif(CASE STREQUAL "probe")
     # The runner's probe finds each board in BOARDS (comma separated) by the scan: board_source is
-    # SOURCE (default heuristic), the board is named for the image, and no ROM header was read.
+    # SOURCE (default heuristic), the board is named for the image, and no ROM header was read. An
+    # entry may be name:file, so an image whose name differs from its file (the .bin Janggun body)
+    # is probed too; a bare name means mapper_<name>.sms.
     if(NOT SOURCE)
       set(SOURCE heuristic)
     endif()
     string(REPLACE "," ";" boards "${BOARDS}")
     foreach(board IN LISTS boards)
-      execute_process(COMMAND ${EMULATOR} ${RUN} --probe ${DIR}/mapper_${board}.sms
+      string(REPLACE ":" ";" parts "${board}")
+      list(GET parts 0 board_name)
+      list(LENGTH parts part_count)
+      if(part_count GREATER 1)
+        list(GET parts 1 board_file)
+      else()
+        set(board_file mapper_${board_name}.sms)
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${RUN} --probe ${DIR}/${board_file}
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
       if(NOT rc STREQUAL "0")
-        message(FATAL_ERROR "korean_probe: --probe ${board}: exit ${rc}\n${err}")
+        message(FATAL_ERROR "korean_probe: --probe ${board_name}: exit ${rc}\n${err}")
       endif()
       if(NOT out MATCHES "(^|\n)board_source=${SOURCE}\n")
-        message(FATAL_ERROR "korean_probe: board_source of ${board} is not ${SOURCE}\n${out}")
+        message(FATAL_ERROR "korean_probe: board_source of ${board_name} is not ${SOURCE}\n${out}")
       endif()
-      if(NOT out MATCHES "(^|\n)mapper_guess=${board}\n" OR NOT out MATCHES "(^|\n)header_magic=0\n")
-        message(FATAL_ERROR "korean_probe: ${board} is not found by the scan with no header\n${out}")
+      if(NOT out MATCHES "(^|\n)mapper_guess=${board_name}\n" OR NOT out MATCHES "(^|\n)header_magic=0\n")
+        message(FATAL_ERROR "korean_probe: ${board_name} is not found by the scan with no header\n${out}")
       endif()
     endforeach()
   elseif(CASE STREQUAL "mailbox")
@@ -1496,14 +1539,15 @@ set(fixtures_src ${PROJECT_SOURCE_DIR}/tests/roms/src)
 set(fixtures_images "")
 foreach(name IN ITEMS hello mapper_sega mapper_codemasters ports ports_gg boot_to_play boot_to_play_gg battery eeprom
     psg_sweep psg_sweep_gg fm_sweep sports_pad paddle glasses light_phaser cheat_compare cheat_ram cheat_xt
-    megacart_4m)
+    megacart_4m janggun seojin korean_188)
   set(extension sms)
   set(image_name ${name})
-  # The 4 MiB Megacart image is a cartridge body with no ROM header, so it is
-  # named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips it,
-  # while scripts/fixture-registers.sh globs .bin and requires it in both
-  # registers. It is built only and never committed.
-  if(name STREQUAL "megacart_4m")
+  # The 4 MiB Megacart and the 512 KiB Janggun and Seo Jin images are cartridge bodies with no ROM
+  # header, so they are named .bin: tests/cmake/hashes.cmake globs only .sms/.gg/.sg and skips them,
+  # while scripts/fixture-registers.sh globs .bin and requires them in both registers. All are built
+  # only and never committed.
+  if(name STREQUAL "megacart_4m" OR name STREQUAL "janggun" OR name STREQUAL "seojin" OR
+     name STREQUAL "korean_188")
     set(extension bin)
   elseif(name STREQUAL "boot_to_play_gg")
     set(extension gg)
@@ -2778,6 +2822,92 @@ cogmaster_add_test(NAME fixtures.korean_probe_control
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
 set_tests_properties(fixtures.korean_probe_control PROPERTIES DEPENDS fixtures.korean_probe)
+# The owned 512 KiB Janggun fixture: a mailbox run at 120 frames on the SMS, judged against the
+# sweep rows in tests/diag/expected.csv, and a probe that names board 12 by the scan with no header.
+# The .bin body's file name differs from its board name, so the probe entry is name:file.
+# Timeout: 10 s floor; the sweep is bounded at 256 register values.
+cogmaster_add_test(NAME fixtures.janggun
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=janggun -DMACHINE=sms
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/janggun.bin -DFRAMES=120
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv -DOUT=${fixtures_out}/janggun.txt
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+set(fixtures_janggun_probe -DCASE=probe -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DNAME=janggun -DIMAGE=${COGMASTER_FIXTURES_DIR}/janggun.bin
+  -DDIR=${COGMASTER_FIXTURES_DIR} -DBOARDS=janggun:janggun.bin -DRUN=$<TARGET_FILE:cogmaster-run>)
+# Timeout: 10 s floor; 0.02 s slowest local run, no hosted run yet, so provisional.
+cogmaster_add_test(NAME fixtures.janggun_probe
+  COMMAND ${CMAKE_COMMAND} ${fixtures_janggun_probe} "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+# The owned 512 KiB Seo Jin fixture: a mailbox run at 120 frames on the SMS, judged against the
+# sweep rows in tests/diag/expected.csv, and a probe that names board 13 by the scan with no
+# header. The .bin body's file name differs from its board name, so the probe entry is name:file.
+# Timeout: 10 s floor; the sweep is bounded at eleven records.
+cogmaster_add_test(NAME fixtures.seojin
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=seojin -DMACHINE=sms
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/seojin.bin -DFRAMES=120
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv -DOUT=${fixtures_out}/seojin.txt
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+set(fixtures_seojin_probe -DCASE=probe -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DNAME=seojin -DIMAGE=${COGMASTER_FIXTURES_DIR}/seojin.bin
+  -DDIR=${COGMASTER_FIXTURES_DIR} -DBOARDS=seojin:seojin.bin -DRUN=$<TARGET_FILE:cogmaster-run>)
+# Timeout: 10 s floor; 0.02 s slowest local run, no hosted run yet, so provisional.
+cogmaster_add_test(NAME fixtures.seojin_probe
+  COMMAND ${CMAKE_COMMAND} ${fixtures_seojin_probe} "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+# The owned 1 MiB 188-in-1 fixture: a mailbox run at 120 frames on the SMS, judged against the
+# sweep rows in tests/diag/expected.csv, a probe that names korean_188in1 by the scan with no
+# header, and a menu path pinned by a frame hash with a released-button control. The .bin body's
+# file name differs from its board name, so the probe entry is name:file.
+# Timeout: 10 s floor; the sweep is bounded at 256 base values.
+cogmaster_add_test(NAME fixtures.korean_188
+  COMMAND ${CMAKE_COMMAND} ${fixtures_mailbox} -DNAME=korean_188 -DMACHINE=sms
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/korean_188.bin -DFRAMES=120
+    -DCSV=${PROJECT_SOURCE_DIR}/tests/diag/expected.csv -DOUT=${fixtures_out}/korean_188.txt
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+set(fixtures_korean_188_probe -DCASE=probe -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+  -DNAME=korean_188 -DIMAGE=${COGMASTER_FIXTURES_DIR}/korean_188.bin
+  -DDIR=${COGMASTER_FIXTURES_DIR} -DBOARDS=korean_188in1:korean_188.bin -DRUN=$<TARGET_FILE:cogmaster-run>)
+# Timeout: 10 s floor; 0.02 s slowest local run, no hosted run yet, so provisional.
+cogmaster_add_test(NAME fixtures.korean_188_probe
+  COMMAND ${CMAKE_COMMAND} ${fixtures_korean_188_probe} "-DEMULATOR=${fixtures_emulator}" -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 10)
+# The 188-in-1 menu's input scripts: exactly COGMASTER_KOREAN_188_MENU_FRAMES records each, the
+# first holding button 1 (p1 bit 4) or released. Every line is the runner's full 35-byte form; a
+# shorter line exits 2. Written with Unix line ends on every host.
+set(korean_188_menu_held "")
+set(korean_188_menu_released "")
+foreach(frame RANGE 1 ${COGMASTER_KOREAN_188_MENU_FRAMES})
+  if(frame EQUAL 1)
+    set(p1_held 10)
+  else()
+    set(p1_held 00)
+  endif()
+  string(APPEND korean_188_menu_held "p1=${p1_held} p2=00 pause=0 reset=0 start=0\n")
+  string(APPEND korean_188_menu_released "p1=00 p2=00 pause=0 reset=0 start=0\n")
+endforeach()
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/korean_188_menu_held.input
+  CONTENT "${korean_188_menu_held}" NEWLINE_STYLE UNIX @ONLY)
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/tests/korean_188_menu_released.input
+  CONTENT "${korean_188_menu_released}" NEWLINE_STYLE UNIX @ONLY)
+
+# Fault prevented: a menu that draws nothing (the held frame equals the boot field) or a control
+# that does not fail (the released-button frame accepted against the held-button pin).
+# Timeout: 20 s floor; two 10-frame runs of a 1 MiB image, provisional.
+cogmaster_add_test(NAME fixtures.korean_188.menu
+  COMMAND ${CMAKE_COMMAND} -DCASE=menu_single -DNAME=korean_188
+    -DIMAGE=${COGMASTER_FIXTURES_DIR}/korean_188.bin
+    -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
+    -DMACHINE=sms
+    -DINPUT=${PROJECT_BINARY_DIR}/tests/korean_188_menu_held.input
+    -DINPUT_RELEASED=${PROJECT_BINARY_DIR}/tests/korean_188_menu_released.input
+    -DPIN=${COGMASTER_KOREAN_188_MENU_SHA256}
+    -DFRAMES=${COGMASTER_KOREAN_188_MENU_FRAMES}
+    -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${fixtures_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable TIMEOUT 20)
 # Fault prevented: unjudged guest counter/IRQ/status measurements.
 foreach(tv IN ITEMS ntsc pal)
   set(region ntsc-u)

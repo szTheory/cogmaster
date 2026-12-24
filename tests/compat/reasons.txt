@@ -7,10 +7,10 @@ no_rom open
 bad_dump open
 multi_chip open
 short_dump open
-janggun open
-seojin open
+janggun retired
+seojin retired
 xterminator open
 graphic open
-korean_188in1 open
+korean_188in1 retired
 mgear open
 multicart open

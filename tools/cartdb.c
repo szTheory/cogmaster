@@ -56,12 +56,12 @@ static const struct slot slots[] = {
     {"terebi", 11u, 0u, SG1000},
     {"4pak", 12u, COGMASTER_BOARD_4PAK, ""},
     {"hicom", 13u, COGMASTER_BOARD_HICOM, ""},
-    {"janggun", 14u, 0u, "reverse bit 6 vs 7 unresolved (MAME and SMS Power disagree)"},
+    {"janggun", 14u, COGMASTER_BOARD_JANGGUN, ""},
     {"korean", 15u, COGMASTER_BOARD_KOREAN, ""},
-    {"korean_188in1", 16u, 0u, "menu entries 6 and 13 fail in MAME and ares"},
+    {"korean_188in1", 16u, COGMASTER_BOARD_KOREAN_188, ""},
     {"korean_nb", 17u, COGMASTER_BOARD_KOREAN_NB, ""},
     {"nemesis", 18u, COGMASTER_BOARD_NEMESIS, ""},
-    {"seojin", 19u, 0u, "game select at $FFF0 and data bit 7 inverted; no hardware dump evidence"},
+    {"seojin", 19u, COGMASTER_BOARD_SEOJIN, ""},
     {"zemina", 20u, COGMASTER_BOARD_ZEMINA, ""},
     {"graphic", 21u, 0u, "Sega Graphic Board peripheral is not emulated"},
     {"megacart", 22u, 11u, ""},
@@ -81,7 +81,10 @@ static const char *const board_names[] = {
     [COGMASTER_BOARD_NEMESIS] = "nemesis",
     [COGMASTER_BOARD_4PAK] = "hes_4pak",
     [COGMASTER_BOARD_SEGA_EEPROM] = "sega_eeprom",
-    [11] = "megacart",
+    [COGMASTER_BOARD_MEGACART] = "megacart",
+    [COGMASTER_BOARD_JANGGUN] = "janggun",
+    [COGMASTER_BOARD_SEOJIN] = "seojin",
+    [COGMASTER_BOARD_KOREAN_188] = "korean_188in1",
 };
 #define BOARD_NAMES (sizeof board_names / sizeof board_names[0])
 
@@ -487,6 +490,13 @@ static void parse(char *s)
                 f.persistence = 2u;
                 f.declared = 128u;
             }
+            /* The Seo Jin list's 16 KiB RAM is the Japanese cartridge slot's external-RAM window
+               (MAME sega8_slot.cpp setup_ram and sms_m.cpp setup_media_slots at the pin), not a
+               cartridge RAM the core maps: no modelled machine enables that window, and the board's
+               $FFF0 game select is decoded by the mapper, so the row must not advertise persistent
+               RAM the load never provides. */
+            if (row->board == COGMASTER_BOARD_SEOJIN)
+                f.declared = 0u;
         }
         if (!sc && (f.ctrl1 == GRAPHIC_CODE || f.ctrl2 == GRAPHIC_CODE)) {
             if (*slot)

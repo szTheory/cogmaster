@@ -52,7 +52,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     set(form "^size=[0-9]+\ncopier_header=[01]\nheader_at=([$][0-9A-F][0-9A-F][0-9A-F][0-9A-F]|none)\n"
       "header_magic=[01]\nchecksum=${num}\nchecksum_ok=([01]|none)\nproduct_code=${num}\n"
       "version=${num}\nregion_code=${num}\nrom_size_code=${num}\nmachine_guess=(sms|gg|sg1000|sc3000)\n"
-      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|unsupported)\n"
+      "region_guess=(ntsc-u|ntsc-j|pal)\nmapper_guess=(none|sega|codemasters|korean|korean_nb|hicom|zemina|nemesis|hes_4pak|sega_eeprom|megacart|janggun|seojin|korean_188in1|unsupported)\n"
       "sha1=${h40}\nsha256=${h64}\ncrc32=${h8}\nmd5=${h32}\n"
       "sha1_headerless=(${h40}|none)\nsha256_headerless=(${h64}|none)\n"
       "crc32_headerless=(${h8}|none)\nmd5_headerless=(${h32}|none)\n"
@@ -1061,8 +1061,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endforeach()
   elseif(CASE STREQUAL "probe_unsupported")
     # Another board's mapper: every key is still printed, then exit 77. Two stores to
-    # a Korean register are too few to trust, so the scan names korean and refuses; four
-    # stores to Janggun's register name a board the core does not play, with its reason.
+    # a Korean register are too few to trust, so the scan names korean and refuses.
     # A load says which board and why.
     probe(${SEEDS}/unsupported-board.sms)
     if(NOT rc STREQUAL "77")
@@ -1073,13 +1072,17 @@ if(CMAKE_SCRIPT_MODE_FILE)
     expect_key("${out}" board_source heuristic)
     expect_key("${out}" board_candidate korean)
     expect_exit(77 "unsupported: [^\n]*korean" --frames 1 ${SEEDS}/unsupported-board.sms)
+    # Four stores to Janggun's $6000 register name a board the core now plays: the probe exits 0,
+    # names janggun by the scan and reads no header, and the image runs.
     probe(${SEEDS}/janggun-board.sms)
-    if(NOT rc STREQUAL "77")
-      message(FATAL_ERROR "--probe of a Janggun-looking image: expected exit 77, got ${rc}\n${out}${err}")
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "--probe of a Janggun image: expected exit 0, got ${rc}\n${out}${err}")
     endif()
     expect_probe_form("${out}")
-    expect_key("${out}" unsupported_reason "janggun: reverse bit[^\n]*")
-    expect_exit(77 "reverse bit" --frames 1 ${SEEDS}/janggun-board.sms)
+    expect_key("${out}" mapper_guess janggun)
+    expect_key("${out}" board_source heuristic)
+    expect_key("${out}" header_magic 0)
+    expect_exit(0 "^$" --frames 1 ${SEEDS}/janggun-board.sms)
     # Fault prevented: an image the core cannot play running as a pad, and a refusal that also
     # catches a supported board. An 8 KiB Game Gear image has no board and exits 77 as a board
     # refusal; an image of a supported board runs. Both images are authored by the test build.

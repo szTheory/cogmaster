@@ -37,8 +37,9 @@ static const struct cogmaster__cart_fact *find_hex(const char *hex)
    is at most 48 KiB. The Sega and Codemasters boards need no 8 KiB multiple:
    17 Game Gear rows on the Sega board measure 514313 to 524282 bytes on the
    pinned data. The Megacart is exactly 4 MiB on its own board and the two
-   Multicart rows are exactly 2 MiB in slot 23; every other row is at most
-   1 MiB, which the default arm enforces. */
+   Multicart rows are exactly 2 MiB in slot 23; every other row, including the
+   Korean-family arms below, is at most 1 MiB, and each arm that has no other
+   upper bound states that cap. */
 static int row_fits(const struct cogmaster__cart_fact *row)
 {
     uint32_t n = row->bytes;
@@ -51,7 +52,8 @@ static int row_fits(const struct cogmaster__cart_fact *row)
         return n <= 49152u;
     case COGMASTER_BOARD_KOREAN:
     case COGMASTER_BOARD_4PAK:
-        return n % 16384u == 0u;
+    case COGMASTER_BOARD_SEOJIN:
+        return n % 16384u == 0u && n <= 1048576u;
     case COGMASTER_BOARD_KOREAN_NB:
         return n % 8192u == 0u && n <= 49152u;
     case COGMASTER_BOARD_HICOM:
@@ -60,6 +62,10 @@ static int row_fits(const struct cogmaster__cart_fact *row)
         return n % 8192u == 0u && n > 65536u;
     case COGMASTER_BOARD_NEMESIS:
         return n == 131072u;
+    case COGMASTER_BOARD_JANGGUN:
+        return n % 8192u == 0u && n <= 1048576u;
+    case COGMASTER_BOARD_KOREAN_188:
+        return n % 8192u == 0u && n <= 1048576u;
     default:
         return n <= 1048576u;
     }
@@ -143,31 +149,6 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(f->persistence, COGMASTER_PERSISTENCE_NONE);
         CHECK_EQ_U64(f->flags & 1u, 1u);
     }
-    /* The named unsupported rows probe through the real table: board 0, the slot id and a reason.
-     */
-    static const char *const named[3] = {"seojin", "korean_188in1", "janggun"};
-    static const char *const reason[3] = {"$FFF0", "menu entries 6 and 13", "reverse bit"};
-    for (size_t k = 0; k < 3u; k++) {
-        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(named[k]);
-        CHECK(slot != NULL);
-        const struct cogmaster__cart_fact *row = NULL;
-        for (size_t i = 0; slot != NULL && (row = cogmaster__cartdb_row(i)) != NULL; i++)
-            if (row->slot == slot->id)
-                break;
-        CHECK(row != NULL);
-        if (slot == NULL || row == NULL)
-            continue;
-        cogmaster_cart_info named_info = {0};
-        named_info.size = sizeof named_info;
-        CHECK_EQ_U64(cogmaster__cart_fact_to_info(row, &named_info),
-                     COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
-        CHECK_EQ_U64(named_info.board, 0u);
-        CHECK_EQ_U64(named_info.unsupported_id, slot->id);
-        CHECK(strncmp(named_info.unsupported_reason, named[k], strlen(named[k])) == 0);
-        CHECK(strstr(named_info.unsupported_reason, reason[k]) != NULL);
-        CHECK_EQ_U64(named_info.title[0], 0u);
-        CHECK_EQ_U64(named_info.board_source, COGMASTER_BOARD_SOURCE_DB);
-    }
     /* The library hash path: a machine-0/slot-0 row is an SG-1000 ROM-only cartridge, while a
        fact on a board-specific SG slot still refuses with its own reason. */
     {
@@ -182,7 +163,7 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(sg_info.board, COGMASTER_BOARD_ROM_ONLY);
         CHECK_EQ_U64(sg_info.board_source, COGMASTER_BOARD_SOURCE_DB);
         CHECK_EQ_U64(sg_info.video_mode, COGMASTER_VIDEO_SMS);
-        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("seojin");
+        const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named("cardcatcher");
         CHECK(slot != NULL && slot->board == 0u);
         fact.slot = slot != NULL ? slot->id : 1u;
         cogmaster_cart_info refused = {0};
@@ -299,15 +280,17 @@ int main(int argc, char **argv)
             refused++;
         }
         CHECK_EQ_U64(graphic_rows, 1u);
-        CHECK(refused >= 7u);
+        CHECK(refused >= 6u);
     }
     /* The first row of each Korean-family slot probes OK on its board, from the table. */
-    static const char *const korean_slot[6] = {"korean", "korean_nb", "hicom",
-                                               "zemina", "nemesis",   "4pak"};
-    static const uint8_t korean_board[6] = {COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB,
-                                            COGMASTER_BOARD_HICOM,   COGMASTER_BOARD_ZEMINA,
-                                            COGMASTER_BOARD_NEMESIS, COGMASTER_BOARD_4PAK};
-    for (size_t k = 0; k < 6u; k++) {
+    static const char *const korean_slot[9] = {"korean",  "korean_nb", "hicom",
+                                               "zemina",  "nemesis",   "4pak",
+                                               "janggun", "seojin",    "korean_188in1"};
+    static const uint8_t korean_board[9] = {
+        COGMASTER_BOARD_KOREAN,  COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
+        COGMASTER_BOARD_ZEMINA,  COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
+        COGMASTER_BOARD_JANGGUN, COGMASTER_BOARD_SEOJIN,    COGMASTER_BOARD_KOREAN_188};
+    for (size_t k = 0; k < 9u; k++) {
         const struct cogmaster__cart_slot *slot = cogmaster__cartdb_slot_named(korean_slot[k]);
         CHECK(slot != NULL);
         const struct cogmaster__cart_fact *row = NULL;
@@ -420,11 +403,12 @@ int main(int argc, char **argv)
     CHECK(cogmaster__cartdb_slot(24u) == NULL);
     CHECK(cogmaster__cartdb_slot_named("zz_new") == NULL);
     /* Every supported board owns at least one row, so a slot-to-board slip fails here. */
-    static const uint8_t supported[11] = {
+    static const uint8_t supported[14] = {
         COGMASTER_BOARD_ROM_ONLY,    COGMASTER_BOARD_SEGA,      COGMASTER_BOARD_CODEMASTERS,
         COGMASTER_BOARD_KOREAN,      COGMASTER_BOARD_KOREAN_NB, COGMASTER_BOARD_HICOM,
         COGMASTER_BOARD_ZEMINA,      COGMASTER_BOARD_NEMESIS,   COGMASTER_BOARD_4PAK,
-        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART};
+        COGMASTER_BOARD_SEGA_EEPROM, COGMASTER_BOARD_MEGACART,  COGMASTER_BOARD_JANGGUN,
+        COGMASTER_BOARD_SEOJIN,      COGMASTER_BOARD_KOREAN_188};
     uint32_t per_board[sizeof supported / sizeof supported[0]] = {0};
     uint32_t per_persistence[4] = {0, 0, 0, 0};
     uint32_t per_ctrl1[5] = {0}, per_ctrl2[5] = {0};

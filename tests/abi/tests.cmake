@@ -288,3 +288,11 @@ target_link_libraries(cogmaster-test-api-v23 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v23)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v23 COMMAND cogmaster-test-api-v23 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the public Janggun board name going unpinned, so a host built against the
+# previous header cannot name board 12 and a $6000/$A000 page or a bit-reversed read goes unasserted.
+add_executable(cogmaster-test-api-v24 ${PROJECT_SOURCE_DIR}/tests/api/v24.c)
+target_link_libraries(cogmaster-test-api-v24 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v24)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v24 COMMAND cogmaster-test-api-v24 LABELS abi portable TIMEOUT 10)

@@ -177,21 +177,26 @@ static void name_unsupported(const struct cogmaster__cart_slot *slot, cogmaster_
     out->unsupported_reason[k] = 0;
 }
 
-/* The board a family of store sites points at; Janggun is no board. */
+/* The board a family of store sites points at. */
 static const uint8_t family_board[COGMASTER__SCAN_FAMILIES] = {
-    COGMASTER__BOARD_SEGA, COGMASTER__BOARD_KOREAN, COGMASTER__BOARD_ZEMINA,
-    COGMASTER__BOARD_4PAK, COGMASTER__BOARD_NONE,
+    COGMASTER__BOARD_SEGA,       COGMASTER__BOARD_KOREAN,  COGMASTER__BOARD_ZEMINA,
+    COGMASTER__BOARD_4PAK,       COGMASTER__BOARD_JANGGUN, COGMASTER__BOARD_SEOJIN,
+    COGMASTER__BOARD_KOREAN_188,
 };
 
-/* Whether the image size fits the family's board: Korean and 4 PAK page
-   16 KiB, Zemina and Janggun page 8 KiB, and Zemina has more than 64 KiB to
-   page (MAME src/devices/bus/sms_cart/rom.cpp at the pinned commit). */
+/* Whether the image size fits the family's board: Korean, 4 PAK and Seo Jin
+   page 16 KiB, Zemina and Janggun page 8 KiB, 188-in-1 pages 8 KiB, and Zemina
+   has more than 64 KiB to page (MAME src/devices/bus/sms_cart/rom.cpp at the
+   pinned commit). */
 static int geometry_fits(uint32_t family, size_t body)
 {
     switch (family) {
     case COGMASTER__SCAN_KOREAN:
     case COGMASTER__SCAN_4PAK:
+    case COGMASTER__SCAN_SEOJIN:
         return (body & (CART_PAGE - 1u)) == 0u;
+    case COGMASTER__SCAN_188:
+        return (body & (CART_BANK - 1u)) == 0u;
     case COGMASTER__SCAN_ZEMINA:
         return (body & (CART_BANK - 1u)) == 0u && body > 65536u;
     default:
@@ -200,9 +205,10 @@ static int geometry_fits(uint32_t family, size_t body)
 }
 
 /* The scan decides what no database row, header or size settled. F is the
-   family with the most store sites (Korean, Zemina, 4 PAK, Janggun in that
-   order break a tie), x its count, y the runner-up's and s the Sega count. F
-   wins with at least 3 sites, at least 2s + 2 over the Sega count, at least
+   family with the most store sites (Korean, Zemina, 4 PAK, Janggun, Seo Jin and
+   188-in-1 in that order break a tie), x its count, y the runner-up's and s the
+   Sega count.
+   F wins with at least 3 sites, at least 2s + 2 over the Sega count, at least
    2y + 2 over the runner-up, a fitting geometry and no Game Gear header. The
    Sega board wins by the same margin over F. Anything between refuses naming
    F: a doubtful image never plays. Three sites is a conservative start
@@ -234,23 +240,19 @@ static cogmaster_status scan_board(const uint8_t *b, size_t body, cogmaster_cart
     out->board_candidate = family_board[f];
     if (x >= 3u && x >= 2u * s + 2u && x >= 2u * y + 2u && geometry_fits(f, body) &&
         !(out->region_code >= 5u && out->region_code <= 7u)) {
-        if (f == COGMASTER__SCAN_JANGGUN) {
-            name_unsupported(cogmaster__cartdb_slot_named("janggun"), out);
-        } else {
-            out->board = family_board[f];
-            /* Nemesis is a 128 KiB Zemina-family image with $00 $00 $00 at 0 and
-               DI; IM 1 (F3 ED 56) at 120 KiB, the start of its last 8 KiB bank
-               (SMS-CARTRIDGES-AND-PERIPHERALS.md section 2, scan step 5; the
-               board itself is sega8_nemesis_device, MAME rom.cpp). One byte of
-               that signature would also match an ordinary Zemina image. */
-            const uint8_t *last = b + (body - CART_BANK);
-            if (f == COGMASTER__SCAN_ZEMINA && body == 131072u && last[0] == 0xF3u &&
-                last[1] == 0xEDu && last[2] == 0x56u && b[0] == 0u && b[1] == 0u && b[2] == 0u) {
-                out->board = COGMASTER__BOARD_NEMESIS;
-                out->board_candidate = COGMASTER__BOARD_NEMESIS;
-            }
-            return COGMASTER_STATUS_OK;
+        out->board = family_board[f];
+        /* Nemesis is a 128 KiB Zemina-family image with $00 $00 $00 at 0 and
+           DI; IM 1 (F3 ED 56) at 120 KiB, the start of its last 8 KiB bank
+           (SMS-CARTRIDGES-AND-PERIPHERALS.md section 2, scan step 5; the
+           board itself is sega8_nemesis_device, MAME rom.cpp). One byte of
+           that signature would also match an ordinary Zemina image. */
+        const uint8_t *last = b + (body - CART_BANK);
+        if (f == COGMASTER__SCAN_ZEMINA && body == 131072u && last[0] == 0xF3u &&
+            last[1] == 0xEDu && last[2] == 0x56u && b[0] == 0u && b[1] == 0u && b[2] == 0u) {
+            out->board = COGMASTER__BOARD_NEMESIS;
+            out->board_candidate = COGMASTER__BOARD_NEMESIS;
         }
+        return COGMASTER_STATUS_OK;
     } else if (s >= 2u * x + 2u) {
         out->board = COGMASTER__BOARD_SEGA;
         return COGMASTER_STATUS_OK;
@@ -400,6 +402,14 @@ cogmaster_status cogmaster__cart_probe(const void *image, size_t n, cogmaster_ca
     read_header(b, body, out);
     const struct cogmaster__cart_fact *fact = cogmaster__cartdb_image(b, body);
     if (fact != NULL) {
+        /* The catalogue identifies the body before the size gate below, so a hash-identified
+           board must take the same 1 MiB refusal here. The Megacart (4 MiB) and the MkII
+           Multicart (2 MiB, slot 23) are the two rows that are not Sega mapper boards; every
+           other board a mapper arm serves addresses at most 1 MiB. */
+        if (fact->board != COGMASTER_BOARD_MEGACART && fact->slot != 23u &&
+            body > CART_MAPPER_BODY_MAX) {
+            return COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
+        }
         return cogmaster__cart_fact_to_info(fact, out);
     }
     /* The SC-3000's own two boards are decided by the body's exact length: the 4 MiB Megacart and

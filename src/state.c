@@ -407,6 +407,19 @@ static void eeprom_io(struct cogmaster__sio *io, struct cogmaster__eeprom *e)
                                                        op != 2u && ext != 0u && ext != 3u));
 }
 
+/* Which boards keep the six 8 KiB bank registers and the two raw bytes the state visitor saves.
+   The table is indexed by board and sized by the board count, so a board appended after 188-in-1
+   fails the assertion below until it is classified here: an omission cannot be silent. */
+static const uint8_t mapper_bank8_boards[] = {
+    [COGMASTER__BOARD_KOREAN] = 1u,     [COGMASTER__BOARD_KOREAN_NB] = 1u,
+    [COGMASTER__BOARD_HICOM] = 1u,      [COGMASTER__BOARD_ZEMINA] = 1u,
+    [COGMASTER__BOARD_NEMESIS] = 1u,    [COGMASTER__BOARD_4PAK] = 1u,
+    [COGMASTER__BOARD_JANGGUN] = 1u,    [COGMASTER__BOARD_SEOJIN] = 1u,
+    [COGMASTER__BOARD_KOREAN_188] = 1u,
+};
+_Static_assert(sizeof mapper_bank8_boards / sizeof mapper_bank8_boards[0] == COGMASTER__BOARD_COUNT,
+               "a board appended after 188-in-1 must be classified in mapper_bank8_boards");
+
 /* The board is the image's, so only its own value loads. Each bank is below
    the page count, and the Codemasters board keeps only its RAM bit; the Sega
    EEPROM board keeps the window bit and the reset bit, and the Megacart its
@@ -426,8 +439,16 @@ static void mapper_io(struct cogmaster__sio *io, cogmaster *m)
     for (uint32_t i = 0; i < 3u; i++) {
         cogmaster__sio_u8(io, "mapper_bank", &p->bank[i], 0u, bank_max);
     }
-    if (board >= COGMASTER__BOARD_KOREAN && board <= COGMASTER__BOARD_4PAK) {
-        uint8_t bank8_max = (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
+    /* Janggun's bank8 holds the raw register byte, so its bound is UINT8_MAX and the reverse bit
+       (bit 7) survives VALIDATE; every other board keeps twice the page count minus one. Seo Jin's
+       game select is raw[0], saved by the same loop, and its three 16 KiB banks are the bank[]
+       array every board saves. 188-in-1's base register is raw[0] and its six banks are bank8[6],
+       both already saved and bounded. */
+    int korean_banks = board < COGMASTER__BOARD_COUNT && mapper_bank8_boards[board] != 0u;
+    if (korean_banks) {
+        uint8_t bank8_max = board == COGMASTER__BOARD_JANGGUN
+                                ? UINT8_MAX
+                                : (uint8_t)(m->cart.pages != 0u ? 2u * m->cart.pages - 1u : 0u);
         for (uint32_t i = 0; i < 6u; i++) {
             cogmaster__sio_u8(io, "mapper_bank8", &p->bank8[i], 0u, bank8_max);
         }

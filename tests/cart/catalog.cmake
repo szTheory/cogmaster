@@ -112,7 +112,7 @@ set(catalog "\n${catalog}")
 # shared image with one such record; board 0 is unsupported, named by its slot; the rest is unknown.
 expect_line("${catalog}" ${h1} sms none - Plain unknown - export pad pad)
 expect_line("${catalog}" ${h2} sms none - "Not working" skipped mame_no export pad pad)
-expect_line("${catalog}" ${h3} sms unsupported janggun Slot unsupported janggun export pad pad)
+expect_line("${catalog}" ${h3} sms janggun janggun Slot unknown - export pad pad)
 expect_line("${catalog}" ${h4} sms none - "Tiger (Japan)" unknown - japan pad pad)
 expect_line("${catalog}" ${h5} sms none - Paddle unknown - japan paddle pad)
 expect_line("${catalog}" ${h6} sms none - Devices unknown - export sports lphaser)

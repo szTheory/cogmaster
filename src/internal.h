@@ -181,7 +181,22 @@ enum {
     COGMASTER__BOARD_SEGA_EEPROM = COGMASTER_BOARD_SEGA_EEPROM,
     /* The SC-3000's Megacart: a 4 MiB body whose 128 blocks of 32 KiB are selected by an I/O
        latch (MAME src/devices/bus/sega8/rom.cpp at the pinned commit, BSD-3-Clause). */
-    COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART
+    COGMASTER__BOARD_MEGACART = COGMASTER_BOARD_MEGACART,
+    /* The Korean Janggun board: six 8 KiB banks paged by four registers, with a bit-reversed
+       read selected by bit 7 of the bank byte (MAME rom.cpp, sega8_janggun_device). */
+    COGMASTER__BOARD_JANGGUN = COGMASTER_BOARD_JANGGUN,
+    /* The Korean Seo Jin board: a $FFF0 game select folded into the bank number, the first
+       1 KiB from the selected game and every read with bit 7 inverted (MAME rom.cpp,
+       sega8_seojin_device). Single source: ares has no Seo Jin board. */
+    COGMASTER__BOARD_SEOJIN = COGMASTER_BOARD_SEOJIN,
+    /* The Korean 188-in-1 board: a write in $2000-$3FFF sets one 8 KiB base register, $0000-$3FFF
+       stay static, and $4000-$BFFF show four consecutive banks of the base exclusive-or $1F reduced
+       modulo twice the page count (MAME src/devices/bus/sega8/rom.cpp, sega8_korean_188_device, and
+       ares ares/ms/cartridge/board/k188in1.cpp, ISC, at their pins). */
+    COGMASTER__BOARD_KOREAN_188 = COGMASTER_BOARD_KOREAN_188,
+    /* One past the highest board. Tables indexed by board are sized by this value, so a board
+       appended above fails their size assertion until the table is extended. */
+    COGMASTER__BOARD_COUNT
 };
 
 /* The mapper's registers. The board is the cartridge's; these are what the
@@ -944,6 +959,8 @@ enum {
     COGMASTER__SCAN_ZEMINA,
     COGMASTER__SCAN_4PAK,
     COGMASTER__SCAN_JANGGUN,
+    COGMASTER__SCAN_SEOJIN,
+    COGMASTER__SCAN_188,
     COGMASTER__SCAN_FAMILIES
 };
 struct cogmaster__scan {

@@ -16,6 +16,7 @@ abi.api_v20	abi,portable
 abi.api_v21	abi,portable
 abi.api_v22	abi,portable
 abi.api_v23	abi,portable
+abi.api_v24	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -105,6 +106,8 @@ cart.fixture_wrong_hash.paddle	cart,portable
 cart.fixture_wrong_hash.sports	cart,portable
 cart.generator	cart,portable
 cart.generator.catalog	cart
+cart.janggun.load	cart,portable
+cart.korean_188.load	cart,portable
 cart.megacart.latch	cart,portable
 cart.megacart.limits	cart,portable
 cart.megacart.load	cart,portable
@@ -116,6 +119,7 @@ cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
+cart.seojin.load	cart,portable
 cart.sg_board	cart,portable
 compat.csv	compat
 compat.device_key	compat
@@ -280,9 +284,14 @@ fixtures.glasses.hash_same	fixtures,portable
 fixtures.handoff_irq.mailbox.ntsc	fixtures,portable
 fixtures.handoff_irq.pin	fixtures,portable
 fixtures.hello	fixtures,portable
+fixtures.janggun	fixtures,portable
+fixtures.janggun_probe	fixtures,portable
 fixtures.judge.hang	fixtures,portable
 fixtures.judge.missing_row	fixtures,portable
 fixtures.judge.wrong_value	fixtures,portable
+fixtures.korean_188	fixtures,portable
+fixtures.korean_188.menu	fixtures,portable
+fixtures.korean_188_probe	fixtures,portable
 fixtures.korean_probe	fixtures,portable
 fixtures.korean_probe_control	fixtures,portable
 fixtures.legacy.oracle	fixtures,portable
@@ -367,6 +376,8 @@ fixtures.sc3000_ppi.control	fixtures,portable
 fixtures.sc3000_ppi.mailbox	fixtures,portable
 fixtures.sc3000_ram.control	fixtures,portable
 fixtures.sc3000_ram.mailbox	fixtures,portable
+fixtures.seojin	fixtures,portable
+fixtures.seojin_probe	fixtures,portable
 fixtures.sg_board	fixtures,portable
 fixtures.sg_modes.g1.sg	fixtures,portable
 fixtures.sg_modes.g2.sg	fixtures,portable
@@ -582,9 +593,13 @@ mapper.codemasters.ram	mapper,portable
 mapper.codemasters.wrap	mapper,portable
 mapper.ext.hes_4pak	mapper,portable
 mapper.ext.hicom	mapper,portable
+mapper.ext.janggun_mask	mapper,portable
+mapper.ext.janggun_state	mapper,portable
 mapper.ext.korean	mapper,portable
+mapper.ext.korean_188_state	mapper,portable
 mapper.ext.korean_nb	mapper,portable
 mapper.ext.nemesis	mapper,portable
+mapper.ext.seojin_state	mapper,portable
 mapper.ext.state	mapper,portable
 mapper.ext.zemina	mapper,portable
 mapper.none.layout	mapper,portable
