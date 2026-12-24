@@ -167,7 +167,7 @@ static uint8_t mapper_read_raw(const cogmaster *m, uint16_t addr)
            the bank base reduced modulo the page count, so a rounded 8 KiB body shows its first
            16 KiB in every slot (MAME sega8_terebi_device at the pinned commit, BSD-3-Clause). */
         if (addr == 0x8000u)
-            return (m->input.p1 & 0x10u) != 0u ? 0u : 1u;
+            return (uint8_t)((m->input.p1 & 0x10u) != 0u ? 0u : 1u);
         if (addr == 0xA000u)
             return m->mapper.ctrl;
         uint32_t pages = m->cart.size / 16384u;
