@@ -54,15 +54,15 @@ static cogmaster *make_instance(void)
 
 /* Every block carries its own number at offset 0 (the reset peek) and the 16-byte detailed stamp
    at $0100: the number, its complement, the EPROM half and twelve bytes of text. The buffer holds
-   one copier header past the body so the 2,097,664-byte form can be probed without reading past
-   it. */
+   one copier header past the body, plus one byte for the 2,097,665-byte probe, so every length the
+   refusal matrix passes can be read to its end without reading past the allocation. */
 static void build(void)
 {
-    body = (uint8_t *)malloc(BODY + 512u);
+    body = (uint8_t *)malloc(BODY + 512u + 1u);
     CHECK(body != NULL);
     if (body == NULL)
         return;
-    memset(body, 0xFF, BODY + 512u);
+    memset(body, 0xFF, BODY + 512u + 1u);
     for (uint32_t b = 0; b < BLOCKS; b++) {
         uint8_t *p = body + (size_t)b * BLOCK;
         p[0] = (uint8_t)b;
