@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/szTheory/cogmaster/compare/v0.43.0...v0.44.0) (2026-12-24)
+
+
+### Features
+
+* **boards:** run every board, name every refusal ([#188](https://github.com/szTheory/cogmaster/issues/188)) ([692f7b1](https://github.com/szTheory/cogmaster/commit/692f7b13d37ba3b01406ba8e148b4d0ee35e3dde))
+
 ## [0.43.0](https://github.com/szTheory/cogmaster/compare/v0.42.0...v0.43.0) (2026-12-24)
 
 
