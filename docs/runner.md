@@ -219,7 +219,7 @@ add keys at the end. Integers are decimal and digests lowercase hexadecimal.
 | `rom_size_code` | the header's size code, 0 to 15 |
 | `machine_guess` | `sms`, `gg`, `sg1000` or `sc3000`: the machine `--machine auto` runs the file on |
 | `region_guess` | `ntsc-j` for a Japanese region code, else `ntsc-u` |
-| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, `sega_eeprom`, `megacart`, or `unsupported` for an image the core will not load |
+| `mapper_guess` | the board: `none` (no mapper, 48 KiB or less), `sega`, `codemasters`, `korean`, `korean_nb`, `hicom`, `zemina`, `nemesis`, `hes_4pak`, `sega_eeprom`, `megacart`, `janggun`, `seojin`, `korean_188in1`, `multicart`, `cardcatcher`, `level3`, `music_editor`, `terebi`, or `unsupported` for an image the core will not load |
 | `sha1`, `sha256`, `crc32`, `md5` | digests of the whole file |
 | `sha1_headerless`, `sha256_headerless`, `crc32_headerless`, `md5_headerless` | the same digests of the file after its copier header, or `none` when it has none |
 | `identified`, `public_identity` | whole-body metadata match, and whether that match is public CC0 data (1) rather than an owned fixture (0) |

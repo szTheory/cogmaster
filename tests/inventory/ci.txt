@@ -529,6 +529,8 @@ io.port_dc_dd	io,portable
 io.reset_history	io,portable
 io.sc3000_keyboard	io,portable
 io.sc3000_ppi	io,portable
+library.board_vocabulary	library
+library.board_vocabulary.self_test	library
 library.diagnose	library
 library.diagnose.hostile	library
 library.diagnose.leak_bytes	library
