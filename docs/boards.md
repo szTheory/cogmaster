@@ -138,15 +138,20 @@ The boards:
 
 The SC-3000's 4 MiB Megacart banks in 32 KiB steps and is described under the SG-1000 RAM-window section below.
 
-The seven 8 KiB boards after Codemasters bank in 8 KiB steps, and a bank number past the end wraps modulo the
-image. On an image whose size is not a power of two a register write past the end also records a `mapper_range`
-fault. Korean no-bank and Hi-Com are found by their hash only: nothing in the image names them; 188-in-1 is found
-by the scan on its `$2000`-`$3FFF` store sites. A real
-Seo Jin image is found by its hash first too, because it is byte-inverted on disk and the scan cannot see its store
-sites; an unregistered body whose store sites are stored in ordinary form is decided by the `$FFF0` scan family.
-Zemina, Nemesis, 4 PAK, Janggun, Seo Jin and 188-in-1 load from their table rows or the scan with no setting. The seven Game
-Gear cartridges with a 93C46 save chip load on the Sega EEPROM board the same way, with a 128-byte save; the chip is
-described in [saves.md](saves.md).
+The nine boards from Korean to the 188-in-1 above reduce every bank onto the image, so a bank number past the end
+wraps rather than reads past the padding. Eight read through the same six 8 KiB windows; Seo Jin reads three 16 KiB
+pages with the first 1 KiB from the selected game's block. They do not all bank in 8 KiB steps: Zemina, Nemesis,
+Janggun and the 188-in-1 select 8 KiB banks; Korean pages one 16 KiB bank at `$8000`-`$BFFF`, Hi-Com one 32 KiB
+bank at `$0000`-`$7FFF`, and 4 PAK and Seo Jin 16 KiB slots; Korean no-bank has no register at all. A bank register
+write past the end of an image whose page count is not a power of two records a `mapper_range` fault, except in
+Janggun and the 188-in-1, whose registers store the raw byte and are reduced onto the image without that check.
+Korean no-bank and Hi-Com are
+found by their hash only: nothing in the image names them; 188-in-1 is found by the scan on its `$2000`-`$3FFF`
+store sites. A real Seo Jin image is found by its hash first too, because it is byte-inverted on disk and the scan
+cannot see its store sites; an unregistered body whose store sites are stored in ordinary form is decided by the
+`$FFF0` scan family. Zemina, Nemesis, 4 PAK, Janggun, Seo Jin and 188-in-1 load from their table rows or the scan
+with no setting. The seven Game Gear cartridges with a 93C46 save chip load on the Sega EEPROM board the same way,
+with a 128-byte save; the chip is described in [saves.md](saves.md).
 
 The image is padded with `$FF` to whole 16 KiB banks, and a bank number past the end selects the bank number
 modulo the bank count. Cartridge RAM starts zeroed at load, is kept by both resets and is part of the saved state.
@@ -275,8 +280,8 @@ turns that status into exit 77. The slots and their reasons as the table states 
 - **X-Terminator:** a cheat device.
 - **Sega Graphic Board:** a peripheral that is not emulated; its one dump is refused, where it once read as a plain pad.
 
-Every SG-1000 board slot the list names now runs: the four RAM-window boards, the Card Catcher and the
-Terebi Oekaki, so no SG-1000 slot stays unsupported.
+Every SG-1000 board slot the list names now runs: the four RAM-window boards, the Card Catcher, the `level3`
+(BASIC Level 3) slot and the Terebi Oekaki, so no SG-1000 slot stays unsupported.
 
 ## API history
 
