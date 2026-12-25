@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.1](https://github.com/szTheory/cogmaster/compare/v0.44.0...v0.44.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **boards:** count every board and state every table ([#190](https://github.com/szTheory/cogmaster/issues/190)) ([cffba68](https://github.com/szTheory/cogmaster/commit/cffba68d5eb69f68ce4da5aabd0cfea6a1ecaaa2))
+
 ## [0.44.0](https://github.com/szTheory/cogmaster/compare/v0.43.0...v0.44.0) (2026-12-24)
 
 
