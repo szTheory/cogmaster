@@ -305,6 +305,33 @@ endif()
   return()
 endif()
 if(COGMASTER_FIXTURES)
+  # Fault prevented: a board added to the header and the runner but not to the
+  # vocabulary scripts/library.sh accepts, so a diagnose run counts every title
+  # on it malformed. The control removes one board word and expects it named.
+  set(vocabulary_script ${CMAKE_CURRENT_LIST_DIR}/vocabulary.cmake)
+  cogmaster_add_test(NAME library.board_vocabulary
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${vocabulary_script}
+    LABELS library TIMEOUT 10)
+  set(vocabulary_tree ${PROJECT_BINARY_DIR}/tests/library-vocabulary)
+  file(REMOVE_RECURSE ${vocabulary_tree})
+  foreach(vocabulary_file include/cogmaster.h runner/probe.c scripts/library.sh)
+    get_filename_component(vocabulary_dir "${vocabulary_file}" DIRECTORY)
+    file(MAKE_DIRECTORY "${vocabulary_tree}/${vocabulary_dir}")
+    file(COPY_FILE "${PROJECT_SOURCE_DIR}/${vocabulary_file}" "${vocabulary_tree}/${vocabulary_file}")
+  endforeach()
+  file(READ ${vocabulary_tree}/scripts/library.sh vocabulary_original)
+  string(REPLACE " terebi" "" vocabulary_dropped "${vocabulary_original}")
+  if(vocabulary_dropped STREQUAL vocabulary_original)
+    message(FATAL_ERROR "library.board_vocabulary.self_test: the boards list lost no word")
+  endif()
+  file(WRITE ${vocabulary_tree}/scripts/library.sh "${vocabulary_dropped}")
+  string(REPLACE ";" "$<SEMICOLON>" vocabulary_cmd
+    "${CMAKE_COMMAND};-DROOT=${vocabulary_tree};-P;${vocabulary_script}")
+  cogmaster_add_test(NAME library.board_vocabulary.self_test
+    COMMAND ${CMAKE_COMMAND} "-DCMD=${vocabulary_cmd}" -DCODE=1
+      "-DREGEX=vocabulary: library\\.sh's boards list has no terebi"
+      -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
+    LABELS library TIMEOUT 10)
   string(REPLACE ";" "$<SEMICOLON>" library_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
   # Timeout: 160 s; 2 x 79.87 s (windows-arm64), slowest of 1 run, run 43158408243.
   cogmaster_add_test(NAME library.synthetic
