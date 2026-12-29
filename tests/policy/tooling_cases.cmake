@@ -418,6 +418,164 @@ cogmaster_add_test(NAME policy.publish.names_literal
   COMMAND ${tooling_sh} ${tooling_publish}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_publish}
   LABELS policy TIMEOUT 60)
 
+# Fault prevented: one transient upload failure stranding a release, or upload succeeding over a release with a
+# missing, extra, empty or half-made asset, which the next step would publish for good. A fake gh keeps the assets as
+# JSON, applies upload's own --jq filter with real jq, refuses a name that is already there as GitHub does, and fails
+# the named POST as the case asks. It logs every POST and DELETE.
+# Timeout: 180 s; new test, no hosted run yet, and each of its seven uploads starts a fake gh per API call.
+set(tooling_upload ${tooling}/upload_retry)
+file(REMOVE_RECURSE ${tooling_upload})
+foreach(c IN ITEMS library runner libretro)
+  foreach(o IN ITEMS linux macos windows)
+    foreach(a IN ITEMS x64 arm64)
+      file(WRITE ${tooling_upload}/dist/cogmaster-${c}-${o}-${a}.zip "${c}-${o}-${a}\n")
+    endforeach()
+  endforeach()
+endforeach()
+file(WRITE ${tooling_upload}/dist/SHA256SUMS "fixture\n")
+set(tooling_upload_gh [=[
+#!/bin/sh
+[ "$1" = api ] || { echo "fake gh: unexpected $*" >&2 ; exit 1 ; }
+shift
+method=GET url= filter= input=
+while [ $# -gt 0 ]
+do
+  case $1 in
+    -X) method=$2 ; shift ;;
+    --jq) filter=$2 ; shift ;;
+    -H) shift ;;
+    --input) input=$2 ; shift ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+# jq reads and writes through the shell, so a native jq sees no shell path.
+edit() {
+  "@TOOLING_JQ@" -c "$@" < assets.json > next.json || exit 1
+  mv next.json assets.json
+}
+add() {
+  edit --arg n "$name" --arg s "$1" --argjson z "$2" \
+    'if any(.[]; .name == $n) then error("already_exists") else . + [{id: (([.[].id] | max // 0) + 1), name: $n, state: $s, size: $z}] end'
+}
+case "$method $url" in
+  "GET repos/o/r/releases/7") echo v1 ;;
+  "GET repos/o/r/releases/7/assets?per_page=100") "@TOOLING_JQ@" -r "$filter" < assets.json | tr -d '\r' ;;
+  "DELETE repos/o/r/releases/assets/"*)
+    echo "DELETE ${url##*/}" >> calls.log
+    edit --argjson i "${url##*/}" 'if any(.[]; .id == $i) then map(select(.id != $i)) else error("not found") end' ;;
+  "POST https://uploads.github.com/repos/o/r/releases/7/assets?name="*)
+    name=${url##*name=}
+    echo "POST $name" >> calls.log
+    size=$(($(wc -c < "$input")))
+    mode=ok
+    [ "$name" != "$FAKE_NAME" ] || mode=$FAKE_MODE
+    case $mode in
+      ok) add uploaded "$size" ;;
+      flaky)
+        if [ -f flaked ]
+        then add uploaded "$size"
+        else : > flaked ; add starter 0 ; exit 1
+        fi ;;
+      broken) add starter 0 ; exit 1 ;;
+      empty) add uploaded 0 ;;
+      starter) add starter "$size" ;;
+    esac ;;
+  *) echo "fake gh: unexpected $method $url" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_upload_run [=[
+set -u
+script=$1
+cd "$2" || exit 1
+fail=0
+want=$(ls dist | LC_ALL=C sort)
+bad() {
+  echo "policy.publish.upload_retry: $case_name: $1"
+  cat out calls.log
+  fail=1
+}
+reset() {
+  echo '[]' > assets.json
+  : > calls.log
+  rm -f flaked
+}
+# upload CASE MODE NAME WANT_STATUS: MODE applies to the POSTs of NAME only.
+upload() {
+  case_name=$1
+  FAKE_MODE=$2 FAKE_NAME=$3
+  export FAKE_MODE FAKE_NAME
+  : > calls.log
+  GITHUB_REPOSITORY=o/r UPLOAD_RETRY_DELAY=0 PATH="$PWD/shim:$PATH" sh "$script" upload v1 7 dist > out 2>&1
+  rc=$?
+  [ "$rc" -eq "$4" ] || bad "exited $rc, want $4"
+}
+calls() {
+  n=$(grep -c -e "^$1" calls.log)
+  [ "$n" -eq "$2" ] || bad "$n lines start with '$1', want $2"
+}
+# Nineteen assets and no more, and the uploaded non-empty names are the nineteen files.
+complete() {
+  got=$("@TOOLING_JQ@" -r '.[] | select(.state == "uploaded" and .size > 0) | .name' < assets.json | tr -d '\r' | LC_ALL=C sort)
+  n=$("@TOOLING_JQ@" length < assets.json | tr -d '\r')
+  if [ "$n" -ne 19 ] || [ "$got" != "$want" ]
+  then
+    bad "the release holds $n assets, not the complete set"
+  fi
+}
+says() {
+  grep -Fq -e "$1" out || bad "no message '$1'"
+}
+once=cogmaster-runner-linux-x64.zip
+never=cogmaster-library-windows-arm64.zip
+incomplete='publish: release 7 does not hold exactly the 18 archives and SHA256SUMS'
+
+reset
+upload 'fails once' flaky "$once" 0
+calls "POST $once" 2
+calls 'POST ' 20
+calls 'DELETE ' 1
+complete
+
+upload 'run again over a complete set' ok none 0
+calls 'POST ' 19
+calls 'DELETE ' 19
+complete
+
+reset
+upload 'always fails' broken "$never" 1
+calls "POST $never" 3
+calls 'DELETE ' 2
+says "publish: cannot upload $never"
+
+upload 'run again over a part of the set' ok none 0
+complete
+
+reset
+upload 'stored empty' empty "$once" 1
+says "$incomplete"
+
+reset
+upload 'left half-made' starter "$once" 1
+says "$incomplete"
+
+reset
+echo '[{"id":1,"name":"stray.zip","state":"uploaded","size":1}]' > assets.json
+upload 'one asset too many' ok none 1
+says "$incomplete"
+
+[ "$fail" -ne 0 ] || echo "policy.publish.upload_retry: seven uploads, a transient failure retried and an incomplete set refused"
+exit "$fail"
+]=])
+set(TOOLING_JQ ${tooling_jq})
+file(CONFIGURE OUTPUT ${tooling_upload}/shim/gh CONTENT "${tooling_upload_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_upload}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_upload}/run.sh CONTENT "${tooling_upload_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.publish.upload_retry
+  COMMAND ${tooling_sh} ${tooling_upload}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_upload}
+  LABELS policy TIMEOUT 180)
+
 # Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
 # input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
 # Timeout: 60 s floor; new test, no runs yet.
