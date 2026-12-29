@@ -582,7 +582,8 @@ cogmaster_add_test(NAME policy.publish.upload_retry
 # case. A fake gh serves the release, two pages of the release list and one header per tag, applies the script's own
 # --jq filters with real jq and keeps each PATCH body. The release before v9.11.0 is v9.10.0, on the second page: a
 # draft, a prerelease, another shape of tag, a higher release and v9.2.0, which sorts after it as text, all carry
-# state format 99.
+# state format 99. As GitHub does, the fake leaves a draft untagged after an edit that sends no tag_name, which
+# publishing would then make permanent.
 # Timeout: 180 s; new test, no hosted run yet, and each run of notes starts a fake gh per API call.
 set(tooling_notes ${tooling}/notes)
 file(REMOVE_RECURSE ${tooling_notes})
@@ -590,14 +591,20 @@ set(tooling_notes_gh [=[
 #!/bin/sh
 [ "$1" = api ] || { echo "fake gh: unexpected $*" >&2 ; exit 1 ; }
 shift
-method=GET url= filter= accept= field= paginate=
+method=GET url= filter= accept= body= tag= paginate=
 while [ $# -gt 0 ]
 do
   case $1 in
     -X) method=$2 ; shift ;;
     --jq) filter=$2 ; shift ;;
     -H) accept=$2 ; shift ;;
-    -F) field=$2 ; shift ;;
+    -F|-f)
+      case $2 in
+        body=@*) body=${2#body=@} ;;
+        tag_name=*) tag=${2#tag_name=} ;;
+        *) echo "fake gh: unexpected field $2" >&2 ; exit 1 ;;
+      esac
+      shift ;;
     --paginate) paginate=1 ;;
     *) url=$1 ;;
   esac
@@ -619,12 +626,12 @@ case "$method $url" in
   "PATCH repos/o/r/releases/7")
     [ "$FAKE_FAIL" != patch ] || exit 1
     echo PATCH >> calls.log
-    case $field in
-      body=@*) cp "${field#body=@}" patched.md ;;
-      *) echo "fake gh: the body is not read from a file" >&2 ; exit 1 ;;
-    esac
-    "@TOOLING_JQ@" -c --rawfile b patched.md '.body = $b' < release.json > next.json || exit 1
-    mv next.json release.json ;;
+    [ -n "$body" ] || { echo "fake gh: the body is not read from a file" >&2 ; exit 1 ; }
+    cp "$body" patched.md
+    [ -n "$tag" ] && [ "$FAKE_FAIL" != retag ] || tag=untagged-0123
+    "@TOOLING_JQ@" -c --rawfile b patched.md --arg t "$tag" '.body = $b | .tag_name = $t' < release.json > next.json || exit 1
+    mv next.json release.json
+    [ -z "$filter" ] || query release.json ;;
   *) echo "fake gh: unexpected $method $url" >&2 ; exit 1 ;;
 esac
 ]=])
@@ -704,9 +711,14 @@ block() {
   [ -z "${3:-}" ] || echo "$3"
   echo '<!-- states:end -->'
 }
-# holds FILE: patched.md is exactly FILE, and the two fixed lines also reached the log.
+# The tag the release carries now.
+tagged() {
+  "@TOOLING_JQ@" -r .tag_name < release.json | tr -d '\r'
+}
+# holds FILE TAG: patched.md is exactly FILE, and the release still carries TAG.
 holds() {
   cmp -s "$1" patched.md || { bad 'the body differs' ; cat patched.md ; }
+  [ "$(tagged)" = "${2:-v9.11.0}" ] || bad "the release is now $(tagged)"
 }
 # row CASE PREVIOUS(format revision floor) CURRENT(format revision floor) LINE1 LINE2 CAVEAT
 row() {
@@ -752,8 +764,15 @@ header headers/v9.12.0.h 20 33 30
 reset rehearsal-2-1 null
 notes rehearsal-2-1 ok
 block 'Behaviour revision: changed (33 -> 34)' "$(from 30)" "$caveat" > want.md
-holds want.md
+holds want.md rehearsal-2-1
 header headers/v9.12.0.h 99 34 30
+
+# GitHub drops the tag although it was sent: the run must stop before anything publishes the release.
+case_name='the edit left the release untagged'
+reset v9.11.0 null
+fake=retag
+notes v9.11.0 refused
+patches 1
 
 # refused CASE: nothing is written and nothing is changed.
 refused() {
