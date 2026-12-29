@@ -1221,9 +1221,10 @@ static uint8_t rom_before[1048576u + PAGE];
    tv value: each
    refused load returns the status the rules give, allocates nothing and
    leaves every byte of the instance and of its image as it was. A body over
-   1 MiB is the three-way rule too: exactly 4 MiB is the SC-3000's Megacart,
-   exactly 2 MiB is the named Multicart refusal, and every other length is
-   refused by size, although no seeded size reaches either exact length. */
+   1 MiB is the three-way rule too: exactly 2 MiB is the SC-3000's Multicart
+   and exactly 4 MiB its Megacart, each refused by profile on any other fixed
+   machine, and every other length is refused by size, although no seeded size
+   reaches either exact length. */
 static void test_load_rejected_unchanged(void)
 {
     fill_big();
@@ -1256,18 +1257,16 @@ static void test_load_rejected_unchanged(void)
         uint32_t tv = (r2 >> 16) % 8u == 0u ? (uint32_t)(r2 >> 24) : (uint32_t)((r2 >> 20) % 4u);
         cogmaster_status want = COGMASTER_STATUS_OK;
         /* The body is what follows a copier header. Over 1 MiB the three-way rule decides: exactly
-           4 MiB is the Megacart on the SC-3000 (and an AUTO machine resolves to it), exactly 2 MiB
-           is the Multicart refusal, and every other length keeps the size refusal. */
+           2 MiB is the Multicart and exactly 4 MiB the Megacart, both on the SC-3000 (and an AUTO
+           machine resolves to it), and every other length keeps the size refusal. */
         size_t body = (n & (PAGE - 1u)) == 512u ? n - 512u : n;
         if (n < IMAGE_MIN || body > 4194304u ||
             (body > 1048576u && body != 2097152u && body != 4194304u)) {
             want = COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE;
-        } else if (body == 2097152u) {
-            want = COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD;
         } else if (machine > COGMASTER_MACHINE_SC3000 || region > COGMASTER_REGION_JAPAN ||
                    tv > COGMASTER_TV_PAL) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
-        } else if (body == 4194304u && machine != COGMASTER_MACHINE_SC3000 &&
+        } else if ((body == 2097152u || body == 4194304u) && machine != COGMASTER_MACHINE_SC3000 &&
                    machine != COGMASTER_MACHINE_AUTO) {
             want = COGMASTER_STATUS_ERR_PROFILE_REJECTED;
         } else if (tv == COGMASTER_TV_PAL &&

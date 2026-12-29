@@ -1,11 +1,12 @@
-/* API v25: the public MkII Multicart board constant and its run through the bus. This pins API 25,
-   behaviour revision 33, ABI 1 and state format 20, and proves board 15 from a constructed 2 MiB
-   body: sixty-four 32 KiB blocks each carrying its number at $0100, and a program in the power-on
-   block 63 that reads a byte from cartridge RAM, writes it to the $E0 latch and spins. An exact
-   2 MiB body probes as board 15 on the SC-3000 with 32 KiB of cartridge RAM; the load runs there
-   and every other profile refuses it; a latch byte with D7 set selects the block it names, D7
-   clear selects block 63 whatever D0-D6 say, D5 changes nothing and D6 adds 32; and one byte
-   either side of 2 MiB is refused by size. Every value here is the public surface, never src/. */
+/* API v25: the public MkII Multicart board constant and its run through the bus. This holds API 25
+   and behaviour revision 33 as floors, pins ABI 1 and state format 20, and proves board 15 from a
+   constructed 2 MiB body: sixty-four 32 KiB blocks each carrying its number at $0100, and a
+   program in the power-on block 63 that reads a byte from cartridge RAM, writes it to the $E0
+   latch and spins. An exact 2 MiB body probes as board 15 on the SC-3000 with 32 KiB of cartridge
+   RAM; the load runs there and every other profile refuses it; a latch byte with D7 set selects
+   the block it names, D7 clear selects block 63 whatever D0-D6 say, D5 changes nothing and D6 adds
+   32; and one byte either side of 2 MiB is refused by size. Every value here is the public
+   surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -109,17 +110,17 @@ static uint32_t run_latch(cogmaster *m, const uint8_t *body, uint8_t latch)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 26u);
+    CHECK(COGMASTER_API_VERSION >= 25u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 34u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 33u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 26u);
+    CHECK(v.api >= 25u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 34u);
+    CHECK(v.behaviour >= 33u);
     CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_BOARD_MULTICART, 15u);

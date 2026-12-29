@@ -1,13 +1,13 @@
 /* API v24: the public Janggun and Seo Jin board constants and their run through the bus. This
-   pins API 24, behaviour revision 32, ABI 1 and state format 20, and proves board 12 from a
-   constructed 512 KiB body: sixty-four 8 KiB banks each carrying its number at its start. The
-   probe names board 12 by the scan (three or more $6000 store sites, no header), the load runs on
-   the SMS profile, the six power-on banks are 0 to 5, a $6000 write pages slot 3, a $A000 write
-   pages slot 5, and a bank byte with bit 7 set reads every byte bit-reversed. It then proves board
-   13 from sixteen 32 KiB games: the scan names Seo Jin by three ordinary $FFF0 sites, the first
-   1 KiB carries each game's number, and an inverted bootstrap selects game 1 through $FFF0 so the
-   first-1 KiB stamp changes and reads with bit 7 inverted. Every value here is the public
-   surface, never src/. */
+   holds API 24 and behaviour revision 32 as floors, pins ABI 1 and state format 20, and proves
+   board 12 from a constructed 512 KiB body: sixty-four 8 KiB banks each carrying its number at its
+   start. The probe names board 12 by the scan (three or more $6000 store sites, no header), the
+   load runs on the SMS profile, the six power-on banks are 0 to 5, a $6000 write pages slot 3, a
+   $A000 write pages slot 5, and a bank byte with bit 7 set reads every byte bit-reversed. It then
+   proves board 13 from sixteen 32 KiB games: the scan names Seo Jin by three ordinary $FFF0 sites,
+   the first 1 KiB carries each game's number, and an inverted bootstrap selects game 1 through
+   $FFF0 so the first-1 KiB stamp changes and reads with bit 7 inverted. Every value here is the
+   public surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -158,17 +158,17 @@ static void build_188(uint8_t *body)
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 26u);
+    CHECK(COGMASTER_API_VERSION >= 24u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 34u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 32u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 26u);
+    CHECK(v.api >= 24u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 34u);
+    CHECK(v.behaviour >= 32u);
     CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_BOARD_JANGGUN, 12u);

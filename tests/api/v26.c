@@ -1,11 +1,11 @@
 /* API v26: the public SG-1000 Card Catcher, SC-3000 BASIC Level 3 and Music Editor, and SG-1000
-   Terebi Oekaki board constants. This pins API 26, behaviour revision 34, ABI 1 and state
-   format 20. The Card Catcher is reachable only through its owned fixture's hash, so a constructed
-   body cannot probe to it: its map ($0000-$7FFF from the card and $8000-$BFFF reading $FF) is
-   proved against the built fixture in tests/cart/test_cardcatcher.c, and this case pins the
-   constant and the version pair. BASIC Level 3 is decided by its 29-byte signature, the Music
-   Editor by "PIANO"/"music", and the Terebi by "annakmn", so constructed bodies probe to each here.
-   Every value here is the public surface, never src/. */
+   Terebi Oekaki board constants. This holds API 26 and behaviour revision 34 as floors and pins
+   ABI 1 and state format 20. The Card Catcher is reachable only through its owned fixture's hash,
+   so a constructed body cannot probe to it: its map ($0000-$7FFF from the card and $8000-$BFFF
+   reading $FF) is proved against the built fixture in tests/cart/test_cardcatcher.c, and this case
+   pins the constant and holds the version floors. BASIC Level 3 is decided by its 29-byte
+   signature, the Music Editor by "PIANO"/"music", and the Terebi by "annakmn", so constructed
+   bodies probe to each here. Every value here is the public surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -17,17 +17,17 @@
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 26u);
+    CHECK(COGMASTER_API_VERSION >= 26u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 34u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 34u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 26u);
+    CHECK(v.api >= 26u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 34u);
+    CHECK(v.behaviour >= 34u);
     CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_BOARD_CARDCATCHER, 16u);

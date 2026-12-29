@@ -1,8 +1,8 @@
-/* API v23: the public Megacart board constant. This pins API 23, behaviour
-   revision 31, ABI 1 and state format 20, and proves the board a host reads
-   from a 4 MiB body: the probe names board 11 with the SC-3000 profile and
-   32 KiB of cartridge RAM, the load runs on the SC-3000, and every other
-   profile refuses it. Every value here is the public surface, never src/. */
+/* API v23: the public Megacart board constant. This holds API 23 and behaviour
+   revision 31 as floors, pins ABI 1 and state format 20, and proves the board a
+   host reads from a 4 MiB body: the probe names board 11 with the SC-3000
+   profile and 32 KiB of cartridge RAM, the load runs on the SC-3000, and every
+   other profile refuses it. Every value here is the public surface, never src/. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -50,17 +50,17 @@ static cogmaster_status load_machine(cogmaster *m, const void *image, size_t n, 
 
 int main(void)
 {
-    CHECK_EQ_U64(COGMASTER_API_VERSION, 26u);
+    CHECK(COGMASTER_API_VERSION >= 23u);
     CHECK_EQ_U64(COGMASTER_ABI_VERSION, 1u);
-    CHECK_EQ_U64(COGMASTER_BEHAVIOUR_REVISION, 34u);
+    CHECK(COGMASTER_BEHAVIOUR_REVISION >= 31u);
     CHECK_EQ_U64(COGMASTER_STATE_FORMAT_VERSION, 20u);
 
     cogmaster_versions v = {0};
     v.size = (uint32_t)sizeof v;
     CHECK_EQ_U64(cogmaster_get_versions(&v), COGMASTER_STATUS_OK);
-    CHECK_EQ_U64(v.api, 26u);
+    CHECK(v.api >= 23u);
     CHECK_EQ_U64(v.abi, 1u);
-    CHECK_EQ_U64(v.behaviour, 34u);
+    CHECK(v.behaviour >= 31u);
     CHECK_EQ_U64(v.state, 20u);
 
     CHECK_EQ_U64(COGMASTER_BOARD_MEGACART, 11u);

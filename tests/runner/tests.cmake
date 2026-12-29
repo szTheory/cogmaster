@@ -2935,9 +2935,10 @@ cogmaster_add_test(NAME runner.probe.keys
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 10)
 
-# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, a 4 MiB
-# body not reported as the Megacart, or a 2 MiB body run instead of refused by name with its slot.
-# Timeout: 10 s floor; one 2 MiB and one 4 MiB file written and three runs that load nothing.
+# Fault prevented: an SC-3000 Multicart or Megacart reported as a Master System cartridge, either
+# body not reported as its own board, or a profile refusal that names a false cause.
+# Timeout: 10 s floor; one 2 MiB and one 4 MiB file written, two probes, one one-frame run and four
+# refused runs.
 cogmaster_add_test(NAME runner.probe.sc3000
   COMMAND ${runner_check} -DCASE=probe_sc3000 -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}

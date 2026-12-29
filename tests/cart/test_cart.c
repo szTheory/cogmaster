@@ -489,8 +489,8 @@ static void test_pure(void)
    filled in, and so is a body over 1 MiB that is not exactly 2 or 4 MiB
    (1 MiB + 1 to 1 MiB + 511, 4 MiB - 1 and 4 MiB + 1); 1,024, 1 MiB and
    1 MiB + 512 (a copier header) are probed. A body of exactly 4 MiB is the
-   SC-3000 Megacart, exactly 2 MiB is the named Multicart refusal, and a
-   zero-length or absent image is refused before any read. */
+   SC-3000 Megacart, exactly 2 MiB its MkII Multicart, and a zero-length or
+   absent image is refused before any read. */
 static void test_sizes(void)
 {
     cogmaster_cart_info info;
