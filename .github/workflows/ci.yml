@@ -956,6 +956,11 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           ID: ${{ steps.draft.outputs.id }}
         run: sh scripts/publish.sh upload "$REHEARSAL_TAG" "$ID" dist
+      - name: The state notes in the release body
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ID: ${{ steps.draft.outputs.id }}
+        run: sh scripts/publish.sh notes "$REHEARSAL_TAG" "$ID"
       # actions/attest has no retry input; three attempts with 15 s and 30 s backoff
       # survive a transient transparency-log 5xx, the same ladder release.yml uses.
       - id: attest1

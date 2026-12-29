@@ -140,6 +140,13 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: sh scripts/publish.sh upload "$TAG" "$ID" dist
+      # The behaviour revision, and who loads states saved before this release:
+      # hosts read these two lines, so the release stops without them.
+      - name: The state notes in the release body
+        if: steps.state.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: sh scripts/publish.sh notes "$TAG" "$ID"
       # actions/attest has no retry input; three attempts with 15 s and 30 s backoff
       # survive a transient transparency-log 5xx that would otherwise strand the release.
       - id: attest1
