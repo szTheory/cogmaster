@@ -119,6 +119,9 @@ The boards:
   the game number: the first 1 KiB of `$0000`-`$3FFF` comes from the selected game's 32 KiB block, and every other
   16 KiB page is `(game << 1) | bank[slot]` modulo the page count. Writes to `$FFFD`, `$FFFE` and `$FFFF` page the
   16 KiB bank of `$0000`-`$3FFF`, `$4000`-`$7FFF` and `$8000`-`$BFFF`; power-on selects game 0 and banks 0, 1 and 2.
+  The board takes these four writes only while the cartridge is enabled (`$3E` bit 6 clear), or on a Game Gear,
+  where `$3E` does not gate the cartridge. With the cartridge disabled `$FFF0` is plain work RAM, and an enabled
+  full-size BIOS pages its own banks through `$FFFD`-`$FFFF`.
   Every byte read has bit 7 inverted, so an ordinary image runs only through a bit-7-inverted bootstrap that undoes
   the inversion as it copies the program to work RAM. The rule is single-source MAME (MAME src/devices/bus/sega8/rom.cpp,
   `sega8_seojin_device`, pin `1d7a454ed79e`, BSD-3-Clause): ares has no Seo Jin board (ares board list at

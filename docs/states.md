@@ -295,7 +295,9 @@ header does not know stays at the zero you wrote.
   (the Seo Jin and 188-in-1 boards share this revision), and revision 33 adds the MkII Multicart,
   its I/O latch and its 32 KiB RAM window; revision 34 adds the SG-1000 Card Catcher, the SC-3000
   BASIC Level 3 and Music Editor boards and the Terebi Oekaki board with its tablet input; revision 35 has
-  the line interrupt fire as line R10 starts, one line earlier than before;
+  the line interrupt fire as line R10 starts, one line earlier than before, and has the
+  Seo Jin game select and bank registers answer only while the cartridge is enabled, except on a Game Gear,
+  so with the cartridge off a full-size BIOS pages its banks;
   [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 
