@@ -386,8 +386,8 @@ static void ram_io(struct cogmaster__sio *io, cogmaster *m)
     for (uint32_t i = 0; i < m->ram_length; i++) {
         uint8_t v = cogmaster__sio_u8(io, "ram", &m->ram[i], 0u, UINT8_MAX);
         /* A Survivors board's 32 KiB answers $C000-$FFFF, so the console's RAM stays as power-on
-           left it. v0.38.0 had no such window and kept a Megacart game's RAM here; nothing would
-           read it now (docs/states.md). */
+           left it. The first release with the Megacart had no such window and kept a game's RAM
+           here, where nothing would read it now (docs/states.md). */
         cogmaster__sio_check(io, !cogmaster__survivors(m) || v == 0u);
     }
 }
