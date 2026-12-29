@@ -166,8 +166,8 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
   # The VDP timing rows recomputed from the documented event ticks and the listing's cycle
   # counts, never from a run. H at tick t is ((t + 32) mod 684), plus 340 above the 592 jump,
   # divided by 4 (SMS-VDP section 4.3). The frame event is tick 607 of line 192 and the line
-  # event tick 608 of the last active line (4.5 and 4.6); the halted CPU accepts within one
-  # instruction of the event, then the accept (13 T), PUSH AF (11 T) and the first IN sample
+  # event for line R10 is tick 608 of the line before (4.5 and 4.6); the halted CPU accepts within
+  # one instruction of the event, then the accept (13 T), PUSH AF (11 T) and the first IN sample
   # (10 T) put the acceptance read 102 ticks later. The entry read adds the store (13 T), the
   # status read (10 T), BIT (8 T) and the branch (7 T not taken, 12 T taken) before the IN.
   set(vt_line_ticks 684)
@@ -246,13 +246,13 @@ if(CMAKE_SCRIPT_MODE_FILE AND CASE STREQUAL "vdp_timing_closed_form")
   vt_range_hex(want_03 ${h03lo} ${h03hi})
   vt_band(h04lo h04hi ${vt_line_accept_lo} ${vt_line_accept_hi})
   vt_range_hex(want_04 ${h04lo} ${h04hi})
-  # The doc-settled rows: the V boundary at line 64, the reload edge on the last active line,
+  # The doc-settled rows: the V boundary at line 64, V as the last active line is tested,
   # the latch's one-field delay (the value the latch fixture derives from the pinned frame
   # digests), the SMS2 open-bus pull-up and the NMI's V on line 261.
   vt_hex(want_02 64)
   math(EXPR vt_reload_line "${vt_height} - 1")
-  math(EXPR vt_reload_v "${vt_reload_line} + 1")
-  vt_hex(want_05 ${vt_reload_v})
+  # The counter is tested as that line starts, so the handler reads V equal to it.
+  vt_hex(want_05 ${vt_reload_line})
   set(vt_latch_write_field 60)
   set(vt_latch_visible_field 61)
   math(EXPR vt_latch_delay "${vt_latch_visible_field} - ${vt_latch_write_field}")

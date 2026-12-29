@@ -468,9 +468,9 @@ register_loop:
 forever:
     halt
     jr forever
-; The frame interrupt (status bit 7) restores mode 4 in vertical blank. The line interrupt on
-; line 47 is taken from line 47's tick 608 on and writes R0 in line 48: Graphics II (nibble 2),
-; with the line interrupt enable clear so it fires once a frame.
+; The frame interrupt (status bit 7) restores mode 4 in vertical blank. The line interrupt for
+; line 47 is raised at tick 608 of line 46, as line 47 starts, and writes R0 inside line 47:
+; Graphics II (nibble 2), with the line interrupt enable clear so it fires once a frame.
 irq:
     push af
     in a,($BF)

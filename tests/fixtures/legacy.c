@@ -199,28 +199,28 @@ static uint16_t pixel_mode4(void)
     return rgb444(cram_value(0u));
 }
 
-/* The switch image enables the line interrupt on line SWITCH_IRQ_LINE (R10, which fires on the
-   line of that number at tick 608). The handler runs in the next line and writes R0 about 200
-   ticks into it (the interrupt is accepted within 12 ticks, the handler spends about 270 ticks on
-   a push, a status read and a control port pair; video.md timing model), so the lines before
-   SWITCH_LINE are mode 4, the lines after it Graphics II and the line itself a mix that only a
-   hash pins. */
+/* The switch image enables the line interrupt on line SWITCH_IRQ_LINE (R10, which fires as the
+   line of that number starts, at tick 608 of the line before). The handler writes R0 about 200
+   ticks into line SWITCH_IRQ_LINE (the interrupt is accepted within 12 ticks, the handler spends
+   about 270 ticks on a push, a status read and a control port pair; video.md timing model), so the
+   lines before SWITCH_LINE are mode 4, the lines after it Graphics II and the line itself a mix
+   that only a hash pins. */
 #define SWITCH_IRQ_LINE 47u
-#define SWITCH_LINE (SWITCH_IRQ_LINE + 1u)
+#define SWITCH_LINE SWITCH_IRQ_LINE
 
 /* The switch line of g2_switch after SWITCH_FRAME frames, pinned by the SHA-256 of its 256 RGB444
    words (little-endian, the bytes digest_of hashes) because a mix of two modes has no closed form.
-   The literals were taken from the first renderer run, after the picture was viewed: lines 0 to 47
-   flat colour RAM entry 0, line 48 that colour up to dot 119 or 120 and the generated Graphics II
-   dots from there on (each dot of that line equals one or the other), lines 49 to 191 the
+   The literals were taken from a renderer run, after the picture was viewed: lines 0 to 46
+   flat colour RAM entry 0, line 47 that colour up to dot 119 or 120 and the generated Graphics II
+   dots from there on (each dot of that line equals one or the other), lines 48 to 191 the
    generated scene. The switch dot moves from frame to frame, so the pin names its frame. The
    Master System 1 and 2 differ in nothing here (R3 7F and R4 07 mask nothing), the Game Gear
    differs in the palette. */
 #define SWITCH_FRAME 30u
 static const char *const switch_line_hash[PROFILE_COUNT] = {
-    "dfdc6a00897d85e8ab4a5904eb5b30849d4609298563de08844d654c453433a2",
-    "dfdc6a00897d85e8ab4a5904eb5b30849d4609298563de08844d654c453433a2",
-    "9b8d29f272ba049c8050a4744bf88f14a3cd78d4447a8387281d50bf4b400036",
+    "913a08859a407166e6dfd2a514634e72b446160b11a506dd8d00e6c166fc3824",
+    "913a08859a407166e6dfd2a514634e72b446160b11a506dd8d00e6c166fc3824",
+    "9cc65ac8b6537665d51055fc7e33448c40391993513ab3d9e2fef62b61e69aae",
     /* The SG-1000 switch image is not built: the mode 4 half of the switch faults on the TMS9918A,
        so no SG comparison ever reads this entry. */
     "0000000000000000000000000000000000000000000000000000000000000000"};
@@ -471,15 +471,15 @@ static uint32_t legacy_status(const struct scenario *sc, uint32_t read_line, uin
 
 /* The tail read. Line TAIL_LINE has no fifth match but TAIL_LINE + 1 has: the scan for that line
    runs at tick 600 of TAIL_LINE and the flag asserts at dot 0 of the next line, tick 684. The
-   image reads the status once in between, from a line interrupt on TAIL_LINE - 1, and the H
-   counter 45 ticks later (an IN of 33 ticks whose access is at tick 30, an LD of 12, the next IN
-   accessed at tick 30). H counter values follow the table of video.md, in active ticks:
-   0 to 559 read $08 to $93, 560 to 651 read $E9 to $FF, 652 to 683 read $00 to $07, four ticks to
-   a value. A status read at ticks 600 to 606 is followed by an H read at 645 to 651, $FE or $FF,
-   which wraps below the others, so the range starts at the first read whose H is $00 (tick 652,
-   a status read at tick 607) and ends at the H of the last status tick plus 45, tick 728, which
-   is tick 44 of the next line. A value in the range proves the status read was in ticks 607 to
-   683 of TAIL_LINE. */
+   image reads the status once in between, from the line interrupt raised as TAIL_LINE starts
+   (R10 = TAIL_LINE), and the H counter 45 ticks later (an IN of 33 ticks whose access is at tick
+   30, an LD of 12, the next IN accessed at tick 30). H counter values follow the table of
+   video.md, in active ticks: 0 to 559 read $08 to $93, 560 to 651 read $E9 to $FF, 652 to 683
+   read $00 to $07, four ticks to a value. A status read at ticks 600 to 606 is followed by an H
+   read at 645 to 651, $FE or $FF, which wraps below the others, so the range starts at the first
+   read whose H is $00 (tick 652, a status read at tick 607) and ends at the H of the last status
+   tick plus 45, tick 728, which is tick 44 of the next line. A value in the range proves the
+   status read was in ticks 607 to 683 of TAIL_LINE. */
 #define TAIL_LINE 80u
 #define LINE_TICKS 684u
 #define TAIL_PAIR_TICKS 45u
@@ -684,11 +684,11 @@ static const struct literal literals[] = {
     {VARIANT_G2_LATE_BEFORE, PROFILE_SMS1, 0u, 0u, 0u, 0x055},
     {VARIANT_G2_LATE_BEFORE, PROFILE_GG, 0u, 255u, 191u, 0x055},
 
-    /* The switch image. Lines before 48 are mode 4: 055. Line 49 is row 6 (name 192), row 1:
+    /* The switch image. Lines before 47 are mode 4: 055. Line 49 is row 6 (name 192), row 1:
        pattern (7 * 192 + 29) & 255 = 5D, bit 7 clear, colour low nibble
        (3 * 192 + 7) & 15 = 7, entry 7 = FF0. */
     {VARIANT_G2_SWITCH, PROFILE_SMS2, 0u, 0u, 0u, 0x055},
-    {VARIANT_G2_SWITCH, PROFILE_GG, 0u, 255u, 47u, 0x055},
+    {VARIANT_G2_SWITCH, PROFILE_GG, 0u, 255u, 46u, 0x055},
     {VARIANT_G2_SWITCH, PROFILE_SMS2, 0u, 0u, 49u, 0xFF0},
     {VARIANT_G2_SWITCH, PROFILE_SMS1, 0u, 0u, 64u, 0xF00},
 

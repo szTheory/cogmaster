@@ -13,6 +13,12 @@
    difference is a finding. A state is tied to its ROM's CRC-32, so an edit to a fixture's source
    breaks this test.
 
+   Since behaviour revision 35 the line interrupt counter is tested one line earlier, so the counter
+   saved after the 10 frames is one test further on. It runs even where the program never enables
+   the line interrupt. That one byte is checked apart and the release's value put back before the
+   end state is compared, and the whole state is compared with a fresh instance of this build that
+   runs as the old program did.
+
    The refusals case offers copies of the Master System state with a field changed and the checksum
    made right again, so each reaches the check that is meant to refuse it. */
 #include <stddef.h>
@@ -38,14 +44,26 @@
 struct old_state {
     const char *file, *fixture;
     uint64_t end_state, video, audio;
+    uint32_t warm;                     /* the frames the old program ran before it saved */
+    uint8_t counter_then, counter_now; /* vdp_line_counter after the 10 frames */
 };
 
-static const struct old_state old_sms = {"format20-r30-lines240-sms.dat", "vdp_lines_240.sms",
-                                         UINT64_C(0x24e97f4dc21a55d0), UINT64_C(0x5e5123cb55e65c85),
-                                         UINT64_C(0x1eba8962ae4b4b35)};
-static const struct old_state old_gg = {"format20-r30-boot-to-play-gg.dat", "boot_to_play.gg",
-                                        UINT64_C(0xa4670fd7d51260c7), UINT64_C(0xda743ddebc92a555),
-                                        UINT64_C(0x5846965fdf3f8b2d)};
+static const struct old_state old_sms = {"format20-r30-lines240-sms.dat",
+                                         "vdp_lines_240.sms",
+                                         UINT64_C(0x24e97f4dc21a55d0),
+                                         UINT64_C(0x5e5123cb55e65c85),
+                                         UINT64_C(0x1eba8962ae4b4b35),
+                                         2u,
+                                         0x1Fu,
+                                         0x1Eu};
+static const struct old_state old_gg = {"format20-r30-boot-to-play-gg.dat",
+                                        "boot_to_play.gg",
+                                        UINT64_C(0xa4670fd7d51260c7),
+                                        UINT64_C(0xda743ddebc92a555),
+                                        UINT64_C(0x5846965fdf3f8b2d),
+                                        1u,
+                                        0x3Eu,
+                                        0xFFu};
 
 static uint8_t rom[ROM_CAP];
 static uint8_t old_bytes[STATE_CAP], before[STATE_CAP], after[STATE_CAP];
@@ -189,6 +207,8 @@ static uint32_t le32(const uint8_t *p)
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static size_t field_offset(const cogmaster *m, const char *name);
+
 static void older(const struct old_state *s, const char *states, const char *fixtures)
 {
     size_t rom_size = read_file(fixtures, s->fixture, rom, sizeof rom);
@@ -236,6 +256,20 @@ static void older(const struct old_state *s, const char *states, const char *fix
     CHECK_EQ_HEX(d.video, s->video);
     CHECK_EQ_HEX(d.audio, s->audio);
     save(m, after, size);
+
+    cogmaster *same = make(&media);
+    run(same, s->warm);
+    (void)drain(same, 0u);
+    struct digests e = play(same);
+    CHECK_EQ_HEX(e.video, d.video);
+    CHECK_EQ_HEX(e.audio, d.audio);
+    save(same, again, size);
+    CHECK(memcmp(after + 36u, again + 36u, size - 36u) == 0);
+    cogmaster_destroy(same);
+
+    size_t counter = field_offset(m, "vdp_line_counter");
+    CHECK_EQ_HEX(after[counter], s->counter_now);
+    after[counter] = s->counter_then;
     uint64_t end_state = FNV_OFFSET;
     for (size_t i = 36u; i < size; i++) {
         end_state = fnv8(end_state, after[i]);
