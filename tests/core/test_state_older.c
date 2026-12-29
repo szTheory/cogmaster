@@ -11,7 +11,10 @@
 
    The expected digests are that release's output. Never record them again from this tree: a
    difference is a finding. A state is tied to its ROM's CRC-32, so an edit to a fixture's source
-   breaks this test. */
+   breaks this test.
+
+   The refusals case offers copies of the Master System state with a field changed and the checksum
+   made right again, so each reaches the check that is meant to refuse it. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,12 +23,15 @@
 
 #include "cogmaster.h"
 #include "internal.h"
+#include "state.h"
 #include "../check.h"
 
 #define STATE_CAP 400000u
 #define ROM_CAP 65536u
 #define WARM_FRAMES 40u
 #define CONTINUE_FRAMES 10u
+#define BIOS_SIZE 8192u
+#define SPAN_CAP 32768u
 #define FNV_OFFSET UINT64_C(0xcbf29ce484222325)
 #define FNV_PRIME UINT64_C(0x100000001b3)
 
@@ -43,6 +49,7 @@ static const struct old_state old_gg = {"format20-r30-boot-to-play-gg.dat", "boo
 
 static uint8_t rom[ROM_CAP];
 static uint8_t old_bytes[STATE_CAP], before[STATE_CAP], after[STATE_CAP];
+static uint8_t bad[STATE_CAP], again[STATE_CAP];
 static uint8_t instance[sizeof(struct cogmaster)];
 
 static uint64_t fnv8(uint64_t h, uint8_t b)
@@ -242,6 +249,248 @@ static void older(const struct old_state *s, const char *states, const char *fix
     cogmaster_destroy(fresh);
 }
 
+/* The older load and the check must both answer want, and neither may change m. */
+static void refused(const char *what, cogmaster *m, const uint8_t *buf, size_t len,
+                    cogmaster_status want)
+{
+    size_t size = cogmaster_state_size(m);
+    save(m, before, size);
+    memcpy(instance, m, sizeof instance);
+    cogmaster_status check = cogmaster_state_check(m, buf, len, NULL);
+    cogmaster_status load = cogmaster_state_load_older(m, buf, len);
+    save(m, after, size);
+    int changed = memcmp(instance, m, sizeof instance) != 0 || memcmp(before, after, size) != 0;
+    if (check != want || load != want || changed) {
+        fprintf(stderr, "%s: check %lu, load %lu, expected %lu%s\n", what, (unsigned long)check,
+                (unsigned long)load, (unsigned long)want, changed ? ", instance changed" : "");
+        check_failures++;
+    }
+}
+
+/* src with the little-endian field at off set to value and the checksum made right again. */
+static const uint8_t *restamped(const uint8_t *src, size_t size, size_t off, uint32_t width,
+                                uint32_t value)
+{
+    memcpy(bad, src, size);
+    for (uint32_t i = 0u; i < width; i++) {
+        bad[off + i] = (uint8_t)(value >> (8u * i));
+    }
+    cogmaster__state_seal(bad, size);
+    return bad;
+}
+
+static size_t field_offset(const cogmaster *m, const char *name)
+{
+    size_t n = cogmaster__state_record(m, NULL, 0u);
+    struct cogmaster__state_field *f = (struct cogmaster__state_field *)malloc(n * sizeof *f);
+    size_t off = 0u;
+    if (f != NULL) {
+        (void)cogmaster__state_record(m, f, n);
+        for (size_t i = 0u; i < n && off == 0u; i++) {
+            off = strcmp(f[i].name, name) == 0 ? f[i].offset : 0u;
+        }
+        free(f);
+    }
+    CHECK(off != 0u);
+    return off;
+}
+
+static uint32_t behaviour_of(cogmaster *m, const uint8_t *buf, size_t len)
+{
+    uint32_t behaviour = 99u;
+    (void)cogmaster_state_check(m, buf, len, &behaviour);
+    return behaviour;
+}
+
+/* Another ROM, machine, region or BIOS than the one the state was saved on. */
+static void other_instance(const char *what, const cogmaster_media *media, size_t size,
+                           cogmaster_status want)
+{
+    cogmaster *m = make(media);
+    run(m, WARM_FRAMES);
+    refused(what, m, old_bytes, size, want);
+    cogmaster_destroy(m);
+}
+
+static void identity_rows(const char *fixtures, const cogmaster_media *media, size_t size)
+{
+    static uint8_t other_rom[ROM_CAP];
+    size_t n = read_file(fixtures, "vdp_lines_192.sms", other_rom, sizeof other_rom);
+    if (n != 0u) {
+        cogmaster_media other = default_media(other_rom, n);
+        other_instance("another ROM", &other, size, COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+    cogmaster_media machine = *media;
+    machine.machine = COGMASTER_MACHINE_SMS1;
+    other_instance("another machine", &machine, size, COGMASTER_STATUS_ERR_STATE_SIZE);
+    /* Japan alone: the FM unit it would attach changes the state size. */
+    cogmaster_media region = *media;
+    region.region = COGMASTER_REGION_JAPAN;
+    region.fm = COGMASTER_FM_OFF;
+    other_instance("another region", &region, size, COGMASTER_STATUS_ERR_STATE_VERSION);
+    /* DI, then a jump to itself. */
+    static uint8_t bios[BIOS_SIZE] = {0xF3u, 0x18u, 0xFEu};
+    cogmaster_media booted = *media;
+    booted.bios = bios;
+    booted.bios_size = sizeof bios;
+    other_instance("another BIOS", &booted, size, COGMASTER_STATUS_ERR_STATE_VERSION);
+}
+
+static void revision_rows(const char *states, const char *fixtures)
+{
+    size_t rom_size = read_file(fixtures, old_sms.fixture, rom, sizeof rom);
+    size_t size = read_file(states, old_sms.file, old_bytes, sizeof old_bytes);
+    if (rom_size == 0u || size == 0u) {
+        return;
+    }
+    cogmaster_media media = default_media(rom, rom_size);
+    cogmaster *m = make(&media);
+    CHECK_EQ_U64(cogmaster_state_size(m), size);
+    run(m, WARM_FRAMES);
+    const uint32_t oldest = COGMASTER_STATE_OLDEST_BEHAVIOUR;
+    const uint32_t current = COGMASTER_BEHAVIOUR_REVISION;
+    CHECK_EQ_U64(oldest, 30u);
+
+    const uint32_t outside[2] = {oldest - 1u, current + 1u};
+    for (size_t i = 0u; i < 2u; i++) {
+        const uint8_t *buf = restamped(old_bytes, size, 16u, 4u, outside[i]);
+        CHECK_EQ_U64(behaviour_of(m, buf, size), outside[i]);
+        refused("revision below the oldest or above the current", m, buf, size,
+                COGMASTER_STATUS_ERR_STATE_VERSION);
+    }
+    refused("format 19", m, restamped(old_bytes, size, 8u, 2u, 19u), size,
+            COGMASTER_STATUS_ERR_STATE_VERSION);
+    refused("format 21", m, restamped(old_bytes, size, 8u, 2u, 21u), size,
+            COGMASTER_STATUS_ERR_STATE_VERSION);
+
+    /* Lengths: below the 64-byte header there is no revision to report. */
+    const size_t lengths[5] = {0u, 1u, 63u, size - 1u, size + 1u};
+    memcpy(bad, old_bytes, size);
+    bad[size] = 0u;
+    for (size_t i = 0u; i < 5u; i++) {
+        CHECK_EQ_U64(behaviour_of(m, bad, lengths[i]), lengths[i] < 64u ? 0u : 30u);
+        refused("length", m, bad, lengths[i], COGMASTER_STATUS_ERR_STATE_SIZE);
+    }
+
+    memcpy(bad, old_bytes, size);
+    bad[size - 1u] ^= 1u;
+    refused("body byte", m, bad, size, COGMASTER_STATUS_ERR_STATE_CORRUPT);
+    memcpy(bad, old_bytes, size);
+    bad[0] ^= 0x80u;
+    CHECK_EQ_U64(behaviour_of(m, bad, size), 0u);
+    refused("magic", m, bad, size, COGMASTER_STATUS_ERR_STATE_CORRUPT);
+    /* A release that changes a cartridge's board refuses its old states this way. */
+    size_t board = field_offset(m, "mapper_board");
+    refused("another board", m,
+            restamped(old_bytes, size, board, 1u, (uint32_t)old_bytes[board] + 1u), size,
+            COGMASTER_STATUS_ERR_STATE_CORRUPT);
+    refused("NULL buffer", m, NULL, size, COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(behaviour_of(m, NULL, size), 0u);
+
+    identity_rows(fixtures, &media, size);
+
+    uint32_t behaviour = 0u;
+    CHECK_EQ_U64(cogmaster_state_load_older(NULL, old_bytes, size), COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(cogmaster_state_check(NULL, old_bytes, size, &behaviour),
+                 COGMASTER_STATUS_ERR_ARGUMENT);
+    CHECK_EQ_U64(behaviour, 30u);
+
+    cogmaster_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = test_alloc;
+    cfg.allocator.free = test_free;
+    cogmaster *empty = NULL;
+    CHECK_EQ_U64(cogmaster_create(&cfg, &empty), COGMASTER_STATUS_OK);
+    if (empty != NULL) {
+        memcpy(instance, empty, sizeof instance);
+        CHECK_EQ_U64(cogmaster_state_check(empty, old_bytes, size, NULL),
+                     COGMASTER_STATUS_ERR_NO_CONTENT);
+        CHECK_EQ_U64(cogmaster_state_load_older(empty, old_bytes, size),
+                     COGMASTER_STATUS_ERR_NO_CONTENT);
+        CHECK(memcmp(instance, empty, sizeof instance) == 0);
+        cogmaster_destroy(empty);
+    }
+
+    /* The two ends of the range load; the strict load takes the current one alone. */
+    const uint32_t inside[2] = {oldest, current};
+    for (size_t i = 0u; i < 2u; i++) {
+        const uint8_t *buf = restamped(old_bytes, size, 16u, 4u, inside[i]);
+        CHECK_EQ_U64(cogmaster_state_check(m, buf, size, NULL), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_load(m, buf, size), inside[i] == current
+                                                             ? COGMASTER_STATUS_OK
+                                                             : COGMASTER_STATUS_ERR_STATE_VERSION);
+        CHECK_EQ_U64(cogmaster_state_load_older(m, buf, size), COGMASTER_STATUS_OK);
+    }
+
+    /* The same old state twice, with the machine moved on between. */
+    CHECK_EQ_U64(cogmaster_state_load_older(m, old_bytes, size), COGMASTER_STATUS_OK);
+    save(m, after, size);
+    run(m, WARM_FRAMES);
+    CHECK_EQ_U64(cogmaster_state_load_older(m, old_bytes, size), COGMASTER_STATUS_OK);
+    save(m, again, size);
+    CHECK(memcmp(after, again, size) == 0);
+    cogmaster_destroy(m);
+}
+
+static cogmaster_battery battery(const cogmaster *m)
+{
+    cogmaster_battery b;
+    memset(&b, 0, sizeof b);
+    b.size = (uint32_t)sizeof b;
+    CHECK_EQ_U64(cogmaster_get_battery(m, &b), COGMASTER_STATUS_OK);
+    return b;
+}
+
+/* The only fixture with a battery has no state from the released library, so this one is saved
+   here and restamped to the oldest revision. */
+static void battery_rows(const char *fixtures)
+{
+    static uint8_t span[SPAN_CAP];
+    size_t rom_size = read_file(fixtures, "battery.sms", rom, sizeof rom);
+    if (rom_size == 0u) {
+        return;
+    }
+    cogmaster_media media = default_media(rom, rom_size);
+    cogmaster *m = make(&media);
+    run(m, WARM_FRAMES);
+    size_t size = cogmaster_state_size(m);
+    cogmaster_battery b = battery(m);
+    CHECK(b.length > 0u && b.length <= sizeof span);
+    if (b.length == 0u || b.length > sizeof span) {
+        cogmaster_destroy(m);
+        return;
+    }
+    memcpy(span, b.data, b.length);
+    save(m, old_bytes, size);
+
+    /* Change byte 0 of the battery span through the guest bus. */
+    cogmaster__bus_write(m, 0xFFFCu, 0x08u);
+    cogmaster__bus_write(m, 0x8000u, (uint8_t)(span[0] ^ 0xFFu));
+    b = battery(m);
+    CHECK_EQ_HEX(b.data[0], span[0] ^ 0xFFu);
+    uint64_t generation = b.generation;
+
+    refused("battery, revision below the oldest", m,
+            restamped(old_bytes, size, 16u, 4u, COGMASTER_STATE_OLDEST_BEHAVIOUR - 1u), size,
+            COGMASTER_STATUS_ERR_STATE_VERSION);
+    const uint8_t *buf =
+        restamped(old_bytes, size, 16u, 4u, (uint32_t)COGMASTER_STATE_OLDEST_BEHAVIOUR);
+    bad[size - 1u] ^= 1u;
+    refused("battery, body byte", m, buf, size, COGMASTER_STATUS_ERR_STATE_CORRUPT);
+    bad[size - 1u] ^= 1u;
+    CHECK_EQ_U64(cogmaster_state_check(m, buf, size, NULL), COGMASTER_STATUS_OK);
+    b = battery(m);
+    CHECK_EQ_HEX(b.data[0], span[0] ^ 0xFFu);
+    CHECK_EQ_U64(b.generation, generation);
+
+    CHECK_EQ_U64(cogmaster_state_load_older(m, buf, size), COGMASTER_STATUS_OK);
+    b = battery(m);
+    CHECK(memcmp(b.data, span, b.length) == 0);
+    CHECK_EQ_U64(b.generation, generation + 1u);
+    cogmaster_destroy(m);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 4) {
@@ -252,6 +501,9 @@ int main(int argc, char **argv)
         older(&old_sms, argv[2], argv[3]);
     } else if (strcmp(argv[1], "older_gg") == 0) {
         older(&old_gg, argv[2], argv[3]);
+    } else if (strcmp(argv[1], "older_refusals") == 0) {
+        revision_rows(argv[2], argv[3]);
+        battery_rows(argv[3]);
     } else {
         fprintf(stderr, "cogmaster-test-state-older: unknown case %s\n", argv[1]);
         check_failures++;

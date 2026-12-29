@@ -86,8 +86,9 @@ set_target_properties(cogmaster-test-state-older PROPERTIES
 cogmaster_warnings(cogmaster-test-state-older)
 
 # Fault prevented: a state a released library wrote being refused, or continuing differently,
-# after an update that kept the state format; and the strict load starting to accept it.
-foreach(case IN ITEMS older_sms older_gg)
+# after an update that kept the state format; the strict load starting to accept it; and a state
+# the older load or the check should refuse being taken, or a refusal changing the instance.
+foreach(case IN ITEMS older_sms older_gg older_refusals)
   # Timeout: 10 s floor; new test, no runs yet.
   cogmaster_add_test(NAME core.state.${case}
     COMMAND cogmaster-test-state-older ${case} ${COGMASTER_OLD_STATES_DIR}

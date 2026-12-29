@@ -203,6 +203,7 @@ core.state.legacy_roundtrip	core,portable
 core.state.legacy_sprite_bounds	core,portable
 core.state.mapper	core,portable
 core.state.older_gg	core,portable
+core.state.older_refusals	core,portable
 core.state.older_sms	core,portable
 core.state.public_roundtrip	core,portable
 core.state.record_sweep	core,portable
