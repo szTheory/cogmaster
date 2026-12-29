@@ -166,6 +166,7 @@ struct cogmaster__cart {
     uint32_t board;     /* COGMASTER__BOARD_*, 0 for the test card */
     uint32_t sg_window; /* COGMASTER__SG_WINDOW_*, 0 when no SG-1000 RAM window is mapped */
     uint32_t persistence, persistent_size, persistence_geometry;
+    uint32_t assumed; /* the persistent span is a guess the host asked for */
     uint64_t generation;
 };
 
@@ -1042,6 +1043,9 @@ cogmaster_status cogmaster__bios_copy(cogmaster *m, const uint8_t *image, size_t
 /* Frees the instance's BIOS image, if any, and installs b (which may be empty). */
 void cogmaster__bios_install(cogmaster *m, const struct cogmaster__bios *b);
 uint32_t cogmaster__battery_length(const cogmaster *m);
+/* Marks probe as a 32 KiB battery when it is an unidentified image on the Sega board of a Master
+   System or Game Gear, and returns 1; otherwise changes nothing and returns 0. */
+int cogmaster__battery_assume(cogmaster_cart_info *probe, uint32_t machine);
 void cogmaster__battery_write(cogmaster *m, uint32_t offset, uint8_t value);
 
 /* The 93C46. reset gives the powered-up chip: writes disabled, idle, chip select
