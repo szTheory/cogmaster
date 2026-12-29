@@ -140,7 +140,9 @@ cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
+cart.seojin.disabled	cart,portable
 cart.seojin.load	cart,portable
+cart.seojin.older_state	cart,portable
 cart.sg_board	cart,portable
 cart.terebi.latch	cart,portable
 cart.terebi.map	cart,portable

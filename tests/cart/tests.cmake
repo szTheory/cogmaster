@@ -118,6 +118,16 @@ cogmaster_warnings(cogmaster-test-seojin)
 # Timeout: 30 s floor; the body is 512 KiB, so the probe hash is linear over it.
 cogmaster_add_test(NAME cart.seojin.load COMMAND cogmaster-test-seojin load
   LABELS cart portable TIMEOUT 30)
+# Fault prevented: a disabled cartridge's board taking the $FFFD-$FFFF writes that page a full-size
+# BIOS or latching its $FFF0 game select, or an enabled or Game Gear board that stops latching.
+# Timeout: 30 s floor; the body is 512 KiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.seojin.disabled COMMAND cogmaster-test-seojin disabled
+  LABELS cart portable TIMEOUT 30)
+# Fault prevented: the strict load taking a state of the revision before the board's decode moved,
+# a refused load that changes the instance, or an older load that refuses or loses the game select.
+# Timeout: 30 s floor; the body is 512 KiB, so the probe hash is linear over it.
+cogmaster_add_test(NAME cart.seojin.older_state COMMAND cogmaster-test-seojin older_state
+  LABELS cart portable TIMEOUT 30)
 
 # The Korean 188-in-1 board, identified by its $2000-$3FFF store sites: a constructed 1 MiB body
 # loads on the SMS, one base register pages the four windows above $4000 from the shared formula
