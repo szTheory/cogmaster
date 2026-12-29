@@ -316,8 +316,10 @@ the strict `cogmaster_state_load` during rollback netplay, over the size `cogmas
 `cogmaster_get_system_ram` backs the `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the
 frozen behaviour, the format-20 and behaviour-34 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
-names. State bytes are refused when the format or behaviour revision differs; battery saves are raw bytes
-and survive a revision change.
+names. Both state loads refuse another format. `cogmaster_state_load` also refuses another behaviour
+revision, and `cogmaster_state_load_older` takes those from the floor up
+([Updates and old states](states.md#updates-and-old-states)). Battery saves are raw bytes and survive a
+revision change.
 
 ## Machine profiles
 

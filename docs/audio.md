@@ -106,8 +106,8 @@ have none. `cogmaster_media.fm` chooses it at load:
 A value above ON also returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`, and a refused load changes nothing.
 `cogmaster_info.fm` reports the resolved choice, `COGMASTER_FM_ON` or `COGMASTER_FM_OFF`, never AUTO. An
 export Master System with `COGMASTER_FM_ON` is the way to exercise the unit's detection routine; a game cannot
-tell it from the Japanese console. The unit is fixed for the life of a load, and a saved state loads only into
-an instance with the same choice.
+tell it from the Japanese console. The unit is fixed for the life of a load, and neither state load takes a
+state into an instance with another choice.
 
 The libretro core's option `cogmaster_fm` (Automatic, Off, On; reload content) sets `cogmaster_media.fm` at load
 to AUTO, OFF or ON. On with Game Gear content is read as Automatic, so the content loads without a unit. The core

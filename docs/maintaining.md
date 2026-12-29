@@ -27,7 +27,9 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
 6. `publish` runs `scripts/publish.sh` on the draft, found by its release ID:
    - `prepare`: `version.txt`, `.release-please-manifest.json` and the tag agree, then exactly the 18 zips,
      every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
-   - `upload`, then `actions/attest` over `SHA256SUMS`, three attempts with 15 s and 30 s backoff;
+   - `upload`, then `notes`, which adds the two state lines to the draft's body and fails rather than guess them
+     (their rules are in [states.md](states.md#updates-and-old-states));
+   - `actions/attest` over `SHA256SUMS`, three attempts with 15 s and 30 s backoff;
    - `attested`: each zip's attestation verifies from `refs/heads/main`, and a copy with one byte flipped does not;
    - the assembled core loads against its own info;
    - publish the draft as a prerelease that is never latest;
@@ -56,8 +58,8 @@ A push to `main`, the weekly schedule or a manual dispatch runs every publish st
 - `rehearsal` checks that the App is configured (it fails naming `COGMASTER_APP_CLIENT_ID` and
   `COGMASTER_APP_PRIVATE_KEY` otherwise), mints the App token, gathers the six build legs' archives (two Linux,
   four platform) from the run's commit, and runs `prepare`, `rehearsal-create rehearsal-<run id>-<attempt>`,
-  `upload`, `actions/attest` with the same three-attempt retry, `attested`, a publish as a prerelease that is
-  never latest, and `verify`;
+  `upload`, `notes`, `actions/attest` with the same three-attempt retry, `attested`, a publish as a prerelease
+  that is never latest, and `verify`;
 - `cleanup` runs whatever the rehearsal did, once it started, and deletes the release and its tag.
 
 It never runs on a pull request: the Linux-only pull-request build has no platform archives, and `prepare`
