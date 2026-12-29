@@ -422,7 +422,8 @@ cogmaster_add_test(NAME policy.publish.names_literal
 # missing, extra, empty or half-made asset, which the next step would publish for good. A fake gh keeps the assets as
 # JSON, applies upload's own --jq filter with real jq, refuses a name that is already there as GitHub does, and fails
 # the named POST as the case asks. It logs every POST and DELETE.
-# Timeout: 180 s; new test, no hosted run yet, and each of its seven uploads starts a fake gh per API call.
+# Timeout: 360 s; 2 x 174.01 s, slowest of 2 runs, run 52600075187: windows-arm64 starts a process slowly, and each
+# of the seven uploads starts a fake gh per API call, beside policy.publish.notes, which does the same.
 set(tooling_upload ${tooling}/upload_retry)
 file(REMOVE_RECURSE ${tooling_upload})
 foreach(c IN ITEMS library runner libretro)
@@ -575,7 +576,7 @@ file(CHMOD ${tooling_upload}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EX
 file(CONFIGURE OUTPUT ${tooling_upload}/run.sh CONTENT "${tooling_upload_run}" @ONLY NEWLINE_STYLE UNIX)
 cogmaster_add_test(NAME policy.publish.upload_retry
   COMMAND ${tooling_sh} ${tooling_upload}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_upload}
-  LABELS policy TIMEOUT 180)
+  LABELS policy TIMEOUT 360)
 
 # Fault prevented: a release whose notes omit or guess the behaviour revision or who loads older states, so a host
 # learns of a lost state only after updating. A copy of publish.sh runs in a scratch tree with a crafted header per
@@ -584,7 +585,8 @@ cogmaster_add_test(NAME policy.publish.upload_retry
 # draft, a prerelease, another shape of tag, a higher release and v9.2.0, which sorts after it as text, all carry
 # state format 99. As GitHub does, the fake leaves a draft untagged after an edit that sends no tag_name, which
 # publishing would then make permanent.
-# Timeout: 180 s; new test, no hosted run yet, and each run of notes starts a fake gh per API call.
+# Timeout: 300 s; 2 x 135.66 s, slowest of 2 runs, run 52602597456: windows-arm64, where each run of notes starts
+# a fake gh per API call.
 set(tooling_notes ${tooling}/notes)
 file(REMOVE_RECURSE ${tooling_notes})
 set(tooling_notes_gh [=[
@@ -814,7 +816,7 @@ file(CHMOD ${tooling_notes}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXE
 file(CONFIGURE OUTPUT ${tooling_notes}/run.sh CONTENT "${tooling_notes_run}" @ONLY NEWLINE_STYLE UNIX)
 cogmaster_add_test(NAME policy.publish.notes
   COMMAND ${tooling_sh} ${tooling_notes}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_notes}
-  LABELS policy TIMEOUT 180)
+  LABELS policy TIMEOUT 300)
 
 # Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
 # input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
