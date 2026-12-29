@@ -46,7 +46,9 @@ target_include_directories(cogmaster-test-battery PRIVATE ${PROJECT_SOURCE_DIR}/
 target_link_libraries(cogmaster-test-battery PRIVATE cogmaster::cogmaster)
 set_target_properties(cogmaster-test-battery PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 cogmaster_warnings(cogmaster-test-battery)
-foreach(case IN ITEMS spans generation excluded fixture import continuation)
+# battery.assumed: a host that opted in loses a game's save on an unidentified cartridge, or a
+# host that did not gets a span it never asked for.
+foreach(case IN ITEMS spans generation excluded fixture import continuation assumed)
   set(args ${case})
   if(case STREQUAL "fixture" OR case STREQUAL "continuation")
     list(APPEND args ${PROJECT_BINARY_DIR}/fixtures/battery.sms)

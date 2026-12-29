@@ -719,7 +719,12 @@ _Static_assert(offsetof(cogmaster_media, reserved3) == 52, "media.reserved3");
 _Static_assert(offsetof(cogmaster_media, bios) == (COGMASTER__P == 8 ? 56 : 32), "media.bios");
 _Static_assert(offsetof(cogmaster_media, bios_size) == (COGMASTER__P == 8 ? 64 : 36),
                "media.bios_size");
-_Static_assert(sizeof(cogmaster_media) == (COGMASTER__P == 8 ? 72 : 40), "media size");
+_Static_assert(offsetof(cogmaster_media, unidentified_battery) == (COGMASTER__P == 8 ? 72 : 40),
+               "media.unidentified_battery");
+#if UINTPTR_MAX > UINT32_MAX
+_Static_assert(offsetof(cogmaster_media, reserved4) == 76, "media.reserved4");
+#endif
+_Static_assert(sizeof(cogmaster_media) == (COGMASTER__P == 8 ? 80 : 44), "media size");
 
 _Static_assert(offsetof(cogmaster_info, size) == 0, "info.size");
 _Static_assert(offsetof(cogmaster_info, machine) == 4, "info.machine");

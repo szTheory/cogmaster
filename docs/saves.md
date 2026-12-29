@@ -15,6 +15,8 @@ resets until the next successful load or destruction. Fresh bytes are FF. `COGMA
 means known nonbattery content (including the test card); `COGMASTER_BATTERY_UNKNOWN` means
 unidentified persistence; `COGMASTER_BATTERY_UNSUPPORTED` means known battery with unsupported
 geometry. These three expose NULL, zero length and zero generation, never guessed storage.
+`COGMASTER_BATTERY_ASSUMED` marks a span the host asked for on a cartridge the table does not identify: a
+guess, not a fact.
 
 The uint64 generation starts at zero and increments once modulo 2^64 per CPU-mapped persistent
 write, including a same-value write. Reads, mapper register writes, disabled cartridge writes,

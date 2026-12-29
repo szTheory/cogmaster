@@ -342,12 +342,94 @@ static void continuation(cogmaster *m, const char *path)
     }
 }
 
+/* DI; LD SP,$DFF0; open cartridge RAM bank 0; add one to byte $8000 and copy the result to
+   $C000; open bank 1; write $5A to $8000; loop. The image has no ROM header and no store site
+   of another board's registers, so it probes as an unidentified Sega board. */
+static const uint8_t guest[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x08, 0x32, 0xFC, 0xFF, 0x3A, 0x00,
+                                0x80, 0x3C, 0x32, 0x00, 0x80, 0x32, 0x00, 0xC0, 0x3E, 0x0C, 0x32,
+                                0xFC, 0xFF, 0x3E, 0x5A, 0x32, 0x00, 0x80, 0x18, 0xFE};
+static void build_guest(void)
+{
+    memset(image, 0, sizeof image);
+    memcpy(image, guest, sizeof guest);
+}
+static cogmaster_media guest_media(uint32_t profile, uint32_t opted)
+{
+    cogmaster_media media = {0};
+    media.size = sizeof media;
+    media.machine = profile;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.unidentified_battery = opted;
+    return media;
+}
+static void load_guest(cogmaster *m, uint32_t profile, uint32_t opted)
+{
+    cogmaster_media media = guest_media(profile, opted);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+}
+static void two_frames(cogmaster *m)
+{
+    for (uint32_t i = 0; i < 2u; i++)
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+}
+static void assumed(cogmaster *m)
+{
+    build_guest();
+    cogmaster_cart_info info = {0};
+    info.size = sizeof info;
+    CHECK_EQ_U64(cogmaster_probe(image, sizeof image, &info), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(info.identified, 0u);
+    CHECK_EQ_U64(info.board, COGMASTER_BOARD_SEGA);
+
+    load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+    cogmaster_battery b = battery(m);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_ASSUMED);
+    CHECK_EQ_U64(b.length, 32768u);
+    CHECK_EQ_U64(b.generation, 0u);
+    CHECK(b.data != NULL);
+    if (b.data == NULL || b.length != 32768u)
+        return;
+    for (uint32_t i = 0; i < b.length; i++)
+        CHECK_EQ_HEX(b.data[i], 0xffu);
+    two_frames(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xc000u), 0x00u);
+    CHECK_EQ_HEX(b.data[0], 0x00u);
+    CHECK_EQ_HEX(b.data[16384], 0x5au);
+    CHECK(battery(m).generation > 0u);
+    memcpy(raw, b.data, b.length);
+
+    /* The host stores the span and imports it into a new instance; the game reads it. */
+    cogmaster *again = machine();
+    load_guest(again, COGMASTER_MACHINE_SMS2, 1u);
+    CHECK_EQ_U64(cogmaster_import_battery(again, raw, 32768u), COGMASTER_STATUS_OK);
+    two_frames(again);
+    CHECK_EQ_HEX(cogmaster_peek(again, COGMASTER_SPACE_BUS, 0xc000u), 0x01u);
+    b = battery(again);
+    CHECK(b.data != NULL);
+    if (b.data != NULL)
+        CHECK_EQ_HEX(b.data[0], 0x01u);
+    cogmaster_destroy(again);
+
+    /* A host that did not ask sees no span, and cartridge RAM still starts at 00. */
+    load_guest(m, COGMASTER_MACHINE_SMS2, 0u);
+    b = battery(m);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_UNKNOWN);
+    CHECK(b.data == NULL);
+    CHECK_EQ_U64(b.length, 0u);
+    CHECK_EQ_U64(cogmaster_import_battery(m, raw, 32768u), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+    two_frames(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xc000u), 0x01u);
+}
+
 int main(int argc, char **argv)
 {
     cogmaster *m = machine();
     CHECK_EQ_U64(cogmaster_import_battery(m, NULL, 0u), COGMASTER_STATUS_ERR_NO_CONTENT);
     if (argc == 3 && strcmp(argv[1], "continuation") == 0)
         continuation(m, argv[2]);
+    else if (argc == 2 && strcmp(argv[1], "assumed") == 0)
+        assumed(m);
     else if (argc == 3)
         fixture(m, argv[2]);
     else if (argc == 2 && strcmp(argv[1], "import") == 0)

@@ -709,7 +709,7 @@ static void test_load_ownership(void)
     /* A size tag that does not reach the end of bios_size reads both fields as absent, even with
        a good pair over the old tail padding; the whole struct reads them. */
     const uint32_t tag_old = sizeof(void *) == 8u ? 56u : 32u;
-    const uint32_t tag_full = (uint32_t)sizeof(cogmaster_media);
+    const uint32_t tag_full = (uint32_t)(offsetof(cogmaster_media, bios_size) + sizeof(size_t));
     const uint32_t tag_ptr = (uint32_t)offsetof(cogmaster_media, bios_size);
     const uint32_t tags[] = {tag_old, tag_ptr, tag_full - 1u, tag_full};
     for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++) {

@@ -321,3 +321,11 @@ target_link_libraries(cogmaster-test-api-v27 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v27)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v27 COMMAND cogmaster-test-api-v27 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the battery opt-in or the assumed knowledge value going unpinned, so a host
+# built against this header cannot ask for a save span or tell a guess from a fact.
+add_executable(cogmaster-test-api-v28 ${PROJECT_SOURCE_DIR}/tests/api/v28.c)
+target_link_libraries(cogmaster-test-api-v28 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v28)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v28 COMMAND cogmaster-test-api-v28 LABELS abi portable TIMEOUT 10)
