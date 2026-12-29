@@ -127,7 +127,7 @@ first-match tie-break are in [cheats.md](cheats.md). The in-tree hosts spell an 
 eight digits, because a bare eight-digit string stays Pro Action Replay; an embedder that decodes its own strings
 supplies `kind` and need not adopt the prefix.
 
-Whole structs: `cogmaster_media` is 72 bytes (40 on 32-bit, `fm` at 28) and `cogmaster_info` is 80.
+Whole structs: `cogmaster_media` is 80 bytes (44 on 32-bit, `fm` at 28) and `cogmaster_info` is 80.
 
 Fields are fixed-width integers and pointers; enumerations travel as `uint32_t` and zero is the default of every
 input field. Statuses, constants and fields are only ever appended.
@@ -195,6 +195,9 @@ Master System image, are read only when the size tag covers `bios_size`, and are
 `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE`; only the SG-1000 family returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The library copies it through your allocator, frees it on a later load and on
 destroy, and keeps it across a reset; both state loads refuse a state saved under another boot mode or BIOS. See the
 BIOS guide, `docs/bios.md`. Each `load` restarts the frame count and clears the fault record.
+
+`cogmaster_media.unidentified_battery` set to 1 asks for a save span on a cartridge the table does not identify:
+see [Unidentified cartridges](saves.md#unidentified-cartridges).
 
 `cogmaster_run_frame` runs one frame: 262 lines, 179,208 ticks of the 315/88 MHz × 3 (about 10,738,636 Hz) tick clock, on NTSC, and
 313 lines, 214,092 ticks on PAL. A Master System PAL frame runs on the 10,640,684.8 Hz (53,203,424 / 5) clock, 49.70146 Hz;
@@ -385,7 +388,7 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_NO_MEMORY` | 3 | `alloc` returned NULL in `cogmaster_create` (`*out` is left as it was) or in `cogmaster_load` |
 | `COGMASTER_STATUS_ERR_BUFFER_TOO_SMALL` | 4 | `pitch_bytes` is below `w × 2` for the rectangle requested |
 | `COGMASTER_STATUS_ERR_NO_CONTENT` | 5 | `cogmaster_run_frame`, `cogmaster_get_frame`, `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace` or `cogmaster_reset` before a successful `cogmaster_load` |
-| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` or `COGMASTER_MACHINE_SC3000` with FM on, a BIOS or Game Gear video; or the image is the Megacart or MkII Multicart board and the machine is not `COGMASTER_MACHINE_SC3000` |
+| `COGMASTER_STATUS_ERR_PROFILE_REJECTED` | 6 | `cogmaster_media.machine`, `region` or `tv` is not one of its `COGMASTER_MACHINE_*`, `COGMASTER_REGION_*` or `COGMASTER_TV_*` values, `unidentified_battery` is above 1, or the profile was never made: `COGMASTER_TV_PAL` with `COGMASTER_MACHINE_GG` or with `COGMASTER_REGION_JAPAN`, or `COGMASTER_MACHINE_SG1000` or `COGMASTER_MACHINE_SC3000` with FM on, a BIOS or Game Gear video; or the image is the Megacart or MkII Multicart board and the machine is not `COGMASTER_MACHINE_SC3000` |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is over 1 MiB but not exactly 2 or 4 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
@@ -447,7 +450,8 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `cogmaster_allocator` (`alloc`, `free`, `user`), `cogmaster_config` (`size`, `allocator`, `trace_records`, `reserved`), `cogmaster_versions`
 (`size`, `library_major`, `library_minor`, `library_patch`, `api`, `abi`, `behaviour`, `state`,
 `state_oldest_behaviour`),
-`cogmaster_media` (`size`, `image`, `image_size`, `machine`, `region`, `tv`, `video_mode`, `reserved2`, `fm`), `cogmaster_info` (`size`, `machine`,
+`cogmaster_media` (`size`, `image`, `image_size`, `machine`, `region`, `tv`, `video_mode`, `reserved2`, `fm`,
+`unidentified_battery`, `reserved4`), `cogmaster_info` (`size`, `machine`,
 `crop_w`, `crop_h`, `field_w`, `field_h`, `max_w`, `max_h`, `fps_num`, `fps_den`, `par_num`, `par_den`, `region`,
 `tv`, `video_mode`, `audio_channels`, `fm`, `bios_size`), `cogmaster_frame`
 (`size`, `pixels`, `pitch_bytes`, `flags`, `x`, `y`, `w`, `h`, `field_h`, `backdrop_rgb444`),

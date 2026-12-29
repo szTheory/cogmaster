@@ -228,6 +228,8 @@ generation counter does not: it is not in the blob. On apply it advances once on
 battery span differs from the bytes it replaces. A host that compares generations therefore flushes the
 restored bytes, while a rewind that restores identical bytes does not rewrite the save file every frame.
 See [saves.md](saves.md) for the generation rules.
+States load across `cogmaster_media.unidentified_battery` in both directions, and loading a state made without it
+into an instance that set it can advance the generation once with no game write.
 
 A state from another behaviour revision loads only as [Updates and old states](#updates-and-old-states) says.
 Battery saves are raw persistent bytes with no format or revision in them, so a behaviour revision that changes
@@ -275,7 +277,8 @@ header does not know stays at the zero you wrote.
   and `COGMASTER_BOARD_KOREAN_188`; API 25 adds `COGMASTER_BOARD_MULTICART`; API 26 adds
   `COGMASTER_BOARD_CARDCATCHER`, `COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and
   `COGMASTER_BOARD_TEREBI`; API 27 adds `cogmaster_state_load_older`, `cogmaster_state_check`,
-  `COGMASTER_STATE_OLDEST_BEHAVIOUR` and `cogmaster_versions.state_oldest_behaviour`. See
+  `COGMASTER_STATE_OLDEST_BEHAVIOUR` and `cogmaster_versions.state_oldest_behaviour`; API 28 adds
+  `cogmaster_media.unidentified_battery` and `COGMASTER_BATTERY_ASSUMED`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.

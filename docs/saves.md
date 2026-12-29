@@ -14,9 +14,9 @@ RAM is enabled. Its writable pointer and length stay fixed through frames, SOFT 
 resets until the next successful load or destruction. Fresh bytes are FF. `COGMASTER_BATTERY_NONE`
 means known nonbattery content (including the test card); `COGMASTER_BATTERY_UNKNOWN` means
 unidentified persistence; `COGMASTER_BATTERY_UNSUPPORTED` means known battery with unsupported
-geometry. These three expose NULL, zero length and zero generation, never guessed storage.
-`COGMASTER_BATTERY_ASSUMED` marks a span the host asked for on a cartridge the table does not identify: a
-guess, not a fact.
+geometry. These three expose NULL, zero length and zero generation. Storage is guessed only when a host
+asks, for the cartridges in [Unidentified cartridges](#unidentified-cartridges), and it is then reported as
+`COGMASTER_BATTERY_ASSUMED`.
 
 The uint64 generation starts at zero and increments once modulo 2^64 per CPU-mapped persistent
 write, including a same-value write. Reads, mapper register writes, disabled cartridge writes,
@@ -96,6 +96,35 @@ guard the claim: for the 32 KiB battery fixture, the 128-byte EEPROM fixture and
 cartridge, the span the module exports equals the library's battery length (32768, 128 and
 NULL with zero). RetroArch decides how a differently sized `.srm` loads; only the runner
 refuses a layout that is not its own.
+
+## Unidentified cartridges
+
+A cartridge the table does not identify, such as a homebrew game or a translation, reports
+`COGMASTER_BATTERY_UNKNOWN`, and what it saves is lost when it is unloaded. A host can ask for a span for it:
+set `cogmaster_media.unidentified_battery` to 1 before `cogmaster_load`. It is 0 by default, a size tag that
+does not cover it reads as 0, and a value above 1 returns `COGMASTER_STATUS_ERR_PROFILE_REJECTED`. The runner
+and the RetroArch core do not set it.
+
+It covers an image the table does not identify that runs on the Sega mapper on a Master System or Game Gear.
+Anywhere else it changes nothing, and the host reads the knowledge value to learn which case it has. It does
+not cover an identified cartridge, another board, the SG-1000 or SC-3000, or an unidentified image of 48 KiB or
+less that runs with no mapper, which has no cartridge RAM at all. An EEPROM game the table does not know gets a
+span that never holds its save: no chip is emulated for it, and only the bytes it writes to `$8000` to drive
+one land there.
+
+The span is always 32 KiB, starts as FF and is reported as `COGMASTER_BATTERY_ASSUMED`, so a host that persists
+only `COGMASTER_BATTERY_KNOWN` does not persist it. Treat it like a known span otherwise:
+
+- Write the file when the generation moves. A state load can move it with no game write, so a file can appear
+  for a game that never saved.
+- Name the file from your own content hash. The `sha1` of `cogmaster_probe` is empty for these images, and a
+  changed image gets a new name, so its old save does not follow it.
+- A later release may identify the image and give it a smaller span, and `cogmaster_import_battery` then
+  returns `COGMASTER_STATUS_ERR_SAVE_SIZE`. Keep the original file and do not trim it: the game may have stored
+  data in an upper part that the smaller RAM mirrors.
+
+An older library has no such field: a newer host that sets it gets `COGMASTER_STATUS_ERR_STRUCT_SIZE` from
+`cogmaster_load`, and can load again with the field 0.
 
 ## 93C46 EEPROM
 

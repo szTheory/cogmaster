@@ -312,7 +312,8 @@ API 24 appends `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN` and `COGMASTE
 API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARDCATCHER`,
 `COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and `COGMASTER_BOARD_TEREBI`. API 27 appends
 `cogmaster_state_load_older`, `cogmaster_state_check`, `COGMASTER_STATE_OLDEST_BEHAVIOUR` and
-`cogmaster_versions.state_oldest_behaviour`.
+`cogmaster_versions.state_oldest_behaviour`. API 28 appends `cogmaster_media.unidentified_battery` and
+`COGMASTER_BATTERY_ASSUMED` ([saves.md](saves.md#unidentified-cartridges)).
 `retro_serialize` calls `cogmaster_state_save`, and `retro_unserialize` calls `cogmaster_state_load_older`, or
 the strict `cogmaster_state_load` during rollback netplay, over the size `cogmaster_state_size` reports.
 `cogmaster_get_system_ram` backs the `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the
