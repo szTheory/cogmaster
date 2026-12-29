@@ -199,6 +199,7 @@ core.state.fault_table	core,portable
 core.state.fork	core,portable
 core.state.frame_counter	core,portable
 core.state.layout_matrix	core,portable
+core.state.layout_pin	core,portable
 core.state.legacy_roundtrip	core,portable
 core.state.legacy_sprite_bounds	core,portable
 core.state.mapper	core,portable
