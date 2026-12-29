@@ -491,6 +491,35 @@ static void battery_rows(const char *fixtures)
     cogmaster_destroy(m);
 }
 
+/* The first release with the Megacart left $C000-$FFFF to the console's RAM; the next one, at the
+   same behaviour revision, gave it to the cartridge's. A state of the first holds the game's
+   variables where this library never reads them, and a nonzero byte there is what tells. */
+static void megacart_rows(void)
+{
+    const size_t image_size = 4194304u;
+    uint8_t *image = (uint8_t *)malloc(image_size);
+    CHECK(image != NULL);
+    if (image == NULL) {
+        return;
+    }
+    memset(image, 0xFF, image_size);
+    cogmaster_media media = default_media(image, image_size);
+    media.machine = COGMASTER_MACHINE_SC3000;
+    cogmaster *m = make(&media);
+    run(m, WARM_FRAMES);
+    size_t size = cogmaster_state_size(m);
+    CHECK(size <= sizeof old_bytes);
+    save(m, old_bytes, size);
+    size_t ram = field_offset(m, "ram");
+    const uint8_t *buf = restamped(old_bytes, size, 16u, 4u, 31u);
+    CHECK_EQ_U64(cogmaster_state_load_older(m, buf, size), COGMASTER_STATUS_OK);
+    memcpy(again, bad, size);
+    refused("Megacart, console RAM in use", m, restamped(again, size, ram + 5u, 1u, 0xABu), size,
+            COGMASTER_STATUS_ERR_STATE_CORRUPT);
+    cogmaster_destroy(m);
+    free(image);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 4) {
@@ -504,6 +533,7 @@ int main(int argc, char **argv)
     } else if (strcmp(argv[1], "older_refusals") == 0) {
         revision_rows(argv[2], argv[3]);
         battery_rows(argv[3]);
+        megacart_rows();
     } else {
         fprintf(stderr, "cogmaster-test-state-older: unknown case %s\n", argv[1]);
         check_failures++;
