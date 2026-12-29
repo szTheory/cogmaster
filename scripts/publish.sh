@@ -1,7 +1,8 @@
 #!/bin/sh
 # Publish steps shared by the release and its rehearsal, each safe to re-run:
 #   publish.sh prepare DIR                 exactly the 18 zips, one commit; SHA256SUMS
-#   publish.sh upload TAG RELEASE_ID DIR   upload to that release, replacing
+#   publish.sh upload TAG RELEASE_ID DIR   upload to that release, replacing; three tries an asset,
+#                                          UPLOAD_RETRY_DELAY seconds apart (default 10)
 #   publish.sh attested DIR                attestations verify; tampered copies do not
 #   publish.sh verify TAG DIR              attested, then the published release
 #   publish.sh rehearsal-create TAG        a draft prerelease at EXPECTED_SHA; prints its ID
@@ -77,20 +78,37 @@ prepare() {
   echo "publish: 18 archives from $EXPECTED_SHA; SHA256SUMS written"
 }
 
-# By release ID, because a draft cannot be looked up by its tag; an asset
-# already there is replaced.
+# One try at one asset: RELEASE_ID NAME FILE. A failed POST can leave a half-made asset whose
+# name GitHub then refuses, so each try lists again and deletes that name first. Each step
+# returns on failure itself, because set -e is off in a function used as a condition.
+upload_once() {
+  ids=$(gh api "repos/$REPO/releases/$1/assets?per_page=100" --jq ".[] | select(.name == \"$2\") | .id") || return 1
+  for id in $ids; do
+    gh api -X DELETE "repos/$REPO/releases/assets/$id" > /dev/null || return 1
+  done
+  gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$1/assets?name=$2" \
+    -H 'Content-Type: application/octet-stream' --input "$3" > /dev/null
+}
+
+# By release ID, because a draft cannot be looked up by its tag; an asset already there is
+# replaced. It ends by reading the release back, so publishing never follows an incomplete set.
 upload() {
   found=$(gh api "repos/$REPO/releases/$2" --jq .tag_name)
   [ "$found" = "$1" ] || fail "release $2 is $found, not $1"
-  old=$(gh api "repos/$REPO/releases/$2/assets?per_page=100" --jq '.[] | "\(.id) \(.name)"')
   for n in $(names) SHA256SUMS; do
-    for id in $(printf '%s\n' "$old" | awk -v n="$n" '$2 == n { print $1 }'); do
-      gh api -X DELETE "repos/$REPO/releases/assets/$id" > /dev/null
+    try=1
+    until upload_once "$2" "$n" "$3/$n"; do
+      [ "$try" -lt 3 ] || fail "cannot upload $n"
+      try=$((try + 1))
+      sleep "${UPLOAD_RETRY_DELAY:-10}"
     done
-    gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$2/assets?name=$n" \
-      -H 'Content-Type: application/octet-stream' --input "$3/$n" > /dev/null || fail "cannot upload $n"
     echo "publish: uploaded $n"
   done
+  held=$(gh api "repos/$REPO/releases/$2/assets?per_page=100" --jq '.[] | "\(.state) \(.size) \(.name)"')
+  want=$({ names; echo SHA256SUMS; } | LC_ALL=C sort)
+  got=$(printf '%s\n' "$held" | awk '$1 == "uploaded" && $2 > 0 { print $3 }' | LC_ALL=C sort)
+  [ "$(printf '%s\n' "$held" | grep -c .)" -eq 19 ] && [ "$got" = "$want" ] ||
+    fail "release $2 does not hold exactly the 18 archives and SHA256SUMS, each uploaded and non-empty"
 }
 
 # Run before publishing too, because a published release cannot be changed.

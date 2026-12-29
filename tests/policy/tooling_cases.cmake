@@ -560,8 +560,9 @@ upload 'left half-made' starter "$once" 1
 says "$incomplete"
 
 reset
-echo '[{"id":1,"name":"stray.zip","state":"uploaded","size":1}]' > assets.json
-upload 'one asset too many' ok none 1
+# Nineteen good names beside one half-made stray: only the count of assets can refuse it.
+echo '[{"id":1,"name":"stray.zip","state":"starter","size":0}]' > assets.json
+upload 'a half-made stray' ok none 1
 says "$incomplete"
 
 [ "$fail" -ne 0 ] || echo "policy.publish.upload_retry: seven uploads, a transient failure retried and an incomplete set refused"
