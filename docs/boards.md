@@ -310,7 +310,9 @@ API 20 appends `bios_size` to `cogmaster_info`. API 21 appends `COGMASTER_MACHIN
 appends the `keys[3]` keyboard-matrix bitmap to `cogmaster_input`; API 23 appends `COGMASTER_BOARD_MEGACART`;
 API 24 appends `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN` and `COGMASTER_BOARD_KOREAN_188`;
 API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARDCATCHER`,
-`COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and `COGMASTER_BOARD_TEREBI`.
+`COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and `COGMASTER_BOARD_TEREBI`. API 27 appends
+`cogmaster_state_load_older`, `cogmaster_state_check`, `COGMASTER_STATE_OLDEST_BEHAVIOUR` and
+`cogmaster_versions.state_oldest_behaviour`.
 `retro_serialize` calls `cogmaster_state_save`, and `retro_unserialize` calls `cogmaster_state_load_older`, or
 the strict `cogmaster_state_load` during rollback netplay, over the size `cogmaster_state_size` reports.
 `cogmaster_get_system_ram` backs the `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the

@@ -61,7 +61,9 @@ It loads when all of these hold:
   saved with;
 - the library gives the image the same cartridge board and the same cartridge RAM size.
 
-v0.37.2 is the oldest release whose states are covered. Earlier releases saved another format.
+v0.37.2 is the oldest release whose states are covered. Earlier releases saved another format. One kind of
+state is the exception: v0.38.0 kept a 4 MiB Megacart game's RAM where no later release does, so its Megacart
+states are refused as corrupt.
 
 Neither load takes a state of another format, a state of a newer behaviour revision, one saved with another
 ROM, BIOS or machine profile, or one whose cartridge the library now gives another board or RAM size (a new
@@ -82,8 +84,9 @@ housekeeping. The release notes name the new floor.
 
 ### Asking first
 
-`cogmaster_state_check` returns what `cogmaster_state_load_older` would and changes nothing. With a status
-other than OK, read the revision it wrote, in this order:
+`cogmaster_state_check` returns what `cogmaster_state_load_older` would and changes nothing. Ask once the game
+is loaded: before that it returns `COGMASTER_STATUS_ERR_NO_CONTENT`, which says nothing about the state. With any
+other status than OK, read the revision it wrote, in this order:
 
 | The check reports | What it means |
 |---|---|
