@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/szTheory/cogmaster/compare/v0.44.1...v0.45.0) (2026-12-29)
+
+
+### Features
+
+* load save states from older releases ([#195](https://github.com/szTheory/cogmaster/issues/195)) ([670e990](https://github.com/szTheory/cogmaster/commit/670e990be9fdc0d0955786a04818eeabdc5695b6))
+
 ## [0.44.1](https://github.com/szTheory/cogmaster/compare/v0.44.0...v0.44.1) (2026-12-25)
 
 
