@@ -313,3 +313,11 @@ target_link_libraries(cogmaster-test-api-v26 PRIVATE cogmaster::cogmaster)
 cogmaster_warnings(cogmaster-test-api-v26)
 # Timeout: 10 s provisional floor; no measured run yet.
 cogmaster_add_test(NAME abi.api_v26 COMMAND cogmaster-test-api-v26 LABELS abi portable TIMEOUT 10)
+
+# Fault prevented: the older-state load or its oldest revision going unpinned, so a host built
+# against this header cannot keep a player's states across an update.
+add_executable(cogmaster-test-api-v27 ${PROJECT_SOURCE_DIR}/tests/api/v27.c)
+target_link_libraries(cogmaster-test-api-v27 PRIVATE cogmaster::cogmaster)
+cogmaster_warnings(cogmaster-test-api-v27)
+# Timeout: 10 s provisional floor; no measured run yet.
+cogmaster_add_test(NAME abi.api_v27 COMMAND cogmaster-test-api-v27 LABELS abi portable TIMEOUT 10)

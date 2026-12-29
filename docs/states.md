@@ -17,6 +17,9 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
   `COGMASTER_STATUS_ERR_ARGUMENT`; a save before a load returns `COGMASTER_STATUS_ERR_NO_CONTENT`.
 - `cogmaster_state_load(cogmaster *m, const void *buf, size_t size)` requires exactly the state size,
   validates every field and only then applies. A refused load leaves the instance byte-identical.
+- `cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size)` (API 27) is the same load, and
+  also takes a state of this state format whose behaviour revision is `COGMASTER_STATE_OLDEST_BEHAVIOUR` or
+  later. Play continues from it under the current behaviour. `cogmaster_state_load` still refuses it.
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
   RAM the CPU sees at `$C000-$FFFF`: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000 and
   2 KiB on the SC-3000, mirrored through `$FFFF`, or the 8 KiB cartridge RAM on a Dahjee B SG-1000 board, which replaces the
@@ -160,8 +163,8 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 20 pairs with behaviour revision 34. Both numbers are in the header, and a state loads only
-into the exact pair; a format or behaviour bump refuses older state bytes. Record format 20 and
+State format 20 pairs with behaviour revision 34. Both numbers are in the header, and `cogmaster_state_load`
+takes only the exact pair; a format or behaviour bump refuses older state bytes there. Record format 20 and
 behaviour 34 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
@@ -190,7 +193,8 @@ header does not know stays at the zero you wrote.
   API 23 adds `COGMASTER_BOARD_MEGACART`; API 24 adds `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN`
   and `COGMASTER_BOARD_KOREAN_188`; API 25 adds `COGMASTER_BOARD_MULTICART`; API 26 adds
   `COGMASTER_BOARD_CARDCATCHER`, `COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and
-  `COGMASTER_BOARD_TEREBI`. See
+  `COGMASTER_BOARD_TEREBI`; API 27 adds `cogmaster_state_load_older` and
+  `COGMASTER_STATE_OLDEST_BEHAVIOUR`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.

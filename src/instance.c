@@ -495,7 +495,10 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
 
 cogmaster_status cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size)
 {
-    return cogmaster_state_load(m, buf, size);
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    return cogmaster__state_restore(m, buf, size, 1, 1);
 }
 
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)
