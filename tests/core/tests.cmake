@@ -71,6 +71,45 @@ foreach(case IN ITEMS state.round_trip state.record_sweep state.rejects_header s
     LABELS core portable TIMEOUT ${state_timeout})
 endforeach()
 
+# States an older release wrote, committed compressed and unpacked here for the test.
+set(COGMASTER_OLD_STATES_DIR ${PROJECT_BINARY_DIR}/tests/old-states)
+foreach(state IN ITEMS format20-r30-lines240-sms format20-r30-boot-to-play-gg)
+  set(archive ${PROJECT_SOURCE_DIR}/tests/states/${state}.tar.xz)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${archive})
+  file(ARCHIVE_EXTRACT INPUT ${archive} DESTINATION ${COGMASTER_OLD_STATES_DIR})
+endforeach()
+add_executable(cogmaster-test-state-older ${CMAKE_CURRENT_LIST_DIR}/test_state_older.c)
+target_include_directories(cogmaster-test-state-older PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-state-older PRIVATE cogmaster::cogmaster)
+set_target_properties(cogmaster-test-state-older PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+cogmaster_warnings(cogmaster-test-state-older)
+
+# Fault prevented: a state a released library wrote being refused, or continuing differently,
+# after an update that kept the state format; the strict load starting to accept it; and a state
+# the older load or the check should refuse being taken, or a refusal changing the instance.
+foreach(case IN ITEMS older_sms older_gg older_refusals)
+  # Timeout: 10 s floor; new test, no runs yet.
+  cogmaster_add_test(NAME core.state.${case}
+    COMMAND cogmaster-test-state-older ${case} ${COGMASTER_OLD_STATES_DIR}
+            ${PROJECT_BINARY_DIR}/fixtures
+    LABELS core portable TIMEOUT 10)
+endforeach()
+
+add_executable(cogmaster-test-state-layout ${CMAKE_CURRENT_LIST_DIR}/test_state_layout.c)
+target_include_directories(cogmaster-test-state-layout PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cogmaster-test-state-layout PRIVATE cogmaster::cogmaster)
+set_target_properties(cogmaster-test-state-layout PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+cogmaster_warnings(cogmaster-test-state-layout)
+
+# Fault prevented: a saved field renamed, resized, rebounded or moved under one state format
+# number, so an older release's bytes load as something they never meant.
+# Timeout: 10 s floor; new test, no runs yet.
+cogmaster_add_test(NAME core.state.layout_pin
+  COMMAND cogmaster-test-state-layout
+  LABELS core portable TIMEOUT 10)
+
 # The frozen pixel layout's recorded matrix: a save at every frame for 600
 # frames, loaded into a fresh instance and compared with the straight run,
 # including get_frame straight after a load and before any run_frame, beside

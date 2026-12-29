@@ -841,7 +841,21 @@ bool retro_unserialize(const void *data, size_t len)
     if (data == NULL || serialize_size == 0u || len < serialize_size) {
         return false;
     }
-    return cogmaster_state_load(inst, data, serialize_size) == COGMASTER_STATUS_OK;
+    /* Rollback netplay runs both players' cores over one state, so only the strict load keeps
+       them on one behaviour revision (libretro.h, RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT).
+       Every other context, and a frontend that does not answer, is a player loading a save,
+       which may come from an older release (docs/states.md). */
+    int context = RETRO_SAVESTATE_CONTEXT_NORMAL;
+    int netplay = env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT, &context) &&
+                  context == RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY;
+    cogmaster_status st = netplay ? cogmaster_state_load(inst, data, serialize_size)
+                                  : cogmaster_state_load_older(inst, data, serialize_size);
+    if (st != COGMASTER_STATUS_OK) {
+        char line[48];
+        (void)snprintf(line, sizeof line, "unserialize refused, status %u", (unsigned)st);
+        lr_log(line);
+    }
+    return st == COGMASTER_STATUS_OK;
 }
 
 void retro_cheat_reset(void)

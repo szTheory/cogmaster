@@ -415,6 +415,8 @@ static const char *system_dir;
 static unsigned system_dir_calls;
 static int system_dir_false;
 static const char *option_boot = "fast";
+/* The savestate context the frontend answers; -1 is a frontend that does not know the call. */
+static int savestate_context = -1;
 static bool option_update, running;
 static unsigned geometry_calls;
 static struct retro_game_geometry notified;
@@ -500,6 +502,12 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         system_dir_calls++;
         *(const char **)data = system_dir;
         return system_dir_false == 0;
+    }
+    if (cmd == RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT) {
+        if (savestate_context < 0)
+            return false;
+        *(int *)data = savestate_context;
+        return true;
     }
     if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
         *(bool *)data = option_update;
@@ -2565,6 +2573,15 @@ int main(int argc, char **argv)
         resolve_all();
         control_late = 1;
         int rc = missing != NULL ? 1 : controls_test();
+        module_close();
+        return rc;
+    }
+
+    if (argc == 6 && strcmp(argv[2], "state") == 0 && strcmp(argv[3], "older") == 0) {
+        if (!module_open(argv[1]))
+            return 1;
+        resolve_all();
+        int rc = missing != NULL ? 1 : state_older(argv[4], argv[5]);
         module_close();
         return rc;
     }

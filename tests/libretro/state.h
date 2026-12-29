@@ -3,6 +3,7 @@
  *
  *   cogmaster-test-libretro-host <module> state roundtrip xrgb8888|rgb565
  *   cogmaster-test-libretro-host <module> state presentation xrgb8888
+ *   cogmaster-test-libretro-host <module> state older <rom> <old_state>
  *
  * The adapter caches the size from `cogmaster_state_size` after a load, saves
  * exactly that many bytes with a zeroed tail and loads exactly that many from a
@@ -21,7 +22,15 @@
  * fresh-session negative control proves; a reset of `last_eye` alone is not
  * observable in this alternating-eye fixture. The Light Phaser case proves the
  * cursor and aim rect are unchanged by comparing the first frame after an
- * in-place load. */
+ * in-place load.
+ *
+ * The older case loads a state the released v0.37.2 library wrote (tests/states)
+ * with default options. A frontend that does not answer the savestate context, or
+ * answers anything but rollback netplay, gets it; rollback netplay refuses it and
+ * takes a state of this build; a newer revision is refused and the log names the
+ * status. */
+#include "../../src/state.h"
+
 #define STATE_FRAMES 30u
 #define STATE_TAIL 64u
 
@@ -782,6 +791,111 @@ static int state_runahead(const char *module_path)
     p_unload_game();
     p_deinit();
     free(saved);
+    return check_failures != 0 ? 1 : 0;
+}
+
+/* ---- state.older: a released library's state through retro_unserialize ---- */
+
+#define STATE_OLD_CAP 400000u
+
+static uint8_t st_old[STATE_OLD_CAP], st_before[STATE_OLD_CAP], st_after[STATE_OLD_CAP];
+
+/* Reads a whole file of at most cap bytes; 0 and a failed check when it cannot. */
+static size_t state_read(const char *path, uint8_t *buf, size_t cap)
+{
+    FILE *f = fopen(path, "rb");
+    size_t n = f == NULL ? 0u : fread(buf, 1u, cap, f);
+    int whole = f != NULL && fgetc(f) == EOF;
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    CHECK(n != 0u && whole);
+    return whole ? n : 0u;
+}
+
+/* The core now holds the old state: a save equals it in every byte but the behaviour revision
+   and API version (16 to 23) and the checksum (32 to 35), and carries the current revision. */
+static void state_is_old(size_t size)
+{
+    CHECK(p_serialize(st_after, size));
+    CHECK(memcmp(st_after, st_old, 16u) == 0);
+    CHECK(memcmp(st_after + 24u, st_old + 24u, 8u) == 0);
+    CHECK(memcmp(st_after + 36u, st_old + 36u, size - 36u) == 0);
+    CHECK_EQ_U64(st_after[16], COGMASTER_BEHAVIOUR_REVISION);
+    CHECK_EQ_U64(st_after[17] | st_after[18] | st_after[19], 0u);
+}
+
+/* The load is refused with a version status in the log, and the core is left as it was. */
+static void state_old_refused(size_t size)
+{
+    char want[64];
+    (void)snprintf(want, sizeof want, "cogmaster: unserialize refused, status %u\n",
+                   (unsigned)COGMASTER_STATUS_ERR_STATE_VERSION);
+    CHECK(p_serialize(st_before, size));
+    CHECK(!p_unserialize(st_old, size));
+    CHECK(strcmp(last_log, want) == 0);
+    CHECK(p_serialize(st_after, size));
+    CHECK(memcmp(st_before, st_after, size) == 0);
+}
+
+static int state_older(const char *rom_path, const char *state_path)
+{
+    static const int lenient[] = {-1, RETRO_SAVESTATE_CONTEXT_NORMAL,
+                                  RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_BINARY,
+                                  RETRO_SAVESTATE_CONTEXT_UNKNOWN};
+    static uint8_t image[65536];
+    size_t rom_size = state_read(rom_path, image, sizeof image);
+    size_t size = state_read(state_path, st_old, sizeof st_old);
+    struct retro_game_info game = {0};
+    struct retro_system_av_info av;
+    size_t i;
+
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+    game.data = image;
+    game.size = rom_size;
+    CHECK(rom_size != 0u && p_load_game(&game));
+    if (size < 36u || p_serialize_size() != size) {
+        CHECK_EQ_U64(p_serialize_size(), size);
+        p_unload_game();
+        p_deinit();
+        return 1;
+    }
+    memset(&av, 0, sizeof av);
+    p_get_system_av_info(&av);
+    want_w = av.geometry.base_width;
+    want_h = av.geometry.base_height;
+    CHECK_EQ_U64(st_old[16], 30u);
+
+    /* Well past the save point, so a load that did nothing cannot pass for one. */
+    for (i = 0u; i < STATE_FRAMES; i++) {
+        (void)run_one();
+    }
+    for (i = 0u; i < sizeof lenient / sizeof lenient[0]; i++) {
+        (void)run_one();
+        savestate_context = lenient[i];
+        CHECK(p_unserialize(st_old, size));
+        state_is_old(size);
+    }
+
+    savestate_context = RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY;
+    (void)run_one();
+    state_old_refused(size);
+    /* A state this core has just written still loads. */
+    (void)run_one();
+    CHECK(p_unserialize(st_before, size));
+    CHECK(p_serialize(st_after, size));
+    CHECK(memcmp(st_before, st_after, size) == 0);
+
+    savestate_context = -1;
+    (void)run_one();
+    st_old[16] = (uint8_t)(COGMASTER_BEHAVIOUR_REVISION + 1u);
+    cogmaster__state_seal(st_old, size);
+    state_old_refused(size);
+
+    p_unload_game();
+    p_deinit();
     return check_failures != 0 ? 1 : 0;
 }
 

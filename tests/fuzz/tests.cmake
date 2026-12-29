@@ -27,6 +27,7 @@ endif()
 # which the runner must refuse unread and the fuzz replay must never load.
 # On a cross lane the generator runs through the preset's emulator.
 add_executable(cogmaster-test-seeds ${CMAKE_CURRENT_LIST_DIR}/seeds.c)
+target_link_libraries(cogmaster-test-seeds PRIVATE cogmaster::cogmaster)
 set_target_properties(cogmaster-test-seeds PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 cogmaster_warnings(cogmaster-test-seeds)
@@ -55,7 +56,8 @@ set(COGMASTER_FUZZ_REGRESS ${CMAKE_CURRENT_LIST_DIR}/regress)
 # ports outside theirs, a boot ROM image of any length or content that
 # crashes the loader or holds a frame past its time, or a checksum-valid
 # hostile state that reaches the validator and crashes, hangs, changes a byte
-# on a refusal, leaves the target unbounded or overreads a raw buffer.
+# on a refusal, leaves the target unbounded or overreads a raw buffer, through
+# either load or the check.
 if(COGMASTER_LIBFUZZER)
   set(regress "")
   if(IS_DIRECTORY ${COGMASTER_FUZZ_REGRESS})
@@ -93,7 +95,7 @@ endif()
 # image that crashes the loader or holds a frame past its time, or a
 # checksum-valid hostile state that reaches the validator and crashes, hangs,
 # changes a byte on a refusal, leaves the target unbounded or overreads a raw
-# buffer.
+# buffer, through either load or the check.
 set(COGMASTER_FUZZ_INPUTS ${COGMASTER_SEEDS_DIR})
 if(IS_DIRECTORY ${COGMASTER_FUZZ_REGRESS})
   list(APPEND COGMASTER_FUZZ_INPUTS ${COGMASTER_FUZZ_REGRESS})

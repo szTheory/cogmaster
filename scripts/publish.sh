@@ -1,7 +1,10 @@
 #!/bin/sh
 # Publish steps shared by the release and its rehearsal, each safe to re-run:
 #   publish.sh prepare DIR                 exactly the 18 zips, one commit; SHA256SUMS
-#   publish.sh upload TAG RELEASE_ID DIR   upload to that release, replacing
+#   publish.sh upload TAG RELEASE_ID DIR   upload to that release, replacing; three tries an asset,
+#                                          UPLOAD_RETRY_DELAY seconds apart (default 10)
+#   publish.sh notes TAG RELEASE_ID        append the behaviour revision and who loads older states
+#                                          to that draft's body, once
 #   publish.sh attested DIR                attestations verify; tampered copies do not
 #   publish.sh verify TAG DIR              attested, then the published release
 #   publish.sh rehearsal-create TAG        a draft prerelease at EXPECTED_SHA; prints its ID
@@ -17,7 +20,9 @@
 # (default true) so a re-run after promotion passes. It also requires the
 # downloads to be signed by release.yml; only a rehearsal-* tag may name another
 # workflow file in SIGNER_WORKFLOW (ci.yml, where the rehearsal runs), so a
-# release never accepts a rehearsal's signer.
+# release never accepts a rehearsal's signer. notes compares this tree's public
+# header with the previous published v release's and fails, changing nothing,
+# where either cannot be read: hosts act on those lines, so none is a default.
 set -eu
 
 fail() {
@@ -77,20 +82,37 @@ prepare() {
   echo "publish: 18 archives from $EXPECTED_SHA; SHA256SUMS written"
 }
 
-# By release ID, because a draft cannot be looked up by its tag; an asset
-# already there is replaced.
+# One try at one asset: RELEASE_ID NAME FILE. A failed POST can leave a half-made asset whose
+# name GitHub then refuses, so each try lists again and deletes that name first. Each step
+# returns on failure itself, because set -e is off in a function used as a condition.
+upload_once() {
+  ids=$(gh api "repos/$REPO/releases/$1/assets?per_page=100" --jq ".[] | select(.name == \"$2\") | .id") || return 1
+  for id in $ids; do
+    gh api -X DELETE "repos/$REPO/releases/assets/$id" > /dev/null || return 1
+  done
+  gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$1/assets?name=$2" \
+    -H 'Content-Type: application/octet-stream' --input "$3" > /dev/null
+}
+
+# By release ID, because a draft cannot be looked up by its tag; an asset already there is
+# replaced. It ends by reading the release back, so publishing never follows an incomplete set.
 upload() {
   found=$(gh api "repos/$REPO/releases/$2" --jq .tag_name)
   [ "$found" = "$1" ] || fail "release $2 is $found, not $1"
-  old=$(gh api "repos/$REPO/releases/$2/assets?per_page=100" --jq '.[] | "\(.id) \(.name)"')
   for n in $(names) SHA256SUMS; do
-    for id in $(printf '%s\n' "$old" | awk -v n="$n" '$2 == n { print $1 }'); do
-      gh api -X DELETE "repos/$REPO/releases/assets/$id" > /dev/null
+    try=1
+    until upload_once "$2" "$n" "$3/$n"; do
+      [ "$try" -lt 3 ] || fail "cannot upload $n"
+      try=$((try + 1))
+      sleep "${UPLOAD_RETRY_DELAY:-10}"
     done
-    gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$2/assets?name=$n" \
-      -H 'Content-Type: application/octet-stream' --input "$3/$n" > /dev/null || fail "cannot upload $n"
     echo "publish: uploaded $n"
   done
+  held=$(gh api "repos/$REPO/releases/$2/assets?per_page=100" --jq '.[] | "\(.state) \(.size) \(.name)"')
+  want=$({ names; echo SHA256SUMS; } | LC_ALL=C sort)
+  got=$(printf '%s\n' "$held" | awk '$1 == "uploaded" && $2 > 0 { print $3 }' | LC_ALL=C sort)
+  [ "$(printf '%s\n' "$held" | grep -c .)" -eq 19 ] && [ "$got" = "$want" ] ||
+    fail "release $2 does not hold exactly the 18 archives and SHA256SUMS, each uploaded and non-empty"
 }
 
 # Run before publishing too, because a published release cannot be changed.
@@ -162,6 +184,81 @@ verify() {
   echo "publish: $1 published with 19 assets; every download matches SHA256SUMS and verifies"
 }
 
+# $1 a public header, $2 a macro: its number, or nothing where the header does not define it.
+# A definition that is not one plain number fails.
+constant() {
+  value=$(sed -n "s/^#define $2[[:space:]]//p" "$1" | tr -d ' \t\r')
+  case $value in *[!0-9]*) return 1 ;; esac
+  echo "$value"
+}
+
+# The same, for a macro the header must define.
+number() {
+  n=$(constant "$1" "$2") && [ -n "$n" ] || fail "$1 holds no number for $2"
+  echo "$n"
+}
+
+by_version() { LC_ALL=C sort -t. -k1,1n -k2,2n -k3,3n; }
+
+# TAG RELEASE_ID. The previous release is the highest published v release below TAG, or the
+# highest of all for a rehearsal tag. A body that already holds the block is left as it is.
+notes() {
+  found=$(gh api "repos/$REPO/releases/$2" --jq .tag_name)
+  [ "$found" = "$1" ] || fail "release $2 is $found, not $1"
+  body=$(gh api "repos/$REPO/releases/$2" --jq '.body // ""')
+  case $body in *'<!-- states:begin -->'*) echo "publish: release $2 already holds its state notes"; return ;; esac
+  header=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/include/cogmaster.h
+  format=$(number "$header" COGMASTER_STATE_FORMAT_VERSION)
+  revision=$(number "$header" COGMASTER_BEHAVIOUR_REVISION)
+  floor=$(number "$header" COGMASTER_STATE_OLDEST_BEHAVIOUR)
+
+  tags=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+    --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')
+  versions=$(printf '%s\n' "$tags" | tr -d '\r' | sed -n 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p')
+  case $1 in
+    rehearsal-*) previous=$(printf '%s\n' "$versions" | by_version | tail -n 1) ;;
+    *) previous=$(printf '%s\n' "$versions" "${1#v}" | by_version |
+         awk -v tag="${1#v}" '$0 == tag { print last; exit } { last = $0 }') ;;
+  esac
+  [ -n "$previous" ] || fail "no published release before $1"
+  tmp=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/publish-notes
+  rm -rf "$tmp"
+  mkdir -p "$tmp"
+  gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/$REPO/contents/include/cogmaster.h?ref=v$previous" > "$tmp/previous.h"
+  old_format=$(number "$tmp/previous.h" COGMASTER_STATE_FORMAT_VERSION)
+  old_revision=$(number "$tmp/previous.h" COGMASTER_BEHAVIOUR_REVISION)
+  old_floor=$(constant "$tmp/previous.h" COGMASTER_STATE_OLDEST_BEHAVIOUR) ||
+    fail "v$previous: the floor is not a number"
+  # A release from before the floor existed does not count as a raised floor.
+  old_floor=${old_floor:-$floor}
+
+  behaviour="Behaviour revision: unchanged ($revision)"
+  [ "$revision" = "$old_revision" ] || behaviour="Behaviour revision: changed ($old_revision -> $revision)"
+  caveat='A cartridge whose board or RAM size changed may still be refused.'
+  if [ "$format" != "$old_format" ]; then
+    states="no (state format $old_format -> $format)" caveat=
+  elif [ "$floor" -gt "$old_revision" ]; then
+    states="no (behaviour floor raised to $floor)" caveat=
+  elif [ "$revision" = "$old_revision" ] && [ "$floor" = "$old_floor" ]; then
+    states="yes, in every host"
+  else
+    states="yes, from behaviour revision $floor, in the RetroArch core and hosts that use the older-state load"
+  fi
+  block=$(printf '%s\n' '<!-- states:begin -->' "$behaviour" "Older states load: $states" \
+    ${caveat:+"$caveat"} '<!-- states:end -->')
+  if [ -n "$body" ]; then
+    printf '%s\n\n%s\n' "$body" "$block"
+  else
+    printf '%s\n' "$block"
+  fi > "$tmp/body.md"
+  # GitHub untags a draft on an edit that does not send its tag, and publishing would then make
+  # "untagged-..." the release's tag for good.
+  kept=$(gh api -X PATCH "repos/$REPO/releases/$2" -f tag_name="$1" -F "body=@$tmp/body.md" --jq .tag_name)
+  [ "$kept" = "$1" ] || fail "release $2 is $kept after writing its notes, not $1"
+  printf '%s\n' "$block"
+}
+
 # Every page, so a release past the first 100 is still found; a draft has no
 # tag to look up by.
 release_id() {
@@ -215,14 +312,15 @@ rehearsal_delete() {
 cmd=${1:-}
 [ $# -eq 0 ] || shift
 case $cmd in rehearsal-*) case ${1:-} in rehearsal-*) ;; *) fail "$cmd: '${1:-}' is not a rehearsal tag" ;; esac ;; esac
-case $cmd in upload | attested | verify | rehearsal-*) REPO=${GITHUB_REPOSITORY:?publish: GITHUB_REPOSITORY is not set} ;; esac
+case $cmd in upload | notes | attested | verify | rehearsal-*) REPO=${GITHUB_REPOSITORY:?publish: GITHUB_REPOSITORY is not set} ;; esac
 case $cmd in attested | verify) SOURCE_REF=${SOURCE_REF:?publish: SOURCE_REF is not set} ;; esac
 case "$cmd $#" in
   "prepare 1") prepare "$1" ;;
   "upload 3") upload "$1" "$2" "$3" ;;
+  "notes 2") notes "$1" "$2" ;;
   "attested 1") attested "$1" ;;
   "verify 2") verify "$1" "$2" ;;
   "rehearsal-create 1") rehearsal_create "$1" ;;
   "rehearsal-delete 1" | "rehearsal-delete 2") rehearsal_delete "$1" "${2:-}" ;;
-  *) fail "usage: publish.sh prepare DIR | upload TAG RELEASE_ID DIR | attested DIR | verify TAG DIR | rehearsal-create TAG | rehearsal-delete TAG [RELEASE_ID]" ;;
+  *) fail "usage: publish.sh prepare DIR | upload TAG RELEASE_ID DIR | notes TAG RELEASE_ID | attested DIR | verify TAG DIR | rehearsal-create TAG | rehearsal-delete TAG [RELEASE_ID]" ;;
 esac

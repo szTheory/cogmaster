@@ -30,6 +30,7 @@
      legacy-display.sms (Graphics I on, then counting bytes written to video memory)
    An EEPROM clock stream for fuzz_eeprom.c: eeprom-clocks.bin
    State load streams for fuzz_state.c: state-patch.bin (a patch selector and body-field items),
+     state-older.bin (the older load, its header restamped to the oldest revision it takes),
      state-raw.bin (a one-byte raw buffer), state-raw-magic.bin (a short raw buffer that starts
      like a state header) and state-empty.bin (zero length, the raw size-0 case) */
 /* Boot ROM images for fuzz_bios.c, each 8192 bytes unless noted:
@@ -40,6 +41,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+#include "cogmaster.h" /* for the oldest revision the older load takes */
 
 #define KIB 1024u
 #define MIB (1024u * KIB)
@@ -577,9 +580,11 @@ static void pad_gun_split(void)
 }
 
 /* The streams fuzz_state.c reads. A zero-length input is its raw size-0 case. Otherwise the first
-   byte's low bit picks the mode: 0 patch, 1 raw. Patch mode reads items of (field index, byte
-   count, at, value pairs); the index is a body field, and the first bytes here land in VRAM, whose
-   bytes accept any value, so the resealed copy is accepted. Raw mode gets a buffer of exactly the
+   byte's low bit picks the mode: 0 patch, 1 raw, and in patch mode the next bit picks the older
+   load. Patch mode reads items of (field index, byte count, at, value pairs); the index is a body
+   field, and the first bytes here land in VRAM, whose bytes accept any value, so the resealed copy
+   is accepted. On the older path an item ends with a byte that, when odd, is followed by the four
+   bytes to write over the header's behaviour revision. Raw mode gets a buffer of exactly the
    input length, and these are short, so the load refuses by size. */
 static void state_put(uint8_t v)
 {
@@ -598,6 +603,17 @@ static void state_streams(void)
         state_put(0x5Au);
     }
     write_image("state-patch.bin", stream_n);
+
+    /* The older path: one VRAM byte (field $1001, its first byte, $5A), then a revision to write,
+       low byte first: the oldest the older load takes. */
+    static const uint8_t older[] = {
+        0x02u, 0x10u, 0x01u, 0x00u, 0x00u, 0x00u, 0x5Au, 0x01u, COGMASTER_STATE_OLDEST_BEHAVIOUR,
+        0u,    0u,    0u};
+    stream_n = 0u;
+    for (size_t i = 0u; i < sizeof older; i++) {
+        state_put(older[i]);
+    }
+    write_image("state-older.bin", stream_n);
 
     stream_n = 0u;
     state_put(1u); /* raw mode, a length-1 buffer */

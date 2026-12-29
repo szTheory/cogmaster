@@ -418,6 +418,406 @@ cogmaster_add_test(NAME policy.publish.names_literal
   COMMAND ${tooling_sh} ${tooling_publish}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_publish}
   LABELS policy TIMEOUT 60)
 
+# Fault prevented: one transient upload failure stranding a release, or upload succeeding over a release with a
+# missing, extra, empty or half-made asset, which the next step would publish for good. A fake gh keeps the assets as
+# JSON, applies upload's own --jq filter with real jq, refuses a name that is already there as GitHub does, and fails
+# the named POST as the case asks. It logs every POST and DELETE.
+# Timeout: 360 s; 2 x 174.01 s, slowest of 2 runs, run 52600075187: windows-arm64 starts a process slowly, and each
+# of the seven uploads starts a fake gh per API call, beside policy.publish.notes, which does the same.
+set(tooling_upload ${tooling}/upload_retry)
+file(REMOVE_RECURSE ${tooling_upload})
+foreach(c IN ITEMS library runner libretro)
+  foreach(o IN ITEMS linux macos windows)
+    foreach(a IN ITEMS x64 arm64)
+      file(WRITE ${tooling_upload}/dist/cogmaster-${c}-${o}-${a}.zip "${c}-${o}-${a}\n")
+    endforeach()
+  endforeach()
+endforeach()
+file(WRITE ${tooling_upload}/dist/SHA256SUMS "fixture\n")
+set(tooling_upload_gh [=[
+#!/bin/sh
+[ "$1" = api ] || { echo "fake gh: unexpected $*" >&2 ; exit 1 ; }
+shift
+method=GET url= filter= input=
+while [ $# -gt 0 ]
+do
+  case $1 in
+    -X) method=$2 ; shift ;;
+    --jq) filter=$2 ; shift ;;
+    -H) shift ;;
+    --input) input=$2 ; shift ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+# jq reads and writes through the shell, so a native jq sees no shell path.
+edit() {
+  "@TOOLING_JQ@" -c "$@" < assets.json > next.json || exit 1
+  mv next.json assets.json
+}
+add() {
+  edit --arg n "$name" --arg s "$1" --argjson z "$2" \
+    'if any(.[]; .name == $n) then error("already_exists") else . + [{id: (([.[].id] | max // 0) + 1), name: $n, state: $s, size: $z}] end'
+}
+case "$method $url" in
+  "GET repos/o/r/releases/7") echo v1 ;;
+  "GET repos/o/r/releases/7/assets?per_page=100") "@TOOLING_JQ@" -r "$filter" < assets.json | tr -d '\r' ;;
+  "DELETE repos/o/r/releases/assets/"*)
+    echo "DELETE ${url##*/}" >> calls.log
+    edit --argjson i "${url##*/}" 'if any(.[]; .id == $i) then map(select(.id != $i)) else error("not found") end' ;;
+  "POST https://uploads.github.com/repos/o/r/releases/7/assets?name="*)
+    name=${url##*name=}
+    echo "POST $name" >> calls.log
+    size=$(($(wc -c < "$input")))
+    mode=ok
+    [ "$name" != "$FAKE_NAME" ] || mode=$FAKE_MODE
+    case $mode in
+      ok) add uploaded "$size" ;;
+      flaky)
+        if [ -f flaked ]
+        then add uploaded "$size"
+        else : > flaked ; add starter 0 ; exit 1
+        fi ;;
+      broken) add starter 0 ; exit 1 ;;
+      empty) add uploaded 0 ;;
+      starter) add starter "$size" ;;
+    esac ;;
+  *) echo "fake gh: unexpected $method $url" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_upload_run [=[
+set -u
+script=$1
+cd "$2" || exit 1
+fail=0
+want=$(ls dist | LC_ALL=C sort)
+bad() {
+  echo "policy.publish.upload_retry: $case_name: $1"
+  cat out calls.log
+  fail=1
+}
+reset() {
+  echo '[]' > assets.json
+  : > calls.log
+  rm -f flaked
+}
+# upload CASE MODE NAME WANT_STATUS: MODE applies to the POSTs of NAME only.
+upload() {
+  case_name=$1
+  FAKE_MODE=$2 FAKE_NAME=$3
+  export FAKE_MODE FAKE_NAME
+  : > calls.log
+  GITHUB_REPOSITORY=o/r UPLOAD_RETRY_DELAY=0 PATH="$PWD/shim:$PATH" sh "$script" upload v1 7 dist > out 2>&1
+  rc=$?
+  [ "$rc" -eq "$4" ] || bad "exited $rc, want $4"
+}
+calls() {
+  n=$(grep -c -e "^$1" calls.log)
+  [ "$n" -eq "$2" ] || bad "$n lines start with '$1', want $2"
+}
+# Nineteen assets and no more, and the uploaded non-empty names are the nineteen files.
+complete() {
+  got=$("@TOOLING_JQ@" -r '.[] | select(.state == "uploaded" and .size > 0) | .name' < assets.json | tr -d '\r' | LC_ALL=C sort)
+  n=$("@TOOLING_JQ@" length < assets.json | tr -d '\r')
+  if [ "$n" -ne 19 ] || [ "$got" != "$want" ]
+  then
+    bad "the release holds $n assets, not the complete set"
+  fi
+}
+says() {
+  grep -Fq -e "$1" out || bad "no message '$1'"
+}
+once=cogmaster-runner-linux-x64.zip
+never=cogmaster-library-windows-arm64.zip
+incomplete='publish: release 7 does not hold exactly the 18 archives and SHA256SUMS'
+
+reset
+upload 'fails once' flaky "$once" 0
+calls "POST $once" 2
+calls 'POST ' 20
+calls 'DELETE ' 1
+complete
+
+upload 'run again over a complete set' ok none 0
+calls 'POST ' 19
+calls 'DELETE ' 19
+complete
+
+reset
+upload 'always fails' broken "$never" 1
+calls "POST $never" 3
+calls 'DELETE ' 2
+says "publish: cannot upload $never"
+
+upload 'run again over a part of the set' ok none 0
+complete
+
+reset
+upload 'stored empty' empty "$once" 1
+says "$incomplete"
+
+reset
+upload 'left half-made' starter "$once" 1
+says "$incomplete"
+
+reset
+# Nineteen good names beside one half-made stray: only the count of assets can refuse it.
+echo '[{"id":1,"name":"stray.zip","state":"starter","size":0}]' > assets.json
+upload 'a half-made stray' ok none 1
+says "$incomplete"
+
+[ "$fail" -ne 0 ] || echo "policy.publish.upload_retry: seven uploads, a transient failure retried and an incomplete set refused"
+exit "$fail"
+]=])
+set(TOOLING_JQ ${tooling_jq})
+file(CONFIGURE OUTPUT ${tooling_upload}/shim/gh CONTENT "${tooling_upload_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_upload}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_upload}/run.sh CONTENT "${tooling_upload_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.publish.upload_retry
+  COMMAND ${tooling_sh} ${tooling_upload}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_upload}
+  LABELS policy TIMEOUT 360)
+
+# Fault prevented: a release whose notes omit or guess the behaviour revision or who loads older states, so a host
+# learns of a lost state only after updating. A copy of publish.sh runs in a scratch tree with a crafted header per
+# case. A fake gh serves the release, two pages of the release list and one header per tag, applies the script's own
+# --jq filters with real jq and keeps each PATCH body. The release before v9.11.0 is v9.10.0, on the second page: a
+# draft, a prerelease, another shape of tag, a higher release and v9.2.0, which sorts after it as text, all carry
+# state format 99. As GitHub does, the fake leaves a draft untagged after an edit that sends no tag_name, which
+# publishing would then make permanent.
+# Timeout: 300 s; 2 x 135.66 s, slowest of 2 runs, run 52602597456: windows-arm64, where each run of notes starts
+# a fake gh per API call.
+set(tooling_notes ${tooling}/notes)
+file(REMOVE_RECURSE ${tooling_notes})
+set(tooling_notes_gh [=[
+#!/bin/sh
+[ "$1" = api ] || { echo "fake gh: unexpected $*" >&2 ; exit 1 ; }
+shift
+method=GET url= filter= accept= body= tag= paginate=
+while [ $# -gt 0 ]
+do
+  case $1 in
+    -X) method=$2 ; shift ;;
+    --jq) filter=$2 ; shift ;;
+    -H) accept=$2 ; shift ;;
+    -F|-f)
+      case $2 in
+        body=@*) body=${2#body=@} ;;
+        tag_name=*) tag=${2#tag_name=} ;;
+        *) echo "fake gh: unexpected field $2" >&2 ; exit 1 ;;
+      esac
+      shift ;;
+    --paginate) paginate=1 ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+query() { "@TOOLING_JQ@" -r "$filter" < "$1" | tr -d '\r' ; }
+case "$method $url" in
+  "GET repos/o/r/releases/7")
+    [ "$FAKE_FAIL" != release ] || exit 1
+    query release.json ;;
+  "GET repos/o/r/releases?per_page=100")
+    [ "$FAKE_FAIL" != list ] || exit 1
+    query page1.json
+    [ -z "$paginate" ] || query page2.json ;;
+  "GET repos/o/r/contents/include/cogmaster.h?ref="*)
+    [ "$FAKE_FAIL" != header ] || exit 1
+    [ "$accept" = 'Accept: application/vnd.github.raw+json' ] || { echo "fake gh: not asked for the raw file" >&2 ; exit 1 ; }
+    cat "headers/${url##*ref=}.h" ;;
+  "PATCH repos/o/r/releases/7")
+    [ "$FAKE_FAIL" != patch ] || exit 1
+    echo PATCH >> calls.log
+    [ -n "$body" ] || { echo "fake gh: the body is not read from a file" >&2 ; exit 1 ; }
+    cp "$body" patched.md
+    [ -n "$tag" ] && [ "$FAKE_FAIL" != retag ] || tag=untagged-0123
+    "@TOOLING_JQ@" -c --rawfile b patched.md --arg t "$tag" '.body = $b | .tag_name = $t' < release.json > next.json || exit 1
+    mv next.json release.json
+    [ -z "$filter" ] || query release.json ;;
+  *) echo "fake gh: unexpected $method $url" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_notes_run [=[
+set -u
+script=$1
+cd "$2" || exit 1
+mkdir -p tree/scripts tree/include headers
+cp "$script" tree/scripts/publish.sh
+fail=0
+: > out
+bad() {
+  echo "policy.publish.notes: $case_name: $1"
+  cat out
+  fail=1
+}
+# header FILE FORMAT REVISION FLOOR: '-' leaves that definition out.
+header() {
+  : > "$1"
+  [ "$2" = - ] || echo "#define COGMASTER_STATE_FORMAT_VERSION $2" >> "$1"
+  [ "$3" = - ] || echo "#define COGMASTER_BEHAVIOUR_REVISION $3" >> "$1"
+  [ "$4" = - ] || echo "#define COGMASTER_STATE_OLDEST_BEHAVIOUR $4" >> "$1"
+}
+cat > page1.json <<'EOF'
+[{"tag_name":"v9.12.0","draft":false,"prerelease":false},
+ {"tag_name":"v9.11.0","draft":true,"prerelease":false},
+ {"tag_name":"v9.10.2","draft":true,"prerelease":false},
+ {"tag_name":"v9.10.1","draft":false,"prerelease":true},
+ {"tag_name":"v9.10.9-rc1","draft":false,"prerelease":false},
+ {"tag_name":"v9.2.0","draft":false,"prerelease":false}]
+EOF
+cat > page2.json <<'EOF'
+[{"tag_name":"v9.10.0","draft":false,"prerelease":false},
+ {"tag_name":"rehearsal-1-1","draft":false,"prerelease":false}]
+EOF
+for t in v9.12.0 v9.11.0 v9.10.2 v9.10.1 v9.10.9-rc1 v9.2.0 rehearsal-1-1
+do
+  header "headers/$t.h" 99 34 30
+done
+# reset TAG BODY: the release as GitHub holds it. BODY is a JSON value.
+reset() {
+  fake=
+  printf '{"tag_name":"%s","body":%s}\n' "$1" "$2" > release.json
+  : > calls.log
+  rm -f patched.md
+}
+# notes TAG WANT: WANT is ok or refused.
+notes() {
+  GITHUB_REPOSITORY=o/r RUNNER_TEMP="$PWD" FAKE_FAIL=$fake PATH="$PWD/shim:$PATH" \
+    sh tree/scripts/publish.sh notes "$1" 7 > out 2>&1
+  rc=$?
+  if [ "$2" = ok ]
+  then
+    [ "$rc" -eq 0 ] || bad "exited $rc, want 0"
+  else
+    [ "$rc" -ne 0 ] || bad "exited 0, want a refusal"
+  fi
+}
+patches() {
+  n=$(grep -c PATCH calls.log)
+  [ "$n" -eq "$1" ] || bad "$n PATCH calls, want $1"
+}
+same='Behaviour revision: unchanged (34)'
+moved='Behaviour revision: changed (34 -> 35)'
+format='Older states load: no (state format 20 -> 21)'
+raised='Older states load: no (behaviour floor raised to 35)'
+every='Older states load: yes, in every host'
+caveat='A cartridge whose board or RAM size changed may still be refused.'
+from() {
+  echo "Older states load: yes, from behaviour revision $1, in the RetroArch core and hosts that use the older-state load"
+}
+# block LINE1 LINE2 [CAVEAT]
+block() {
+  echo '<!-- states:begin -->'
+  echo "$1"
+  echo "$2"
+  [ -z "${3:-}" ] || echo "$3"
+  echo '<!-- states:end -->'
+}
+# The tag the release carries now.
+tagged() {
+  "@TOOLING_JQ@" -r .tag_name < release.json | tr -d '\r'
+}
+# holds FILE TAG: patched.md is exactly FILE, and the release still carries TAG.
+holds() {
+  cmp -s "$1" patched.md || { bad 'the body differs' ; cat patched.md ; }
+  [ "$(tagged)" = "${2:-v9.11.0}" ] || bad "the release is now $(tagged)"
+}
+# row CASE PREVIOUS(format revision floor) CURRENT(format revision floor) LINE1 LINE2 CAVEAT
+row() {
+  case_name=$1
+  header headers/v9.10.0.h $2
+  header tree/include/cogmaster.h $3
+  reset v9.11.0 null
+  notes v9.11.0 ok
+  patches 1
+  block "$4" "$5" "$6" > want.md
+  holds want.md
+  grep -Fqx -e "$4" out && grep -Fqx -e "$5" out || bad 'the lines are not in the log'
+}
+row 'format over an equal revision' '20 34 30' '21 34 30' "$same" "$format" ''
+row 'format over a raised floor' '20 34 30' '21 35 35' "$moved" "$format" ''
+row 'floor above the previous revision' '20 34 30' '20 35 35' "$moved" "$raised" ''
+row 'nothing moved' '20 34 30' '20 34 30' "$same" "$every" "$caveat"
+row 'nothing moved, no earlier floor' '20 34 -' '20 34 30' "$same" "$every" "$caveat"
+row 'revision moved' '20 34 30' '20 35 30' "$moved" "$(from 30)" "$caveat"
+row 'revision moved, no earlier floor' '20 34 -' '20 35 30' "$moved" "$(from 30)" "$caveat"
+row 'floor raised under an equal revision' '20 34 30' '20 34 32' "$same" "$(from 32)" "$caveat"
+row 'floor raised and revision moved' '20 34 30' '20 35 32' "$moved" "$(from 32)" "$caveat"
+
+header headers/v9.10.0.h 20 34 30
+header tree/include/cogmaster.h 20 34 30
+
+case_name='a body already there'
+reset v9.11.0 '"## Changes\n\n* one"'
+notes v9.11.0 ok
+patches 1
+{ printf '## Changes\n\n* one\n\n' ; block "$same" "$every" "$caveat" ; } > want.md
+holds want.md
+
+case_name='run again'
+: > calls.log
+cp release.json before.json
+notes v9.11.0 ok
+patches 0
+cmp -s before.json release.json || bad 'the release changed'
+
+case_name='a rehearsal takes the highest release'
+header headers/v9.12.0.h 20 33 30
+reset rehearsal-2-1 null
+notes rehearsal-2-1 ok
+block 'Behaviour revision: changed (33 -> 34)' "$(from 30)" "$caveat" > want.md
+holds want.md rehearsal-2-1
+header headers/v9.12.0.h 99 34 30
+
+# GitHub drops the tag although it was sent: the run must stop before anything publishes the release.
+case_name='the edit left the release untagged'
+reset v9.11.0 null
+fake=retag
+notes v9.11.0 refused
+patches 1
+
+# refused CASE: nothing is written and nothing is changed.
+refused() {
+  case_name=$1
+  notes "${2:-v9.11.0}" refused
+  patches 0
+}
+for current in '- 34 30' '20 - 30' '20 34 -' '20 34 thirty'
+do
+  header tree/include/cogmaster.h $current
+  reset v9.11.0 null
+  refused "this header: $current"
+done
+header tree/include/cogmaster.h 20 34 30
+for previous in '- 34 30' '20 - 30' '20 34 thirty'
+do
+  header headers/v9.10.0.h $previous
+  reset v9.11.0 null
+  refused "the previous header: $previous"
+done
+header headers/v9.10.0.h 20 34 30
+reset v9.2.0 null
+refused 'no earlier release' v9.2.0
+reset v9.10.0 null
+refused 'another release id'
+for f in release list header patch
+do
+  reset v9.11.0 null
+  fake=$f
+  refused "gh fails: $f"
+done
+
+[ "$fail" -ne 0 ] || echo "policy.publish.notes: nine states lines, one block a release, and nothing written when a value cannot be read"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_notes}/shim/gh CONTENT "${tooling_notes_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_notes}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_notes}/run.sh CONTENT "${tooling_notes_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.publish.notes
+  COMMAND ${tooling_sh} ${tooling_notes}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_notes}
+  LABELS policy TIMEOUT 300)
+
 # Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
 # input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
 # Timeout: 60 s floor; new test, no runs yet.

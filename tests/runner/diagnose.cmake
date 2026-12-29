@@ -146,9 +146,10 @@ if(COGMASTER_FIXTURES)
   set(diagnose_fixtures -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures)
 endif()
 string(REPLACE ";" "$<SEMICOLON>" diagnose_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
-# Timeout: 633 s; 2 x 316.11 s (be32), slowest of 1 run, run 43334476928.
+# Timeout: 633 s; 2 x 316.11 s (be32), slowest of 1 run, run 43334476928. The be32
+# preset now excludes the label nobe32; the value stays until another lane needs one.
 cogmaster_add_test(NAME runner.diagnose
   COMMAND ${CMAKE_COMMAND} -DRUN=$<TARGET_FILE:cogmaster-run> "-DEMULATOR=${diagnose_emulator}"
     -DOUT=${PROJECT_BINARY_DIR}/tests/diagnose ${diagnose_fixtures}
     -DSEEDS=${PROJECT_BINARY_DIR}/tests/seeds -P ${CMAKE_CURRENT_LIST_FILE}
-  LABELS portable runner TIMEOUT 633)
+  LABELS portable runner nobe32 TIMEOUT 633)

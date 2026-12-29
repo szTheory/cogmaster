@@ -53,6 +53,16 @@ cogmaster_status cogmaster__state_save(const cogmaster *m, void *buf, size_t cap
    changes nothing. */
 cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size);
 
+/* cogmaster__state_load with two switches. older also accepts the behaviour
+   revisions from COGMASTER_STATE_OLDEST_BEHAVIOUR; apply 0 stops after the
+   checks, so it answers what a load would and changes nothing. */
+cogmaster_status cogmaster__state_restore(cogmaster *m, const void *buf, size_t size, int older,
+                                          int apply);
+
+/* The behaviour revision in a state's header, or 0 when buf is NULL, size is
+   below the header or the magic differs. */
+uint32_t cogmaster__state_behaviour(const void *buf, size_t size);
+
 /* Writes up to cap field records to out and returns how many fields the
    state has (which may exceed cap); 0 before a load. */
 size_t cogmaster__state_record(const cogmaster *m, struct cogmaster__state_field *out, size_t cap);
@@ -79,6 +89,7 @@ struct cogmaster__sio {
     struct cogmaster__state_field *rec; /* RECORD: output, or NULL to only count */
     size_t rec_cap;                     /* RECORD: capacity of rec */
     size_t rec_n;                       /* RECORD: fields seen, which may exceed rec_cap */
+    int older;                          /* VALIDATE and APPLY: take older behaviour revisions */
 };
 
 /* Moves one field of width bytes, little-endian, bounded to [min, max].

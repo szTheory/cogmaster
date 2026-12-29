@@ -947,6 +947,24 @@ endif()
     COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state runahead xrgb8888
     LABELS libretro portable TIMEOUT 60)
 
+  # Fault prevented: a player's older state refused by the core after an update, or an old state
+  # taken during rollback netplay, so the two sides play different revisions.
+  # tests/core/tests.cmake unpacks the states.
+  if(COGMASTER_FIXTURES)
+    foreach(older IN ITEMS "sms|vdp_lines_240.sms|format20-r30-lines240-sms"
+        "gg|boot_to_play.gg|format20-r30-boot-to-play-gg")
+      string(REPLACE "|" ";" older "${older}")
+      list(GET older 0 name)
+      list(GET older 1 image)
+      list(GET older 2 state)
+      # Timeout: 60 s; new test, no runs yet.
+      cogmaster_add_test(NAME libretro.state.older_${name}
+        COMMAND cogmaster-test-libretro-host $<TARGET_FILE:cogmaster_libretro> state older
+          ${PROJECT_BINARY_DIR}/fixtures/${image} ${COGMASTER_OLD_STATES_DIR}/${state}.dat
+        LABELS libretro portable TIMEOUT 60)
+    endforeach()
+  endif()
+
 
   # The .info claims only what a test proves.
   set(libretro_inventory ${PROJECT_SOURCE_DIR}/tests/inventory/${COGMASTER_INVENTORY}.txt)

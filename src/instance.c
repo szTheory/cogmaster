@@ -63,6 +63,7 @@ cogmaster_status cogmaster_get_versions(cogmaster_versions *out)
     v.abi = COGMASTER_ABI_VERSION;
     v.behaviour = COGMASTER_BEHAVIOUR_REVISION;
     v.state = COGMASTER_STATE_FORMAT_VERSION;
+    v.state_oldest_behaviour = COGMASTER_STATE_OLDEST_BEHAVIOUR;
     cogmaster__write_out(out, &v, (uint32_t)sizeof v);
     return COGMASTER_STATUS_OK;
 }
@@ -491,6 +492,27 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
         return COGMASTER_STATUS_ERR_ARGUMENT;
     }
     return cogmaster__state_load(m, buf, size);
+}
+
+cogmaster_status cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size)
+{
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    return cogmaster__state_restore(m, buf, size, 1, 1);
+}
+
+cogmaster_status cogmaster_state_check(cogmaster *m, const void *buf, size_t size,
+                                       uint32_t *behaviour)
+{
+    /* The revision needs no instance, so a host reads it even from a call that is refused. */
+    if (behaviour != NULL) {
+        *behaviour = cogmaster__state_behaviour(buf, size);
+    }
+    if (m == NULL) {
+        return COGMASTER_STATUS_ERR_ARGUMENT;
+    }
+    return cogmaster__state_restore(m, buf, size, 1, 0);
 }
 
 cogmaster_status cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)

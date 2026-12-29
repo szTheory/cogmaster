@@ -274,7 +274,7 @@
         "outputOnFailure": true,
         "outputJUnitFile": "${sourceDir}/build/${presetName}/junit.xml"
       },
-      "filter": { "include": { "label": "^portable$" } },
+      "filter": { "include": { "label": "^portable$" }, "exclude": { "label": "^nobe32$" } },
       "execution": { "noTestsAction": "error", "jobs": "" }
     },
     {

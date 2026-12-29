@@ -19,6 +19,7 @@ abi.api_v23	abi,portable
 abi.api_v24	abi,portable
 abi.api_v25	abi,portable
 abi.api_v26	abi,portable
+abi.api_v27	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -198,9 +199,13 @@ core.state.fault_table	core,portable
 core.state.fork	core,portable
 core.state.frame_counter	core,portable
 core.state.layout_matrix	core,portable
+core.state.layout_pin	core,portable
 core.state.legacy_roundtrip	core,portable
 core.state.legacy_sprite_bounds	core,portable
 core.state.mapper	core,portable
+core.state.older_gg	core,portable
+core.state.older_refusals	core,portable
+core.state.older_sms	core,portable
 core.state.public_roundtrip	core,portable
 core.state.record_sweep	core,portable
 core.state.rejects_header	core,portable
@@ -620,6 +625,8 @@ libretro.span.battery	libretro,portable
 libretro.span.eeprom	libretro,portable
 libretro.span.plain	libretro,portable
 libretro.span.self_test	libretro,portable
+libretro.state.older_gg	libretro,portable
+libretro.state.older_sms	libretro,portable
 libretro.state.presentation	libretro,portable
 libretro.state.roundtrip	libretro,portable
 libretro.state.roundtrip.gg	libretro,portable
@@ -729,6 +736,8 @@ policy.notices	policy
 policy.pins.permanent	policy
 policy.pins.retry	policy
 policy.publish.names_literal	policy
+policy.publish.notes	policy
+policy.publish.upload_retry	policy
 policy.quality	policy
 policy.quality.base_absent	policy
 policy.quality.base_null	policy
@@ -869,7 +878,7 @@ runner.device.paddle_export_refused	portable,runner
 runner.device.probe_default	portable,runner
 runner.device.refused	portable,runner
 runner.device.usage	portable,runner
-runner.diagnose	portable,runner
+runner.diagnose	nobe32,portable,runner
 runner.diagnose.class	portable,runner
 runner.exit.failure	portable,runner
 runner.exit.table	runner

@@ -42,6 +42,9 @@
 
 #define STATE_HEADER_SIZE 64u
 
+_Static_assert(COGMASTER_STATE_OLDEST_BEHAVIOUR <= COGMASTER_BEHAVIOUR_REVISION,
+               "the oldest revision the older load takes is one already made");
+
 /* Header offsets, in the order header_io visits them: magic 0, format
    version 8, header size 10, total size 12, behaviour revision 16, API
    version 20, machine 24, region 25, TV 26, video mode 27, ROM CRC-32 28,
@@ -120,7 +123,12 @@ static struct state_time header_io(struct cogmaster__sio *io, cogmaster *m, uint
     fixed(io, "format_version", COGMASTER_STATE_FORMAT_VERSION, 2u, NULL);
     fixed(io, "header_size", STATE_HEADER_SIZE, 2u, NULL);
     fixed(io, "total_size", total, 4u, NULL);
-    fixed(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u, NULL);
+    /* SIZE, WRITE and RECORD see the current revision alone; only the older load's reading
+       passes start the range lower. */
+    (void)cogmaster__sio_field(io, "behaviour_revision", COGMASTER_BEHAVIOUR_REVISION, 4u,
+                               io->older ? COGMASTER_STATE_OLDEST_BEHAVIOUR
+                                         : COGMASTER_BEHAVIOUR_REVISION,
+                               COGMASTER_BEHAVIOUR_REVISION, NULL);
     /* Informational: any API version a host saved loads, so an API bump never
        orphans a state. Only an impossible zero is refused; format and
        behaviour remain the version keys. */
@@ -376,7 +384,11 @@ static void ram_io(struct cogmaster__sio *io, cogmaster *m)
        profile's before APPLY copies any RAM. */
     fixed(io, "ram_length", m->ram_length, 2u, NULL);
     for (uint32_t i = 0; i < m->ram_length; i++) {
-        cogmaster__sio_u8(io, "ram", &m->ram[i], 0u, UINT8_MAX);
+        uint8_t v = cogmaster__sio_u8(io, "ram", &m->ram[i], 0u, UINT8_MAX);
+        /* A Survivors board's 32 KiB answers $C000-$FFFF, so the console's RAM stays as power-on
+           left it. The first release with the Megacart had no such window and kept a game's RAM
+           here, where nothing would read it now (docs/states.md). */
+        cogmaster__sio_check(io, !cogmaster__survivors(m) || v == 0u);
     }
 }
 
@@ -1057,6 +1069,15 @@ static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
     return v;
 }
 
+uint32_t cogmaster__state_behaviour(const void *buf, size_t size)
+{
+    const uint8_t *b = (const uint8_t *)buf;
+    if (b == NULL || size < STATE_HEADER_SIZE || memcmp(b, state_magic, sizeof state_magic) != 0) {
+        return 0u;
+    }
+    return header_u32(b, 16u, 4u);
+}
+
 /* The header-only refusal pass, run before the checksum so a blob of the wrong
    format reports a version error rather than corruption. The format and
    behaviour pair is checked before the length and the machine, so a real
@@ -1065,7 +1086,7 @@ static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
    The frame and ticks bytes are not refusal keys here: the chained checksum
    and the body's cross-checks own them. api_version at offset 20 is
    informational and is not read. */
-static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size)
+static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_t size, int older)
 {
     if (size < STATE_HEADER_SIZE) {
         return COGMASTER_STATUS_ERR_STATE_SIZE;
@@ -1076,8 +1097,9 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     uint32_t format = header_u32(b, 8u, 2u);
     uint32_t header_size = header_u32(b, 10u, 2u);
     uint32_t behaviour = header_u32(b, 16u, 4u);
+    uint32_t oldest = older ? COGMASTER_STATE_OLDEST_BEHAVIOUR : COGMASTER_BEHAVIOUR_REVISION;
     if (header_size != STATE_HEADER_SIZE || format != COGMASTER_STATE_FORMAT_VERSION ||
-        behaviour != COGMASTER_BEHAVIOUR_REVISION) {
+        behaviour < oldest || behaviour > COGMASTER_BEHAVIOUR_REVISION) {
         return COGMASTER_STATUS_ERR_STATE_VERSION;
     }
     uint32_t machine = header_u32(b, 24u, 1u);
@@ -1101,7 +1123,8 @@ static cogmaster_status header_check(const cogmaster *m, const uint8_t *b, size_
     return COGMASTER_STATUS_OK;
 }
 
-cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size)
+cogmaster_status cogmaster__state_restore(cogmaster *m, const void *buf, size_t size, int older,
+                                          int apply)
 {
     const uint8_t *b = (const uint8_t *)buf;
     if (m == NULL || b == NULL) {
@@ -1110,7 +1133,7 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     if (!m->loaded) {
         return COGMASTER_STATUS_ERR_NO_CONTENT;
     }
-    cogmaster_status header = header_check(m, b, size);
+    cogmaster_status header = header_check(m, b, size, older);
     if (header != COGMASTER_STATUS_OK) {
         return header;
     }
@@ -1126,10 +1149,14 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     struct cogmaster__sio io;
     memset(&io, 0, sizeof io);
     io.mode = COGMASTER__SIO_VALIDATE;
+    io.older = older;
     io.r = b;
     state_io(&io, m, (uint32_t)size);
     if (io.bad) {
         return COGMASTER_STATUS_ERR_STATE_CORRUPT;
+    }
+    if (!apply) {
+        return COGMASTER_STATUS_OK;
     }
     /* APPLY cannot fail. */
     io.mode = COGMASTER__SIO_APPLY;
@@ -1153,4 +1180,9 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
     cogmaster__cheat_write_ram(m);
     cogmaster__cheat_write_ram_interrupt(m);
     return COGMASTER_STATUS_OK;
+}
+
+cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t size)
+{
+    return cogmaster__state_restore(m, buf, size, 0, 1);
 }
