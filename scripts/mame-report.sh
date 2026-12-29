@@ -43,6 +43,9 @@
 #   MATRIX                fixture matrix (default tests/oracle/fixtures.txt)
 set -eu
 
+# On macOS a MAME run with -video none still opens as an app and takes the focus.
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MATRIX=${MATRIX:-$SCRIPT_DIR/../tests/oracle/fixtures.txt}
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
@@ -617,7 +620,7 @@ self_test() {
     # the comparator --palette sms --width 256. The stubs refuse a wrong crop
     # or a dropped flag, so a regression is a written error, not a match.
     sms_mame=$SCRATCH/mame-sms-stub
-    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$sms_mame"
+    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] && [ "$SDL_VIDEODRIVER$SDL_AUDIODRIVER" = dummydummy ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$sms_mame"
     sms_convert=$SCRATCH/convert-sms-stub
     printf '#!/bin/sh\nout=\ncrop=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -crop) crop=$2; shift 2 ;;\n  RGB:*) out=${1#RGB:}; shift ;;\n  *) shift ;;\n  esac\ndone\nif [ -n "$crop" ] && [ "$crop" != 256x192+2+16 ]; then\n  echo "wrong crop $crop" >&2\n  exit 1\nfi\ndd if=/dev/zero of="$out" bs=147456 count=1 2>/dev/null\n' >"$sms_convert"
     sms_runner=$SCRATCH/runner-sms-stub
@@ -649,7 +652,7 @@ self_test() {
     # refuses the old comma form and a missing -hashpath/-rompath, so a
     # regression is a written mame-error line and this control fails.
     mapper_mame=$SCRATCH/mame-mapper-stub
-    printf '#!/bin/sh\ndir=\ncart=\nhash=\nrom=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -cart) cart=$2; shift 2 ;;\n  -hashpath) hash=$2; shift 2 ;;\n  -rompath) rom=$2; shift 2 ;;\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\ncase $cart in\n  sms:*) ;;\n  *) echo "mapper cart form $cart" >&2; exit 1 ;;\nesac\n[ "$hash" = hash ] && [ "$rom" = roms ] || { echo "mapper list path $hash $rom" >&2; exit 1; }\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$mapper_mame"
+    printf '#!/bin/sh\ndir=\ncart=\nhash=\nrom=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -cart) cart=$2; shift 2 ;;\n  -hashpath) hash=$2; shift 2 ;;\n  -rompath) rom=$2; shift 2 ;;\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\ncase $cart in\n  sms:*) ;;\n  *) echo "mapper cart form $cart" >&2; exit 1 ;;\nesac\n[ "$hash" = hash ] && [ "$rom" = roms ] || { echo "mapper list path $hash $rom" >&2; exit 1; }\n[ -n "$dir" ] && [ "$SDL_VIDEODRIVER$SDL_AUDIODRIVER" = dummydummy ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$mapper_mame"
     chmod +x "$mapper_mame"
     MAME=$mapper_mame CONVERT=$sms_convert RUNNER=$sms_runner MAME_COMPARE=$sms_compare
     : >"$REPORT/report.txt"
@@ -662,7 +665,7 @@ self_test() {
 
     # The Game Gear row still hands the comparator --palette rgb444 --width 160.
     gg_mame=$SCRATCH/mame-gg-stub
-    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$gg_mame"
+    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] && [ "$SDL_VIDEODRIVER$SDL_AUDIODRIVER" = dummydummy ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$gg_mame"
     gg_convert=$SCRATCH/convert-gg-stub
     printf '#!/bin/sh\nout=\nfor a in "$@"; do\n  case $a in\n  RGB:*) out=${a#RGB:} ;;\n  esac\ndone\ndd if=/dev/zero of="$out" bs=69120 count=1 2>/dev/null\n' >"$gg_convert"
     gg_runner=$SCRATCH/runner-gg-stub
