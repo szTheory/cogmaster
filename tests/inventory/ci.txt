@@ -49,6 +49,8 @@ audio.state_continue	audio,portable
 audio.step	audio,portable
 audio.stereo_mask	audio,portable
 battery.assumed	mapper,portable
+battery.assumed_scope	mapper,portable
+battery.assumed_states	mapper,portable
 battery.continuation	mapper,portable
 battery.excluded	mapper,portable
 battery.fixture	mapper,portable
