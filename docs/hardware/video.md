@@ -232,16 +232,21 @@ drives /INT immediately while its IE is enabled (R1 bit 5 / R0 bit 4).
 Disable releases that source without losing pending; a status read observes
 then clears both sources and the control latch. Events at the access stamp
 precede the access, including when a CPU step spans several events.
-R10 reloads on blank lines; active lines and the first postactive line test
-zero, reload and set pending, or decrement. A write to R10 affects the next
-reload. Thus n first fires on line n and repeats every n+1 lines; $FF never
-underflows within the active range. Frame pending rises on physical line H
-for H=192/224/240, without moving the host's fixed frame origin/deadline.
+The line counter is tested as V becomes each of lines 0 to H: at tick 608 of
+the line before, which for line 0 is the last line of the frame, after the V
+step at 604. On those lines it reloads from R10 and sets pending at zero, or
+decrements; on every other line it reloads without a test. A write to R10
+affects the next reload. Thus R10 = n first fires as line n starts and then
+every n+1 lines, so a handler reads V equal to n the first time; $FF never
+underflows within the active range. Frame pending rises at tick 607 of physical
+line H for H=192/224/240, without moving the host's fixed frame origin/deadline.
 SMS1 invalid extended modes retain 192-line timing with unsupported rendering.
 Sources: preparation SMS-VDP sections 2.5, 4.2, 4.5–4.6 and SMS-SYSTEM section 2.
-The 607 measurement and selected 608 placement have different confidence
-from the approximate latch/V positions; passing tests proves this chosen
-model, not a hardware measurement or agreement with a reference binary.
+The line the counter is tested for also follows MAME `315_5124.cpp`
+`process_line_timer` at `1d7a454ed79e`, and the Line IRQ VCount row of FluBBa's
+VDP test reads Ok with it. The 607 measurement and selected 608 placement have
+different confidence from the approximate latch/V positions; the tests here
+prove this chosen model, not a hardware measurement of the ticks.
 
 V-counter sequences are listed independently below. Each value lasts one
 line; the next value becomes CPU-visible at tick 604, including jump/wrap.
@@ -323,10 +328,11 @@ The owned `vdp_lines` guest runs the same source at 192/224/240 lines on
 NTSC and PAL. Four tiles encode zero, a one-bit diagonal, solid colour 2,
 and solid colour 3. Row one columns 2–5 select hflip, vflip, palette two and
 priority. R0 enables the left mask and both scroll locks; R9=8. R10=31
-interrupts on 31/63/...; R8 starts at 8 and advances by 8 after each IRQ.
-The handler writes after the next line has started but before its tick 600,
-so bands begin on lines 33/65/... . Top-16 horizontal and right-eight-column
-vertical locks are checked independently at every returned coordinate.
+interrupts as lines 31/63/... start; R8 starts at 8 and advances by 8 after
+each IRQ. The handler writes inside the interrupt's own line before its tick
+600, so bands begin on lines 32/64/..., which the picture cannot show because
+each step is a whole tile. Top-16 horizontal and right-eight-column vertical
+locks are checked independently at every returned coordinate.
 
 Two overlapping sprites at (40,0)/(48,0) use zoomed 8×16 tiles: sixteen
 green rows followed by sixteen white rows. The second line IRQ clears size

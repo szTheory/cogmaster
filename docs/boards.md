@@ -317,7 +317,7 @@ API 25 appends `COGMASTER_BOARD_MULTICART`. API 26 appends `COGMASTER_BOARD_CARD
 `retro_serialize` calls `cogmaster_state_save`, and `retro_unserialize` calls `cogmaster_state_load_older`, or
 the strict `cogmaster_state_load` during rollback netplay, over the size `cogmaster_state_size` reports.
 `cogmaster_get_system_ram` backs the `RETRO_MEMORY_SYSTEM_RAM` descriptor. [states.md](states.md) carries the
-frozen behaviour, the format-20 and behaviour-34 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
+frozen behaviour, the format-20 and behaviour-35 pair and the refusal statuses, and [saves.md](saves.md), [boards.md](boards.md),
 [audio.md](audio.md) and [controllers.md](controllers.md) describe the behaviour each earlier addition
 names. Both state loads refuse another format. `cogmaster_state_load` also refuses another behaviour
 revision, and `cogmaster_state_load_older` takes those from the floor up
