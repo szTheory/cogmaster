@@ -20,6 +20,11 @@ API 15 appends three calls over a caller-owned buffer and an accessor for system
 - `cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size)` (API 27) is the same load, and
   also takes a state of this state format whose behaviour revision is `COGMASTER_STATE_OLDEST_BEHAVIOUR` or
   later. Play continues from it under the current behaviour. `cogmaster_state_load` still refuses it.
+- `cogmaster_state_check(cogmaster *m, const void *buf, size_t size, uint32_t *behaviour)` (API 27) returns
+  what `cogmaster_state_load_older` would, and changes nothing. A `behaviour` that is not NULL receives the
+  state's behaviour revision, or 0 where `buf` holds no state header; it is written even when the call is
+  refused for a NULL instance or for no content. `state_oldest_behaviour` in `cogmaster_versions` is the
+  oldest revision the library loaded at run time takes; 0 there means a library with neither call.
 - `cogmaster_get_system_ram(const cogmaster *m, uint8_t **data, size_t *length)` exposes the writable
   RAM the CPU sees at `$C000-$FFFF`: 8 KiB on the Master System and Game Gear, 1 KiB on the SG-1000 and
   2 KiB on the SC-3000, mirrored through `$FFFF`, or the 8 KiB cartridge RAM on a Dahjee B SG-1000 board, which replaces the
@@ -129,7 +134,7 @@ of another machine reports a size error. Three distinct statuses say why a load 
 | Status | Value | Reported when |
 |---|---|---|
 | `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | the machine or the buffer length is not what this instance and format expect |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the format, behaviour revision or header size, or the total size, region, TV, video mode, ROM CRC-32, boot mode or BIOS CRC-32 does not match |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | the format or header size, a behaviour revision the call does not take, or the total size, region, TV, video mode, ROM CRC-32, boot mode or BIOS CRC-32 does not match |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | the magic, the chained checksum, a body field or the header's `api_version` (zero is impossible) is out of range, or a cross-field check fails |
 
 `COGMASTER_STATUS_ERR_STATE_SIZE` is the machine and the length. Wrong format, wrong header size, wrong total
@@ -179,6 +184,7 @@ came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOU
 | `abi` | Changes only when a released signature, layout or value changes; appending to a size-tagged struct is not such a change. |
 | `behaviour` | Changes when the same inputs give a different frame, audio or state hash. |
 | `state` | The save-state byte layout. |
+| `state_oldest_behaviour` | The oldest behaviour revision `cogmaster_state_load_older` takes; `COGMASTER_STATE_OLDEST_BEHAVIOUR` at compile time. |
 
 `api`, `abi`, `behaviour` and `state` start at 1, so zero means absent: a field that a library older than your
 header does not know stays at the zero you wrote.
@@ -193,8 +199,8 @@ header does not know stays at the zero you wrote.
   API 23 adds `COGMASTER_BOARD_MEGACART`; API 24 adds `COGMASTER_BOARD_JANGGUN`, `COGMASTER_BOARD_SEOJIN`
   and `COGMASTER_BOARD_KOREAN_188`; API 25 adds `COGMASTER_BOARD_MULTICART`; API 26 adds
   `COGMASTER_BOARD_CARDCATCHER`, `COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and
-  `COGMASTER_BOARD_TEREBI`; API 27 adds `cogmaster_state_load_older` and
-  `COGMASTER_STATE_OLDEST_BEHAVIOUR`. See
+  `COGMASTER_BOARD_TEREBI`; API 27 adds `cogmaster_state_load_older`, `cogmaster_state_check`,
+  `COGMASTER_STATE_OLDEST_BEHAVIOUR` and `cogmaster_versions.state_oldest_behaviour`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.

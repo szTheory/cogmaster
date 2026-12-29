@@ -59,6 +59,10 @@ cogmaster_status cogmaster__state_load(cogmaster *m, const void *buf, size_t siz
 cogmaster_status cogmaster__state_restore(cogmaster *m, const void *buf, size_t size, int older,
                                           int apply);
 
+/* The behaviour revision in a state's header, or 0 when buf is NULL, size is
+   below the header or the magic differs. */
+uint32_t cogmaster__state_behaviour(const void *buf, size_t size);
+
 /* Writes up to cap field records to out and returns how many fields the
    state has (which may exceed cap); 0 before a load. */
 size_t cogmaster__state_record(const cogmaster *m, struct cogmaster__state_field *out, size_t cap);

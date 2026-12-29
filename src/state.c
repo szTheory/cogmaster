@@ -1065,6 +1065,15 @@ static uint32_t header_u32(const uint8_t *b, uint32_t at, uint32_t width)
     return v;
 }
 
+uint32_t cogmaster__state_behaviour(const void *buf, size_t size)
+{
+    const uint8_t *b = (const uint8_t *)buf;
+    if (b == NULL || size < STATE_HEADER_SIZE || memcmp(b, state_magic, sizeof state_magic) != 0) {
+        return 0u;
+    }
+    return header_u32(b, 16u, 4u);
+}
+
 /* The header-only refusal pass, run before the checksum so a blob of the wrong
    format reports a version error rather than corruption. The format and
    behaviour pair is checked before the length and the machine, so a real

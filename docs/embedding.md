@@ -389,8 +389,8 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE` | 7 | an image is below 1,024 bytes, or its body after any copier header is over 1 MiB but not exactly 2 or 4 MiB, checked before every other load rule; or a BIOS size that does not belong to the machine |
 | `COGMASTER_STATUS_ERR_SAVE_SIZE` | 9 | raw save exceeds the classified persistent length |
 | `COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD` | 8 | the image is on a cartridge board the library does not emulate, or is an 8 KiB Game Gear image (the X-Terminator cheat device) |
-| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | `cogmaster_state_load` was given a length other than the instance's state size, or a same-format state saved on another machine |
-| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, behaviour revision, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
+| `COGMASTER_STATUS_ERR_STATE_SIZE` | 10 | a state call was given a length other than the instance's state size, or a same-format state saved on another machine |
+| `COGMASTER_STATUS_ERR_STATE_VERSION` | 11 | a state's format revision, a behaviour revision the call does not take, header size, total size, region, TV type, video mode, FM setting, boot mode, ROM or BIOS fingerprint does not match the instance |
 | `COGMASTER_STATUS_ERR_STATE_CORRUPT` | 12 | a state's magic, checksum or a field range is bad |
 | `COGMASTER_STATUS_ERR_CHEAT_FULL` | 13 | the fixed code table is full |
 | `COGMASTER_STATUS_ERR_CHEAT_RANGE` | 14 | for a Game Genie code, the address can never be patched: at or above `$C000`, or at or above the image size on a board that cannot bank, or an SG RAM-window image; an SG-1000 family profile is refused for every kind; a Pro Action Replay or X-Terminator add is admitted inside `$C000`-`$DFFF` work RAM |
@@ -412,6 +412,8 @@ changes no state; a failed `cogmaster_load` keeps the content that was loaded be
 | `cogmaster_state_size(m)` | the state size, 0 before a load, or ERR_ARGUMENT for NULL |
 | `cogmaster_state_save(m, buf, capacity)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_BUFFER_TOO_SMALL |
 | `cogmaster_state_load(m, buf, size)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT, ERR_STATE_SIZE, ERR_STATE_VERSION, ERR_STATE_CORRUPT |
+| `cogmaster_state_load_older(m, buf, size)` | as `cogmaster_state_load` |
+| `cogmaster_state_check(m, buf, size, behaviour)` | as `cogmaster_state_load_older`, changing nothing |
 | `cogmaster_get_system_ram(m, data, length)` | OK, ERR_ARGUMENT, ERR_NO_CONTENT |
 | `cogmaster_peek(m, space, addr)` | a byte, 0 to 255, or a value above 255 (no status) |
 | `cogmaster_cheat_add(m, c)` | OK, ERR_ARGUMENT, ERR_STRUCT_SIZE, ERR_NO_CONTENT, ERR_CHEAT_FULL, ERR_CHEAT_RANGE |
@@ -424,14 +426,15 @@ An add is refused transactionally, so a refused code leaves the table as it was.
 ## Version numbers
 
 `cogmaster_get_versions` fills a `cogmaster_versions` with the library's own release, `api`, `abi`,
-`behaviour` and `state`; [states.md](states.md) states what each means. Refuse a library whose `api` is
+`behaviour`, `state` and `state_oldest_behaviour`; [states.md](states.md) states what each means. Refuse a library whose `api` is
 below the `COGMASTER_API_VERSION` you compiled with.
 
 ## Names
 
 Every public name, for reference: the opaque instance `cogmaster`; the types `cogmaster_status`,
 `cogmaster_allocator` (`alloc`, `free`, `user`), `cogmaster_config` (`size`, `allocator`, `trace_records`, `reserved`), `cogmaster_versions`
-(`size`, `library_major`, `library_minor`, `library_patch`, `api`, `abi`, `behaviour`, `state`),
+(`size`, `library_major`, `library_minor`, `library_patch`, `api`, `abi`, `behaviour`, `state`,
+`state_oldest_behaviour`),
 `cogmaster_media` (`size`, `image`, `image_size`, `machine`, `region`, `tv`, `video_mode`, `reserved2`, `fm`), `cogmaster_info` (`size`, `machine`,
 `crop_w`, `crop_h`, `field_w`, `field_h`, `max_w`, `max_h`, `fps_num`, `fps_den`, `par_num`, `par_den`, `region`,
 `tv`, `video_mode`, `audio_channels`, `fm`, `bios_size`), `cogmaster_frame`
@@ -448,7 +451,8 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `cogmaster_create`, `cogmaster_destroy`, `cogmaster_load`, `cogmaster_run_frame`, `cogmaster_get_frame`,
 `cogmaster_get_info`, `cogmaster_get_audio`, `cogmaster_get_audio_trace`, `cogmaster_reset`, `cogmaster_get_fault`, `cogmaster_probe`, `cogmaster_peek`,
 `cogmaster_set_input`, `cogmaster_get_battery`, `cogmaster_import_battery`,
-`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, `cogmaster_get_system_ram`,
+`cogmaster_state_size`, `cogmaster_state_save`, `cogmaster_state_load`, `cogmaster_state_load_older`,
+`cogmaster_state_check`, `cogmaster_get_system_ram`,
 `cogmaster_cheat_add` and `cogmaster_cheat_clear`; the constants `COGMASTER_MACHINE_AUTO`, `COGMASTER_MACHINE_SMS2`, `COGMASTER_MACHINE_SMS1`, `COGMASTER_MACHINE_GG`,
 `COGMASTER_MACHINE_SG1000`, `COGMASTER_REGION_AUTO`, `COGMASTER_REGION_EXPORT`,
 `COGMASTER_REGION_JAPAN`, `COGMASTER_FM_AUTO`, `COGMASTER_FM_OFF`, `COGMASTER_FM_ON`, `COGMASTER_TV_AUTO`, `COGMASTER_TV_NTSC`, `COGMASTER_TV_PAL`, `COGMASTER_STOP_FRAME`, `COGMASTER_FRAME_FULL_FIELD`,
@@ -456,4 +460,4 @@ Every public name, for reference: the opaque instance `cogmaster`; the types `co
 `COGMASTER_RESET_SOFT`, `COGMASTER_RESET_POWER`, `COGMASTER_BOARD_ROM_ONLY`, `COGMASTER_BOARD_SEGA`,
 `COGMASTER_BOARD_CODEMASTERS`, `COGMASTER_SPACE_BUS`, `COGMASTER_CHEAT_ANY`, `COGMASTER_CHEAT_KIND_GAME_GENIE`, `COGMASTER_CHEAT_KIND_PRO_ACTION_REPLAY`, `COGMASTER_CHEAT_KIND_X_TERMINATOR`, the six `COGMASTER_FAULT_KIND_*` and seven `COGMASTER_FAULT_DEVICE_*` values
 above, the fifteen `COGMASTER_STATUS_*` values above and the
-version macros above.
+version macros above and `COGMASTER_STATE_OLDEST_BEHAVIOUR`.
