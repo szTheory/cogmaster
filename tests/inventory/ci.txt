@@ -1055,6 +1055,7 @@ vdp.timing.irq_edges	portable,vdp
 vdp.timing.irq_pending	portable,vdp
 vdp.timing.irq_reload	portable,vdp
 vdp.timing.irq_state	portable,vdp
+vdp.timing.line_counter_v	portable,vdp
 vdp.timing.mode_edges	portable,vdp
 vdp.timing.th_capture	portable,vdp
 vdp.timing.th_edges	portable,vdp

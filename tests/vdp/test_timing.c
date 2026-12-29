@@ -190,6 +190,56 @@ static void irq_cpu(void)
     CHECK_EQ_U64(m->ram[0x101], 6u);
     cogmaster_destroy(m);
 }
+/* An owned HALT loop and an IM 1 handler that logs the V counter it reads. The log starts as FF,
+   which no line from 0 to 192 reads. */
+static cogmaster *line_log(uint32_t machine, uint32_t tv, uint8_t r10)
+{
+    static const uint8_t loop[] = {0xF3u, 0x31u, 0xF0u, 0xDFu, 0xEDu, 0x56u, 0x21u,
+                                   0x00u, 0xC1u, 0xFBu, 0x76u, 0x18u, 0xFDu};
+    static const uint8_t handler[] = {0xF5u, 0xDBu, 0xBFu, 0xDBu, 0x7Eu, 0x77u,
+                                      0x23u, 0xF1u, 0xFBu, 0xEDu, 0x4Du};
+    cogmaster *m = make_profile(machine, tv);
+    memcpy(m->cart.rom, loop, sizeof loop);
+    memcpy(m->cart.rom + 0x38u, handler, sizeof handler);
+    memset(m->ram + 0x100u, 0xFF, 0x400u);
+    reg(m, 0u, 0x14u);
+    reg(m, 1u, 0u); /* the line source alone */
+    reg(m, 10u, r10);
+    for (uint32_t frame = 0u; frame < 4u; frame++)
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    return m;
+}
+/* A handler reads V equal to R10 at the first interrupt of a field, then R10+1 lines on each time
+   (MAME 315_5124.cpp process_line_timer; docs/hardware/video.md). */
+static void line_counter_v(void)
+{
+    static const uint8_t reloads[] = {31u, 0u};
+    for (uint32_t tv = COGMASTER_TV_NTSC; tv <= COGMASTER_TV_PAL; tv++) {
+        for (uint32_t i = 0u; i < 2u; i++) {
+            uint32_t step = reloads[i] + 1u, count = reloads[i] == 0u ? 193u : 6u;
+            cogmaster *m = line_log(COGMASTER_MACHINE_SMS2, tv, reloads[i]);
+            /* Values rise within a field, so one that does not starts the next. The first
+               field begins at load; the second is whole. */
+            const uint8_t *v = m->ram + 0x100u;
+            uint32_t at = 1u, n = 1u;
+            while (at < 0x200u && v[at] != 0xFFu && v[at] > v[at - 1u])
+                at++;
+            while (at + n < 0x400u && v[at + n] != 0xFFu && v[at + n] > v[at + n - 1u])
+                n++;
+            CHECK(v[at + n] != 0xFFu);
+            CHECK_EQ_U64(n, count);
+            for (uint32_t k = 0u; k < n && k < count; k++)
+                CHECK_EQ_HEX(v[at + k], reloads[i] + k * step);
+            cogmaster_destroy(m);
+            /* The TMS9918A has no line interrupt. */
+            m = line_log(COGMASTER_MACHINE_SG1000, tv, reloads[i]);
+            CHECK_EQ_U64(m->vdp.line_pending, 0u);
+            CHECK_EQ_U64(m->z80.int_line, 0u);
+            CHECK_EQ_HEX(m->ram[0x100], 0xFFu);
+            cogmaster_destroy(m);
+        }
+    }
+}
 static void irq_state(void)
 {
     cogmaster *m = make();
@@ -458,6 +508,8 @@ int main(int argc, char **argv)
         irq_cpu();
     else if (strcmp(argv[1], "irq_state") == 0)
         irq_state();
+    else if (strcmp(argv[1], "line_counter_v") == 0)
+        line_counter_v();
     else if (strcmp(argv[1], "hcounter") == 0)
         hcounter();
     else if (strcmp(argv[1], "th_capture") == 0)
