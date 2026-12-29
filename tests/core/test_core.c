@@ -433,7 +433,9 @@ static void test_info(void)
     CHECK_EQ_U64(v.api, COGMASTER_API_VERSION);
     CHECK_EQ_U64(v.abi, COGMASTER_ABI_VERSION);
     CHECK_EQ_U64(v.behaviour, COGMASTER_BEHAVIOUR_REVISION);
-    /* Revision 34 adds the SG-1000 Card Catcher board, a passthrough with $0000-$7FFF from the
+    /* Revision 35 raises the line interrupt as line R10 starts, one line earlier, so every raster
+       split sits one line higher and a handler reads another V. Revision 34 adds the SG-1000 Card
+       Catcher board, a passthrough with $0000-$7FFF from the
        card and $8000-$BFFF reading $FF, so a card image produces a different picture there.
        Revision 33 added the MkII Multicart board, its $E0-$FF I/O latch and its 32 KiB SRAM
        window; revision 32 adds the Korean Janggun board, its four 8 KiB bank registers and its
@@ -456,7 +458,7 @@ static void test_info(void)
        multicolour on the Master System 1, the Master System 2 and the Game Gear
        in Master System video mode. The api v16 case keeps its at-least-20 floor
        because API 16 first appeared at revision 20, so a revert fails here. */
-    CHECK_EQ_U64(v.behaviour, 34u);
+    CHECK_EQ_U64(v.behaviour, 35u);
     CHECK_EQ_U64(v.state, COGMASTER_STATE_FORMAT_VERSION);
 }
 
