@@ -736,6 +736,7 @@ policy.notices	policy
 policy.pins.permanent	policy
 policy.pins.retry	policy
 policy.publish.names_literal	policy
+policy.publish.notes	policy
 policy.publish.upload_retry	policy
 policy.quality	policy
 policy.quality.base_absent	policy

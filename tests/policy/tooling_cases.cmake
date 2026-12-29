@@ -577,6 +577,226 @@ cogmaster_add_test(NAME policy.publish.upload_retry
   COMMAND ${tooling_sh} ${tooling_upload}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_upload}
   LABELS policy TIMEOUT 180)
 
+# Fault prevented: a release whose notes omit or guess the behaviour revision or who loads older states, so a host
+# learns of a lost state only after updating. A copy of publish.sh runs in a scratch tree with a crafted header per
+# case. A fake gh serves the release, two pages of the release list and one header per tag, applies the script's own
+# --jq filters with real jq and keeps each PATCH body. The release before v9.11.0 is v9.10.0, on the second page: a
+# draft, a prerelease, another shape of tag, a higher release and v9.2.0, which sorts after it as text, all carry
+# state format 99.
+# Timeout: 180 s; new test, no hosted run yet, and each run of notes starts a fake gh per API call.
+set(tooling_notes ${tooling}/notes)
+file(REMOVE_RECURSE ${tooling_notes})
+set(tooling_notes_gh [=[
+#!/bin/sh
+[ "$1" = api ] || { echo "fake gh: unexpected $*" >&2 ; exit 1 ; }
+shift
+method=GET url= filter= accept= field= paginate=
+while [ $# -gt 0 ]
+do
+  case $1 in
+    -X) method=$2 ; shift ;;
+    --jq) filter=$2 ; shift ;;
+    -H) accept=$2 ; shift ;;
+    -F) field=$2 ; shift ;;
+    --paginate) paginate=1 ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+query() { "@TOOLING_JQ@" -r "$filter" < "$1" | tr -d '\r' ; }
+case "$method $url" in
+  "GET repos/o/r/releases/7")
+    [ "$FAKE_FAIL" != release ] || exit 1
+    query release.json ;;
+  "GET repos/o/r/releases?per_page=100")
+    [ "$FAKE_FAIL" != list ] || exit 1
+    query page1.json
+    [ -z "$paginate" ] || query page2.json ;;
+  "GET repos/o/r/contents/include/cogmaster.h?ref="*)
+    [ "$FAKE_FAIL" != header ] || exit 1
+    [ "$accept" = 'Accept: application/vnd.github.raw+json' ] || { echo "fake gh: not asked for the raw file" >&2 ; exit 1 ; }
+    cat "headers/${url##*ref=}.h" ;;
+  "PATCH repos/o/r/releases/7")
+    [ "$FAKE_FAIL" != patch ] || exit 1
+    echo PATCH >> calls.log
+    case $field in
+      body=@*) cp "${field#body=@}" patched.md ;;
+      *) echo "fake gh: the body is not read from a file" >&2 ; exit 1 ;;
+    esac
+    "@TOOLING_JQ@" -c --rawfile b patched.md '.body = $b' < release.json > next.json || exit 1
+    mv next.json release.json ;;
+  *) echo "fake gh: unexpected $method $url" >&2 ; exit 1 ;;
+esac
+]=])
+set(tooling_notes_run [=[
+set -u
+script=$1
+cd "$2" || exit 1
+mkdir -p tree/scripts tree/include headers
+cp "$script" tree/scripts/publish.sh
+fail=0
+: > out
+bad() {
+  echo "policy.publish.notes: $case_name: $1"
+  cat out
+  fail=1
+}
+# header FILE FORMAT REVISION FLOOR: '-' leaves that definition out.
+header() {
+  : > "$1"
+  [ "$2" = - ] || echo "#define COGMASTER_STATE_FORMAT_VERSION $2" >> "$1"
+  [ "$3" = - ] || echo "#define COGMASTER_BEHAVIOUR_REVISION $3" >> "$1"
+  [ "$4" = - ] || echo "#define COGMASTER_STATE_OLDEST_BEHAVIOUR $4" >> "$1"
+}
+cat > page1.json <<'EOF'
+[{"tag_name":"v9.12.0","draft":false,"prerelease":false},
+ {"tag_name":"v9.11.0","draft":true,"prerelease":false},
+ {"tag_name":"v9.10.2","draft":true,"prerelease":false},
+ {"tag_name":"v9.10.1","draft":false,"prerelease":true},
+ {"tag_name":"v9.10.9-rc1","draft":false,"prerelease":false},
+ {"tag_name":"v9.2.0","draft":false,"prerelease":false}]
+EOF
+cat > page2.json <<'EOF'
+[{"tag_name":"v9.10.0","draft":false,"prerelease":false},
+ {"tag_name":"rehearsal-1-1","draft":false,"prerelease":false}]
+EOF
+for t in v9.12.0 v9.11.0 v9.10.2 v9.10.1 v9.10.9-rc1 v9.2.0 rehearsal-1-1
+do
+  header "headers/$t.h" 99 34 30
+done
+# reset TAG BODY: the release as GitHub holds it. BODY is a JSON value.
+reset() {
+  fake=
+  printf '{"tag_name":"%s","body":%s}\n' "$1" "$2" > release.json
+  : > calls.log
+  rm -f patched.md
+}
+# notes TAG WANT: WANT is ok or refused.
+notes() {
+  GITHUB_REPOSITORY=o/r RUNNER_TEMP="$PWD" FAKE_FAIL=$fake PATH="$PWD/shim:$PATH" \
+    sh tree/scripts/publish.sh notes "$1" 7 > out 2>&1
+  rc=$?
+  if [ "$2" = ok ]
+  then
+    [ "$rc" -eq 0 ] || bad "exited $rc, want 0"
+  else
+    [ "$rc" -ne 0 ] || bad "exited 0, want a refusal"
+  fi
+}
+patches() {
+  n=$(grep -c PATCH calls.log)
+  [ "$n" -eq "$1" ] || bad "$n PATCH calls, want $1"
+}
+same='Behaviour revision: unchanged (34)'
+moved='Behaviour revision: changed (34 -> 35)'
+format='Older states load: no (state format 20 -> 21)'
+raised='Older states load: no (behaviour floor raised to 35)'
+every='Older states load: yes, in every host'
+caveat='A cartridge whose board or RAM size changed may still be refused.'
+from() {
+  echo "Older states load: yes, from behaviour revision $1, in the RetroArch core and hosts that use the older-state load"
+}
+# block LINE1 LINE2 [CAVEAT]
+block() {
+  echo '<!-- states:begin -->'
+  echo "$1"
+  echo "$2"
+  [ -z "${3:-}" ] || echo "$3"
+  echo '<!-- states:end -->'
+}
+# holds FILE: patched.md is exactly FILE, and the two fixed lines also reached the log.
+holds() {
+  cmp -s "$1" patched.md || { bad 'the body differs' ; cat patched.md ; }
+}
+# row CASE PREVIOUS(format revision floor) CURRENT(format revision floor) LINE1 LINE2 CAVEAT
+row() {
+  case_name=$1
+  header headers/v9.10.0.h $2
+  header tree/include/cogmaster.h $3
+  reset v9.11.0 null
+  notes v9.11.0 ok
+  patches 1
+  block "$4" "$5" "$6" > want.md
+  holds want.md
+  grep -Fqx -e "$4" out && grep -Fqx -e "$5" out || bad 'the lines are not in the log'
+}
+row 'format over an equal revision' '20 34 30' '21 34 30' "$same" "$format" ''
+row 'format over a raised floor' '20 34 30' '21 35 35' "$moved" "$format" ''
+row 'floor above the previous revision' '20 34 30' '20 35 35' "$moved" "$raised" ''
+row 'nothing moved' '20 34 30' '20 34 30' "$same" "$every" "$caveat"
+row 'nothing moved, no earlier floor' '20 34 -' '20 34 30' "$same" "$every" "$caveat"
+row 'revision moved' '20 34 30' '20 35 30' "$moved" "$(from 30)" "$caveat"
+row 'revision moved, no earlier floor' '20 34 -' '20 35 30' "$moved" "$(from 30)" "$caveat"
+row 'floor raised under an equal revision' '20 34 30' '20 34 32' "$same" "$(from 32)" "$caveat"
+row 'floor raised and revision moved' '20 34 30' '20 35 32' "$moved" "$(from 32)" "$caveat"
+
+header headers/v9.10.0.h 20 34 30
+header tree/include/cogmaster.h 20 34 30
+
+case_name='a body already there'
+reset v9.11.0 '"## Changes\n\n* one"'
+notes v9.11.0 ok
+patches 1
+{ printf '## Changes\n\n* one\n\n' ; block "$same" "$every" "$caveat" ; } > want.md
+holds want.md
+
+case_name='run again'
+: > calls.log
+cp release.json before.json
+notes v9.11.0 ok
+patches 0
+cmp -s before.json release.json || bad 'the release changed'
+
+case_name='a rehearsal takes the highest release'
+header headers/v9.12.0.h 20 33 30
+reset rehearsal-2-1 null
+notes rehearsal-2-1 ok
+block 'Behaviour revision: changed (33 -> 34)' "$(from 30)" "$caveat" > want.md
+holds want.md
+header headers/v9.12.0.h 99 34 30
+
+# refused CASE: nothing is written and nothing is changed.
+refused() {
+  case_name=$1
+  notes "${2:-v9.11.0}" refused
+  patches 0
+}
+for current in '- 34 30' '20 - 30' '20 34 -' '20 34 thirty'
+do
+  header tree/include/cogmaster.h $current
+  reset v9.11.0 null
+  refused "this header: $current"
+done
+header tree/include/cogmaster.h 20 34 30
+for previous in '- 34 30' '20 - 30' '20 34 thirty'
+do
+  header headers/v9.10.0.h $previous
+  reset v9.11.0 null
+  refused "the previous header: $previous"
+done
+header headers/v9.10.0.h 20 34 30
+reset v9.2.0 null
+refused 'no earlier release' v9.2.0
+reset v9.10.0 null
+refused 'another release id'
+for f in release list header patch
+do
+  reset v9.11.0 null
+  fake=$f
+  refused "gh fails: $f"
+done
+
+[ "$fail" -ne 0 ] || echo "policy.publish.notes: nine states lines, one block a release, and nothing written when a value cannot be read"
+exit "$fail"
+]=])
+file(CONFIGURE OUTPUT ${tooling_notes}/shim/gh CONTENT "${tooling_notes_gh}" @ONLY NEWLINE_STYLE UNIX)
+file(CHMOD ${tooling_notes}/shim/gh PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+  WORLD_READ WORLD_EXECUTE)
+file(CONFIGURE OUTPUT ${tooling_notes}/run.sh CONTENT "${tooling_notes_run}" @ONLY NEWLINE_STYLE UNIX)
+cogmaster_add_test(NAME policy.publish.notes
+  COMMAND ${tooling_sh} ${tooling_notes}/run.sh ${PROJECT_SOURCE_DIR}/scripts/publish.sh ${tooling_notes}
+  LABELS policy TIMEOUT 180)
+
 # Fault prevented: a duration line with the run count and the job minutes separated by no space after the comma. The
 # input sums three CI runs' jobs to 648 s (10.8 minutes) and one Nightly run's job to 780 s (13 minutes).
 # Timeout: 60 s floor; new test, no runs yet.
