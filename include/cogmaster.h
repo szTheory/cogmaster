@@ -186,6 +186,7 @@ typedef struct cogmaster_versions {
     uint32_t size;
     uint32_t library_major, library_minor, library_patch;
     uint32_t api, abi, behaviour, state;
+    uint32_t state_oldest_behaviour; /* 0 from an older library, which has no older load */
 } cogmaster_versions;
 
 typedef struct cogmaster_media {
@@ -352,6 +353,10 @@ cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size
 /* The same, also taking this state format's behaviour revisions from
    COGMASTER_STATE_OLDEST_BEHAVIOUR to the current one. */
 cogmaster_status cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size);
+/* What cogmaster_state_load_older would return, without loading. A behaviour that is not NULL
+   receives the state's revision, or 0 where buf holds no state header. */
+cogmaster_status cogmaster_state_check(cogmaster *m, const void *buf, size_t size,
+                                       uint32_t *behaviour);
 /* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
    Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, or the 8 KiB
    cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and

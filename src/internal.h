@@ -699,7 +699,9 @@ _Static_assert(offsetof(cogmaster_versions, api) == 16, "versions.api");
 _Static_assert(offsetof(cogmaster_versions, abi) == 20, "versions.abi");
 _Static_assert(offsetof(cogmaster_versions, behaviour) == 24, "versions.behaviour");
 _Static_assert(offsetof(cogmaster_versions, state) == 28, "versions.state");
-_Static_assert(sizeof(cogmaster_versions) == 32, "versions size");
+_Static_assert(offsetof(cogmaster_versions, state_oldest_behaviour) == 32,
+               "versions.state_oldest_behaviour");
+_Static_assert(sizeof(cogmaster_versions) == 36, "versions size");
 
 _Static_assert(offsetof(cogmaster_media, size) == 0, "media.size");
 _Static_assert(offsetof(cogmaster_media, image) == COGMASTER__P, "media.image");
@@ -856,7 +858,9 @@ _Static_assert(COGMASTER__FIRST_SIZE_CONFIG == offsetof(cogmaster_config, trace_
 _Static_assert(COGMASTER__FIRST_SIZE_MEDIA == 4 * COGMASTER__P, "media first size");
 _Static_assert(COGMASTER__FIRST_SIZE_FRAME == sizeof(cogmaster_frame), "frame first size");
 _Static_assert(COGMASTER__FIRST_SIZE_INFO == offsetof(cogmaster_info, region), "info first size");
-_Static_assert(COGMASTER__FIRST_SIZE_VERSIONS == sizeof(cogmaster_versions), "versions first size");
+_Static_assert(COGMASTER__FIRST_SIZE_VERSIONS ==
+                   offsetof(cogmaster_versions, state_oldest_behaviour),
+               "versions first size");
 _Static_assert(COGMASTER__FIRST_SIZE_RUN_RESULT == offsetof(cogmaster_run_result, lagged),
                "run_result first size");
 _Static_assert(COGMASTER__FIRST_SIZE_FAULT == sizeof(cogmaster_fault), "fault first size");
