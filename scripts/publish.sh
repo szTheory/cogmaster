@@ -252,7 +252,10 @@ notes() {
   else
     printf '%s\n' "$block"
   fi > "$tmp/body.md"
-  gh api -X PATCH "repos/$REPO/releases/$2" -F "body=@$tmp/body.md" > /dev/null
+  # GitHub untags a draft on an edit that does not send its tag, and publishing would then make
+  # "untagged-..." the release's tag for good.
+  kept=$(gh api -X PATCH "repos/$REPO/releases/$2" -f tag_name="$1" -F "body=@$tmp/body.md" --jq .tag_name)
+  [ "$kept" = "$1" ] || fail "release $2 is $kept after writing its notes, not $1"
   printf '%s\n' "$block"
 }
 
