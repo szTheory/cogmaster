@@ -348,6 +348,7 @@ size_t cogmaster_state_size(const cogmaster *m);
 cogmaster_status cogmaster_state_save(const cogmaster *m, void *buf, size_t capacity);
 /* Restores a state of exactly size bytes; a refused state changes nothing. */
 cogmaster_status cogmaster_state_load(cogmaster *m, const void *buf, size_t size);
+cogmaster_status cogmaster_state_load_older(cogmaster *m, const void *buf, size_t size);
 /* The writable RAM the CPU sees at $C000-$FFFF: 8 KiB on the Master System and
    Game Gear, 1 KiB on the SG-1000 and 2 KiB on the SC-3000, or the 8 KiB
    cartridge RAM on an SG-1000 Dahjee B board, which replaces that window and
