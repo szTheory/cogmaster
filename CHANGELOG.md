@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/szTheory/cogmaster/compare/v0.45.0...v0.46.0) (2026-12-30)
+
+
+### Features
+
+* keep saves for unidentified cartridges, and fix Pit-Fighter and Seo Jin ([#197](https://github.com/szTheory/cogmaster/issues/197)) ([9fd6b9a](https://github.com/szTheory/cogmaster/commit/9fd6b9af3a7b8096fd8b231236a33de74c2edc47))
+
 ## [0.45.0](https://github.com/szTheory/cogmaster/compare/v0.44.1...v0.45.0) (2026-12-29)
 
 
