@@ -25,13 +25,14 @@
 ; because a read clears the flags. The next scenario is written one frame later, so each
 ; picture is on screen for two frames.
 ;
-; The tail scenario (the last) enables the line interrupt (R0 bit 4) on line 79 (R10). Four
-; sprites start on line 81 and a fifth ends on it, so line 81 has five Y matches and no other
-; line has more than one. The scan for line 81 runs at tick 600 of line 80, and the fifth
-; sprite flag asserts at dot 0 of line 81, tick 684. The interrupt handler waits TAIL_DELAY
-; loops, reads the status once (after the scan, before dot 0) and reads the H counter 45 ticks
-; later. The frame-end read must still report the fifth sprite's index. The delay is calibrated
-; until the H counter lies in the range legacy.c names TAIL_HCOUNT_LO to TAIL_HCOUNT_HI.
+; The tail scenario (the last) enables the line interrupt (R0 bit 4) with R10 = 80, which raises
+; it as line 80 starts, at tick 608 of line 79. Four sprites start on line 81 and a fifth ends on
+; it, so line 81 has five Y matches and no other line has more than one. The scan for line 81 runs
+; at tick 600 of line 80, and the fifth sprite flag asserts at dot 0 of line 81, tick 684. The
+; interrupt handler waits TAIL_DELAY loops, reads the status once (after the scan, before dot 0)
+; and reads the H counter 45 ticks later. The frame-end read must still report the fifth sprite's
+; index. The delay is calibrated until the H counter lies in the range legacy.c names
+; TAIL_HCOUNT_LO to TAIL_HCOUNT_HI.
 ;
 ; Mailbox records: id n (1 to 19) the status at the end of scenario n; 20 the status read in
 ; the tail of line 80; 21 the H counter next to it; 22 the status at the end of the tail
@@ -153,12 +154,12 @@ scenario_loop:
     cp 20
     jr nz,scenario_loop
 
-    ; Scenario 20, the tail: the line interrupt on line 79 records the tail read.
+    ; Scenario 20, the tail: the line interrupt raised as line 80 starts records the tail read.
     call wait_frame
     in a,($BF)
     ld hl,($C232)
     call load_scenario
-    ld a,79
+    ld a,80
     out ($BF),a
     ld a,$8A
     out ($BF),a

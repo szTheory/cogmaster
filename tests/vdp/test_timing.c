@@ -66,9 +66,18 @@ static void irq_edges(void)
         reg(m, 0u, 0x14u);
         reg(m, 1u, 0x20u);
         reg(m, 10u, 0u);
-        beam(m, 261u, 607u);
+        beam(m, 260u, 607u);
         pass(m, 1u); /* blank reload */
-        beam(m, 20u, 606u);
+        /* The counter test for line L runs at tick 608 of line L-1: here line 20's. */
+        beam(m, 19u, 606u);
+        m->ticks += offset + 1u;
+        CHECK_EQ_HEX(status(m), 0x1Fu);
+        CHECK_EQ_U64(m->z80.int_line, 0u);
+        pass(m, 2u - offset);
+        CHECK_EQ_U64(m->z80.int_line, offset == 0u ? 1u : 0u);
+        (void)status(m);
+        /* Line 192's counter test, the last of the field, comes before the frame flag. */
+        beam(m, 191u, 606u);
         m->ticks += offset + 1u;
         CHECK_EQ_HEX(status(m), 0x1Fu);
         CHECK_EQ_U64(m->z80.int_line, 0u);
@@ -79,11 +88,9 @@ static void irq_edges(void)
         m->ticks += offset + 1u;
         CHECK_EQ_HEX(status(m), offset == 0u ? 0x1Fu : 0x9Fu);
         CHECK_EQ_U64(m->z80.int_line, 0u);
-        /* A frame clear at 607 does not consume the distinct 608 line event. */
-        if (offset == 1u) {
-            pass(m, 1u);
-            CHECK_EQ_U64(m->z80.int_line, 1u);
-        }
+        /* Tick 608 of line 192 tests line 193, a reload: the frame source alone is left. */
+        pass(m, 2u - offset);
+        CHECK_EQ_U64(m->z80.int_line, offset == 0u ? 1u : 0u);
         cogmaster_destroy(m);
     }
 }
@@ -93,12 +100,12 @@ static void irq_reload(void)
         cogmaster *m = make();
         reg(m, 0u, 0x14u);
         reg(m, 10u, 0u);
-        beam(m, 261u, 607u);
+        beam(m, 260u, 607u); /* a blank reload */
         m->ticks += offset;
         reg(m, 10u, 1u); /* 607/608/609: only before the edge changes this reload */
         if (offset == 0u)
             pass(m, 1u);
-        beam(m, 0u, 607u);
+        beam(m, 261u, 607u); /* line 0's counter test */
         pass(m, 1u);
         CHECK_EQ_U64(m->z80.int_line, offset == 0u ? 0u : 1u);
         cogmaster_destroy(m);
@@ -108,10 +115,10 @@ static void irq_reload(void)
         cogmaster *m = make();
         reg(m, 0u, 0x14u);
         reg(m, 10u, reloads[r]);
-        beam(m, 261u, 607u);
+        beam(m, 260u, 607u);
         pass(m, 1u);
         for (uint32_t line = 0u; line <= 193u; line++) {
-            beam(m, line, 607u);
+            beam(m, line == 0u ? 261u : line - 1u, 607u); /* the test for this line */
             pass(m, 1u);
             /* Literal schedules: every line, odd lines, never. */
             uint32_t expected = line <= 192u && (r == 0u || (r == 1u && line % 2u == 1u));
@@ -123,16 +130,16 @@ static void irq_reload(void)
     cogmaster *m = make();
     reg(m, 0u, 0x14u);
     reg(m, 10u, 1u);
+    beam(m, 260u, 607u);
+    pass(m, 1u);
     beam(m, 261u, 607u);
     pass(m, 1u);
-    beam(m, 0u, 607u);
-    pass(m, 1u);
     reg(m, 10u, 255u); /* must not replace the running zero */
-    beam(m, 1u, 607u);
+    beam(m, 0u, 607u);
     pass(m, 1u);
     CHECK_EQ_U64(m->z80.int_line, 1u);
     (void)status(m);
-    beam(m, 2u, 607u);
+    beam(m, 1u, 607u);
     pass(m, 1u);
     CHECK_EQ_U64(m->z80.int_line, 0u);
     cogmaster_destroy(m);
@@ -145,9 +152,9 @@ static void irq_pending(void)
     reg(m, 0u, 0u);
     reg(m, 1u, 0u);
     reg(m, 10u, 0u);
-    beam(m, 261u, 607u);
+    beam(m, 260u, 607u); /* blank reload, then line 0's counter test */
     pass(m, 1u);
-    beam(m, 0u, 607u);
+    beam(m, 261u, 607u);
     pass(m, 1u);
     CHECK_EQ_U64(m->z80.int_line, 0u);
     reg(m, 0u, 0x14u);
@@ -189,6 +196,56 @@ static void irq_cpu(void)
     CHECK_EQ_U64(m->ram[0x100], 1u);
     CHECK_EQ_U64(m->ram[0x101], 6u);
     cogmaster_destroy(m);
+}
+/* An owned HALT loop and an IM 1 handler that logs the V counter it reads. The log starts as FF,
+   which no line from 0 to 192 reads. */
+static cogmaster *line_log(uint32_t machine, uint32_t tv, uint8_t r10)
+{
+    static const uint8_t loop[] = {0xF3u, 0x31u, 0xF0u, 0xDFu, 0xEDu, 0x56u, 0x21u,
+                                   0x00u, 0xC1u, 0xFBu, 0x76u, 0x18u, 0xFDu};
+    static const uint8_t handler[] = {0xF5u, 0xDBu, 0xBFu, 0xDBu, 0x7Eu, 0x77u,
+                                      0x23u, 0xF1u, 0xFBu, 0xEDu, 0x4Du};
+    cogmaster *m = make_profile(machine, tv);
+    memcpy(m->cart.rom, loop, sizeof loop);
+    memcpy(m->cart.rom + 0x38u, handler, sizeof handler);
+    memset(m->ram + 0x100u, 0xFF, 0x400u);
+    reg(m, 0u, 0x14u);
+    reg(m, 1u, 0u); /* the line source alone */
+    reg(m, 10u, r10);
+    for (uint32_t frame = 0u; frame < 4u; frame++)
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+    return m;
+}
+/* A handler reads V equal to R10 at the first interrupt of a field, then R10+1 lines on each time
+   (MAME 315_5124.cpp process_line_timer; docs/hardware/video.md). */
+static void line_counter_v(void)
+{
+    static const uint8_t reloads[] = {31u, 0u};
+    for (uint32_t tv = COGMASTER_TV_NTSC; tv <= COGMASTER_TV_PAL; tv++) {
+        for (uint32_t i = 0u; i < 2u; i++) {
+            uint32_t step = reloads[i] + 1u, count = reloads[i] == 0u ? 193u : 6u;
+            cogmaster *m = line_log(COGMASTER_MACHINE_SMS2, tv, reloads[i]);
+            /* Values rise within a field, so one that does not starts the next. The first
+               field begins at load; the second is whole. */
+            const uint8_t *v = m->ram + 0x100u;
+            uint32_t at = 1u, n = 1u;
+            while (at < 0x200u && v[at] != 0xFFu && v[at] > v[at - 1u])
+                at++;
+            while (at + n < 0x400u && v[at + n] != 0xFFu && v[at + n] > v[at + n - 1u])
+                n++;
+            CHECK(v[at + n] != 0xFFu);
+            CHECK_EQ_U64(n, count);
+            for (uint32_t k = 0u; k < n && k < count; k++)
+                CHECK_EQ_HEX(v[at + k], reloads[i] + k * step);
+            cogmaster_destroy(m);
+            /* The TMS9918A has no line interrupt. */
+            m = line_log(COGMASTER_MACHINE_SG1000, tv, reloads[i]);
+            CHECK_EQ_U64(m->vdp.line_pending, 0u);
+            CHECK_EQ_U64(m->z80.int_line, 0u);
+            CHECK_EQ_HEX(m->ram[0x100], 0xFFu);
+            cogmaster_destroy(m);
+        }
+    }
 }
 static void irq_state(void)
 {
@@ -312,17 +369,20 @@ static void mode_edges(void)
             reg(m, 1u, (uint8_t)(0x20u | (i == 1u ? 0x10u : i == 2u ? 8u : 0u)));
             reg(m, 10u, 0u);
             cogmaster__vdp_event(m, cogmaster__frame_lines(m) - 1u, 600u);
-            beam(m, tv == COGMASTER_TV_PAL ? 312u : 261u, 607u);
+            beam(m, tv == COGMASTER_TV_PAL ? 311u : 260u, 607u); /* blank reload */
             pass(m, 1u);
+            /* Line H is the last one tested, at tick 608 of line H-1. */
+            beam(m, heights[i] - 1u, 607u);
+            pass(m, 1u);
+            CHECK_EQ_U64(m->z80.int_line, 1u);
+            CHECK_EQ_HEX(status(m), 0x1Fu);
+            CHECK_EQ_U64(m->z80.int_line, 0u);
             beam(m, heights[i], 606u);
             CHECK_EQ_HEX(status(m), 0x1Fu);
             pass(m, 1u);
             CHECK_EQ_HEX(status(m), 0x9Fu);
             CHECK_EQ_U64(m->z80.int_line, 0u);
-            pass(m, 1u);
-            CHECK_EQ_U64(m->z80.int_line, 1u);
-            CHECK_EQ_HEX(status(m), 0x1Fu);
-            pass(m, 1u);
+            pass(m, 1u); /* tick 608 of line H tests line H+1, a reload */
             CHECK_EQ_U64(m->z80.int_line, 0u);
             beam(m, heights[i] + 1u, 607u);
             pass(m, 1u);
@@ -413,8 +473,12 @@ static void th_edges(void)
     reg(m, 1u, 0x60u);
     reg(m, 10u, 0u);
     reg(m, 8u, 9u);
-    beam(m, 261u, 607u);
+    beam(m, 260u, 607u); /* blank reload */
     pass(m, 1u);
+    beam(m, 191u, 607u); /* line 192's counter test */
+    pass(m, 1u);
+    CHECK_EQ_U64(m->z80.int_line, 1u);
+    (void)status(m);
     beam(m, 192u, 599u);
     cogmaster__bus_out(m, 0x3Fu, 0xDDu);
     m->ticks++;
@@ -436,8 +500,8 @@ static void th_edges(void)
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0x7Fu), 0xF4u);
     CHECK_EQ_HEX(status(m), 0x9Fu);
     CHECK_EQ_U64(m->z80.int_line, 0u);
-    pass(m, 1u);
-    CHECK_EQ_U64(m->z80.int_line, 1u);
+    pass(m, 1u); /* tick 608 of line 192 tests line 193, a reload */
+    CHECK_EQ_U64(m->z80.int_line, 0u);
     CHECK_EQ_HEX(cogmaster__bus_in(m, 0x7Fu), 0xF4u);
     (void)status(m);
     pass(m, 1u);
@@ -458,6 +522,8 @@ int main(int argc, char **argv)
         irq_cpu();
     else if (strcmp(argv[1], "irq_state") == 0)
         irq_state();
+    else if (strcmp(argv[1], "line_counter_v") == 0)
+        line_counter_v();
     else if (strcmp(argv[1], "hcounter") == 0)
         hcounter();
     else if (strcmp(argv[1], "th_capture") == 0)

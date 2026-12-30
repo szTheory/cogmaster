@@ -52,21 +52,23 @@ set(COGMASTER_BOOT_FRAME_SHA256_SMS 3a3ed164e42500a1c5b2d0093f0a813d27dc50d038f3
 # --machine gg --video-mode gg. A runner-output regression lock, not an
 # independent oracle: the 256x192 field pins cannot see the LCD window, so a
 # page row scrolled out of it (record 00 on page 1, record 0A on page 2) changes
-# these while the field pins stay green.
-set(COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256 9f73b5bb8967f748becef51f08675ac73a42b47e84799f82dbaf063f43c2ee14)
-set(COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256 db29ae05c13af8728eee30de8e65122f92ba509d29b07e74c1075523d6b2ebba)
+# these while the field pins stay green. Behaviour revision 35 moved printed records 00, 01, 03,
+# 04 and 05 (page 1) and the CRC (both pages): the line interrupt comes one line earlier.
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE0_SHA256 c895c9c959e489317cc08fa16f21623ac2eb3f047c1f39332ea83ba62410eba2)
+set(COGMASTER_VDP_TIMING_GG_CROP_PAGE1_SHA256 fc9128237c13a6120615a85dbdcabaafe00a37d39cb50acf736a3ff253343336)
 # SHA-256 of the vdp_timing_sms2 image at frame 59, and also at frames 60 and
 # 62, the same crop hash the runner prints for --frames N --hash. Record 06
 # writes R9=8 at line 100 of frame 60 and restores R9=0 at line 0 of frame 61;
 # the field latch at tick 600 of line 261 sits between them (SMS-VDP 3.3 and
 # 4.7), so a per-field latch leaves frame 60 equal to frame 59. A runner-output
 # regression lock, not an independent oracle: the relationship is the
-# assertion.
-set(COGMASTER_VDP_TIMING_LATCH_BASE_SHA256 fa1e8cc8fd223d6b919ebe440af135cec36492b37c84a20d8fb903b459485449)
+# assertion. Behaviour revision 35 moved printed records 00, 01, 03, 04 and 05 and the CRC.
+set(COGMASTER_VDP_TIMING_LATCH_BASE_SHA256 a46547c469589fdeee0519e27b20c52f90c67d089fe8a1c40dfef167de45ee31)
 # SHA-256 of the same image at frame 61, the page scrolled one tile row: the
 # write's field latch reaches the next frame, and frame 62 is the frame-59
-# picture again. A runner-output regression lock, not an independent oracle.
-set(COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256 3b894bc24c4f7fe79a51cd6aefb138a03a269a8efa25d9b6a1118e8536b3c55b)
+# picture again. A runner-output regression lock, not an independent oracle. Behaviour revision 35
+# moved the same records and CRC here as in the baseline.
+set(COGMASTER_VDP_TIMING_LATCH_SCROLLED_SHA256 17069b97a201a7e7e63b7cdd593edc9fcc687091340dd90ad1530de2828c3d36)
 # SHA-256 of the control build's frame 60. The control writes R9 in the vblank
 # before the field latch, at the frame-59 interrupt, so the same scroll reaches
 # the write frame one field earlier; on the primary path it is the main image's

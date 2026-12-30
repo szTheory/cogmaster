@@ -46,9 +46,16 @@ target_include_directories(cogmaster-test-battery PRIVATE ${PROJECT_SOURCE_DIR}/
 target_link_libraries(cogmaster-test-battery PRIVATE cogmaster::cogmaster)
 set_target_properties(cogmaster-test-battery PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 cogmaster_warnings(cogmaster-test-battery)
-foreach(case IN ITEMS spans generation excluded fixture import continuation)
+# battery.assumed: a host that opted in loses a game's save on an unidentified cartridge, or a
+# host that did not gets a span it never asked for.
+# battery.assumed_scope: the option changes an identified cartridge, another board or machine, a
+# small image or the test card, or reads a field an older caller's struct does not have.
+# battery.assumed_states: a state stops loading across the option, or a restore of saved RAM leaves
+# the generation still, so a host does not write it to the save file.
+foreach(case IN ITEMS spans generation excluded fixture import continuation assumed assumed_scope
+                      assumed_states)
   set(args ${case})
-  if(case STREQUAL "fixture" OR case STREQUAL "continuation")
+  if(case STREQUAL "fixture" OR case STREQUAL "continuation" OR case STREQUAL "assumed_scope")
     list(APPEND args ${PROJECT_BINARY_DIR}/fixtures/battery.sms)
   endif()
   cogmaster_add_test(NAME battery.${case} COMMAND cogmaster-test-battery ${args}

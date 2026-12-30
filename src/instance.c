@@ -252,6 +252,11 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
     if (region > COGMASTER_REGION_JAPAN || tv > COGMASTER_TV_PAL) {
         return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
     }
+    uint32_t opted = tagged_field(media, COGMASTER__FIRST_SIZE_MEDIA,
+                                  offsetof(cogmaster_media, unidentified_battery));
+    if (opted > 1u) {
+        return COGMASTER_STATUS_ERR_PROFILE_REJECTED;
+    }
     region = region == COGMASTER_REGION_AUTO
                  ? (probe.region_guess != 0u ? probe.region_guess : COGMASTER_REGION_EXPORT)
                  : region;
@@ -319,6 +324,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
         /* The copy path needs the machine the host resolved, which may differ from the probe's
            guess when the image carries no header or table row. */
         probe.machine_guess = machine;
+        uint32_t assumed = opted != 0u && cogmaster__battery_assume(&probe, machine);
         st = cogmaster__cart_copy(m, (const uint8_t *)media->image, media->image_size, &probe,
                                   &cart);
         if (st != COGMASTER_STATUS_OK) {
@@ -327,6 +333,7 @@ cogmaster_status cogmaster_load(cogmaster *m, const cogmaster_media *media)
             }
             return st;
         }
+        cart.assumed = assumed;
     }
     cogmaster__cart_install(m, &cart);
     /* The instance owns its copy, so the caller may free the buffer at once. A load without a BIOS

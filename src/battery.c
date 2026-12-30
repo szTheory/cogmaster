@@ -13,6 +13,20 @@ uint32_t cogmaster__battery_length(const cogmaster *m)
     return c->persistent_size;
 }
 
+/* What a cartridge the table does not know saves is unknown, so the span a host asks for here is a
+   guess: 32 KiB, all the cartridge RAM the core decodes on the Sega board. */
+int cogmaster__battery_assume(cogmaster_cart_info *probe, uint32_t machine)
+{
+    if (probe->identified != 0u || probe->board != COGMASTER__BOARD_SEGA ||
+        (machine != COGMASTER_MACHINE_SMS1 && machine != COGMASTER_MACHINE_SMS2 &&
+         machine != COGMASTER_MACHINE_GG))
+        return 0;
+    probe->persistence = COGMASTER_PERSISTENCE_BATTERY;
+    probe->persistent_size = 32768u;
+    probe->persistence_geometry = COGMASTER_GEOMETRY_SUPPORTED;
+    return 1;
+}
+
 void cogmaster__battery_write(cogmaster *m, uint32_t offset, uint8_t value)
 {
     m->cart.ram[offset] = value;
@@ -35,7 +49,7 @@ cogmaster_status cogmaster_get_battery(const cogmaster *m, cogmaster_battery *ou
     b.length = cogmaster__battery_length(m);
     if (b.length != 0u) {
         b.data = m->cart.ram;
-        b.knowledge = COGMASTER_BATTERY_KNOWN;
+        b.knowledge = m->cart.assumed != 0u ? COGMASTER_BATTERY_ASSUMED : COGMASTER_BATTERY_KNOWN;
         b.generation = m->cart.generation;
     } else if (m->cart.rom == NULL || m->cart.persistence == COGMASTER_PERSISTENCE_NONE) {
         b.knowledge = COGMASTER_BATTERY_NONE;

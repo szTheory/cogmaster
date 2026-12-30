@@ -30,6 +30,9 @@
 #   FLUBBA_REPORT_TIMEOUT seconds one MAME run may take (default 45)
 set -eu
 
+# On macOS a MAME run with -video none still opens as an app and takes the focus.
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 MAME_COMPARE=${MAME_COMPARE:-build/mame_compare}
 CONVERT=${FLUBBA_REPORT_CONVERT:-convert}
@@ -147,7 +150,7 @@ self_test() {
     dd if=/dev/zero of="$ROM" bs=32768 count=1 2>/dev/null || return 1
 
     mame_stub=$SCRATCH/mame-stub
-    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$mame_stub"
+    printf '#!/bin/sh\ndir=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -snapshot_directory) dir=$2; shift 2 ;;\n  *) shift ;;\n  esac\ndone\n[ -n "$dir" ] && [ "$SDL_VIDEODRIVER$SDL_AUDIODRIVER" = dummydummy ] || exit 1\nmkdir -p "$dir" && printf x > "$dir/final.png"\n' >"$mame_stub"
     convert_stub=$SCRATCH/convert-stub
     printf '#!/bin/sh\nout= crop=\nwhile [ "$#" -gt 0 ]; do\n  case $1 in\n  -crop) crop=$2; shift 2 ;;\n  RGB:*) out=${1#RGB:}; shift ;;\n  *) shift ;;\n  esac\ndone\nif [ -n "$crop" ] && [ "$crop" != 256x192+2+16 ]; then\n  echo "wrong crop $crop" >&2; exit 1\nfi\ndd if=/dev/zero of="$out" bs=${FLUBBA_BYTES:-147456} count=1 2>/dev/null\n' >"$convert_stub"
     runner_stub=$SCRATCH/runner-stub

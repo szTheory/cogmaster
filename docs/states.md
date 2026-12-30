@@ -73,6 +73,10 @@ to an older release can therefore leave states unreadable.
 Play continues from an older state under the current behaviour, not the behaviour it was saved under. Replays,
 movies and anything else that must reproduce a run keep the strict `cogmaster_state_load`.
 
+A state from revision 34 or earlier carries the line interrupt counter as that revision left it. Until the counter
+next reloads in vertical blank, its line interrupts can come one line later than in a run made at revision 35, and
+the last of them can be missed.
+
 ### When the numbers move
 
 The behaviour revision moves in a release that gives a different picture, sound or state for an image the
@@ -228,6 +232,8 @@ generation counter does not: it is not in the blob. On apply it advances once on
 battery span differs from the bytes it replaces. A host that compares generations therefore flushes the
 restored bytes, while a rewind that restores identical bytes does not rewrite the save file every frame.
 See [saves.md](saves.md) for the generation rules.
+States load across `cogmaster_media.unidentified_battery` in both directions, and loading a state made without it
+into an instance that set it can advance the generation once with no game write.
 
 A state from another behaviour revision loads only as [Updates and old states](#updates-and-old-states) says.
 Battery saves are raw persistent bytes with no format or revision in them, so a behaviour revision that changes
@@ -243,9 +249,9 @@ host. An instance created with no trace log still refuses a drain, as it always 
 
 ## Versions
 
-State format 20 pairs with behaviour revision 34. Both numbers are in the header. `cogmaster_state_load`
-takes only that pair; `cogmaster_state_load_older` takes format 20 from the floor to revision 34. After a
-format change both refuse older states. Record format 20 and behaviour 34 together once, as this section does.
+State format 20 pairs with behaviour revision 35. Both numbers are in the header. `cogmaster_state_load`
+takes only that pair; `cogmaster_state_load_older` takes format 20 from the floor to revision 35. After a
+format change both refuse older states. Record format 20 and behaviour 35 together once, as this section does.
 
 `COGMASTER_VERSION_MAJOR`, `COGMASTER_VERSION_MINOR` and `COGMASTER_VERSION_PATCH` are the release the header
 came from. `COGMASTER_API_VERSION`, `COGMASTER_ABI_VERSION`, `COGMASTER_BEHAVIOUR_REVISION` and
@@ -275,11 +281,12 @@ header does not know stays at the zero you wrote.
   and `COGMASTER_BOARD_KOREAN_188`; API 25 adds `COGMASTER_BOARD_MULTICART`; API 26 adds
   `COGMASTER_BOARD_CARDCATCHER`, `COGMASTER_BOARD_BASIC_L3`, `COGMASTER_BOARD_MUSIC_EDITOR` and
   `COGMASTER_BOARD_TEREBI`; API 27 adds `cogmaster_state_load_older`, `cogmaster_state_check`,
-  `COGMASTER_STATE_OLDEST_BEHAVIOUR` and `cogmaster_versions.state_oldest_behaviour`. See
+  `COGMASTER_STATE_OLDEST_BEHAVIOUR` and `cogmaster_versions.state_oldest_behaviour`; API 28 adds
+  `cogmaster_media.unidentified_battery` and `COGMASTER_BATTERY_ASSUMED`. See
   [embedding.md](embedding.md) and
   [saves.md](saves.md), [boards.md](boards.md), [audio.md](audio.md) and [controllers.md](controllers.md)
   for what each addition means.
-- Behaviour revisions 10 to 34 changed rendering, input, sound, fault recording, the SG-1000 status bits,
+- Behaviour revisions 10 to 35 changed rendering, input, sound, fault recording, the SG-1000 status bits,
   the BIOS window and its page registers, and the sprite state that this format carries, and revision 29
   adds the SC-3000 machine, its PAL timing and the PAL lift for the SG-1000 family, revision 30 adds
   its keyboard matrix and the writable PPI, revision 31 adds the Megacart board, its I/O latch and
@@ -287,7 +294,10 @@ header does not know stays at the zero you wrote.
   revision 32 adds the Korean Janggun board, its four 8 KiB bank registers and its bit-reversed read
   (the Seo Jin and 188-in-1 boards share this revision), and revision 33 adds the MkII Multicart,
   its I/O latch and its 32 KiB RAM window; revision 34 adds the SG-1000 Card Catcher, the SC-3000
-  BASIC Level 3 and Music Editor boards and the Terebi Oekaki board with its tablet input;
+  BASIC Level 3 and Music Editor boards and the Terebi Oekaki board with its tablet input; revision 35 has
+  the line interrupt fire as line R10 starts, one line earlier than before, and has the
+  Seo Jin game select and bank registers answer only while the cartridge is enabled, except on a Game Gear,
+  so with the cartridge off a full-size BIOS pages its banks;
   [video](hardware/video.md),
   [controllers.md](controllers.md), [audio.md](audio.md) and this guide describe the current behaviour.
 

@@ -342,12 +342,304 @@ static void continuation(cogmaster *m, const char *path)
     }
 }
 
+/* DI; LD SP,$DFF0; open cartridge RAM bank 0; add one to byte $8000 and copy the result to
+   $C000; open bank 1; write $5A to $8000; loop. The image has no ROM header and no store site
+   of another board's registers, so it probes as an unidentified Sega board. */
+static const uint8_t guest[] = {0xF3, 0x31, 0xF0, 0xDF, 0x3E, 0x08, 0x32, 0xFC, 0xFF, 0x3A, 0x00,
+                                0x80, 0x3C, 0x32, 0x00, 0x80, 0x32, 0x00, 0xC0, 0x3E, 0x0C, 0x32,
+                                0xFC, 0xFF, 0x3E, 0x5A, 0x32, 0x00, 0x80, 0x18, 0xFE};
+static void build_guest(void)
+{
+    memset(image, 0, sizeof image);
+    memcpy(image, guest, sizeof guest);
+}
+static cogmaster_media guest_media(uint32_t profile, uint32_t opted)
+{
+    cogmaster_media media = {0};
+    media.size = sizeof media;
+    media.machine = profile;
+    media.image = image;
+    media.image_size = sizeof image;
+    media.unidentified_battery = opted;
+    return media;
+}
+static void load_guest(cogmaster *m, uint32_t profile, uint32_t opted)
+{
+    cogmaster_media media = guest_media(profile, opted);
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+}
+static void two_frames(cogmaster *m)
+{
+    for (uint32_t i = 0; i < 2u; i++)
+        CHECK_EQ_U64(cogmaster_run_frame(m, NULL), COGMASTER_STATUS_OK);
+}
+static void assumed(cogmaster *m)
+{
+    build_guest();
+    cogmaster_cart_info info = {0};
+    info.size = sizeof info;
+    CHECK_EQ_U64(cogmaster_probe(image, sizeof image, &info), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(info.identified, 0u);
+    CHECK_EQ_U64(info.board, COGMASTER_BOARD_SEGA);
+
+    load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+    cogmaster_battery b = battery(m);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_ASSUMED);
+    CHECK_EQ_U64(b.length, 32768u);
+    CHECK_EQ_U64(b.generation, 0u);
+    CHECK(b.data != NULL);
+    if (b.data == NULL || b.length != 32768u)
+        return;
+    for (uint32_t i = 0; i < b.length; i++)
+        CHECK_EQ_HEX(b.data[i], 0xffu);
+    two_frames(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xc000u), 0x00u);
+    CHECK_EQ_HEX(b.data[0], 0x00u);
+    CHECK_EQ_HEX(b.data[16384], 0x5au);
+    CHECK(battery(m).generation > 0u);
+    memcpy(raw, b.data, b.length);
+
+    /* The host stores the span and imports it into a new instance; the game reads it. */
+    cogmaster *again = machine();
+    load_guest(again, COGMASTER_MACHINE_SMS2, 1u);
+    CHECK_EQ_U64(cogmaster_import_battery(again, raw, 32768u), COGMASTER_STATUS_OK);
+    two_frames(again);
+    CHECK_EQ_HEX(cogmaster_peek(again, COGMASTER_SPACE_BUS, 0xc000u), 0x01u);
+    b = battery(again);
+    CHECK(b.data != NULL);
+    if (b.data != NULL)
+        CHECK_EQ_HEX(b.data[0], 0x01u);
+    cogmaster_destroy(again);
+
+    /* A host that did not ask sees no span, and cartridge RAM still starts at 00. */
+    load_guest(m, COGMASTER_MACHINE_SMS2, 0u);
+    b = battery(m);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_UNKNOWN);
+    CHECK(b.data == NULL);
+    CHECK_EQ_U64(b.length, 0u);
+    CHECK_EQ_U64(cogmaster_import_battery(m, raw, 32768u), COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD);
+    two_frames(m);
+    CHECK_EQ_HEX(cogmaster_peek(m, COGMASTER_SPACE_BUS, 0xc000u), 0x01u);
+}
+
+/* A load with the field set and one without give the same battery answer and the same saved
+   state, from power-on and after two frames. */
+static void same_either_way(cogmaster *m, cogmaster_media media, uint32_t knowledge)
+{
+    cogmaster *plain = machine();
+    media.unidentified_battery = 1u;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    media.unidentified_battery = 0u;
+    CHECK_EQ_U64(cogmaster_load(plain, &media), COGMASTER_STATUS_OK);
+    for (uint32_t pass = 0; pass < 2u; pass++) {
+        if (pass != 0u) {
+            two_frames(m);
+            two_frames(plain);
+        }
+        cogmaster_battery with = battery(m), without = battery(plain);
+        CHECK_EQ_U64(with.knowledge, knowledge);
+        CHECK_EQ_U64(without.knowledge, knowledge);
+        CHECK_EQ_U64(with.length, without.length);
+        size_t n = cogmaster_state_size(m);
+        CHECK_EQ_U64(cogmaster_state_size(plain), n);
+        CHECK(n != 0u && n <= sizeof saved);
+        if (n == 0u || n > sizeof saved)
+            break;
+        CHECK_EQ_U64(cogmaster_state_save(m, saved, n), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(cogmaster_state_save(plain, after, n), COGMASTER_STATUS_OK);
+        CHECK(memcmp(saved, after, n) == 0);
+    }
+    cogmaster_destroy(plain);
+}
+static void expect_probe(const uint8_t *body, size_t n, uint32_t identified, uint32_t board)
+{
+    cogmaster_cart_info info = {0};
+    info.size = sizeof info;
+    CHECK_EQ_U64(cogmaster_probe(body, n, &info), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(info.identified, identified);
+    CHECK_EQ_U64(info.board, board);
+}
+static void expect_assumed(cogmaster *m)
+{
+    cogmaster_battery b = battery(m);
+    CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_ASSUMED);
+    CHECK_EQ_U64(b.length, 32768u);
+    CHECK(b.data != NULL);
+    if (b.data == NULL || b.length != 32768u)
+        return;
+    for (uint32_t i = 0; i < b.length; i++)
+        CHECK_EQ_HEX(b.data[i], 0xffu);
+}
+/* The rule itself: a row the table knows is left as it is, whatever it says about saving. */
+static void identified_rows(void)
+{
+    static const uint32_t rows[][3] = {
+        {COGMASTER_PERSISTENCE_NONE, 0u, COGMASTER_GEOMETRY_NONE},
+        {COGMASTER_PERSISTENCE_BATTERY, 8192u, COGMASTER_GEOMETRY_SUPPORTED},
+        {COGMASTER_PERSISTENCE_BATTERY, 24576u, COGMASTER_GEOMETRY_UNSUPPORTED}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        cogmaster_cart_info p, before;
+        memset(&p, 0, sizeof p);
+        p.identified = 1u;
+        p.board = COGMASTER_BOARD_SEGA;
+        p.persistence = rows[i][0];
+        p.persistent_size = rows[i][1];
+        p.persistence_geometry = rows[i][2];
+        memcpy(&before, &p, sizeof p);
+        CHECK_EQ_U64(cogmaster__battery_assume(&p, COGMASTER_MACHINE_SMS2), 0u);
+        CHECK(memcmp(&p, &before, sizeof p) == 0);
+    }
+}
+static void assumed_scope(cogmaster *m, const char *path)
+{
+    static const uint32_t covered[] = {COGMASTER_MACHINE_AUTO, COGMASTER_MACHINE_SMS1,
+                                       COGMASTER_MACHINE_SMS2, COGMASTER_MACHINE_GG};
+    build_guest();
+    for (size_t i = 0; i < sizeof covered / sizeof covered[0]; i++) {
+        load_guest(m, covered[i], 1u);
+        expect_assumed(m);
+    }
+    /* One byte over 48 KiB is on the Sega board; 48 KiB has no cartridge RAM at all. */
+    cogmaster_media media = guest_media(COGMASTER_MACHINE_SMS2, 1u);
+    media.image_size = 49153u;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    expect_assumed(m);
+    expect_probe(image, 49152u, 0u, COGMASTER_BOARD_ROM_ONLY);
+    media.image_size = 49152u;
+    same_either_way(m, media, COGMASTER_BATTERY_UNKNOWN);
+
+    same_either_way(m, guest_media(COGMASTER_MACHINE_SG1000, 0u), COGMASTER_BATTERY_UNKNOWN);
+    same_either_way(m, guest_media(COGMASTER_MACHINE_SC3000, 0u), COGMASTER_BATTERY_UNKNOWN);
+
+    /* The field ends where an older header's struct did, or two bytes into it. */
+    const uint32_t covers_none = (uint32_t)offsetof(cogmaster_media, unidentified_battery);
+    for (uint32_t past = 0; past <= 2u; past += 2u) {
+        media = guest_media(COGMASTER_MACHINE_SMS2, 1u);
+        media.size = covers_none + past;
+        CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(battery(m).knowledge, COGMASTER_BATTERY_UNKNOWN);
+    }
+
+    load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+    cogmaster_battery held = battery(m);
+    static const uint32_t refused[] = {2u, UINT32_MAX};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        media = guest_media(COGMASTER_MACHINE_SMS2, refused[i]);
+        CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_ERR_PROFILE_REJECTED);
+        cogmaster_battery b = battery(m);
+        CHECK(b.data == held.data);
+        CHECK_EQ_U64(b.length, held.length);
+    }
+
+    identified_rows();
+
+    cogmaster_media card = {0};
+    card.size = sizeof card;
+    same_either_way(m, card, COGMASTER_BATTERY_NONE);
+
+    static const uint8_t codemasters[16] = {0x04u, 0x15u, 0x06u, 0x94u, 0x12u,
+                                            0x30u, 0x34u, 0x12u, 0xCCu, 0xEDu};
+    memset(image, 0, sizeof image);
+    memcpy(image + 0x7FE0u, codemasters, sizeof codemasters);
+    expect_probe(image, sizeof image, 0u, COGMASTER_BOARD_CODEMASTERS);
+    same_either_way(m, guest_media(COGMASTER_MACHINE_SMS2, 0u), COGMASTER_BATTERY_UNKNOWN);
+
+    /* The owned battery fixture is in the table, so it stays a known span. */
+    FILE *f = fopen(path, "rb");
+    CHECK(f != NULL);
+    if (f == NULL)
+        return;
+    CHECK_EQ_U64(fread(image, 1, sizeof image, f), sizeof image);
+    CHECK_EQ_U64(fclose(f), 0u);
+    expect_probe(image, sizeof image, 1u, COGMASTER_BOARD_SEGA);
+    same_either_way(m, guest_media(COGMASTER_MACHINE_SMS2, 0u), COGMASTER_BATTERY_KNOWN);
+    CHECK_EQ_U64(battery(m).length, 32768u);
+}
+
+typedef cogmaster_status (*state_loader)(cogmaster *, const void *, size_t);
+
+/* The option is media, not state: states cross it both ways through both load calls. */
+static void assumed_states(cogmaster *m)
+{
+    static const state_loader loads[] = {cogmaster_state_load, cogmaster_state_load_older};
+    cogmaster *plain = machine();
+    build_guest();
+    load_guest(plain, COGMASTER_MACHINE_SMS2, 0u);
+    size_t n = cogmaster_state_size(plain);
+    CHECK(n != 0u && n <= sizeof saved);
+    if (n == 0u || n > sizeof saved) {
+        cogmaster_destroy(plain);
+        return;
+    }
+
+    /* Made without the field, before any frame: its cartridge RAM is all 00, so loading it over a
+       fresh span of FF moves the generation once with no game write. */
+    CHECK_EQ_U64(cogmaster_state_save(plain, saved, n), COGMASTER_STATUS_OK);
+    for (size_t i = 0; i < sizeof loads / sizeof loads[0]; i++) {
+        load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+        CHECK_EQ_U64(cogmaster_state_size(m), n);
+        CHECK_EQ_U64(battery(m).generation, 0u);
+        CHECK_EQ_U64(loads[i](m, saved, n), COGMASTER_STATUS_OK);
+        cogmaster_battery b = battery(m);
+        CHECK_EQ_U64(b.knowledge, COGMASTER_BATTERY_ASSUMED);
+        CHECK_EQ_U64(b.generation, 1u);
+        CHECK(b.data != NULL);
+        for (uint32_t j = 0; b.data != NULL && j < b.length; j++)
+            CHECK_EQ_HEX(b.data[j], 0x00u);
+        CHECK_EQ_U64(loads[i](m, saved, n), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(battery(m).generation, 1u);
+    }
+
+    /* The same state as an earlier revision wrote it: only the older call takes it. */
+    memcpy(after, saved, n);
+    for (uint32_t i = 0; i < 4u; i++)
+        after[16u + i] = (uint8_t)((uint32_t)COGMASTER_STATE_OLDEST_BEHAVIOUR >> (8u * i));
+    cogmaster__state_seal(after, n);
+    load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+    CHECK_EQ_U64(cogmaster_state_load(m, after, n), COGMASTER_STATUS_ERR_STATE_VERSION);
+    CHECK_EQ_U64(battery(m).generation, 0u);
+    CHECK_EQ_U64(cogmaster_state_load_older(m, after, n), COGMASTER_STATUS_OK);
+    CHECK_EQ_U64(battery(m).generation, 1u);
+
+    /* Made with the field, after the game wrote both banks. */
+    load_guest(m, COGMASTER_MACHINE_SMS2, 1u);
+    two_frames(m);
+    cogmaster_battery b = battery(m);
+    CHECK(b.data != NULL);
+    if (b.data == NULL || b.length != 32768u) {
+        cogmaster_destroy(plain);
+        return;
+    }
+    memcpy(raw, b.data, b.length);
+    CHECK_EQ_U64(cogmaster_state_save(m, saved, n), COGMASTER_STATUS_OK);
+    for (size_t i = 0; i < sizeof loads / sizeof loads[0]; i++) {
+        load_guest(plain, COGMASTER_MACHINE_SMS2, 0u);
+        CHECK_EQ_U64(loads[i](plain, saved, n), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(battery(plain).knowledge, COGMASTER_BATTERY_UNKNOWN);
+        CHECK_EQ_U64(cogmaster_state_save(plain, after, n), COGMASTER_STATUS_OK);
+        CHECK(memcmp(saved, after, n) == 0);
+
+        memset(b.data, 0x3c, b.length);
+        uint64_t generation = battery(m).generation;
+        CHECK_EQ_U64(loads[i](m, saved, n), COGMASTER_STATUS_OK);
+        CHECK(memcmp(b.data, raw, b.length) == 0);
+        CHECK_EQ_U64(battery(m).generation, generation + 1u);
+    }
+    cogmaster_destroy(plain);
+}
+
 int main(int argc, char **argv)
 {
     cogmaster *m = machine();
     CHECK_EQ_U64(cogmaster_import_battery(m, NULL, 0u), COGMASTER_STATUS_ERR_NO_CONTENT);
     if (argc == 3 && strcmp(argv[1], "continuation") == 0)
         continuation(m, argv[2]);
+    else if (argc == 2 && strcmp(argv[1], "assumed") == 0)
+        assumed(m);
+    else if (argc == 2 && strcmp(argv[1], "assumed_states") == 0)
+        assumed_states(m);
+    else if (argc == 3 && strcmp(argv[1], "assumed_scope") == 0)
+        assumed_scope(m, argv[2]);
     else if (argc == 3)
         fixture(m, argv[2]);
     else if (argc == 2 && strcmp(argv[1], "import") == 0)

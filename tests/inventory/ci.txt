@@ -20,6 +20,7 @@ abi.api_v24	abi,portable
 abi.api_v25	abi,portable
 abi.api_v26	abi,portable
 abi.api_v27	abi,portable
+abi.api_v28	abi,portable
 abi.api_v3	abi,portable
 abi.api_v4	abi,portable
 abi.api_v5	abi,portable
@@ -47,6 +48,9 @@ audio.spectral	audio,portable
 audio.state_continue	audio,portable
 audio.step	audio,portable
 audio.stereo_mask	audio,portable
+battery.assumed	mapper,portable
+battery.assumed_scope	mapper,portable
+battery.assumed_states	mapper,portable
 battery.continuation	mapper,portable
 battery.excluded	mapper,portable
 battery.fixture	mapper,portable
@@ -136,7 +140,9 @@ cart.probe.branches	cart,portable
 cart.probe.pure	cart,portable
 cart.probe.scan	cart,portable
 cart.probe.sizes	cart,portable
+cart.seojin.disabled	cart,portable
 cart.seojin.load	cart,portable
+cart.seojin.older_state	cart,portable
 cart.sg_board	cart,portable
 cart.terebi.latch	cart,portable
 cart.terebi.map	cart,portable
@@ -1051,6 +1057,7 @@ vdp.timing.irq_edges	portable,vdp
 vdp.timing.irq_pending	portable,vdp
 vdp.timing.irq_reload	portable,vdp
 vdp.timing.irq_state	portable,vdp
+vdp.timing.line_counter_v	portable,vdp
 vdp.timing.mode_edges	portable,vdp
 vdp.timing.th_capture	portable,vdp
 vdp.timing.th_edges	portable,vdp

@@ -18,13 +18,15 @@ static void release(void *u, void *p, size_t n)
     free(p);
 }
 /* Literal diagonal pixels and independently laid out feature coordinates.
-   IRQs on 31/63/... write after the following line's 600 latch, so the
-   new bands start at 33/65/...; the first 16 rows lock horizontal scroll. */
+   IRQs raised as lines 31/63/... start write before that line's 600 latch,
+   so the new bands start at 32/64/...; the picture cannot show which line,
+   because each step is a whole tile. The first 16 rows lock horizontal
+   scroll. */
 static uint16_t pixel(uint32_t x, uint32_t y, uint32_t height)
 {
     if (x < 8u)
         return 0xF00u;
-    uint32_t band = y < 33u ? 0u : (y - 1u) / 32u;
+    uint32_t band = y / 32u;
     uint32_t sx = y < 16u ? x : (x + 256u - 8u * (band + 1u)) % 256u;
     uint32_t sy = sx >= 192u ? y : (y + 8u) % (height == 192u ? 224u : 256u);
     uint32_t col = sx / 8u, row = sy / 8u;

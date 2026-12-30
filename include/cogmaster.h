@@ -11,9 +11,9 @@
 extern "C" {
 #endif
 
-#define COGMASTER_API_VERSION 27
+#define COGMASTER_API_VERSION 28
 #define COGMASTER_ABI_VERSION 1
-#define COGMASTER_BEHAVIOUR_REVISION 34
+#define COGMASTER_BEHAVIOUR_REVISION 35
 #define COGMASTER_STATE_FORMAT_VERSION 20
 #define COGMASTER_STATE_OLDEST_BEHAVIOUR 30
 
@@ -38,6 +38,7 @@ typedef uint32_t cogmaster_status;
 #define COGMASTER_BATTERY_NONE 1u
 #define COGMASTER_BATTERY_KNOWN 2u
 #define COGMASTER_BATTERY_UNSUPPORTED 3u
+#define COGMASTER_BATTERY_ASSUMED 4u /* a guessed span the host asked for */
 
 typedef struct cogmaster_battery {
     uint32_t size;
@@ -210,6 +211,10 @@ typedef struct cogmaster_media {
 #endif
     const void *bios; /* NULL with bios_size 0: fast boot; else see docs/bios.md */
     size_t bios_size;
+    uint32_t unidentified_battery; /* 0 off, 1 on: see docs/saves.md */
+#if UINTPTR_MAX > UINT32_MAX
+    uint32_t reserved4;
+#endif
 } cogmaster_media;
 
 typedef struct cogmaster_info {

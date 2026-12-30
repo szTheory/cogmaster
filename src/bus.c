@@ -432,8 +432,14 @@ void cogmaster__bus_write(cogmaster *m, uint16_t addr, uint8_t v)
            three bank registers, so those latch in the mapper and the glasses and BIOS
            branches do not answer them (MAME src/devices/bus/sega8/rom.cpp,
            sega8_seojin_device::write_ram and write_mapper, pin 1d7a454ed79e). The work-RAM
-           byte above is still stored, so the registers read back at $DFF0 and $DFFD-$DFFF. */
-        if (m->cart.board == COGMASTER__BOARD_SEOJIN && (addr == 0xFFF0u || addr >= 0xFFFDu)) {
+           byte above is still stored, so the registers read back at $DFF0 and $DFFD-$DFFF.
+           The board answers only while its cartridge is on the bus, a Game Gear or $3E bit 6
+           clear; otherwise $FFF0 is plain work RAM and $FFFD-$FFFF fall to the BIOS paging or
+           the mapper's gate below (MAME src/mame/sega/sms_m.cpp, sms_mapper_w and write_ram,
+           pin 1d7a454ed79e, BSD-3-Clause). */
+        if (m->cart.board == COGMASTER__BOARD_SEOJIN &&
+            (m->machine == COGMASTER_MACHINE_GG || cart_on) &&
+            (addr == 0xFFF0u || addr >= 0xFFFDu)) {
             cogmaster__mapper_write(m, addr, v);
             return;
         }

@@ -2,7 +2,9 @@
    each carrying its number at $0380 of its first 1 KiB, probes to board 13 by the scan and loads
    on the SMS profile. Its $FFF0 game select folds into the bank number, the first 1 KiB comes
    from the selected game, the three bank registers page 16 KiB banks, and every read has bit 7
-   inverted. Run as cogmaster-test-seojin <case>. */
+   inverted. The board answers only while its cartridge is on the bus, except on a Game Gear,
+   and a state of the revision before this one still loads through the older call. Run as
+   cogmaster-test-seojin <case>. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,14 +12,23 @@
 
 #include "cogmaster.h"
 #include "internal.h"
+#include "state.h"
 #include "../check.h"
 
 #define GAME 32768u
 #define GAMES 16u
 #define BODY_SIZE (GAME * GAMES)
 #define STAMP 0x0380u
+#define BIOS_PAGE 16384u
+#define BIOS_PAGES 8u
+/* $3E, each bit active low: the cartridge off with the BIOS and work RAM on, and the cartridge
+   on with the BIOS off. */
+#define PORT_MEMORY 0x3Eu
+#define CART_OFF 0xE3u
+#define CART_ON 0xABu
 
 static uint8_t *body;
+static uint8_t bios[BIOS_PAGE * BIOS_PAGES];
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -79,6 +90,25 @@ static void build(void)
     body[0x14000u] = 5u; /* page 5 offset 0 */
 }
 
+/* The built body loaded on machine, with a BIOS when bios_image is not NULL. */
+static cogmaster *load_body(uint32_t machine, const uint8_t *bios_image, size_t bios_size)
+{
+    cogmaster *m = make_instance();
+    if (m == NULL) {
+        return NULL;
+    }
+    cogmaster_media media;
+    memset(&media, 0, sizeof media);
+    media.size = (uint32_t)sizeof media;
+    media.image = body;
+    media.image_size = BODY_SIZE;
+    media.machine = machine;
+    media.bios = bios_image;
+    media.bios_size = bios_size;
+    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
+    return m;
+}
+
 static uint32_t rd(cogmaster *m, uint16_t addr)
 {
     return cogmaster__bus_read(m, addr);
@@ -105,18 +135,11 @@ static void test_load(void)
     CHECK_EQ_U64(cart.board, COGMASTER_BOARD_SEOJIN);
     CHECK_EQ_U64(cart.board_source, COGMASTER_BOARD_SOURCE_HEURISTIC);
 
-    cogmaster *m = make_instance();
+    cogmaster *m = load_body(COGMASTER_MACHINE_SMS2, NULL, 0u);
     if (m == NULL) {
         free(body);
         return;
     }
-    cogmaster_media media;
-    memset(&media, 0, sizeof media);
-    media.size = (uint32_t)sizeof media;
-    media.image = body;
-    media.image_size = BODY_SIZE;
-    media.machine = COGMASTER_MACHINE_SMS2;
-    CHECK_EQ_U64(cogmaster_load(m, &media), COGMASTER_STATUS_OK);
 
     /* Power-on selects game 0, so the first-1 KiB stamp 0 reads with bit 7 set: $80. */
     CHECK_EQ_U64(rd(m, STAMP), 0x80u);
@@ -173,11 +196,118 @@ static void test_load(void)
     free(body);
 }
 
+/* Writes to the three bank registers and then the game select, each a value that changes what
+   the cartridge reads there, and the reads that show they latched. */
+static void latches(cogmaster *m)
+{
+    wr(m, 0xFFFDu, 1u);
+    CHECK_EQ_U64(rd(m, 0x0400u), (uint32_t)(1u ^ 0x80u));
+    wr(m, 0xFFFEu, 4u);
+    CHECK_EQ_U64(rd(m, 0x4000u), (uint32_t)(2u ^ 0x80u));
+    wr(m, 0xFFFFu, 3u);
+    CHECK_EQ_U64(rd(m, 0x8000u), (uint32_t)(3u ^ 0x80u));
+    wr(m, 0xFFF0u, 2u);
+    CHECK_EQ_U64(rd(m, STAMP), 0x82u);
+}
+
+/* With the cartridge off, $FFF0 is work RAM and $FFFD-$FFFF page a full-size BIOS, so nothing
+   latches on the board; with it on, or on a Game Gear whatever $3E says, the board latches. */
+static void test_disabled(void)
+{
+    build();
+    if (body == NULL) {
+        return;
+    }
+    /* Each BIOS page names itself at its first byte and at $0400, the first byte slot 0 pages. */
+    for (uint32_t p = 0; p < BIOS_PAGES; p++) {
+        bios[p * BIOS_PAGE] = (uint8_t)(0xB0u + p);
+        bios[p * BIOS_PAGE + 0x0400u] = (uint8_t)(0xB0u + p);
+    }
+    cogmaster *m = load_body(COGMASTER_MACHINE_SMS2, bios, sizeof bios);
+    if (m != NULL) {
+        cogmaster__bus_out(m, PORT_MEMORY, CART_OFF);
+        wr(m, 0xFFF0u, 2u);
+        CHECK_EQ_U64(rd(m, 0xDFF0u), 2u);
+        wr(m, 0xFFFDu, 1u);
+        CHECK_EQ_U64(rd(m, 0x0400u), 0xB1u);
+        wr(m, 0xFFFEu, 4u);
+        CHECK_EQ_U64(rd(m, 0x4000u), 0xB4u);
+        wr(m, 0xFFFFu, 3u);
+        CHECK_EQ_U64(rd(m, 0x8000u), 0xB3u);
+
+        /* Back on the cartridge: game 0 and its power-on pages 0, 1 and 2. */
+        cogmaster__bus_out(m, PORT_MEMORY, CART_ON);
+        CHECK_EQ_U64(rd(m, STAMP), 0x80u);
+        CHECK_EQ_U64(rd(m, 0x0400u), 0x80u);
+        CHECK_EQ_U64(rd(m, 0x4000u), (uint32_t)(1u ^ 0x80u));
+        CHECK_EQ_U64(rd(m, 0x8000u), (uint32_t)(1u ^ 0x80u));
+        latches(m);
+        cogmaster_destroy(m);
+    }
+    /* The Game Gear's map is fixed by address, so the same $3E leaves its cartridge answering. */
+    m = load_body(COGMASTER_MACHINE_GG, NULL, 0u);
+    if (m != NULL) {
+        cogmaster__bus_out(m, PORT_MEMORY, CART_OFF);
+        CHECK_EQ_U64(rd(m, STAMP), 0x80u);
+        latches(m);
+        cogmaster_destroy(m);
+    }
+    free(body);
+}
+
+/* A state of the revision before this one: the strict load refuses it and changes nothing, the
+   check names its revision and the older load takes it, game select and all. */
+static void test_older_state(void)
+{
+    build();
+    if (body == NULL) {
+        return;
+    }
+    cogmaster *m = load_body(COGMASTER_MACHINE_SMS2, NULL, 0u);
+    if (m == NULL) {
+        free(body);
+        return;
+    }
+    size_t size = cogmaster_state_size(m);
+    uint8_t *old = (uint8_t *)malloc(size);
+    uint8_t *before = (uint8_t *)malloc(size);
+    uint8_t *after = (uint8_t *)malloc(size);
+    CHECK(size > 64u && old != NULL && before != NULL && after != NULL);
+    if (size > 64u && old != NULL && before != NULL && after != NULL) {
+        wr(m, 0xFFF0u, 2u);
+        CHECK_EQ_U64(cogmaster_state_save(m, old, size), COGMASTER_STATUS_OK);
+        /* The header's behaviour revision is four bytes, little-endian, at offset 16. */
+        old[16] = 34u;
+        old[17] = old[18] = old[19] = 0u;
+        cogmaster__state_seal(old, size);
+        wr(m, 0xFFF0u, 1u);
+        CHECK_EQ_U64(cogmaster_state_save(m, before, size), COGMASTER_STATUS_OK);
+
+        CHECK_EQ_U64(cogmaster_state_load(m, old, size), COGMASTER_STATUS_ERR_STATE_VERSION);
+        CHECK_EQ_U64(cogmaster_state_save(m, after, size), COGMASTER_STATUS_OK);
+        CHECK(memcmp(before, after, size) == 0);
+        CHECK_EQ_U64(rd(m, STAMP), 0x81u);
+
+        uint32_t behaviour = 0u;
+        CHECK_EQ_U64(cogmaster_state_check(m, old, size, &behaviour), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(behaviour, 34u);
+        CHECK_EQ_U64(cogmaster_state_load_older(m, old, size), COGMASTER_STATUS_OK);
+        CHECK_EQ_U64(rd(m, STAMP), 0x82u);
+    }
+    free(after);
+    free(before);
+    free(old);
+    cogmaster_destroy(m);
+    free(body);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
 } cases[] = {
     {"load", test_load},
+    {"disabled", test_disabled},
+    {"older_state", test_older_state},
 };
 
 int main(int argc, char **argv)

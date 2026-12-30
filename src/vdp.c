@@ -253,14 +253,18 @@ void cogmaster__vdp_event(cogmaster *m, uint32_t line, uint32_t t)
         m->vdp.status = (uint8_t)(m->vdp.status | VDP_STATUS_FRAME);
         vdp_irq(m);
     }
-    /* Active lines plus the first postactive line decrement/test; all
-       other lines reload without raising pending (SMS-VDP section 4.5).
-       R10 writes only affect the next reload. The TMS9918A has no line
-       interrupt, so this block never runs on the SG-1000. */
+    /* The hardware tests the line counter as V becomes each of lines 0 to H.
+       V steps at tick 604, so the test at this tick is for the line that starts
+       next (MAME src/devices/video/315_5124.cpp process_line_timer, pin
+       1d7a454ed79e, BSD-3, PROVENANCE.md). Lines 0 to H decrement, or reload
+       and set pending; the others reload (SMS-VDP section 4.5). R10 writes only
+       affect the next reload. The TMS9918A has no line interrupt, so this block
+       never runs on the SG-1000. */
     if (!tms && t == VDP_LINE_INT_TICK) {
         struct cogmaster__vdp *v = &m->vdp;
-        if (line > m->vdp.height || v->line_counter == 0u) {
-            if (line <= m->vdp.height) {
+        uint32_t next = line + 1u == cogmaster__frame_lines(m) ? 0u : line + 1u;
+        if (next > v->height || v->line_counter == 0u) {
+            if (next <= v->height) {
                 v->line_pending = 1u;
             }
             v->line_counter = v->reg[10];
