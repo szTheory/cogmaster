@@ -237,8 +237,9 @@ the line before, which for line 0 is the last line of the frame, after the V
 step at 604. On those lines it reloads from R10 and sets pending at zero, or
 decrements; on every other line it reloads without a test. A write to R10
 affects the next reload. Thus R10 = n first fires as line n starts and then
-every n+1 lines, so a handler reads V equal to n the first time; $FF never
-underflows within the active range. Frame pending rises at tick 607 of physical
+every n+1 lines, so a handler reads V equal to n the first time, except at
+NTSC 240 lines, where V rolls and does not name the line; $FF never underflows
+within the active range. Frame pending rises at tick 607 of physical
 line H for H=192/224/240, without moving the host's fixed frame origin/deadline.
 SMS1 invalid extended modes retain 192-line timing with unsupported rendering.
 Sources: preparation SMS-VDP sections 2.5, 4.2, 4.5–4.6 and SMS-SYSTEM section 2.
@@ -371,11 +372,11 @@ divergence; it does not settle the constant.
 | 2026-12-19 | sg_modes_multi | sg/export/ntsc | 60 | 8,0 | TMS entry 0 (black) | TMS entry 11 (backdrop) | an SG-1000 hardware capture of multicolour blocks, or a correctly cropped MAME snapshot |
 | 2026-12-19 | sg_modes_text | sg/export/ntsc | 60 | 17,0 | TMS entry 4 | TMS entry 11 (backdrop) | an SG-1000 hardware capture of a text cell, or a correctly cropped MAME snapshot |
 | 2026-12-19 | legacy_modes_g2_masked | sms/export/ntsc | 60 | 0,64 | SMS index 3 | SMS index 60 | a capture on the 315-5246 (the core's chip) or an SMS2 MAME machine, since the Graphics II table mask is a 315-5124 rule |
-| 2026-12-19 | legacy_modes_g2_switch | sms/export/ntsc | 60 | 0,48 | SMS index 21 | SMS index 0 | a hardware capture of the mid-frame mode switch dot on the 315-5246 |
+| 2026-12-29 | legacy_modes_g2_switch | sms/export/ntsc | 60 | 116,47 | SMS index 4 | SMS index 20 | a hardware capture of the mid-frame mode switch dot on the 315-5246 |
 | 2026-12-19 | legacy_modes_text | sms/export/ntsc | 60 | 17,0 | SMS index 1 | SMS index 0 | a hardware capture of text-mode cells on the 315-5246 |
 | 2026-12-19 | vdp_lines_192 | sms/export/ntsc | 60 | 41,0 | SMS index 12 | SMS index 0 | a hardware capture of the SMS2 sprite zoom slot rule at dot 41,0 |
-| 2026-12-19 | vdp_timing_gg | gg/export/ntsc | 60 | 49,0 | RGB444 0x000 | RGB444 0xfff | a hardware capture of the Game Gear in SMS video mode at dot 49,0 |
-| 2026-12-19 | vdp_timing_jp | sms/japan/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the R8/R9 latch phase on the Japanese 315-5246 |
+| 2026-12-29 | vdp_timing_gg | gg/export/ntsc | 60 | 41,2 | RGB444 0x000 | RGB444 0xfff | a hardware capture of the Game Gear in SMS video mode at dot 41,2 |
+| 2026-12-29 | vdp_timing_jp | sms/japan/ntsc | 60 | 113,24 | SMS index 63 | SMS index 0 | a hardware capture of the R8/R9 latch phase on the Japanese 315-5246 |
 | 2026-12-19 | vdp_timing_latch_control | sms/export/ntsc | 60 | 50,16 | SMS index 63 | SMS index 0 | a hardware capture of the latch control at dot 50,16 |
 | 2026-12-19 | vdp_timing_sms1 | sms1/export/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the 315-5124 latch phase at dot 97,24 |
-| 2026-12-19 | vdp_timing_sms2 | sms/export/ntsc | 60 | 97,24 | SMS index 63 | SMS index 0 | a hardware capture of the 315-5246 latch phase at dot 97,24 |
+| 2026-12-29 | vdp_timing_sms2 | sms/export/ntsc | 60 | 113,24 | SMS index 63 | SMS index 0 | a hardware capture of the 315-5246 latch phase at dot 113,24 |
