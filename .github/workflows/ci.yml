@@ -496,7 +496,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5  # 5-minute floor (download); 2 x 146 s, slowest of 36 runs, run 48666312765
+    timeout-minutes: 15  # 2 x 317 s (cut off unfinished on a slow runner), slowest of 10 runs, run 52809986558
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
