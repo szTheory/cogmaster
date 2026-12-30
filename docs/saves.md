@@ -118,6 +118,8 @@ only `COGMASTER_BATTERY_KNOWN` does not persist it. Treat it like a known span o
 - When the generation has moved, write the file at an interval and on unload, not on each change: a game that
   uses cartridge RAM as work memory moves it on every frame. Such a game, or a state load, can make a file
   appear for a game that never saved.
+- A state made without the option loads with it, and the reverse. Loading one holds the cartridge RAM as it was
+  when the state was made, which can replace a save imported since. See [states.md](states.md).
 - Name the file from your own content hash. The `sha1` of `cogmaster_probe` is empty for these images, and a
   changed image gets a new name, so its old save does not follow it.
 - A later release may identify the image and give it a smaller span, and `cogmaster_import_battery` then
